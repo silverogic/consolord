@@ -107,3 +107,18 @@ func TestAudioSynthesisIntegrity(t *testing.T) {
 		t.Fatalf("stone and grass footsteps should have distinct acoustic profiles")
 	}
 }
+
+func TestWeaponFXKindForAllClasses(t *testing.T) {
+	want := map[string]string{
+		"knight":   "sword",
+		"archer":   "arrow",
+		"merchant": "dagger",
+		"mage":     "fireball",
+	}
+	for cid, w := range want {
+		if got := weaponFXKind(cid); got != w {
+			t.Fatalf("weaponFXKind(%q) = %q, want %q", cid, got, w)
+		}
+	}
+}
+

@@ -23,7 +23,8 @@ type WorldEntity struct {
 }
 
 // RenderWorldSceneRGBA renders terrain, buildings, props, and multi-point lighting onto an RGBA
-// framebuffer, returning entity screen coordinates so Ebitengine can draw full-detail HD sprites on top.
+// framebuffer, returning entity screen coordinates so Ebitengine can draw synchronized shadows
+// and full-detail HD sprites on top without shadow/walk desync.
 func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA, []WorldEntity) {
 	tm := e.Map
 	if tm == nil || tm.Height == 0 {
@@ -47,6 +48,10 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 		camY = -(fbH - worldH) / 2
 	} else {
 		camY = clampInt(camY, 0, worldH-fbH)
+	}
+
+	if e.Zone == game.ZoneTavern {
+		return renderTavernWalkableScene(e, fb, camX, camY, animFrame)
 	}
 
 	isNight := e.Time == game.TimeNight
@@ -132,7 +137,6 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 				ops = append(ops, drawOp{sortY: ay + 6, fn: func() { DrawChest(fb, ax, ay) }})
 			default:
 				if monID, ok := monBySym[ch]; ok {
-					fb.DrawContactShadow(px+4, py+7, 4, 2)
 					entities = append(entities, WorldEntity{Kind: "monster", ID: monID, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
 				}
 			}
@@ -141,7 +145,6 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
-	fb.DrawContactShadow(pScreenX+4, pScreenY+7, 4, 2)
 	entities = append(entities, WorldEntity{Kind: "player", ID: e.Player.ClassID, TileX: tm.PlayerX, TileY: tm.PlayerY, ScreenX: pScreenX + 4, ScreenY: pScreenY + 7})
 
 	if isNight {
@@ -155,6 +158,132 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 	fb.ApplyLighting(e.Time)
 
 	sort.SliceStable(entities, func(i, j int) bool { return entities[i].ScreenY < entities[j].ScreenY })
+	return fb.Img, entities
+}
+
+// renderTavernWalkableScene draws a cozy 16-bit walkable tavern interior (checkered wood floor,
+// royal rug, burning stone hearth, innkeeper bar counter, inn bed, round tables, barrels, and exit door).
+func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, animFrame int) (*image.RGBA, []WorldEntity) {
+	tm := e.Map
+	fb.FillRect(0, 0, fb.Width(), fb.Height(), ColInk)
+
+	var ops []drawOp
+	for ty := 0; ty < tm.Height; ty++ {
+		row := tm.Tiles[ty]
+		for tx := 0; tx < len(row); tx++ {
+			ch := row[tx]
+			px := tx*TileSize - camX
+			py := ty*TileSize - camY
+
+			// Base checkered wooden floor or rug
+			switch ch {
+			case '#':
+				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
+				fb.FillRect(px, py, TileSize, 2, ColInk)
+				fb.FillRect(px+1, py+2, TileSize-2, 4, ColWoodMid)
+				fb.FillRect(px, py+7, TileSize, 1, ColInk)
+			case '<':
+				// South wooden exit mat / doorway
+				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
+				fb.FillRect(px+1, py+1, TileSize-2, TileSize-2, ColGoldDark)
+				fb.FillRect(px+2, py+2, TileSize-4, TileSize-4, ColWoodLight)
+			case 'C':
+				// Patterned blue/gold tavern carpet
+				fb.FillRect(px, py, TileSize, TileSize, ColWaterMid)
+				if tx == 7 || tx == 13 || ty == 4 || ty == 7 {
+					fb.FillRect(px, py, TileSize, 1, ColGoldBright)
+					fb.FillRect(px, py+7, TileSize, 1, ColGoldBright)
+				}
+				fb.SetPixel(px+3, py+3, ColGoldDark)
+				fb.SetPixel(px+4, py+4, ColGoldBright)
+			default:
+				if (tx+ty)%2 == 0 {
+					fb.FillRect(px, py, TileSize, TileSize, ColWoodLight)
+				} else {
+					fb.FillRect(px, py, TileSize, TileSize, ColWoodMid)
+				}
+				fb.FillRect(px, py+7, TileSize, 1, ColWoodDark)
+			}
+
+			// Interior props & interactive stations
+			switch ch {
+			case 'F':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+					// Burning stone hearth
+					fb.FillRect(ax-2, ay-4, 12, 12, ColInk)
+					fb.FillRect(ax-1, ay-3, 10, 10, ColStoneMid)
+					fb.FillRect(ax-1, ay-3, 10, 2, ColStoneLight)
+					fb.FillRect(ax+1, ay+2, 6, 5, ColInk)
+					fl := animFrame % 2
+					fb.FillRect(ax+2, ay+3-fl, 4, 3+fl, ColCrimson)
+					fb.SetEmissivePixel(ax+3, ay+4-fl, ColGoldBright)
+					fb.SetEmissivePixel(ax+4, ay+4-fl, ColCream)
+				}})
+			case 'K':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+					// Innkeeper bar counter with golden ale mugs
+					fb.FillRect(ax, ay+1, TileSize, 7, ColInk)
+					fb.FillRect(ax, ay+2, TileSize, 5, ColWoodMid)
+					fb.FillRect(ax, ay+2, TileSize, 2, ColWoodHi)
+					if tx%2 == 0 {
+						fb.FillRect(ax+3, ay, 2, 2, ColGoldBright) // ale mug
+					}
+					if tx == 10 {
+						// Innkeeper behind bar
+						fb.FillRect(ax+2, ay-5, 4, 4, ColSkinLight)
+						fb.FillRect(ax+2, ay-6, 4, 2, ColWoodDark)
+						fb.FillRect(ax+1, ay-1, 6, 3, ColCream)
+					}
+				}})
+			case 'R':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+					// Cozy inn bed with cream pillow & crimson blanket
+					fb.FillRect(ax, ay, TileSize, TileSize, ColInk)
+					fb.FillRect(ax+1, ay+1, TileSize-2, TileSize-2, ColCrimson)
+					if ty == 1 {
+						fb.FillRect(ax+1, ay+1, TileSize-2, 3, ColCream)
+					} else {
+						fb.FillRect(ax+1, ay+5, TileSize-2, 2, ColCrimsonDrk)
+					}
+				}})
+			case 't':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+					// Round oak tavern table with stew & ale
+					fb.DrawContactShadow(ax+4, ay+7, 5, 2)
+					fb.DrawEllipse(ax+4, ay+4, 5, 4, ColInk)
+					fb.DrawEllipse(ax+4, ay+4, 4, 3, ColWoodHi)
+					fb.SetPixel(ax+3, ay+3, ColCrimson)
+					fb.SetPixel(ax+5, ay+4, ColGoldBright)
+				}})
+			case 'O':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
+			case 'f':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
+			}
+		}
+	}
+
+	sort.SliceStable(ops, func(i, j int) bool { return ops[i].sortY < ops[j].sortY })
+	for _, op := range ops {
+		op.fn()
+	}
+
+	pScreenX := tm.PlayerX*TileSize - camX
+	pScreenY := tm.PlayerY*TileSize - camY
+	entities := []WorldEntity{{
+		Kind:    "player",
+		ID:      e.Player.ClassID,
+		TileX:   tm.PlayerX,
+		TileY:   tm.PlayerY,
+		ScreenX: pScreenX + 4,
+		ScreenY: pScreenY + 7,
+	}}
 	return fb.Img, entities
 }
 

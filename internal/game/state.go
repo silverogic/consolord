@@ -24,8 +24,9 @@ const (
 type ZoneType string
 
 const (
-	ZoneTown  ZoneType = "town"
-	ZoneWilds ZoneType = "wilds"
+	ZoneTown   ZoneType = "town"
+	ZoneWilds  ZoneType = "wilds"
+	ZoneTavern ZoneType = "tavern"
 )
 
 type TimeOfDay int

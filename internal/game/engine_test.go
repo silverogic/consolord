@@ -157,3 +157,23 @@ func TestWildsMonstersWander(t *testing.T) {
 		t.Fatalf("expected wilds monsters to wander over 6 AI ticks")
 	}
 }
+
+func TestWalkableTavernInterior(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	eng.EnterTavern()
+	if eng.Zone != ZoneTavern || eng.Screen != ScreenExplore {
+		t.Fatalf("expected walkable ZoneTavern in ScreenExplore, got zone=%s screen=%s", eng.Zone, eng.Screen)
+	}
+	px0, py0 := eng.Map.PlayerX, eng.Map.PlayerY
+	eng.Move(0, -1)
+	if eng.Map.PlayerY != py0-1 || eng.Map.PlayerX != px0 {
+		t.Fatalf("expected player to walk inside tavern from (%d,%d) to (%d,%d), got (%d,%d)", px0, py0, px0, py0-1, eng.Map.PlayerX, eng.Map.PlayerY)
+	}
+	// Walk down to exit door '<' and verify return to town
+	eng.Move(0, 1)
+	eng.Move(0, 1)
+	if eng.Zone != ZoneTown {
+		t.Fatalf("expected walking onto tavern exit door to return to ZoneTown, got %s", eng.Zone)
+	}
+}
+

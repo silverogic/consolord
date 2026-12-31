@@ -46,6 +46,12 @@ func TestWorldSceneRGBAAllCitiesAndZones(t *testing.T) {
 		}
 	}
 
+	eng.EnterTavern()
+	tImg, tEnts := RenderWorldSceneRGBA(eng, 240, 160, 1)
+	if tImg.Bounds().Dx() != 240 || len(tEnts) != 1 {
+		t.Fatalf("walkable tavern expected 240x160 and 1 player entity, got %v / %d", tImg.Bounds(), len(tEnts))
+	}
+
 	tavern := RenderTavernInteriorRGBA(1)
 	if tavern.Bounds().Dx() != 44 || tavern.Bounds().Dy() != 30 {
 		t.Fatalf("unexpected tavern interior bounds: %v", tavern.Bounds())

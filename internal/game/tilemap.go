@@ -2,12 +2,29 @@ package game
 
 import "github.com/silverogic/consolord/internal/data"
 
-// LoadCurrentMap parses the active city's town or wilds ASCII map into Engine.Map.
+var tavernInteriorRows = []string{
+	"######################",
+	"#..F....KKKKK.....R..#",
+	"#.................R..#",
+	"#..O..............f..#",
+	"#......CCCCCCC.......#",
+	"#..t...CC.t.CC...t...#",
+	"#......CCCCCCC.......#",
+	"#......CCCCCCC.......#",
+	"#..f.............O...#",
+	"#.........@..........#",
+	"#########<<<##########",
+}
+
+// LoadCurrentMap parses the active city's town, wilds, or tavern interior ASCII map into Engine.Map.
 func (e *Engine) LoadCurrentMap() {
 	city := e.CurrentCity()
 	rows := city.TownMap
-	if e.Zone == ZoneWilds {
+	switch e.Zone {
+	case ZoneWilds:
 		rows = city.WildsMap
+	case ZoneTavern:
+		rows = tavernInteriorRows
 	}
 	h := len(rows)
 	w := 0
@@ -39,7 +56,7 @@ func (e *Engine) LoadCurrentMap() {
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', '~', '^', '+', '-', '|', 'W', 'L', 'H', 'O':
+	case '#', '~', '^', '+', '-', '|', 'W', 'L', 'H', 'O', 'F', 't':
 		return true
 	default:
 		return false
@@ -71,11 +88,11 @@ func (e *Engine) Move(dx, dy int) {
 		return
 	}
 
-	// Stepping into facilities in town opens them directly for smooth UX
+	// Stepping into facilities in town
 	if e.Zone == ZoneTown {
 		switch target {
 		case 'T':
-			e.Screen = ScreenTavern
+			e.EnterTavern()
 			return
 		case 'M':
 			e.Screen = ScreenMarket
@@ -85,6 +102,21 @@ func (e *Engine) Move(dx, dy int) {
 			return
 		case '>':
 			e.EnterWilds()
+			return
+		}
+	}
+
+	// Walkable Tavern Interior interactions
+	if e.Zone == ZoneTavern {
+		switch target {
+		case 'K':
+			e.Screen = ScreenTavern
+			return
+		case 'R':
+			e.RestAtTavern()
+			return
+		case '<':
+			e.ReturnToTown()
 			return
 		}
 	}
@@ -118,7 +150,10 @@ func (e *Engine) Move(dx, dy int) {
 	e.Map.PlayerX, e.Map.PlayerY = nx, ny
 	e.StepCounter++
 
-	// Gradual survival tick every 8 steps in wilds or 14 steps in town
+	// Gradual survival tick every 8 steps in wilds or 14 steps in town (none inside tavern)
+	if e.Zone == ZoneTavern {
+		return
+	}
 	interval := 14
 	if e.Zone == ZoneWilds {
 		interval = 8
@@ -166,13 +201,21 @@ func (e *Engine) NearbyFacility() rune {
 				continue
 			}
 			ch := e.Map.Tiles[ny][nx]
-			if e.Zone == ZoneTown {
+			switch e.Zone {
+			case ZoneTown:
 				switch ch {
 				case 'T', 'M', 'B', '>':
 					return ch
 				}
-			} else if ch == '<' {
-				return ch
+			case ZoneTavern:
+				switch ch {
+				case 'K', 'R', '<':
+					return ch
+				}
+			case ZoneWilds:
+				if ch == '<' {
+					return ch
+				}
 			}
 		}
 	}
@@ -186,7 +229,7 @@ func (e *Engine) Interact() {
 	}
 	switch e.NearbyFacility() {
 	case 'T':
-		e.Screen = ScreenTavern
+		e.EnterTavern()
 	case 'M':
 		e.Screen = ScreenMarket
 	case 'B':
@@ -195,6 +238,10 @@ func (e *Engine) Interact() {
 		e.EnterWilds()
 	case '<':
 		e.ReturnToTown()
+	case 'K':
+		e.Screen = ScreenTavern
+	case 'R':
+		e.RestAtTavern()
 	}
 }
 

@@ -31,7 +31,7 @@ func (e *Engine) EatItem(itemID string, buyIfTavern bool) {
 
 	if e.Player.Inventory[itemID] > 0 && !buyIfTavern {
 		e.RemoveItem(itemID, 1)
-	} else if buyIfTavern && e.Zone == ZoneTown {
+	} else if buyIfTavern && (e.Zone == ZoneTown || e.Zone == ZoneTavern) {
 		price := it.BasePrice
 		if e.Player.Gold < price {
 			e.Log(e.I18n.T("msg.not_enough_gold", price))

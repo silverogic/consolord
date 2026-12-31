@@ -40,6 +40,8 @@ func (e *Engine) ExecuteCommand(raw string) {
 
 	case "tavern", "선술집":
 		if e.Zone == ZoneTown {
+			e.EnterTavern()
+		} else if e.Zone == ZoneTavern {
 			e.Screen = ScreenTavern
 		}
 

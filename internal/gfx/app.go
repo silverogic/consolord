@@ -30,6 +30,24 @@ type monsterAnim struct {
 	FacingLeft bool
 }
 
+type combatFX struct {
+	Timer   int
+	MaxTime int
+	Kind    string // "sword", "arrow", "dagger", "fireball", "heal"
+	IsSkill bool
+	DmgText string
+}
+
+type worldCacheKey struct {
+	cityID    string
+	zone      game.ZoneType
+	tod       game.TimeOfDay
+	px, py    int
+	animFrame int
+	fbW, fbH  int
+	monRev    int
+}
+
 var (
 	colBg       = color.RGBA{0x16, 0x13, 0x11, 0xFF}
 	colPanelBg  = color.RGBA{0x1F, 0x1B, 0x17, 0xFF}
@@ -66,15 +84,19 @@ type App struct {
 	moveDX       float64
 	moveDY       float64
 	monAnims     map[[2]int]*monsterAnim
+	monRev       int
 	tick         int
 	animFrame    int
 	enemyFlash   int
 	playerGlow   int
+	fx           combatFX
 
-	worldImg  *ebiten.Image
-	worldW    int
-	worldH    int
-	tavernImg *ebiten.Image
+	worldImg       *ebiten.Image
+	worldW         int
+	worldH         int
+	lastCacheKey   worldCacheKey
+	cachedEntities []ui.WorldEntity
+	tavernImg      *ebiten.Image
 }
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
@@ -121,6 +143,9 @@ func (a *App) Update() error {
 	if a.playerGlow > 0 {
 		a.playerGlow--
 	}
+	if a.fx.Timer > 0 {
+		a.fx.Timer--
+	}
 	if a.moveTimer > 0 {
 		a.moveTimer--
 	}
@@ -133,7 +158,11 @@ func (a *App) Update() error {
 	}
 	// Periodically move wilds monsters so the world feels alive
 	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.engine.Zone == game.ZoneWilds && a.tick%54 == 0 {
-		for _, ev := range a.engine.StepMonsters() {
+		evs := a.engine.StepMonsters()
+		if len(evs) > 0 {
+			a.monRev++
+		}
+		for _, ev := range evs {
 			delete(a.monAnims, [2]int{ev.FromX, ev.FromY})
 			dx := float64(ev.ToX - ev.FromX)
 			dy := float64(ev.ToY - ev.FromY)
@@ -316,20 +345,23 @@ func (a *App) updateGame() error {
 		prevScreen := a.engine.Screen
 		prevGold := a.engine.Player.Gold
 		moved := false
-		if keyRepeated(ebiten.KeyW) || keyRepeated(ebiten.KeyArrowUp) {
-			a.engine.Move(0, -1)
-			moved = true
-		} else if keyRepeated(ebiten.KeyS) || keyRepeated(ebiten.KeyArrowDown) {
-			a.engine.Move(0, 1)
-			moved = true
-		} else if keyRepeated(ebiten.KeyA) || keyRepeated(ebiten.KeyArrowLeft) {
-			a.facingLeft = true
-			a.engine.Move(-1, 0)
-			moved = true
-		} else if keyRepeated(ebiten.KeyD) || keyRepeated(ebiten.KeyArrowRight) {
-			a.facingLeft = false
-			a.engine.Move(1, 0)
-			moved = true
+		// Instant zero-lag walk initiation & seamless continuous stride whenever moveTimer == 0
+		if a.moveTimer == 0 {
+			if ebiten.IsKeyPressed(ebiten.KeyW) || ebiten.IsKeyPressed(ebiten.KeyArrowUp) {
+				a.engine.Move(0, -1)
+				moved = true
+			} else if ebiten.IsKeyPressed(ebiten.KeyS) || ebiten.IsKeyPressed(ebiten.KeyArrowDown) {
+				a.engine.Move(0, 1)
+				moved = true
+			} else if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
+				a.facingLeft = true
+				a.engine.Move(-1, 0)
+				moved = true
+			} else if ebiten.IsKeyPressed(ebiten.KeyD) || ebiten.IsKeyPressed(ebiten.KeyArrowRight) {
+				a.facingLeft = false
+				a.engine.Move(1, 0)
+				moved = true
+			}
 		}
 		if moved {
 			if a.engine.Player.Gold > prevGold {
@@ -337,6 +369,7 @@ func (a *App) updateGame() error {
 			}
 			if a.engine.Zone != prevZone || a.engine.Screen != prevScreen {
 				a.moveTimer = 0
+				a.monRev++
 				a.sound.PlaySFX("click")
 			} else {
 				dx := a.engine.Map.PlayerX - prevX
@@ -346,7 +379,7 @@ func (a *App) updateGame() error {
 					a.moveDX = float64(dx)
 					a.moveDY = float64(dy)
 					a.moveTimer = walkDuration
-					onStone := a.engine.Zone == game.ZoneTown
+					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
 						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
 						if tile == ',' {
@@ -359,14 +392,16 @@ func (a *App) updateGame() error {
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 			a.engine.Interact()
+			a.moveTimer = 0
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyH) {
-			if a.engine.Zone == game.ZoneTown {
-				a.engine.EnterWilds()
-			} else {
+			if a.engine.Zone == game.ZoneWilds {
 				a.engine.ReturnToTown()
+			} else {
+				a.engine.EnterWilds()
 			}
+			a.moveTimer = 0
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
@@ -450,28 +485,45 @@ func (a *App) updateGame() error {
 	case game.ScreenCombat:
 		wasCombat := a.engine.Screen == game.ScreenCombat
 		prevLv := a.engine.Player.Level
+		prevEnemyHP := 0
+		if a.engine.Combat != nil {
+			prevEnemyHP = a.engine.Combat.EnemyHP
+		}
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
 			a.engine.CombatAttack()
-			a.enemyFlash = 12
+			dmg := prevEnemyHP
+			if a.engine.Combat != nil {
+				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+			}
+			a.enemyFlash = 14
+			a.fx = combatFX{Timer: 18, MaxTime: 18, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
 			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
 			a.engine.CombatSkill()
-			a.enemyFlash = 14
-			a.playerGlow = 14
+			dmg := prevEnemyHP
+			if a.engine.Combat != nil {
+				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+			}
+			a.enemyFlash = 16
+			a.playerGlow = 16
+			a.fx = combatFX{Timer: 22, MaxTime: 22, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: true, DmgText: fmt.Sprintf("-%d!", dmg)}
 			a.sound.PlaySFX("skill")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key3) {
 			a.engine.CombatDefend()
-			a.playerGlow = 12
+			a.playerGlow = 14
+			a.fx = combatFX{Timer: 14, MaxTime: 14, Kind: "shield", DmgText: "GUARD"}
 			a.sound.PlaySFX("hit")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key4) {
 			a.engine.CombatUseHealingItem()
-			a.playerGlow = 12
+			a.playerGlow = 14
+			a.fx = combatFX{Timer: 16, MaxTime: 16, Kind: "heal", DmgText: "+HP"}
 			a.sound.PlaySFX("eat")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key5) {
 			a.engine.CombatFlee()
 			a.sound.PlayFootstep(false, a.walkStep)
 		}
 		if wasCombat && a.engine.Screen != game.ScreenCombat && a.engine.Player.HP > 0 {
+			a.monRev++
 			if a.engine.Player.Level > prevLv {
 				a.sound.PlaySFX("victory")
 			} else {
@@ -494,14 +546,6 @@ func (a *App) updateGame() error {
 	}
 
 	return nil
-}
-
-func keyRepeated(k ebiten.Key) bool {
-	d := inpututil.KeyPressDuration(k)
-	if d == 1 {
-		return true
-	}
-	return d >= walkDuration && d%walkDuration == 0
 }
 
 func (a *App) Draw(screen *ebiten.Image) {
@@ -594,8 +638,11 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	// Top Header Bar (clean, zero overlap)
 	drawBox(screen, 10, 8, ScreenW-20, 64, colPanelBg, colBorder)
 	zoneLabel := a.i18n.T("loc.town")
-	if e.Zone == game.ZoneWilds {
+	switch e.Zone {
+	case game.ZoneWilds:
 		zoneLabel = city.WildsName.Get(lang)
+	case game.ZoneTavern:
+		zoneLabel = a.i18n.T("loc.tavern")
 	}
 	header := fmt.Sprintf("CONSOLORD  |  %s (%s %s)  |  %s  |  %s :: %s",
 		e.Player.Name, cls.Name.Get(lang), a.i18n.T("stat.level", e.Player.Level),
@@ -681,12 +728,27 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	fbW := max(80, innerW/scale)
 	fbH := max(60, innerH/scale)
 
-	rgba, entities := ui.RenderWorldSceneRGBA(e, fbW, fbH, a.animFrame)
-	if a.worldImg == nil || a.worldW != fbW || a.worldH != fbH {
-		a.worldImg = ebiten.NewImage(fbW, fbH)
-		a.worldW, a.worldH = fbW, fbH
+	cacheKey := worldCacheKey{
+		cityID:    e.CityID,
+		zone:      e.Zone,
+		tod:       e.Time,
+		px:        e.Map.PlayerX,
+		py:        e.Map.PlayerY,
+		animFrame: a.animFrame,
+		fbW:       fbW,
+		fbH:       fbH,
+		monRev:    a.monRev,
 	}
-	a.worldImg.WritePixels(rgba.Pix)
+	if a.worldImg == nil || a.worldW != fbW || a.worldH != fbH || a.lastCacheKey != cacheKey {
+		rgba, entities := ui.RenderWorldSceneRGBA(e, fbW, fbH, a.animFrame)
+		if a.worldImg == nil || a.worldW != fbW || a.worldH != fbH {
+			a.worldImg = ebiten.NewImage(fbW, fbH)
+			a.worldW, a.worldH = fbW, fbH
+		}
+		a.worldImg.WritePixels(rgba.Pix)
+		a.cachedEntities = entities
+		a.lastCacheKey = cacheKey
+	}
 
 	op := &ebiten.DrawImageOptions{}
 	op.Filter = ebiten.FilterNearest
@@ -694,7 +756,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	op.GeoM.Translate(float64(innerX), float64(innerY))
 	screen.DrawImage(a.worldImg, op)
 
-	for _, ent := range entities {
+	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
+	for _, ent := range a.cachedEntities {
 		var sp *ebiten.Image
 		var drawW, drawH float64
 		flip := false
@@ -753,7 +816,17 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			sop.GeoM.Scale(sx, sy)
 		}
 		footX := float64(innerX) + float64(ent.ScreenX)*scale + offX
-		footY := float64(innerY) + float64(ent.ScreenY)*scale + 4 + offY - bob
+		groundY := float64(innerY) + float64(ent.ScreenY)*scale + 2 + offY
+		footY := groundY + 2 - bob
+
+		// Synchronized contact shadow at exact interpolated ground position
+		shW := float32(22)
+		if ent.Kind == "monster" {
+			shW = 24
+		}
+		vector.DrawFilledRect(screen, float32(footX)-shW/2, float32(groundY)-2, shW, 5, shadowCol, false)
+		vector.DrawFilledRect(screen, float32(footX)-(shW-6)/2, float32(groundY)-4, shW-6, 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
+
 		sop.GeoM.Translate(footX, footY)
 
 		if e.Time == game.TimeNight && ent.Kind == "monster" {
@@ -772,6 +845,10 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		msg, col = a.i18n.T("prompt.near_market"), colGreen
 	case 'B':
 		msg, col = a.i18n.T("prompt.near_board"), colGreen
+	case 'K':
+		msg, col = a.i18n.T("prompt.near_counter"), colGreen
+	case 'R':
+		msg, col = a.i18n.T("prompt.near_bed"), colGreen
 	case '>':
 		msg, col = a.i18n.T("prompt.near_gate"), colGreen
 	case '<':
@@ -779,6 +856,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	default:
 		if e.Zone == game.ZoneWilds {
 			msg = a.i18n.T("prompt.wilds_walk")
+		} else if e.Zone == game.ZoneTavern {
+			msg = a.i18n.T("prompt.tavern_walk")
 		}
 	}
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
@@ -917,11 +996,30 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, a.i18n.T("combat.title", mon.Name.Get(lang), mon.Level), x+24, y+20, w-48, 24, colRed)
 	drawBox(screen, x+24, y+60, w-48, 294, color.RGBA{0x1A, 0x16, 0x14, 0xFF}, colBorder)
 
+	lungeX, knockX := 0.0, 0.0
+	if a.fx.Timer > 0 && a.fx.MaxTime > 0 {
+		prog := 1.0 - float64(a.fx.Timer)/float64(a.fx.MaxTime)
+		switch a.fx.Kind {
+		case "sword", "dagger":
+			lungeX = math.Sin(prog*math.Pi) * 32.0
+			if prog > 0.3 {
+				knockX = math.Sin((prog-0.3)/0.7*math.Pi) * 16.0
+			}
+		case "arrow", "fireball":
+			lungeX = math.Sin(prog*math.Pi) * 10.0
+			if prog > 0.45 {
+				knockX = math.Sin((prog-0.45)/0.55*math.Pi) * 18.0
+			}
+		}
+	}
+
+	heroX := float64(x+110) + lungeX
+	heroY := float64(y + 84)
 	if hero := a.assets.Classes[e.Player.ClassID]; hero != nil {
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(2.0, 2.0)
-		op.GeoM.Translate(float64(x+110), float64(y+84))
+		op.GeoM.Translate(heroX, heroY)
 		if a.playerGlow > 0 {
 			op.ColorScale.Scale(1.35, 1.25, 0.85, 1)
 		}
@@ -930,15 +1028,22 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 
 	a.drawText(screen, "VS", x+w/2-20, y+190, 32, colGold)
 
+	enemyX := float64(x+w-330) + knockX
+	enemyY := float64(y + 102)
 	if enemy := a.assets.Monsters[mon.ID]; enemy != nil {
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(2.0, 2.0)
-		op.GeoM.Translate(float64(x+w-330), float64(y+102))
+		op.GeoM.Translate(enemyX, enemyY)
 		if a.enemyFlash > 0 {
 			op.ColorScale.Scale(1.8, 0.45, 0.45, 1)
 		}
 		screen.DrawImage(enemy, op)
+	}
+
+	// Render weapon/magic combat animation overlay & floating damage numbers
+	if a.fx.Timer > 0 && a.fx.MaxTime > 0 {
+		a.drawCombatWeaponFX(screen, float32(heroX+116), float32(heroY+116), float32(enemyX+96), float32(enemyY+104))
 	}
 
 	// Enemy HP bar with dynamic label spacing
@@ -954,6 +1059,150 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	}
 	for i, line := range opts {
 		a.drawTextClipped(screen, line, x+40, y+414+i*28, w-80, 17, colCream)
+	}
+}
+
+func weaponFXKind(classID string) string {
+	switch classID {
+	case "archer":
+		return "arrow"
+	case "mage":
+		return "fireball"
+	case "merchant":
+		return "dagger"
+	default:
+		return "sword"
+	}
+}
+
+func (a *App) drawCombatWeaponFX(screen *ebiten.Image, hx, hy, ex, ey float32) {
+	prog := float32(1.0 - float64(a.fx.Timer)/float64(a.fx.MaxTime))
+	alpha := uint8(255)
+	if prog > 0.7 {
+		alpha = uint8(float32(255) * (1.0 - (prog-0.7)/0.3))
+	}
+
+	switch a.fx.Kind {
+	case "sword":
+		// Sweeping medieval greatsword slash arc across enemy
+		p := min(float32(1.0), prog*1.5)
+		x0, y0 := ex-76, ey-76
+		x1, y1 := x0+152*p, y0+148*p
+		steelCol := color.RGBA{0xC8, 0xDC, 0xEE, alpha}
+		coreCol := color.RGBA{0xFF, 0xFA, 0xE6, alpha}
+		if a.fx.IsSkill {
+			steelCol = color.RGBA{0xF5, 0xC6, 0x4C, alpha}
+			// Secondary golden cross-slash & shockwave ring for Shield Bash / Skill
+			vector.StrokeLine(screen, ex+72, ey-68, ex+72-144*p, ey-68+136*p, 8, steelCol, false)
+			vector.StrokeCircle(screen, ex, ey, 26+64*prog, 4, color.RGBA{0xEB, 0xBE, 0x5E, alpha}, false)
+		}
+		vector.StrokeLine(screen, x0, y0, x1, y1, 10, steelCol, false)
+		vector.StrokeLine(screen, x0+3, y0+3, x1-2, y1-2, 4, coreCol, false)
+		// Impact sparks
+		for i := 0; i < 4; i++ {
+			ang := float64(i)*math.Pi/2 + 0.4 + float64(prog)*0.6
+			r := float32(14 + prog*46)
+			sx := ex + float32(math.Cos(ang))*r
+			sy := ey + float32(math.Sin(ang))*r
+			vector.DrawFilledRect(screen, sx-3, sy-3, 6, 6, colGold, false)
+		}
+
+	case "arrow":
+		// Flying wooden arrow(s) from archer bow to enemy with wind trail
+		fly := min(float32(1.0), prog*1.65)
+		offsets := []float32{0}
+		if a.fx.IsSkill {
+			offsets = []float32{-24, 0, 24}
+		}
+		for _, oy := range offsets {
+			ax := hx + (ex-hx)*fly
+			ay := hy - 14 + oy*fly
+			// Wind trail
+			vector.StrokeLine(screen, ax-48, ay, ax-12, ay, 2, color.RGBA{0xD8, 0xEC, 0xD0, alpha / 2}, false)
+			// Wooden shaft
+			vector.StrokeLine(screen, ax-28, ay, ax+12, ay, 4, color.RGBA{0xB0, 0x7A, 0x42, alpha}, false)
+			// Fletching feathers
+			vector.StrokeLine(screen, ax-28, ay-6, ax-20, ay, 3, color.RGBA{0x76, 0xC8, 0x62, alpha}, false)
+			vector.StrokeLine(screen, ax-28, ay+6, ax-20, ay, 3, color.RGBA{0x76, 0xC8, 0x62, alpha}, false)
+			// Steel arrowhead
+			vector.DrawFilledRect(screen, ax+10, ay-4, 10, 8, color.RGBA{0xE8, 0xF2, 0xFA, alpha}, false)
+			vector.DrawFilledRect(screen, ax+18, ay-2, 5, 4, color.RGBA{0xFF, 0xFF, 0xFF, alpha}, false)
+		}
+		if fly >= 0.92 {
+			vector.StrokeCircle(screen, ex, ey-10, 14+38*(prog-0.5), 3, color.RGBA{0x96, 0xCA, 0x72, alpha}, false)
+		}
+
+	case "dagger":
+		// Twin quick merchant dagger X-slash + gleaming gold coin sparks
+		p := min(float32(1.0), prog*1.7)
+		vector.StrokeLine(screen, ex-64, ey-54, ex-64+128*p, ey-54+108*p, 6, color.RGBA{0xE6, 0xEE, 0xF8, alpha}, false)
+		vector.StrokeLine(screen, ex+64, ey-54, ex+64-128*p, ey-54+108*p, 6, color.RGBA{0xF2, 0xC6, 0x54, alpha}, false)
+		coins := 4
+		if a.fx.IsSkill {
+			coins = 8
+		}
+		for i := 0; i < coins; i++ {
+			ang := float64(i)*2*math.Pi/float64(coins) + float64(prog)*1.2
+			r := float32(18 + prog*58)
+			cx := ex + float32(math.Cos(ang))*r
+			cy := ey + float32(math.Sin(ang))*r
+			vector.DrawFilledCircle(screen, cx, cy, 5, color.RGBA{0xEB, 0xBE, 0x5E, alpha}, false)
+		}
+
+	case "fireball":
+		// Blazing mage fireball projectile with ember trail + explosion burst
+		fly := min(float32(1.0), prog*1.55)
+		fx := hx + (ex-hx)*fly
+		fy := hy - 12 - float32(math.Sin(float64(fly)*math.Pi))*24
+		rad := float32(16)
+		if a.fx.IsSkill {
+			rad = 24
+		}
+		if fly < 0.96 {
+			// Ember trail
+			vector.DrawFilledCircle(screen, fx-24, fy+4, rad*0.55, color.RGBA{0xE0, 0x52, 0x24, alpha / 2}, false)
+			vector.DrawFilledCircle(screen, fx-12, fy+2, rad*0.75, color.RGBA{0xF5, 0x8A, 0x28, alpha}, false)
+			// Fireball core
+			vector.DrawFilledCircle(screen, fx, fy, rad, color.RGBA{0xFF, 0x7A, 0x24, alpha}, false)
+			vector.DrawFilledCircle(screen, fx, fy, rad*0.58, color.RGBA{0xFF, 0xF0, 0x9C, alpha}, false)
+		} else {
+			// Explosion burst on enemy
+			burstR := rad + (prog-0.55)*120
+			vector.DrawFilledCircle(screen, ex, ey, burstR*0.65, color.RGBA{0xFF, 0x84, 0x2A, alpha / 2}, false)
+			vector.StrokeCircle(screen, ex, ey, burstR, 5, color.RGBA{0xFF, 0xD2, 0x5A, alpha}, false)
+		}
+
+	case "shield":
+		// Defensive cyan aura around hero
+		vector.StrokeCircle(screen, hx-18, hy, 56+prog*20, 5, color.RGBA{0x5E, 0xBE, 0xCA, alpha}, false)
+		vector.StrokeCircle(screen, hx-18, hy, 44+prog*14, 2, color.RGBA{0xD6, 0xF4, 0xFA, alpha}, false)
+
+	case "heal":
+		// Rising emerald + gold crosses around hero
+		for i := 0; i < 4; i++ {
+			px := hx - 54 + float32(i*26)
+			py := hy + 28 - prog*72 - float32((i%2)*16)
+			vector.DrawFilledRect(screen, px-2, py-7, 4, 14, color.RGBA{0x96, 0xCA, 0x72, alpha}, false)
+			vector.DrawFilledRect(screen, px-7, py-2, 14, 4, color.RGBA{0x96, 0xCA, 0x72, alpha}, false)
+		}
+	}
+
+	// Floating damage / status popup
+	if a.fx.DmgText != "" {
+		tx := int(ex) - 24
+		ty := int(ey-72) - int(prog*34)
+		col := colGold
+		if a.fx.Kind == "shield" {
+			tx, ty = int(hx)-42, int(hy-86)-int(prog*26)
+			col = colCyan
+		} else if a.fx.Kind == "heal" {
+			tx, ty = int(hx)-34, int(hy-86)-int(prog*26)
+			col = colGreen
+		} else if a.fx.IsSkill {
+			col = colRed
+		}
+		a.drawText(screen, a.fx.DmgText, tx+2, ty+2, 24, color.RGBA{0x10, 0x0C, 0x0A, alpha})
+		a.drawText(screen, a.fx.DmgText, tx, ty, 24, color.RGBA{col.R, col.G, col.B, alpha})
 	}
 }
 

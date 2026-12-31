@@ -21,6 +21,7 @@ time.night: "밤"
 
 loc.town: "마을"
 loc.wilds: "사냥터"
+loc.tavern: "선술집 실내"
 
 stat.hp: "체력"
 stat.hunger: "포만"
@@ -59,6 +60,9 @@ prompt.near_market: "시장 광장 앞입니다. [E] 시장 열기"
 prompt.near_board: "의뢰 게시판 앞입니다. [E] 의뢰 확인"
 prompt.near_gate: "성문 앞입니다. [E] 사냥터 입장 | [M] 다른 도시로 이동"
 prompt.near_exit: "마을로 돌아가는 길입니다. [E] 마을 귀환"
+prompt.near_counter: "주인장 카운터 앞입니다. [E] 음식 주문 / 시세 소문"
+prompt.near_bed: "여관 침대 앞입니다. [E] 숙박하기 (20G, HP/기력 100%% 회복)"
+prompt.tavern_walk: "선술집 안입니다. 카운터에서 식사하거나 침대에서 쉴 수 있습니다."
 prompt.wilds_walk: "사냥터를 탐색 중입니다. 몬스터와 부딪히면 전투가 시작됩니다."
 
 tavern.title: "선술집 — %s"

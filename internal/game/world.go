@@ -20,6 +20,14 @@ func (e *Engine) AdvanceTime(periods int) {
 	}
 }
 
+func (e *Engine) EnterTavern() {
+	e.Zone = ZoneTavern
+	e.Screen = ScreenExplore
+	e.LoadCurrentMap()
+	city := e.CurrentCity()
+	e.Log(e.I18n.Pick(city.TavernName.KO+"에 들어왔습니다.", "Entered "+city.TavernName.EN+"."))
+}
+
 func (e *Engine) EnterWilds() {
 	e.Zone = ZoneWilds
 	e.Screen = ScreenExplore

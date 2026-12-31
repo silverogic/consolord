@@ -21,6 +21,7 @@ time.night: "NIGHT"
 
 loc.town: "Town"
 loc.wilds: "Wilds"
+loc.tavern: "Tavern Interior"
 
 stat.hp: "HP"
 stat.hunger: "FOOD"
@@ -59,6 +60,9 @@ prompt.near_market: "At the Market square. Press [E] to trade."
 prompt.near_board: "At the Quest Board. Press [E] to inspect."
 prompt.near_gate: "At the Town Gate. [E] Enter Wilds | [M] Travel to another city"
 prompt.near_exit: "Path back to town. Press [E] to return."
+prompt.near_counter: "At the Innkeeper's counter. [E] Order food & hear rumors"
+prompt.near_bed: "At the Inn bed. [E] Rest for the night (20G, full HP/STM)"
+prompt.tavern_walk: "Inside the Tavern. Walk to the counter to eat or the bed to rest."
 prompt.wilds_walk: "Exploring the wilds. Walk into monsters to start combat."
 
 tavern.title: "TAVERN — %s"
