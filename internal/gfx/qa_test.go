@@ -3,36 +3,64 @@ package gfx
 import (
 	"bytes"
 	"encoding/binary"
+	"fmt"
 	"math"
 	"testing"
 )
 
-func TestWalkTransformGroundedAndSmooth(t *testing.T) {
-	// 1. Mid-step should glide smoothly, lift in a parabolic arc, and alternate stride tilt
-	offX1, _, bob1, tilt1, scaleY1 := computeWalkTransform(walkDuration/2, 0, 10, 1, 0, 3)
+func TestWalkTransformGroundedAndCycle(t *testing.T) {
+	// 1. Mid-step should glide horizontally with real alternating walk1/walk2 frames and NO hopping (bob <= 0.85px)
+	offX1, _, bob1, frame1, _ := computeWalkTransform(walkDuration/2, 0, 10, 1, 0, 3)
 	if offX1 >= 0 || offX1 <= -24 {
 		t.Fatalf("expected mid-step offX between (-24, 0), got %v", offX1)
 	}
-	if bob1 <= 0 || bob1 > 4.6 {
-		t.Fatalf("expected positive parabolic bob <= 4.6, got %v", bob1)
+	if bob1 < 0 || bob1 > 0.85 {
+		t.Fatalf("character must not hop like a jiangshi: bob=%v (want <= 0.85)", bob1)
 	}
-	if scaleY1 <= 1.0 {
-		t.Fatalf("expected slight upward stretch during stride, got %v", scaleY1)
-	}
-
-	_, _, _, tilt2, _ := computeWalkTransform(walkDuration/2, 1, 10, 1, 0, 3)
-	if tilt1*tilt2 >= 0 {
-		t.Fatalf("expected alternating left/right stride tilt signs, got %v and %v", tilt1, tilt2)
+	if frame1 != 1 {
+		t.Fatalf("expected walk1 frame (1) on even step, got %d", frame1)
 	}
 
-	// 2. When stopped (moveTimer == 0), character must be strictly grounded (zero mid-air freeze)
+	_, _, _, frame2, _ := computeWalkTransform(walkDuration/2, 1, 10, 1, 0, 3)
+	if frame2 != 2 {
+		t.Fatalf("expected walk2 frame (2) on odd step, got %d", frame2)
+	}
+
+	// Late stride returns to passing idle frame (0)
+	_, _, _, frameEnd, _ := computeWalkTransform(1, 0, 10, 1, 0, 3)
+	if frameEnd != 0 {
+		t.Fatalf("expected passing idle frame (0) near end of stride, got %d", frameEnd)
+	}
+
+	// 2. When stopped (moveTimer == 0), strictly grounded idle
 	for tick := 0; tick < 120; tick += 7 {
-		offX, offY, bob, tilt, scaleY := computeWalkTransform(0, 1, tick, 1, 0, 3)
-		if offX != 0 || offY != 0 || bob != 0 || tilt != 0 {
-			t.Fatalf("stopped character must be strictly grounded, got off=(%v,%v) bob=%v tilt=%v", offX, offY, bob, tilt)
+		offX, offY, bob, frame, scaleY := computeWalkTransform(0, 1, tick, 1, 0, 3)
+		if offX != 0 || offY != 0 || bob != 0 || frame != 0 {
+			t.Fatalf("stopped character must be strictly grounded idle, got off=(%v,%v) bob=%v frame=%d", offX, offY, bob, frame)
 		}
 		if scaleY < 0.98 || scaleY > 1.02 {
 			t.Fatalf("idle breathing scaleY out of gentle range: %v", scaleY)
+		}
+	}
+}
+
+func TestAllWalkAndMonsterMoveAssetsEmbedded(t *testing.T) {
+	for _, cid := range []string{"knight", "archer", "merchant", "mage"} {
+		for _, suffix := range []string{"", "_walk1", "_walk2"} {
+			p := fmt.Sprintf("assets/sprites/classes/%s%s.png", cid, suffix)
+			raw, err := assetsFS.ReadFile(p)
+			if err != nil || len(raw) == 0 {
+				t.Fatalf("missing embedded class sprite %s: %v", p, err)
+			}
+		}
+	}
+	for _, mid := range []string{"slime", "wolf", "goblin", "rock_golem", "pirate", "sea_serpent", "skeleton", "dark_knight", "bandit"} {
+		for _, suffix := range []string{"", "_move"} {
+			p := fmt.Sprintf("assets/sprites/monsters/%s%s.png", mid, suffix)
+			raw, err := assetsFS.ReadFile(p)
+			if err != nil || len(raw) == 0 {
+				t.Fatalf("missing embedded monster sprite %s: %v", p, err)
+			}
 		}
 	}
 }

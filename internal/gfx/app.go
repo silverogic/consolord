@@ -18,10 +18,17 @@ import (
 )
 
 const (
-	ScreenW      = 1280
-	ScreenH      = 720
-	walkDuration = 8 // 8 frames (~133ms at 60fps) for smooth tile-to-tile glide
+	ScreenW         = 1280
+	ScreenH         = 720
+	walkDuration    = 10 // 10 frames (~166ms at 60fps) for smooth grounded walking stride
+	monWalkDuration = 12 // 12 frames (~200ms) for smooth wandering monsters
 )
+
+type monsterAnim struct {
+	Timer      int
+	DX, DY     float64
+	FacingLeft bool
+}
 
 var (
 	colBg       = color.RGBA{0x16, 0x13, 0x11, 0xFF}
@@ -58,6 +65,7 @@ type App struct {
 	moveTimer    int
 	moveDX       float64
 	moveDY       float64
+	monAnims     map[[2]int]*monsterAnim
 	tick         int
 	animFrame    int
 	enemyFlash   int
@@ -79,6 +87,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		sound:    snd,
 		creating: true,
 		nameBuf:  "Aldric",
+		monAnims: make(map[[2]int]*monsterAnim),
 	}
 }
 
@@ -114,6 +123,27 @@ func (a *App) Update() error {
 	}
 	if a.moveTimer > 0 {
 		a.moveTimer--
+	}
+	for k, ma := range a.monAnims {
+		if ma.Timer > 0 {
+			ma.Timer--
+		} else if a.engine == nil || a.engine.Zone != game.ZoneWilds {
+			delete(a.monAnims, k)
+		}
+	}
+	// Periodically move wilds monsters so the world feels alive
+	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.engine.Zone == game.ZoneWilds && a.tick%54 == 0 {
+		for _, ev := range a.engine.StepMonsters() {
+			delete(a.monAnims, [2]int{ev.FromX, ev.FromY})
+			dx := float64(ev.ToX - ev.FromX)
+			dy := float64(ev.ToY - ev.FromY)
+			a.monAnims[[2]int{ev.ToX, ev.ToY}] = &monsterAnim{
+				Timer:      monWalkDuration,
+				DX:         dx,
+				DY:         dy,
+				FacingLeft: dx < 0,
+			}
+		}
 	}
 
 	// F8 toggles BGM & SFX mute anywhere
@@ -668,17 +698,44 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		var sp *ebiten.Image
 		var drawW, drawH float64
 		flip := false
-		offX, offY, bob, tilt, scaleY := 0.0, 0.0, 0.0, 0.0, 1.0
+		offX, offY, bob, scaleY := 0.0, 0.0, 0.0, 1.0
 		if ent.Kind == "player" {
-			sp = a.assets.Classes[ent.ID]
+			frameIdx := 0
+			offX, offY, bob, frameIdx, scaleY = computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, scale)
+			switch frameIdx {
+			case 1:
+				sp = a.assets.ClassWalk[ent.ID][0]
+			case 2:
+				sp = a.assets.ClassWalk[ent.ID][1]
+			default:
+				sp = a.assets.Classes[ent.ID]
+			}
 			drawW, drawH = 34, 46
 			flip = a.facingLeft
-			offX, offY, bob, tilt, scaleY = computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, scale)
 		} else {
 			sp = a.assets.Monsters[ent.ID]
 			drawW, drawH = 34, 34
-			// Subtle smooth sine idle breathing for monsters
-			scaleY = 1.0 + 0.025*math.Sin(float64(a.tick)*0.07+float64(ent.ScreenX))
+			if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
+				flip = ma.FacingLeft
+				if ma.Timer > 0 {
+					prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
+					rem := 1.0 - prog
+					stepPx := float64(ui.TileSize) * scale
+					offX = -ma.DX * rem * stepPx
+					offY = -ma.DY * rem * stepPx
+					if prog < 0.72 {
+						if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+							sp = mv
+						}
+					}
+				}
+			} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
+				// Gentle live animation frame even while idling
+				if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+					sp = mv
+				}
+			}
+			scaleY = 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
 		}
 		if sp == nil {
 			continue
@@ -689,15 +746,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		sop := &ebiten.DrawImageOptions{}
 		sop.Filter = ebiten.FilterNearest
 
-		// Transform around bottom-center foot pivot so tilt & breathing stay planted on ground
 		sop.GeoM.Translate(-sw/2, -sh)
 		if flip {
 			sop.GeoM.Scale(-sx, sy)
 		} else {
 			sop.GeoM.Scale(sx, sy)
-		}
-		if tilt != 0 {
-			sop.GeoM.Rotate(tilt)
 		}
 		footX := float64(innerX) + float64(ent.ScreenX)*scale + offX
 		footY := float64(innerY) + float64(ent.ScreenY)*scale + 4 + offY - bob
@@ -1061,10 +1114,10 @@ func drawBox(screen *ebiten.Image, x, y, w, h int, fill, border color.RGBA) {
 	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 1, border, false)
 }
 
-// computeWalkTransform calculates smooth tile-to-tile glide offsets, parabolic step arc,
-// alternating left/right stride tilt, and grounded idle breathing.
-// When moveTimer == 0, offX/offY/bob/tilt are strictly 0 so the character never freezes mid-air.
-func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldScale float64) (offX, offY, bob, tilt, scaleY float64) {
+// computeWalkTransform calculates smooth grounded tile-to-tile glide and selects the
+// real leg-stride sprite frame (0=idle, 1=walk1 left foot, 2=walk2 right foot).
+// Vertical bob is kept near zero (<=0.8px) so the character walks naturally instead of hopping.
+func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldScale float64) (offX, offY, bob float64, frameIdx int, scaleY float64) {
 	if moveTimer > 0 {
 		progress := 1.0 - float64(moveTimer)/float64(walkDuration)
 		rem := 1.0 - progress
@@ -1072,17 +1125,20 @@ func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldSc
 		offX = -moveDX * rem * stepPx
 		offY = -moveDY * rem * stepPx
 
-		arc := math.Sin(math.Pi * progress)
-		bob = arc * 4.5
-		dir := 1.0
-		if walkStep%2 == 1 {
-			dir = -1.0
+		// Subtle natural head-dip (max 0.8px, never hopping)
+		bob = math.Sin(math.Pi*progress) * 0.8
+		if progress < 0.74 {
+			if walkStep%2 == 0 {
+				frameIdx = 1
+			} else {
+				frameIdx = 2
+			}
+		} else {
+			frameIdx = 0 // passing/landing idle frame
 		}
-		tilt = dir * arc * 0.065
-		scaleY = 1.0 + arc*0.035
-		return
+		return offX, offY, bob, frameIdx, 1.0
 	}
 	// Grounded idle breathing
-	scaleY = 1.0 + 0.014*math.Sin(float64(tick)*0.08)
+	scaleY = 1.0 + 0.012*math.Sin(float64(tick)*0.07)
 	return 0, 0, 0, 0, scaleY
 }

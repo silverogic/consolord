@@ -144,3 +144,16 @@ func TestCommandParserAndSaveLoad(t *testing.T) {
 		t.Fatalf("loaded state mismatch: class=%s wheat=%d lang=%s", eng2.Player.ClassID, eng2.Player.Inventory["wheat"], eng2.I18n.Lang())
 	}
 }
+
+func TestWildsMonstersWander(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	eng.EnterWilds()
+	totalMoves := 0
+	for i := 0; i < 6; i++ {
+		events := eng.StepMonsters()
+		totalMoves += len(events)
+	}
+	if totalMoves == 0 {
+		t.Fatalf("expected wilds monsters to wander over 6 AI ticks")
+	}
+}

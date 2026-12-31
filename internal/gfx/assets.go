@@ -14,11 +14,13 @@ import (
 //go:embed assets/font.otf assets/sprites/*/*.png
 var assetsFS embed.FS
 
-// Assets holds the embedded Korean/English pixel font and all 13 crisp HD sprites.
+// Assets holds the embedded Korean/English pixel font and multi-frame HD sprites.
 type Assets struct {
-	FontSource *text.GoTextFaceSource
-	Classes    map[string]*ebiten.Image
-	Monsters   map[string]*ebiten.Image
+	FontSource  *text.GoTextFaceSource
+	Classes     map[string]*ebiten.Image
+	ClassWalk   map[string][2]*ebiten.Image // walk1 (left foot forward), walk2 (right foot forward)
+	Monsters    map[string]*ebiten.Image
+	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
 }
 
 func LoadAssets() (*Assets, error) {
@@ -32,9 +34,11 @@ func LoadAssets() (*Assets, error) {
 	}
 
 	a := &Assets{
-		FontSource: src,
-		Classes:    make(map[string]*ebiten.Image),
-		Monsters:   make(map[string]*ebiten.Image),
+		FontSource:  src,
+		Classes:     make(map[string]*ebiten.Image),
+		ClassWalk:   make(map[string][2]*ebiten.Image),
+		Monsters:    make(map[string]*ebiten.Image),
+		MonsterMove: make(map[string]*ebiten.Image),
 	}
 
 	for _, id := range []string{"knight", "merchant", "archer", "mage"} {
@@ -43,13 +47,28 @@ func LoadAssets() (*Assets, error) {
 			return nil, err
 		}
 		a.Classes[id] = im
+		w1, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk1.png", id))
+		if err != nil {
+			return nil, err
+		}
+		w2, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk2.png", id))
+		if err != nil {
+			return nil, err
+		}
+		a.ClassWalk[id] = [2]*ebiten.Image{w1, w2}
 	}
+
 	for _, id := range []string{"slime", "wolf", "goblin", "rock_golem", "pirate", "sea_serpent", "skeleton", "dark_knight", "bandit"} {
 		im, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/monsters/%s.png", id))
 		if err != nil {
 			return nil, err
 		}
 		a.Monsters[id] = im
+		mv, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/monsters/%s_move.png", id))
+		if err != nil {
+			return nil, err
+		}
+		a.MonsterMove[id] = mv
 	}
 	return a, nil
 }

@@ -16,6 +16,8 @@ type drawOp struct {
 type WorldEntity struct {
 	Kind    string // "player" or "monster"
 	ID      string
+	TileX   int
+	TileY   int
 	ScreenX int
 	ScreenY int
 }
@@ -131,7 +133,7 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 			default:
 				if monID, ok := monBySym[ch]; ok {
 					fb.DrawContactShadow(px+4, py+7, 4, 2)
-					entities = append(entities, WorldEntity{Kind: "monster", ID: monID, ScreenX: px + 4, ScreenY: py + 7})
+					entities = append(entities, WorldEntity{Kind: "monster", ID: monID, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
 				}
 			}
 		}
@@ -140,7 +142,7 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
 	fb.DrawContactShadow(pScreenX+4, pScreenY+7, 4, 2)
-	entities = append(entities, WorldEntity{Kind: "player", ID: e.Player.ClassID, ScreenX: pScreenX + 4, ScreenY: pScreenY + 7})
+	entities = append(entities, WorldEntity{Kind: "player", ID: e.Player.ClassID, TileX: tm.PlayerX, TileY: tm.PlayerY, ScreenX: pScreenX + 4, ScreenY: pScreenY + 7})
 
 	if isNight {
 		fb.AddLight(float64(pScreenX+4), float64(pScreenY+2), 38.0, 1.0)

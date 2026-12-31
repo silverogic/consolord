@@ -197,3 +197,113 @@ func (e *Engine) Interact() {
 		e.ReturnToTown()
 	}
 }
+
+// MonsterMoveEvent records a single monster tile step for smooth client-side interpolation.
+type MonsterMoveEvent struct {
+	MonsterID string
+	FromX     int
+	FromY     int
+	ToX       int
+	ToY       int
+}
+
+// StepMonsters advances wilds monster wandering/chasing AI by 1 tile.
+// Monsters patrol open tiles and gently stalk nearby players (respecting the town exit safe zone).
+func (e *Engine) StepMonsters() []MonsterMoveEvent {
+	if e.Screen != ScreenExplore || e.Zone != ZoneWilds || e.Map == nil {
+		return nil
+	}
+	type monPos struct {
+		x, y int
+		ch   rune
+		id   string
+	}
+	var list []monPos
+	for y := 0; y < e.Map.Height; y++ {
+		for x := 0; x < len(e.Map.Tiles[y]); x++ {
+			ch := e.Map.Tiles[y][x]
+			if mon, ok := e.monsterBySymbol(ch); ok {
+				list = append(list, monPos{x: x, y: y, ch: ch, id: mon.ID})
+			}
+		}
+	}
+
+	dirs := [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}
+	var events []MonsterMoveEvent
+
+	for _, m := range list {
+		// Each monster moves ~55% of ticks for natural organic pacing
+		if e.RNG.Float64() > 0.55 {
+			continue
+		}
+		if e.Map.Tiles[m.y][m.x] != m.ch {
+			continue
+		}
+
+		dx := e.Map.PlayerX - m.x
+		dy := e.Map.PlayerY - m.y
+		dist := absInt(dx) + absInt(dy)
+
+		var cand [][2]int
+		// Stalk player if within 4 tiles and player is away from the '<' exit safe zone (x > 4)
+		if dist <= 4 && e.Map.PlayerX > 4 {
+			if absInt(dx) >= absInt(dy) && dx != 0 {
+				cand = append(cand, [2]int{signInt(dx), 0})
+			}
+			if dy != 0 {
+				cand = append(cand, [2]int{0, signInt(dy)})
+			}
+		}
+		// Shuffle random wander fallback
+		perm := e.RNG.Perm(4)
+		for _, idx := range perm {
+			cand = append(cand, dirs[idx])
+		}
+
+		for _, d := range cand {
+			nx, ny := m.x+d[0], m.y+d[1]
+			if ny < 1 || ny >= e.Map.Height-1 || nx < 2 || nx >= len(e.Map.Tiles[ny])-1 {
+				continue
+			}
+			// Stepping onto player initiates combat
+			if nx == e.Map.PlayerX && ny == e.Map.PlayerY {
+				if e.Map.PlayerX > 4 {
+					e.StartCombat(m.id, m.x, m.y, true)
+					return events
+				}
+				continue
+			}
+			t := e.Map.Tiles[ny][nx]
+			if t == '.' || t == ',' {
+				e.Map.Tiles[m.y][m.x] = '.'
+				e.Map.Tiles[ny][nx] = m.ch
+				events = append(events, MonsterMoveEvent{
+					MonsterID: m.id,
+					FromX:     m.x,
+					FromY:     m.y,
+					ToX:       nx,
+					ToY:       ny,
+				})
+				break
+			}
+		}
+	}
+	return events
+}
+
+func absInt(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
+}
+
+func signInt(v int) int {
+	if v < 0 {
+		return -1
+	}
+	if v > 0 {
+		return 1
+	}
+	return 0
+}
