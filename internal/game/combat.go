@@ -172,7 +172,7 @@ func (e *Engine) handleCombatVictory(mon data.MonsterDef) {
 	if e.Combat != nil && e.Combat.FromMap && e.Map != nil {
 		if e.Combat.MonsterY >= 0 && e.Combat.MonsterY < e.Map.Height &&
 			e.Combat.MonsterX >= 0 && e.Combat.MonsterX < len(e.Map.Tiles[e.Combat.MonsterY]) {
-			e.Map.Tiles[e.Combat.MonsterY][e.Combat.MonsterX] = '.'
+			e.Map.Tiles[e.Combat.MonsterY][e.Combat.MonsterX] = e.Map.BaseAt(e.Combat.MonsterX, e.Combat.MonsterY)
 			e.Map.PlayerX = e.Combat.MonsterX
 			e.Map.PlayerY = e.Combat.MonsterY
 		}

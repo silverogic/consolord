@@ -177,3 +177,26 @@ func TestWalkableTavernInterior(t *testing.T) {
 	}
 }
 
+func TestMonsterPreservesGrass(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	eng.EnterWilds()
+	checked := 0
+	for i := 0; i < 20; i++ {
+		evs := eng.StepMonsters()
+		for _, ev := range evs {
+			base := eng.Map.BaseAt(ev.FromX, ev.FromY)
+			got := eng.Map.Tiles[ev.FromY][ev.FromX]
+			if base == ',' {
+				checked++
+				if got != ',' {
+					t.Fatalf("monster leaving grass (%d,%d) erased grass: got %q, want ','", ev.FromX, ev.FromY, got)
+				}
+			}
+		}
+	}
+	if checked == 0 {
+		t.Fatalf("expected at least one monster to move off a grass tile in Whispering Woods")
+	}
+}
+
+

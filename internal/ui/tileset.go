@@ -316,13 +316,180 @@ func DrawChest(fb *Framebuffer, px, py int) {
 	fb.SetPixel(px+4, py+4, ColGoldBright)
 }
 
-func tileAt(tm *game.TileMap, x, y int) rune {
+// DrawFountain renders a central stone plaza fountain with animated sparkling water jets.
+func DrawFountain(fb *Framebuffer, px, py, animFrame int) {
+	fb.DrawContactShadow(px+4, py+7, 7, 2)
+	fb.DrawEllipse(px+4, py+5, 7, 4, ColInk)
+	fb.DrawEllipse(px+4, py+5, 6, 3, ColStoneLight)
+	fb.DrawEllipse(px+4, py+5, 4, 2, ColWaterMid)
+	// Central stone pedestal
+	fb.FillRect(px+3, py-2, 3, 7, ColInk)
+	fb.FillRect(px+4, py-1, 1, 5, ColStoneLight)
+	// Animated water spray
+	if animFrame%2 == 0 {
+		fb.SetPixel(px+4, py-3, ColCream)
+		fb.SetPixel(px+2, py-1, ColWaterLight)
+		fb.SetPixel(px+6, py-1, ColWaterLight)
+		fb.SetPixel(px+2, py+4, ColCream)
+	} else {
+		fb.SetPixel(px+4, py-4, ColWaterLight)
+		fb.SetPixel(px+3, py-2, ColCream)
+		fb.SetPixel(px+5, py-2, ColCream)
+		fb.SetPixel(px+6, py+5, ColCream)
+	}
+}
+
+// DrawCart renders a 2-wheeled medieval wooden merchant cart loaded with regional cargo.
+func DrawCart(fb *Framebuffer, px, py int, cityID string) {
+	fb.DrawContactShadow(px+4, py+7, 6, 2)
+	// Wooden cart bed
+	fb.FillRect(px-2, py+1, 12, 5, ColInk)
+	fb.FillRect(px-1, py+2, 10, 3, ColWoodMid)
+	fb.FillRect(px-1, py+2, 10, 1, ColWoodHi)
+	// Cargo pile inside cart
+	cargoCol := ColGoldDark
+	if cityID == "ironcrag" {
+		cargoCol = ColStoneLight
+	} else if cityID == "saltport" {
+		cargoCol = ColWaterLight
+	}
+	fb.FillRect(px, py-1, 8, 3, ColInk)
+	fb.FillRect(px+1, py, 6, 2, cargoCol)
+	fb.SetPixel(px+2, py, ColCream)
+	// Twin spoked wooden wheels
+	fb.DrawEllipse(px+1, py+6, 2, 2, ColInk)
+	fb.SetPixel(px+1, py+6, ColWoodHi)
+	fb.DrawEllipse(px+7, py+6, 2, 2, ColInk)
+	fb.SetPixel(px+7, py+6, ColWoodHi)
+}
+
+// DrawCrates renders a stacked pair of banded wooden cargo crates.
+func DrawCrates(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+4, py+7, 4, 1)
+	fb.FillRect(px, py+2, 5, 5, ColInk)
+	fb.FillRect(px+1, py+3, 3, 3, ColWoodMid)
+	fb.SetPixel(px+2, py+4, ColWoodDark)
+	fb.FillRect(px+4, py+1, 5, 6, ColInk)
+	fb.FillRect(px+5, py+2, 3, 4, ColWoodHi)
+	fb.SetPixel(px+6, py+3, ColWoodDark)
+}
+
+// DrawHaystack renders a golden rural haystack with straw highlights.
+func DrawHaystack(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+4, py+7, 4, 1)
+	fb.DrawEllipse(px+4, py+5, 4, 3, ColInk)
+	fb.DrawEllipse(px+4, py+5, 3, 2, ColGoldDark)
+	fb.DrawEllipse(px+3, py+4, 2, 1, ColGoldBright)
+	fb.SetPixel(px+5, py+3, ColCream)
+}
+
+// DrawBanner renders a city-colored heraldic flag fluttering in the wind.
+func DrawBanner(fb *Framebuffer, px, py int, cityID string, animFrame int) {
+	fb.DrawContactShadow(px+4, py+7, 2, 1)
+	fb.FillRect(px+3, py-4, 2, 11, ColInk)
+	fb.FillRect(px+3, py-3, 1, 9, ColWoodHi)
+	ramp := CityRoofRamp(cityID)
+	wave := animFrame % 2
+	fb.FillRect(px+5, py-4, 5, 5, ColInk)
+	fb.FillRect(px+5, py-3, 4, 3, ramp.Mid)
+	fb.SetPixel(px+6, py-2, ColGoldBright)
+	fb.FillRect(px+9, py-3+wave, 2, 2, ramp.Light)
+}
+
+// DrawFence renders an auto-connecting wooden medieval fence.
+func DrawFence(fb *Framebuffer, px, py, tx, ty int, tm *game.TileMap) {
+	fb.DrawContactShadow(px+4, py+7, 3, 1)
+	// Center post
+	fb.FillRect(px+3, py+1, 2, 6, ColInk)
+	fb.FillRect(px+3, py+2, 1, 4, ColWoodHi)
+	// Horizontal rails connecting left/right fences
+	if tileAtRaw(tm, tx-1, ty) == 'I' {
+		fb.FillRect(px, py+2, 3, 2, ColWoodMid)
+		fb.FillRect(px, py+5, 3, 1, ColWoodDark)
+	}
+	if tileAtRaw(tm, tx+1, ty) == 'I' {
+		fb.FillRect(px+5, py+2, 3, 2, ColWoodMid)
+		fb.FillRect(px+5, py+5, 3, 1, ColWoodDark)
+	}
+	if tileAtRaw(tm, tx, ty-1) == 'I' || tileAtRaw(tm, tx, ty+1) == 'I' {
+		fb.FillRect(px+3, py, 2, 8, ColWoodMid)
+		fb.SetPixel(px+3, py+1, ColWoodHi)
+	}
+}
+
+// DrawRock renders a mossy forest boulder or gleaming iron-ore vein in mountain caves.
+func DrawRock(fb *Framebuffer, px, py int, isCave bool) {
+	fb.DrawContactShadow(px+4, py+7, 4, 1)
+	fb.DrawEllipse(px+4, py+5, 4, 3, ColInk)
+	fb.DrawEllipse(px+4, py+5, 3, 2, ColStoneMid)
+	fb.SetPixel(px+3, py+4, ColStoneLight)
+	if isCave {
+		// Gleaming iron/gold ore vein glints
+		fb.SetPixel(px+5, py+4, ColWaterLight)
+		fb.SetPixel(px+3, py+5, ColGoldBright)
+	} else {
+		// Forest moss cap
+		fb.SetPixel(px+2, py+4, ColGrassMid)
+		fb.SetPixel(px+4, py+3, ColGrassSun)
+	}
+}
+
+// DrawStump renders a weathered forest tree stump with wood rings.
+func DrawStump(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+4, py+7, 3, 1)
+	fb.FillRect(px+1, py+3, 6, 4, ColInk)
+	fb.FillRect(px+2, py+4, 4, 2, ColWoodDark)
+	fb.FillRect(px+2, py+3, 4, 1, ColWoodHi)
+	fb.SetPixel(px+3, py+3, ColCream)
+	fb.SetPixel(px+1, py+6, ColGrassMid)
+}
+
+// DrawCampfire renders a stone-ringed wilds campfire with animated flame and warm light.
+func DrawCampfire(fb *Framebuffer, px, py, animFrame int) {
+	fb.DrawContactShadow(px+4, py+7, 4, 2)
+	fb.DrawEllipse(px+4, py+6, 4, 2, ColStoneDark)
+	fb.SetPixel(px+2, py+5, ColWoodDark)
+	fb.SetPixel(px+6, py+5, ColWoodDark)
+	if animFrame%2 == 0 {
+		fb.FillRect(px+3, py+3, 3, 3, ColCrimson)
+		fb.SetEmissivePixel(px+4, py+2, ColGoldBright)
+		fb.SetEmissivePixel(px+4, py+4, ColCream)
+	} else {
+		fb.FillRect(px+3, py+2, 3, 4, ColCrimson)
+		fb.SetEmissivePixel(px+3, py+2, ColGoldBright)
+		fb.SetEmissivePixel(px+5, py+3, ColGoldBright)
+		fb.SetEmissivePixel(px+4, py+4, ColCream)
+	}
+	fb.AddLight(float64(px+4), float64(py+4), 34.0, 1.0)
+}
+
+// DrawRuinPillar renders a cracked ancient stone ruin obelisk.
+func DrawRuinPillar(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+4, py+7, 3, 1)
+	fb.FillRect(px+2, py-2, 5, 9, ColInk)
+	fb.FillRect(px+3, py-1, 3, 7, ColStoneMid)
+	fb.FillRect(px+3, py-1, 1, 7, ColStoneLight)
+	fb.SetPixel(px+4, py+1, ColInk) // weathered crack
+	fb.SetPixel(px+5, py+2, ColGrassDark)
+}
+
+func tileAtRaw(tm *game.TileMap, x, y int) rune {
 	if tm == nil || y < 0 || y >= tm.Height || x < 0 || x >= len(tm.Tiles[y]) {
 		return '#'
 	}
 	return tm.Tiles[y][x]
 }
 
+func tileAt(tm *game.TileMap, x, y int) rune {
+	if tm == nil || y < 0 || y >= tm.Height || x < 0 || x >= len(tm.Tiles[y]) {
+		return '#'
+	}
+	if len(tm.BaseTiles) > y && len(tm.BaseTiles[y]) > x {
+		return tm.BaseTiles[y][x]
+	}
+	return tm.Tiles[y][x]
+}
+
 func isGrassLike(ch rune) bool {
-	return ch == ',' || ch == '^'
+	return ch == ',' || ch == '^' || ch == 'r' || ch == 'u'
 }

@@ -22,15 +22,24 @@ type WorldEntity struct {
 	ScreenY int
 }
 
-// RenderWorldSceneRGBA renders terrain, buildings, props, and multi-point lighting onto an RGBA
-// framebuffer, returning entity screen coordinates so Ebitengine can draw synchronized shadows
-// and full-detail HD sprites on top without shadow/walk desync.
+// RenderFullMapRGBA renders the entire active map (worldW x worldH) independent of player position
+// so the Ebitengine client can cache the terrain once and scroll with a smooth 60fps sub-pixel camera.
+func RenderFullMapRGBA(e *game.Engine, animFrame int) (*image.RGBA, []WorldEntity) {
+	tm := e.Map
+	if tm == nil || tm.Height == 0 || tm.Width == 0 {
+		return image.NewRGBA(image.Rect(0, 0, 8, 8)), nil
+	}
+	worldW := tm.Width * TileSize
+	worldH := tm.Height * TileSize
+	return renderWorldInternal(e, worldW, worldH, 0, 0, animFrame, false)
+}
+
+// RenderWorldSceneRGBA renders a viewport-sized RGBA framebuffer centered on the player.
 func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA, []WorldEntity) {
 	tm := e.Map
 	if tm == nil || tm.Height == 0 {
 		return image.NewRGBA(image.Rect(0, 0, fbW, fbH)), nil
 	}
-	fb := NewFramebuffer(fbW, fbH)
 	worldW := tm.Width * TileSize
 	worldH := tm.Height * TileSize
 
@@ -49,6 +58,12 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 	} else {
 		camY = clampInt(camY, 0, worldH-fbH)
 	}
+	return renderWorldInternal(e, fbW, fbH, camX, camY, animFrame, true)
+}
+
+func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, includePlayerLight bool) (*image.RGBA, []WorldEntity) {
+	tm := e.Map
+	fb := NewFramebuffer(fbW, fbH)
 
 	if e.Zone == game.ZoneTavern {
 		return renderTavernWalkableScene(e, fb, camX, camY, animFrame)
@@ -78,13 +93,15 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 		row := tm.Tiles[ty]
 		for tx := 0; tx < len(row); tx++ {
 			ch := row[tx]
+			base := tm.BaseAt(tx, ty)
 			px := tx*TileSize - camX
 			py := ty*TileSize - camY
 			if px < -40 || px > fbW+40 || py < -40 || py > fbH+40 {
 				continue
 			}
 
-			switch ch {
+			// Ground terrain strictly reads BaseTiles so monsters/props never erase grass
+			switch base {
 			case '#':
 				DrawWallTile(fb, px, py, tx, ty, isCave)
 			case '~':
@@ -92,19 +109,32 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 			case '=':
 				DrawWaterTile(fb, px, py, tx, ty, animFrame, tm)
 				DrawBridgeTile(fb, px, py)
-			case ',', '^':
+			case ',', '^', 'r', 'u':
 				DrawGrassTile(fb, px, py, tx, ty, isWilds)
 			default:
 				DrawRoadTile(fb, px, py, tx, ty, tm)
 			}
 
+			// Buildings, props, and dynamic entities
 			switch ch {
 			case 'T':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawTavern(fb, ax, ay, e.CityID, isNight, animFrame) }})
 			case 'H':
+				ax, ay, ctx, cty := px, py, tx, ty
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCottage(fb, ax, ay, ctx, cty, e.CityID, isNight) }})
+			case 'F':
 				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCottage(fb, ax, ay, e.CityID, isNight) }})
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawSmithy(fb, ax, ay, isNight, animFrame) }})
+			case 'A':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawChapel(fb, ax, ay, e.CityID, isNight) }})
+			case 'D':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawDockWarehouse(fb, ax, ay, animFrame) }})
+			case 'V':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawWatchtower(fb, ax, ay, e.CityID, isNight, animFrame) }})
 			case 'M':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawMarket(fb, ax, ay, e.CityID) }})
@@ -117,6 +147,9 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 			case 'W':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawWell(fb, ax, ay) }})
+			case 'U':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFountain(fb, ax, ay, animFrame) }})
 			case 'L':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawLampPost(fb, ax, ay, isNight) }})
@@ -126,6 +159,33 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 			case 'f':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
+			case 'c':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCart(fb, ax, ay, e.CityID) }})
+			case 'x':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCrates(fb, ax, ay) }})
+			case 'y':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawHaystack(fb, ax, ay) }})
+			case 'P':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBanner(fb, ax, ay, e.CityID, animFrame) }})
+			case 'I':
+				ax, ay, ctx, cty := px, py, tx, ty
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFence(fb, ax, ay, ctx, cty, tm) }})
+			case 'r':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawRock(fb, ax, ay, isCave) }})
+			case 'u':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawStump(fb, ax, ay) }})
+			case 'X':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCampfire(fb, ax, ay, animFrame) }})
+			case 'E':
+				ax, ay := px, py
+				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawRuinPillar(fb, ax, ay) }})
 			case '^':
 				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawTree(fb, ax, ay) }})
@@ -147,7 +207,7 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 	pScreenY := tm.PlayerY*TileSize - camY
 	entities = append(entities, WorldEntity{Kind: "player", ID: e.Player.ClassID, TileX: tm.PlayerX, TileY: tm.PlayerY, ScreenX: pScreenX + 4, ScreenY: pScreenY + 7})
 
-	if isNight {
+	if isNight && includePlayerLight {
 		fb.AddLight(float64(pScreenX+4), float64(pScreenY+2), 38.0, 1.0)
 	}
 

@@ -96,11 +96,20 @@ type CombatState struct {
 }
 
 type TileMap struct {
-	Width   int
-	Height  int
-	Tiles   [][]rune
-	PlayerX int
-	PlayerY int
+	Width     int
+	Height    int
+	Tiles     [][]rune
+	BaseTiles [][]rune
+	PlayerX   int
+	PlayerY   int
+}
+
+// BaseAt returns the underlying static terrain tile at (x, y) (e.g. ',' grass or '.' road).
+func (tm *TileMap) BaseAt(x, y int) rune {
+	if tm == nil || y < 0 || y >= len(tm.BaseTiles) || x < 0 || x >= len(tm.BaseTiles[y]) {
+		return '.'
+	}
+	return tm.BaseTiles[y][x]
 }
 
 type Engine struct {

@@ -112,17 +112,34 @@ func drawArchedWindow8(fb *Framebuffer, x, y int, isNight bool) {
 	fb.FillRect(x, y+4, 4, 1, ColWoodHi)
 }
 
-// DrawCottage renders a 2/3-scale medieval village house (24x22 px).
-func DrawCottage(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool) {
+// DrawCottage renders 3 deterministic medieval house variants (24x22 px) based on tileHash
+// so towns never feel copy-pasted while keeping a unified 16-bit palette and silhouette.
+func DrawCottage(fb *Framebuffer, anchorX, anchorY, tx, ty int, cityID string, isNight bool) {
+	variant := tileHash(tx, ty) % 3
 	roof := CityRoofRamp(cityID)
+	if variant == 1 {
+		// Golden thatched roof rural cottage
+		roof = RoofRamp{Dark: ColWoodDark, Mid: ColGoldDark, Light: ColGoldBright}
+	}
 	x0 := anchorX - 8
 	y0 := anchorY - 14
+	if variant == 2 {
+		// Taller 2-story stone townhouse
+		y0 = anchorY - 17
+	}
 
-	fb.FillRect(x0+2, y0+21, 22, 2, ColShadow)
-	fb.FillRect(x0+23, y0+9, 2, 13, ColShadow)
+	wallH := 11
+	if variant == 2 {
+		wallH = 14
+	}
+	fb.FillRect(x0+2, y0+10+wallH, 22, 2, ColShadow)
+	fb.FillRect(x0+23, y0+9, 2, wallH+2, ColShadow)
 
 	for ry := 0; ry <= 9; ry++ {
 		inset := max(0, (5-ry)/2)
+		if variant == 1 {
+			inset = max(0, (7-ry)/2) // steeper thatch gable
+		}
 		lx := x0 + inset
 		rx := x0 + 23 - inset
 		for rxPos := lx; rxPos <= rx; rxPos++ {
@@ -140,22 +157,254 @@ func DrawCottage(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight b
 		}
 	}
 
-	fb.FillRect(x0+1, y0+10, 22, 11, ColInk)
-	fb.FillRect(x0+2, y0+10, 20, 6, ColPlaster)
-	fb.FillRect(x0+2, y0+16, 20, 4, ColStoneMid)
-	fb.FillRect(x0+17, y0+10, 5, 10, ColPlasterShd)
+	fb.FillRect(x0+1, y0+10, 22, wallH, ColInk)
+	if variant == 2 {
+		// Stone 2-story townhouse facade
+		fb.FillRect(x0+2, y0+10, 20, wallH-1, ColStoneMid)
+		fb.FillRect(x0+2, y0+10, 20, 2, ColStoneLight)
+		fb.FillRect(x0+17, y0+10, 5, wallH-1, ColStoneDark)
+		fb.FillRect(x0+2, y0+16, 20, 1, ColInk) // timber floor divider
+		drawArchedWindow8(fb, x0+4, y0+11, isNight)
+		drawArchedWindow8(fb, x0+16, y0+11, isNight)
+		drawArchedWindow8(fb, x0+4, y0+18, isNight)
+		drawArchedWindow8(fb, x0+16, y0+18, isNight)
+	} else {
+		fb.FillRect(x0+2, y0+10, 20, 6, ColPlaster)
+		fb.FillRect(x0+2, y0+16, 20, 4, ColStoneMid)
+		fb.FillRect(x0+17, y0+10, 5, 10, ColPlasterShd)
+		if variant == 1 {
+			// Half-timbered vertical & horizontal wood beams
+			fb.FillRect(x0+8, y0+10, 1, 6, ColWoodDark)
+			fb.FillRect(x0+15, y0+10, 1, 6, ColWoodDark)
+			fb.FillRect(x0+2, y0+15, 20, 1, ColWoodDark)
+		}
+		drawArchedWindow8(fb, x0+3, y0+12, isNight)
+		drawArchedWindow8(fb, x0+17, y0+12, isNight)
+	}
 
-	drawArchedWindow8(fb, x0+3, y0+12, isNight)
-	drawArchedWindow8(fb, x0+17, y0+12, isNight)
 	if isNight {
 		fb.AddLight(float64(x0+12), float64(y0+16), 22.0, 0.72)
 	}
 
-	fb.FillRect(x0+10, y0+15, 4, 6, ColInk)
-	fb.FillRect(x0+11, y0+16, 2, 4, ColWoodMid)
+	doorY := y0 + 10 + wallH - 6
+	fb.FillRect(x0+10, doorY, 4, 6, ColInk)
+	fb.FillRect(x0+11, doorY+1, 2, 4, ColWoodMid)
 }
 
-// DrawMarket renders a 2/3-scale scalloped striped market stall (24x20 px).
+// DrawSmithy renders a medieval stone blacksmith forge with animated hearth glow, chimney smoke, and anvil.
+func DrawSmithy(fb *Framebuffer, anchorX, anchorY int, isNight bool, animFrame int) {
+	x0 := anchorX - 10
+	y0 := anchorY - 16
+	fb.FillRect(x0+2, y0+23, 26, 2, ColShadow)
+
+	// Tall stone forge chimney on left with animated smoke
+	fb.FillRect(x0+2, y0-4, 6, 12, ColInk)
+	fb.FillRect(x0+3, y0-3, 4, 10, ColStoneMid)
+	fb.FillRect(x0+3, y0-3, 2, 10, ColStoneLight)
+	sy := y0 - 6 - (animFrame % 2)
+	fb.SetPixel(x0+4, sy, ColSmoke)
+	fb.SetPixel(x0+5, sy-1, ColSmoke)
+	fb.SetPixel(x0+6, sy-2, ColStoneLight)
+
+	// Sloped dark-slate workshop roof
+	slate := CityRoofRamp("ironcrag")
+	for ry := 0; ry <= 8; ry++ {
+		lx := x0 + max(0, (4-ry)/2)
+		rx := x0 + 27 - max(0, (4-ry)/2)
+		for x := lx; x <= rx; x++ {
+			if x == lx || x == rx || ry == 0 || ry == 8 {
+				fb.SetPixel(x, y0+ry, ColInk)
+			} else if ry%3 == 0 {
+				fb.SetPixel(x, y0+ry, slate.Dark)
+			} else if x < x0+14 {
+				fb.SetPixel(x, y0+ry, slate.Light)
+			} else {
+				fb.SetPixel(x, y0+ry, slate.Mid)
+			}
+		}
+	}
+
+	// Stone forge walls
+	fb.FillRect(x0+1, y0+9, 26, 14, ColInk)
+	fb.FillRect(x0+2, y0+9, 24, 13, ColStoneMid)
+	fb.FillRect(x0+21, y0+9, 5, 13, ColStoneDark)
+	fb.FillRect(x0+2, y0+9, 24, 1, ColWoodDark)
+
+	// Glowing open furnace arch on left
+	fb.FillRect(x0+4, y0+14, 8, 8, ColInk)
+	fb.FillRect(x0+5, y0+15, 6, 7, ColCrimson)
+	if animFrame%2 == 0 {
+		fb.SetEmissivePixel(x0+7, y0+17, ColGoldBright)
+		fb.SetEmissivePixel(x0+8, y0+18, ColCream)
+		fb.SetEmissivePixel(x0+6, y0+19, ColGoldBright)
+	} else {
+		fb.SetEmissivePixel(x0+8, y0+17, ColGoldBright)
+		fb.SetEmissivePixel(x0+7, y0+18, ColCream)
+		fb.SetEmissivePixel(x0+9, y0+19, ColGoldBright)
+	}
+	lightR := 26.0
+	if isNight {
+		lightR = 40.0
+	}
+	fb.AddLight(float64(x0+8), float64(y0+18), lightR, 1.0)
+
+	// Iron anvil & wooden tool bench on right
+	fb.FillRect(x0+15, y0+17, 6, 5, ColInk)
+	fb.FillRect(x0+16, y0+18, 4, 3, ColWoodMid)
+	fb.FillRect(x0+15, y0+15, 6, 2, slate.Light)
+	fb.FillRect(x0+17, y0+17, 2, 2, slate.Dark)
+	// Hung iron sword emblem above bench
+	fb.FillRect(x0+17, y0+11, 2, 3, ColCream)
+	fb.FillRect(x0+16, y0+12, 4, 1, ColGoldDark)
+}
+
+// DrawChapel renders a tall medieval stone chapel with pointed spire, cross finial, and stained glass.
+func DrawChapel(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool) {
+	x0 := anchorX - 10
+	y0 := anchorY - 22
+	fb.FillRect(x0+2, y0+29, 26, 2, ColShadow)
+
+	// Pointed stone bell spire + golden cross
+	spire := CityRoofRamp("ironcrag")
+	fb.FillRect(x0+13, y0-5, 2, 5, ColGoldBright)
+	fb.FillRect(x0+11, y0-3, 6, 1, ColGoldBright)
+	for ry := 0; ry <= 12; ry++ {
+		half := 1 + ry/2
+		lx := x0 + 14 - half
+		rx := x0 + 14 + half
+		for x := lx; x <= rx; x++ {
+			if x == lx || x == rx || ry == 12 {
+				fb.SetPixel(x, y0+ry, ColInk)
+			} else if x < x0+14 {
+				fb.SetPixel(x, y0+ry, spire.Light)
+			} else {
+				fb.SetPixel(x, y0+ry, spire.Mid)
+			}
+		}
+	}
+
+	// Main stone nave facade
+	fb.FillRect(x0+2, y0+13, 24, 16, ColInk)
+	fb.FillRect(x0+3, y0+14, 22, 14, ColStoneLight)
+	fb.FillRect(x0+19, y0+14, 6, 14, ColStoneMid)
+	// Decorative cornice trim
+	fb.FillRect(x0+2, y0+14, 24, 1, ColPlaster)
+
+	// Stained glass rose window
+	fb.DrawEllipse(x0+14, y0+18, 3, 3, ColInk)
+	if isNight {
+		fb.SetEmissivePixel(x0+14, y0+18, ColGoldBright)
+		fb.SetEmissivePixel(x0+13, y0+18, ColArcane)
+		fb.SetEmissivePixel(x0+15, y0+18, ColArcane)
+		fb.SetEmissivePixel(x0+14, y0+17, ColRose)
+		fb.SetEmissivePixel(x0+14, y0+19, ColWaterLight)
+		fb.AddLight(float64(x0+14), float64(y0+20), 34.0, 0.9)
+	} else {
+		fb.SetPixel(x0+14, y0+18, ColGoldDark)
+		fb.SetPixel(x0+13, y0+18, ColArcane)
+		fb.SetPixel(x0+15, y0+18, ColArcane)
+		fb.SetPixel(x0+14, y0+17, ColCrimson)
+		fb.SetPixel(x0+14, y0+19, ColWaterMid)
+	}
+
+	// Side lancet windows
+	drawArchedWindow8(fb, x0+5, y0+20, isNight)
+	drawArchedWindow8(fb, x0+20, y0+20, isNight)
+
+	// Arched double oak portal
+	fb.FillRect(x0+11, y0+22, 6, 7, ColInk)
+	fb.FillRect(x0+12, y0+23, 4, 5, ColWoodMid)
+	fb.FillRect(x0+14, y0+23, 1, 5, ColWoodDark)
+}
+
+// DrawDockWarehouse renders a coastal harbor warehouse with wooden crane arm and moored cargo skiff.
+func DrawDockWarehouse(fb *Framebuffer, anchorX, anchorY int, animFrame int) {
+	x0 := anchorX - 10
+	y0 := anchorY - 14
+	fb.FillRect(x0+1, y0+21, 26, 2, ColShadow)
+
+	// Blue-slate coastal warehouse roof
+	dockRoof := CityRoofRamp("saltport")
+	for ry := 0; ry <= 7; ry++ {
+		lx := x0 + max(0, (4-ry)/2)
+		rx := x0 + 21 - max(0, (4-ry)/2)
+		for x := lx; x <= rx; x++ {
+			if x == lx || x == rx || ry == 0 || ry == 7 {
+				fb.SetPixel(x, y0+ry, ColInk)
+			} else if ry%2 == 0 {
+				fb.SetPixel(x, y0+ry, dockRoof.Dark)
+			} else if x < x0+11 {
+				fb.SetPixel(x, y0+ry, dockRoof.Light)
+			} else {
+				fb.SetPixel(x, y0+ry, dockRoof.Mid)
+			}
+		}
+	}
+
+	// Timber plank warehouse body
+	fb.FillRect(x0+1, y0+8, 20, 13, ColInk)
+	fb.FillRect(x0+2, y0+8, 18, 12, ColWoodMid)
+	fb.FillRect(x0+16, y0+8, 4, 12, ColWoodDark)
+	for py := y0 + 10; py < y0+20; py += 2 {
+		fb.FillRect(x0+2, py, 18, 1, ColWoodDark)
+	}
+	// Wide cargo bay double doors
+	fb.FillRect(x0+6, y0+12, 9, 8, ColInk)
+	fb.FillRect(x0+7, y0+13, 7, 7, ColWoodLight)
+	fb.FillRect(x0+10, y0+13, 1, 7, ColInk)
+
+	// Harbor cargo crane boom on right side with gently swaying crate
+	fb.FillRect(x0+22, y0+4, 2, 17, ColWoodDark)
+	fb.FillRect(x0+22, y0+4, 6, 2, ColWoodHi)
+	bob := animFrame % 2
+	fb.FillRect(x0+26, y0+6, 1, 5+bob, ColCream)
+	fb.FillRect(x0+24, y0+11+bob, 5, 5, ColInk)
+	fb.FillRect(x0+25, y0+12+bob, 3, 3, ColWoodHi)
+}
+
+// DrawWatchtower renders a tall crenellated medieval stone tower with animated city heraldic banner.
+func DrawWatchtower(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool, animFrame int) {
+	x0 := anchorX - 6
+	y0 := anchorY - 22
+	fb.FillRect(x0+1, y0+29, 19, 2, ColShadow)
+
+	// Tower stone shaft
+	fb.FillRect(x0+2, y0+6, 16, 23, ColInk)
+	fb.FillRect(x0+3, y0+7, 14, 21, ColStoneMid)
+	fb.FillRect(x0+3, y0+7, 4, 21, ColStoneLight)
+	fb.FillRect(x0+13, y0+7, 4, 21, ColStoneDark)
+
+	// Battlement crenellations (top merlons)
+	fb.FillRect(x0+1, y0+3, 18, 4, ColInk)
+	fb.FillRect(x0+2, y0+4, 16, 2, ColStoneLight)
+	for mx := x0 + 1; mx <= x0+16; mx += 5 {
+		fb.FillRect(mx, y0+1, 3, 3, ColInk)
+		fb.FillRect(mx+1, y0+2, 1, 2, ColStoneLight)
+	}
+
+	// Arrow-slit embrasures
+	fb.FillRect(x0+9, y0+10, 2, 4, ColInk)
+	fb.FillRect(x0+9, y0+17, 2, 4, ColInk)
+
+	// Flapping heraldic pennant flag on top
+	flagCol := CityRoofRamp(cityID).Light
+	fb.FillRect(x0+9, y0-6, 1, 8, ColWoodHi)
+	wave := animFrame % 2
+	fb.FillRect(x0+10, y0-6, 5, 3, flagCol)
+	fb.FillRect(x0+15, y0-6+wave, 3, 2, flagCol)
+
+	// Torch sconce at base
+	if isNight {
+		fb.SetEmissivePixel(x0+5, y0+23, ColGoldBright)
+		fb.SetEmissivePixel(x0+14, y0+23, ColGoldBright)
+		fb.AddLight(float64(x0+10), float64(y0+23), 30.0, 0.9)
+	} else {
+		fb.SetPixel(x0+5, y0+23, ColGoldDark)
+		fb.SetPixel(x0+14, y0+23, ColGoldDark)
+	}
+}
+
+// DrawMarket renders a 2/3-scale scalloped striped market stall (24x20 px) with city-themed wares.
 func DrawMarket(fb *Framebuffer, anchorX, anchorY int, cityID string) {
 	roof := CityRoofRamp(cityID)
 	x0 := anchorX - 8
@@ -190,9 +439,25 @@ func DrawMarket(fb *Framebuffer, anchorX, anchorY int, cityID string) {
 	fb.FillRect(x0+3, y0+14, 18, 4, ColWoodMid)
 	fb.FillRect(x0+3, y0+14, 18, 1, ColWoodHi)
 
-	fb.FillRect(x0+5, y0+11, 3, 3, ColCream)
-	fb.FillRect(x0+10, y0+11, 4, 3, ColCrimson)
-	fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
+	// City-specific displayed wares
+	switch cityID {
+	case "ironcrag":
+		fb.FillRect(x0+5, y0+11, 3, 3, ColCaveLight)
+		fb.FillRect(x0+10, y0+11, 4, 3, ColStoneLight)
+		fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
+	case "saltport":
+		fb.FillRect(x0+5, y0+11, 3, 3, ColWaterLight)
+		fb.FillRect(x0+10, y0+11, 4, 3, ColCream)
+		fb.FillRect(x0+16, y0+11, 3, 3, ColRose)
+	case "crownhold":
+		fb.FillRect(x0+5, y0+11, 3, 3, ColArcane)
+		fb.FillRect(x0+10, y0+11, 4, 3, ColCrimson)
+		fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
+	default:
+		fb.FillRect(x0+5, y0+11, 3, 3, ColCream)
+		fb.FillRect(x0+10, y0+11, 4, 3, ColGrassSun)
+		fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
+	}
 }
 
 // DrawQuestBoard renders a 12x12 roofed medieval notice board.

@@ -122,3 +122,16 @@ func TestWeaponFXKindForAllClasses(t *testing.T) {
 	}
 }
 
+func TestFirstFrameImmediateMotion(t *testing.T) {
+	// On the exact frame a direction key is pressed, moveTimer is initialized to walkDuration-1
+	// so the sprite and camera move immediately with zero 1-frame freeze.
+	offX, _, _, frameIdx, _ := computeWalkTransform(walkDuration-1, 1, 10, 1, 0, 1.0)
+	if offX <= -8.0 || offX >= 0.0 {
+		t.Fatalf("expected immediate first-frame stride offset in (-8, 0), got %v", offX)
+	}
+	if frameIdx == 0 {
+		t.Fatalf("expected active walk stride frame on first frame, got idle (0)")
+	}
+}
+
+

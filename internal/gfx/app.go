@@ -2,6 +2,7 @@ package gfx
 
 import (
 	"fmt"
+	"image"
 	"image/color"
 	"math"
 	"sort"
@@ -42,9 +43,7 @@ type worldCacheKey struct {
 	cityID    string
 	zone      game.ZoneType
 	tod       game.TimeOfDay
-	px, py    int
 	animFrame int
-	fbW, fbH  int
 	monRev    int
 }
 
@@ -344,6 +343,7 @@ func (a *App) updateGame() error {
 		prevZone := a.engine.Zone
 		prevScreen := a.engine.Screen
 		prevGold := a.engine.Player.Gold
+		prevCarry := a.engine.UsedCarry()
 		moved := false
 		// Instant zero-lag walk initiation & seamless continuous stride whenever moveTimer == 0
 		if a.moveTimer == 0 {
@@ -366,6 +366,9 @@ func (a *App) updateGame() error {
 		if moved {
 			if a.engine.Player.Gold > prevGold {
 				a.sound.PlaySFX("coin")
+				a.monRev++
+			} else if a.engine.UsedCarry() > prevCarry {
+				a.monRev++
 			}
 			if a.engine.Zone != prevZone || a.engine.Screen != prevScreen {
 				a.moveTimer = 0
@@ -378,7 +381,8 @@ func (a *App) updateGame() error {
 					a.walkStep++
 					a.moveDX = float64(dx)
 					a.moveDY = float64(dy)
-					a.moveTimer = walkDuration
+					// Start immediately at frame 1 of stride (walkDuration-1) so there is zero 1-frame freeze on keypress
+					a.moveTimer = walkDuration - 1
 					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
 						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
@@ -722,117 +726,178 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	const scale = 3
+	const scale = 3.0
 	innerX, innerY := x+10, y+10
 	innerW, innerH := w-20, h-46
-	fbW := max(80, innerW/scale)
-	fbH := max(60, innerH/scale)
 
+	// Cache the entire zone map offscreen independent of player position -> 0ms CPU work while walking
 	cacheKey := worldCacheKey{
 		cityID:    e.CityID,
 		zone:      e.Zone,
 		tod:       e.Time,
-		px:        e.Map.PlayerX,
-		py:        e.Map.PlayerY,
 		animFrame: a.animFrame,
-		fbW:       fbW,
-		fbH:       fbH,
 		monRev:    a.monRev,
 	}
-	if a.worldImg == nil || a.worldW != fbW || a.worldH != fbH || a.lastCacheKey != cacheKey {
-		rgba, entities := ui.RenderWorldSceneRGBA(e, fbW, fbH, a.animFrame)
-		if a.worldImg == nil || a.worldW != fbW || a.worldH != fbH {
-			a.worldImg = ebiten.NewImage(fbW, fbH)
-			a.worldW, a.worldH = fbW, fbH
+	if a.worldImg == nil || a.lastCacheKey != cacheKey {
+		rgba, entities := ui.RenderFullMapRGBA(e, a.animFrame)
+		rw, rh := rgba.Bounds().Dx(), rgba.Bounds().Dy()
+		if a.worldImg == nil || a.worldW != rw || a.worldH != rh {
+			a.worldImg = ebiten.NewImage(rw, rh)
+			a.worldW, a.worldH = rw, rh
 		}
 		a.worldImg.WritePixels(rgba.Pix)
 		a.cachedEntities = entities
 		a.lastCacheKey = cacheKey
 	}
 
+	// Player's exact smooth interpolated position in world pixel space
+	pOffX, pOffY, pBob, pFrameIdx, pScaleY := computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, 1.0)
+	playerWorldX := float64(e.Map.PlayerX*ui.TileSize+ui.TileSize/2) + pOffX
+	playerWorldY := float64(e.Map.PlayerY*ui.TileSize+ui.TileSize/2) + pOffY
+
+	// Sub-pixel smooth camera tracking playerWorldX/Y (zero 24px tile snapping)
+	viewW := float64(innerW) / scale
+	viewH := float64(innerH) / scale
+	worldW := float64(a.worldW)
+	worldH := float64(a.worldH)
+	camX := playerWorldX - viewW/2
+	camY := playerWorldY - viewH/2
+	if worldW <= viewW {
+		camX = -(viewW - worldW) / 2
+	} else {
+		camX = math.Max(0, math.Min(camX, worldW-viewW))
+	}
+	if worldH <= viewH {
+		camY = -(viewH - worldH) / 2
+	} else {
+		camY = math.Max(0, math.Min(camY, worldH-viewH))
+	}
+
+	// Clip strictly inside the explore viewport
+	vp := screen.SubImage(image.Rect(innerX, innerY, innerX+innerW, innerY+innerH)).(*ebiten.Image)
+	vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), colBg, false)
+
 	op := &ebiten.DrawImageOptions{}
 	op.Filter = ebiten.FilterNearest
+	op.GeoM.Translate(-camX, -camY)
 	op.GeoM.Scale(scale, scale)
 	op.GeoM.Translate(float64(innerX), float64(innerY))
-	screen.DrawImage(a.worldImg, op)
+	vp.DrawImage(a.worldImg, op)
 
-	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
+	type drawEnt struct {
+		sp      *ebiten.Image
+		drawW   float64
+		drawH   float64
+		scaleY  float64
+		flip    bool
+		footX   float64
+		groundY float64
+		bob     float64
+		isMon   bool
+	}
+	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
+
+	// Add player with live interpolated coordinates
+	var pSp *ebiten.Image
+	switch pFrameIdx {
+	case 1:
+		pSp = a.assets.ClassWalk[e.Player.ClassID][0]
+	case 2:
+		pSp = a.assets.ClassWalk[e.Player.ClassID][1]
+	default:
+		pSp = a.assets.Classes[e.Player.ClassID]
+	}
+	if pSp != nil {
+		pWorldFootX := float64(e.Map.PlayerX*ui.TileSize+4) + pOffX
+		pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pOffY
+		drawList = append(drawList, drawEnt{
+			sp:      pSp,
+			drawW:   34,
+			drawH:   46,
+			scaleY:  pScaleY,
+			flip:    a.facingLeft,
+			footX:   float64(innerX) + (pWorldFootX-camX)*scale,
+			groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
+			bob:     pBob * scale,
+			isMon:   false,
+		})
+	}
+
+	// Add monsters from cached entity list with smooth wandering interpolation
 	for _, ent := range a.cachedEntities {
-		var sp *ebiten.Image
-		var drawW, drawH float64
-		flip := false
-		offX, offY, bob, scaleY := 0.0, 0.0, 0.0, 1.0
 		if ent.Kind == "player" {
-			frameIdx := 0
-			offX, offY, bob, frameIdx, scaleY = computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, scale)
-			switch frameIdx {
-			case 1:
-				sp = a.assets.ClassWalk[ent.ID][0]
-			case 2:
-				sp = a.assets.ClassWalk[ent.ID][1]
-			default:
-				sp = a.assets.Classes[ent.ID]
-			}
-			drawW, drawH = 34, 46
-			flip = a.facingLeft
-		} else {
-			sp = a.assets.Monsters[ent.ID]
-			drawW, drawH = 34, 34
-			if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
-				flip = ma.FacingLeft
-				if ma.Timer > 0 {
-					prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
-					rem := 1.0 - prog
-					stepPx := float64(ui.TileSize) * scale
-					offX = -ma.DX * rem * stepPx
-					offY = -ma.DY * rem * stepPx
-					if prog < 0.72 {
-						if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
-							sp = mv
-						}
-					}
-				}
-			} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
-				// Gentle live animation frame even while idling
-				if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
-					sp = mv
-				}
-			}
-			scaleY = 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
+			continue
 		}
+		sp := a.assets.Monsters[ent.ID]
 		if sp == nil {
 			continue
 		}
-		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sx := drawW / sw
-		sy := (drawH * scaleY) / sh
+		flip := false
+		offX, offY := 0.0, 0.0
+		if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
+			flip = ma.FacingLeft
+			if ma.Timer > 0 {
+				prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
+				rem := 1.0 - prog
+				offX = -ma.DX * rem * float64(ui.TileSize)
+				offY = -ma.DY * rem * float64(ui.TileSize)
+				if prog < 0.72 {
+					if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+						sp = mv
+					}
+				}
+			}
+		} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
+			if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+				sp = mv
+			}
+		}
+		scaleY := 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
+		mWorldFootX := float64(ent.ScreenX) + offX
+		mWorldFootY := float64(ent.ScreenY) + offY
+		drawList = append(drawList, drawEnt{
+			sp:      sp,
+			drawW:   34,
+			drawH:   34,
+			scaleY:  scaleY,
+			flip:    flip,
+			footX:   float64(innerX) + (mWorldFootX-camX)*scale,
+			groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
+			bob:     0,
+			isMon:   true,
+		})
+	}
+
+	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
+
+	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
+	for _, d := range drawList {
+		sw, sh := float64(d.sp.Bounds().Dx()), float64(d.sp.Bounds().Dy())
+		sx := d.drawW / sw
+		sy := (d.drawH * d.scaleY) / sh
 		sop := &ebiten.DrawImageOptions{}
 		sop.Filter = ebiten.FilterNearest
 
 		sop.GeoM.Translate(-sw/2, -sh)
-		if flip {
+		if d.flip {
 			sop.GeoM.Scale(-sx, sy)
 		} else {
 			sop.GeoM.Scale(sx, sy)
 		}
-		footX := float64(innerX) + float64(ent.ScreenX)*scale + offX
-		groundY := float64(innerY) + float64(ent.ScreenY)*scale + 2 + offY
-		footY := groundY + 2 - bob
 
 		// Synchronized contact shadow at exact interpolated ground position
 		shW := float32(22)
-		if ent.Kind == "monster" {
+		if d.isMon {
 			shW = 24
 		}
-		vector.DrawFilledRect(screen, float32(footX)-shW/2, float32(groundY)-2, shW, 5, shadowCol, false)
-		vector.DrawFilledRect(screen, float32(footX)-(shW-6)/2, float32(groundY)-4, shW-6, 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
+		vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
+		vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, shW-6, 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
 
-		sop.GeoM.Translate(footX, footY)
-
-		if e.Time == game.TimeNight && ent.Kind == "monster" {
+		sop.GeoM.Translate(d.footX, d.groundY+2-d.bob)
+		if e.Time == game.TimeNight && d.isMon {
 			sop.ColorScale.Scale(0.75, 0.78, 0.92, 1)
 		}
-		screen.DrawImage(sp, sop)
+		vp.DrawImage(d.sp, sop)
 	}
 
 	near := e.NearbyFacility()

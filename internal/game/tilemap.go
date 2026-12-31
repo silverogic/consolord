@@ -32,31 +32,64 @@ func (e *Engine) LoadCurrentMap() {
 		w = len([]rune(rows[0]))
 	}
 	tiles := make([][]rune, h)
+	baseTiles := make([][]rune, h)
 	px, py := 2, 2
 	for y, line := range rows {
 		r := []rune(line)
 		tiles[y] = make([]rune, len(r))
+		baseTiles[y] = make([]rune, len(r))
 		for x, ch := range r {
 			if ch == '@' {
 				px, py = x, y
 				tiles[y][x] = '.'
+				baseTiles[y][x] = '.'
 			} else {
 				tiles[y][x] = ch
+				baseTiles[y][x] = ch
+			}
+		}
+	}
+	// Infer underlying terrain (',' grass vs '.' road) beneath dynamic entities & wilds props
+	for y := 0; y < h; y++ {
+		for x := 0; x < len(tiles[y]); x++ {
+			ch := tiles[y][x]
+			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || (e.Zone == ZoneTavern && ch == 'C') {
+				continue
+			}
+			grassNeighbors := 0
+			roadNeighbors := 0
+			for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+				nx, ny := x+d[0], y+d[1]
+				if ny >= 0 && ny < h && nx >= 0 && nx < len(tiles[ny]) {
+					nb := tiles[ny][nx]
+					if nb == ',' || nb == '^' || nb == 'r' || nb == 'u' {
+						grassNeighbors++
+					} else if nb == '.' || nb == '=' || nb == '<' || nb == '>' {
+						roadNeighbors++
+					}
+				}
+			}
+			if ch == '^' || ch == 'r' || ch == 'u' || grassNeighbors > roadNeighbors || (e.Zone == ZoneWilds && grassNeighbors >= 1 && roadNeighbors == 0) {
+				baseTiles[y][x] = ','
+			} else {
+				baseTiles[y][x] = '.'
 			}
 		}
 	}
 	e.Map = &TileMap{
-		Width:   w,
-		Height:  h,
-		Tiles:   tiles,
-		PlayerX: px,
-		PlayerY: py,
+		Width:     w,
+		Height:    h,
+		Tiles:     tiles,
+		BaseTiles: baseTiles,
+		PlayerX:   px,
+		PlayerY:   py,
 	}
 }
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', '~', '^', '+', '-', '|', 'W', 'L', 'H', 'O', 'F', 't':
+	case '#', '~', '^', '+', '-', '|', 'W', 'L', 'H', 'O', 'F', 't',
+		'A', 'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E':
 		return true
 	default:
 		return false
@@ -132,13 +165,13 @@ func (e *Engine) Move(dx, dy int) {
 			return
 		}
 		if target == '*' {
-			e.Map.Tiles[ny][nx] = '.'
+			e.Map.Tiles[ny][nx] = e.Map.BaseAt(nx, ny)
 			e.Map.PlayerX, e.Map.PlayerY = nx, ny
 			e.handleForage()
 			return
 		}
 		if target == '$' {
-			e.Map.Tiles[ny][nx] = '.'
+			e.Map.Tiles[ny][nx] = e.Map.BaseAt(nx, ny)
 			e.Map.PlayerX, e.Map.PlayerY = nx, ny
 			gold := 18 + e.RNG.Intn(28)
 			e.Player.Gold += gold
@@ -322,7 +355,7 @@ func (e *Engine) StepMonsters() []MonsterMoveEvent {
 			}
 			t := e.Map.Tiles[ny][nx]
 			if t == '.' || t == ',' {
-				e.Map.Tiles[m.y][m.x] = '.'
+				e.Map.Tiles[m.y][m.x] = e.Map.BaseAt(m.x, m.y)
 				e.Map.Tiles[ny][nx] = m.ch
 				events = append(events, MonsterMoveEvent{
 					MonsterID: m.id,
