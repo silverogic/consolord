@@ -99,7 +99,7 @@ combat.opt_flee: "[5] Attempt to Flee"
 travel.title: "TRADE ROUTES — Current: %s"
 travel.desc: "Choose a destination (consumes time, food, and stamina):"
 
-msg.welcome: "%s the %s begins their journey in Oakhaven!"
+msg.welcome: "%s the %s begins their journey in Alderbury!"
 msg.lang_changed: "Language switched to English."
 msg.not_enough_gold: "Not enough gold. (Need: %dG)"
 msg.bag_full: "Inventory is full! (%d/%d)"

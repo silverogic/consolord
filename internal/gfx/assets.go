@@ -83,7 +83,10 @@ func LoadAssets() (*Assets, error) {
 			a.Buildings[id] = im
 		}
 	}
-	for _, id := range []string{"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board"} {
+	for _, id := range []string{
+		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board",
+		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
+	} {
 		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/props/%s.png", id)); im != nil {
 			a.Props[id] = im
 		}

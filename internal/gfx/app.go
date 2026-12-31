@@ -117,7 +117,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		assets:   assets,
 		sound:    snd,
 		creating: true,
-		nameBuf:  "Aldric",
+		nameBuf:  "William",
 		monAnims: make(map[[2]int]*monsterAnim),
 		hdLoaded: hd,
 	}
@@ -873,7 +873,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
 				shW:     float32(dw * 0.65),
-				nightFx: ent.ID != "campfire",
+				nightFx: ent.ID != "campfire" && !strings.HasPrefix(ent.ID, "tavern_"),
 			})
 		default: // "monster"
 			sp := a.assets.Monsters[ent.ID]
@@ -976,22 +976,30 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 func hdBuildingSize(id string) (float64, float64) {
 	switch id {
 	case "tavern", "smithy", "chapel", "dock_warehouse":
-		return 78, 78
+		return 156, 148
 	case "watchtower":
-		return 64, 78
-	default:
-		return 66, 66
+		return 104, 156
+	default: // cottage, market
+		return 128, 124
 	}
 }
 
 func hdPropSize(id string) (float64, float64) {
 	switch id {
+	case "tavern_bar":
+		return 144, 96
+	case "tavern_hearth":
+		return 96, 96
+	case "tavern_table":
+		return 92, 76
+	case "tavern_bed":
+		return 68, 84
 	case "tree":
-		return 48, 54
+		return 72, 80
 	case "fountain", "well", "cart":
-		return 46, 46
+		return 64, 64
 	default:
-		return 32, 34
+		return 40, 44
 	}
 }
 

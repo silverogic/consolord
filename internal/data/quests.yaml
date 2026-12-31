@@ -31,7 +31,7 @@
 - id: iron_wheat_supply
   city_id: ironcrag
   title: { ko: "광산촌 곡물 조달", en: "Grain for the Miners" }
-  desc: { ko: "아이언크래그에 곡물 자루 3개를 조달하세요.", en: "Deliver 3 Sacks of Wheat to Ironcrag." }
+  desc: { ko: "아이젠베르크에 곡물 자루 3개를 조달하세요.", en: "Deliver 3 Sacks of Wheat to Eisenberg." }
   type: deliver
   target_id: wheat
   required: 3
@@ -51,7 +51,7 @@
 - id: salt_iron_supply
   city_id: saltport
   title: { ko: "조선소 철광석 납품", en: "Iron for the Shipyard" }
-  desc: { ko: "솔트포트 조선소에 철광석 2개를 납품하세요.", en: "Deliver 2 Iron Ore to Saltport shipyard." }
+  desc: { ko: "브뤼허 조선소에 철광석 2개를 납품하세요.", en: "Deliver 2 Iron Ore to Bruges shipyard." }
   type: deliver
   target_id: iron_ore
   required: 2
@@ -71,7 +71,7 @@
 - id: crown_silk_supply
   city_id: crownhold
   title: { ko: "왕실 비단 조달", en: "Royal Silk Commission" }
-  desc: { ko: "왕도에 동방 비단 2필을 납품하세요.", en: "Deliver 2 Eastern Silk to Crownhold." }
+  desc: { ko: "왕도에 동방 비단 2필을 납품하세요.", en: "Deliver 2 Eastern Silk to Winchester." }
   type: deliver
   target_id: silk
   required: 2

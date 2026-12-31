@@ -138,13 +138,13 @@ func DrawRoadTile(fb *Framebuffer, px, py, tx, ty int, tm *game.TileMap) {
 	}
 }
 
-// DrawWaterTile renders an 8x8 animated caustic-wave water tile with soft shoreline.
+// DrawWaterTile renders an 8x8 animated caustic-wave water tile with 2.5D recessed embankment lip.
 func DrawWaterTile(fb *Framebuffer, px, py, tx, ty, animFrame int, tm *game.TileMap) {
 	fb.FillRect(px, py, TileSize, TileSize, ColWaterMid)
 	shift := (animFrame + tx*2) % TileSize
 
 	for row := 0; row < 2; row++ {
-		wy := py + 2 + row*4
+		wy := py + 3 + row*3
 		wx := (shift + row*3) % TileSize
 		fb.SetPixel(px+wx, wy, ColWaterFoam)
 		fb.SetPixel(px+(wx+1)%TileSize, wy-1, ColWaterLight)
@@ -152,16 +152,18 @@ func DrawWaterTile(fb *Framebuffer, px, py, tx, ty, animFrame int, tm *game.Tile
 		fb.SetPixel(px+(wx+4)%TileSize, wy+1, ColWaterDark)
 	}
 
+	// 2.5D recessed shoreline embankment along north edge
 	if tileAt(tm, tx, ty-1) != '~' {
 		fb.FillRect(px, py, TileSize, 1, ColDirtLight)
-		fb.FillRect(px, py+1, TileSize, 1, ColWaterDark)
+		fb.FillRect(px, py+1, TileSize, 1, ColDirtMid)
+		fb.FillRect(px, py+2, TileSize, 1, ColWaterDark)
 	}
 	if tileAt(tm, tx, ty+1) != '~' {
 		fb.FillRect(px, py+TileSize-1, TileSize, 1, ColDirtMid)
 	}
 }
 
-// DrawBridgeTile renders an 8x8 wooden plank bridge.
+// DrawBridgeTile renders a 2.5D 8x8 wooden plank bridge with side railings and water shadow.
 func DrawBridgeTile(fb *Framebuffer, px, py int) {
 	fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
 	for y := 1; y < TileSize-1; y += 2 {
@@ -169,24 +171,31 @@ func DrawBridgeTile(fb *Framebuffer, px, py int) {
 	}
 	fb.FillRect(px, py, 1, TileSize, ColWoodHi)
 	fb.FillRect(px+TileSize-1, py, 1, TileSize, ColWoodDark)
+	// Subtle 2.5D underside shadow cast onto water
+	fb.FillRect(px, py+TileSize, TileSize, 1, ColShadow)
 }
 
-// DrawWallTile renders a gothic battlement wall (with crimson banners) or organic cavern rock wall.
+// DrawWallTile renders a 2.5D beveled medieval stone battlement wall or cavern rock face with cast shadow.
 func DrawWallTile(fb *Framebuffer, px, py, tx, ty int, isCave bool) {
 	if isCave {
 		fb.FillRect(px, py, TileSize, TileSize, ColCaveDark)
-		fb.DrawEllipse(px+3, py+3, 3, 3, ColCaveMid)
-		fb.DrawEllipse(px+2, py+2, 2, 1, ColCaveLight)
+		fb.FillRect(px, py, TileSize, 2, ColCaveLight)
+		fb.DrawEllipse(px+3, py+4, 3, 2, ColCaveMid)
 		fb.DrawEllipse(px+6, py+5, 3, 2, ColCaveMid)
 		fb.FillRect(px, py+7, TileSize, 1, ColInk)
+		fb.FillRect(px, py+8, TileSize, 2, ColShadow)
 		return
 	}
+	// 2.5D top coping + vertical stone masonry front face
 	fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
 	fb.FillRect(px, py, 3, 2, ColStoneLight)
 	fb.FillRect(px+5, py, 3, 2, ColStoneLight)
 	fb.FillRect(px, py+2, TileSize, 5, ColStoneMid)
-	fb.FillRect(px, py+4, TileSize, 1, ColStoneDark)
+	fb.FillRect(px, py+2, TileSize, 1, ColStoneLight) // 2.5D top bevel highlight
+	fb.FillRect(px, py+5, TileSize, 1, ColStoneDark)
 	fb.FillRect(px, py+7, TileSize, 1, ColInk)
+	// Cast drop shadow onto ground south of wall
+	fb.FillRect(px, py+8, TileSize, 2, ColShadow)
 
 	if tx%6 == 2 && ty <= 3 {
 		fb.FillRect(px+2, py+3, 4, 4, ColInk)

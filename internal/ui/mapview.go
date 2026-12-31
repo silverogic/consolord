@@ -72,7 +72,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 	fb := NewFramebuffer(fbW, fbH)
 
 	if e.Zone == game.ZoneTavern {
-		return renderTavernWalkableScene(e, fb, camX, camY, animFrame)
+		return renderTavernWalkableScene(e, fb, camX, camY, animFrame, hdLoaded)
 	}
 
 	isNight := e.Time == game.TimeNight
@@ -214,13 +214,26 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 	return fb.Img, entities
 }
 
-// renderTavernWalkableScene draws a cozy 16-bit walkable tavern interior (checkered wood floor,
-// royal rug, burning stone hearth, innkeeper bar counter, inn bed, round tables, barrels, and exit door).
-func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, animFrame int) (*image.RGBA, []WorldEntity) {
+// renderTavernWalkableScene draws a cozy 2.5D walkable medieval tavern interior with wood-grain
+// oak planks, woven crimson-gold rug, half-timbered north walls, warm multi-point hearth/candle
+// lighting, and HD 2.5D furniture sprites (hearth, innkeeper bar, dining tables, inn bed).
+func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, animFrame int, hdLoaded map[string]bool) (*image.RGBA, []WorldEntity) {
 	tm := e.Map
 	fb.FillRect(0, 0, fb.Width(), fb.Height(), ColInk)
 
 	var ops []drawOp
+	var entities []WorldEntity
+
+	emitTavernProp := func(id string, tx, ty, px, py int, fallback func()) {
+		if hdLoaded != nil && hdLoaded["prop:"+id] {
+			entities = append(entities, WorldEntity{Kind: "prop", ID: id, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
+			return
+		}
+		if fallback != nil {
+			ops = append(ops, drawOp{sortY: py + 7, fn: fallback})
+		}
+	}
+
 	for ty := 0; ty < tm.Height; ty++ {
 		row := tm.Tiles[ty]
 		for tx := 0; tx < len(row); tx++ {
@@ -228,21 +241,42 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 			px := tx*TileSize - camX
 			py := ty*TileSize - camY
 
-			// Base checkered wooden floor or rug
+			// Base floor & 2.5D interior walls
 			switch ch {
 			case '#':
-				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
-				fb.FillRect(px, py, TileSize, 2, ColInk)
-				fb.FillRect(px+1, py+2, TileSize-2, 4, ColWoodMid)
-				fb.FillRect(px, py+7, TileSize, 1, ColInk)
+				if ty == 0 {
+					// 2.5D half-timbered north tavern interior wall with warm glowing windows
+					fb.FillRect(px, py, TileSize, TileSize, ColPlaster)
+					fb.FillRect(px, py, TileSize, 1, ColWoodDark)
+					fb.FillRect(px, py+5, TileSize, 2, ColStoneMid) // stone wainscoting
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+					fb.FillRect(px, py+8, TileSize, 2, ColShadow) // cast wall shadow on floor
+					if tx%3 == 0 {
+						fb.FillRect(px, py, 2, TileSize, ColWoodDark) // vertical oak beam
+					}
+					if tx == 6 || tx == 15 {
+						// Warm mullioned tavern window
+						fb.FillRect(px+1, py+1, 6, 4, ColInk)
+						fb.FillRect(px+2, py+2, 4, 2, ColGoldBright)
+						fb.SetEmissivePixel(px+3, py+2, ColCream)
+						fb.AddLight(float64(px+4), float64(py+4), 26.0, 0.75)
+					}
+				} else {
+					// Side & south oak timber wainscoting walls
+					fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
+					fb.FillRect(px, py, TileSize, 2, ColInk)
+					fb.FillRect(px+1, py+2, TileSize-2, 4, ColWoodMid)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+				}
 			case '<':
-				// South wooden exit mat / doorway
+				// South wooden exit threshold mat
 				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
 				fb.FillRect(px+1, py+1, TileSize-2, TileSize-2, ColGoldDark)
-				fb.FillRect(px+2, py+2, TileSize-4, TileSize-4, ColWoodLight)
+				fb.FillRect(px+2, py+2, TileSize-4, TileSize-4, ColWoodHi)
 			case 'C':
-				// Patterned blue/gold tavern carpet
-				fb.FillRect(px, py, TileSize, TileSize, ColWaterMid)
+				// Woven crimson & gold royal tavern rug
+				fb.FillRect(px, py, TileSize, TileSize, ColCrimsonDrk)
+				fb.FillRect(px+1, py+1, TileSize-2, TileSize-2, ColCrimson)
 				if tx == 7 || tx == 13 || ty == 4 || ty == 7 {
 					fb.FillRect(px, py, TileSize, 1, ColGoldBright)
 					fb.FillRect(px, py+7, TileSize, 1, ColGoldBright)
@@ -250,73 +284,70 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 				fb.SetPixel(px+3, py+3, ColGoldDark)
 				fb.SetPixel(px+4, py+4, ColGoldBright)
 			default:
-				if (tx+ty)%2 == 0 {
-					fb.FillRect(px, py, TileSize, TileSize, ColWoodLight)
-				} else {
-					fb.FillRect(px, py, TileSize, TileSize, ColWoodMid)
-				}
+				// Rich horizontal oak floorboard planks with staggered seams & wood grain
+				fb.FillRect(px, py, TileSize, TileSize, ColWoodMid)
+				fb.FillRect(px, py+1, TileSize, 2, ColWoodLight)
+				fb.FillRect(px, py+5, TileSize, 2, ColWoodLight)
+				fb.FillRect(px, py+3, TileSize, 1, ColWoodDark)
 				fb.FillRect(px, py+7, TileSize, 1, ColWoodDark)
+				seamX := ((tx*3 + ty*5) % 6) + 1
+				fb.SetPixel(px+seamX, py+1, ColWoodDark)
+				fb.SetPixel(px+seamX, py+2, ColWoodDark)
+				fb.SetPixel(px+(seamX+3)%7, py+5, ColWoodDark)
+				fb.SetPixel(px+(seamX+3)%7, py+6, ColWoodDark)
 			}
 
-			// Interior props & interactive stations
+			// Interior furniture & interactive stations
+			ax, ay := px, py
 			switch ch {
 			case 'F':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
-					// Burning stone hearth
+				fb.AddLight(float64(px+4), float64(py+6), 54.0, 1.0)
+				emitTavernProp("tavern_hearth", tx, ty, px, py, func() {
 					fb.FillRect(ax-2, ay-4, 12, 12, ColInk)
 					fb.FillRect(ax-1, ay-3, 10, 10, ColStoneMid)
-					fb.FillRect(ax-1, ay-3, 10, 2, ColStoneLight)
 					fb.FillRect(ax+1, ay+2, 6, 5, ColInk)
 					fl := animFrame % 2
 					fb.FillRect(ax+2, ay+3-fl, 4, 3+fl, ColCrimson)
 					fb.SetEmissivePixel(ax+3, ay+4-fl, ColGoldBright)
-					fb.SetEmissivePixel(ax+4, ay+4-fl, ColCream)
-				}})
+				})
 			case 'K':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
-					// Innkeeper bar counter with golden ale mugs
-					fb.FillRect(ax, ay+1, TileSize, 7, ColInk)
-					fb.FillRect(ax, ay+2, TileSize, 5, ColWoodMid)
-					fb.FillRect(ax, ay+2, TileSize, 2, ColWoodHi)
-					if tx%2 == 0 {
-						fb.FillRect(ax+3, ay, 2, 2, ColGoldBright) // ale mug
-					}
-					if tx == 10 {
-						// Innkeeper behind bar
-						fb.FillRect(ax+2, ay-5, 4, 4, ColSkinLight)
-						fb.FillRect(ax+2, ay-6, 4, 2, ColWoodDark)
-						fb.FillRect(ax+1, ay-1, 6, 3, ColCream)
-					}
-				}})
+				if tx == 10 {
+					fb.AddLight(float64(px+4), float64(py+4), 46.0, 0.92)
+					emitTavernProp("tavern_bar", tx, ty, px, py, func() {
+						fb.FillRect(ax, ay+1, TileSize, 7, ColInk)
+						fb.FillRect(ax, ay+2, TileSize, 5, ColWoodMid)
+						fb.FillRect(ax, ay+2, TileSize, 2, ColWoodHi)
+					})
+				} else if hdLoaded == nil || !hdLoaded["prop:tavern_bar"] {
+					ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+						fb.FillRect(ax, ay+1, TileSize, 7, ColInk)
+						fb.FillRect(ax, ay+2, TileSize, 5, ColWoodMid)
+						fb.FillRect(ax, ay+2, TileSize, 2, ColWoodHi)
+					}})
+				}
 			case 'R':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
-					// Cozy inn bed with cream pillow & crimson blanket
-					fb.FillRect(ax, ay, TileSize, TileSize, ColInk)
-					fb.FillRect(ax+1, ay+1, TileSize-2, TileSize-2, ColCrimson)
-					if ty == 1 {
+				if ty == 2 {
+					emitTavernProp("tavern_bed", tx, ty, px, py, func() {
+						fb.FillRect(ax, ay, TileSize, TileSize, ColInk)
+						fb.FillRect(ax+1, ay+1, TileSize-2, TileSize-2, ColCrimson)
+					})
+				} else if hdLoaded == nil || !hdLoaded["prop:tavern_bed"] {
+					ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
+						fb.FillRect(ax, ay, TileSize, TileSize, ColInk)
+						fb.FillRect(ax+1, ay+1, TileSize-2, TileSize-2, ColCrimson)
 						fb.FillRect(ax+1, ay+1, TileSize-2, 3, ColCream)
-					} else {
-						fb.FillRect(ax+1, ay+5, TileSize-2, 2, ColCrimsonDrk)
-					}
-				}})
+					}})
+				}
 			case 't':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() {
-					// Round oak tavern table with stew & ale
+				fb.AddLight(float64(px+4), float64(py+4), 34.0, 0.85)
+				emitTavernProp("tavern_table", tx, ty, px, py, func() {
 					fb.DrawContactShadow(ax+4, ay+7, 5, 2)
 					fb.DrawEllipse(ax+4, ay+4, 5, 4, ColInk)
 					fb.DrawEllipse(ax+4, ay+4, 4, 3, ColWoodHi)
-					fb.SetPixel(ax+3, ay+3, ColCrimson)
-					fb.SetPixel(ax+5, ay+4, ColGoldBright)
-				}})
+				})
 			case 'O':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
 			case 'f':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
 			}
 		}
@@ -326,17 +357,19 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 	for _, op := range ops {
 		op.fn()
 	}
+	fb.ApplyLighting(game.TimeEvening)
 
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
-	entities := []WorldEntity{{
+	entities = append(entities, WorldEntity{
 		Kind:    "player",
 		ID:      e.Player.ClassID,
 		TileX:   tm.PlayerX,
 		TileY:   tm.PlayerY,
 		ScreenX: pScreenX + 4,
 		ScreenY: pScreenY + 7,
-	}}
+	})
+	sort.SliceStable(entities, func(i, j int) bool { return entities[i].ScreenY < entities[j].ScreenY })
 	return fb.Img, entities
 }
 

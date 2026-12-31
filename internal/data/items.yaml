@@ -56,7 +56,7 @@
 - id: wheat
   aliases: [곡물, 밀]
   name: { ko: "곡물 자루", en: "Sack of Wheat" }
-  desc: { ko: "오크헤이븐 특산. 광산촌에서 비싸게 팔림", en: "Oakhaven staple; high demand in Ironcrag" }
+  desc: { ko: "알더베리 특산. 광산촌에서 비싸게 팔림", en: "Alderbury staple; high demand in Eisenberg" }
   type: trade
   base_price: 14
   weight: 1
@@ -80,7 +80,7 @@
 - id: iron_ore
   aliases: [iron, 철, 철광석]
   name: { ko: "철광석", en: "Iron Ore" }
-  desc: { ko: "아이언크래그 특산. 농업 마을과 항구에서 고가", en: "Mined in Ironcrag; prized elsewhere" }
+  desc: { ko: "아이젠베르크 특산. 농업 마을과 항구에서 고가", en: "Mined in Eisenberg; prized elsewhere" }
   type: trade
   base_price: 28
   weight: 1
@@ -96,7 +96,7 @@
 - id: salt
   aliases: [소금]
   name: { ko: "바다 소금", en: "Sea Salt" }
-  desc: { ko: "솔트포트 특산. 내륙 광산촌에서 귀함", en: "Harvested at Saltport; precious inland" }
+  desc: { ko: "브뤼허 특산. 내륙 광산촌에서 귀함", en: "Harvested at Bruges; precious inland" }
   type: trade
   base_price: 24
   weight: 1
@@ -112,7 +112,7 @@
 - id: silk
   aliases: [비단]
   name: { ko: "동방 비단", en: "Eastern Silk" }
-  desc: { ko: "왕도 귀족들이 열광하는 고급 직물", en: "Fine cloth commanding top coin in Crownhold" }
+  desc: { ko: "왕도 귀족들이 열광하는 고급 직물", en: "Fine cloth commanding top coin in Winchester" }
   type: trade
   base_price: 62
   weight: 1
