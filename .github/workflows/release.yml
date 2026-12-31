@@ -32,13 +32,28 @@ jobs:
           CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o dist/consolord-windows-amd64.exe ./cmd/consolord
           GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-linux-amd64 ./cmd/consolord
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-win-linux
-          path: dist/*
+      - name: Publish Windows & Linux Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/* -R "${GITHUB_REPOSITORY}" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/* \
+              -R "${GITHUB_REPOSITORY}" \
+              --title "Consolord ${GITHUB_REF_NAME}" \
+              --notes "Consolord ${GITHUB_REF_NAME} — Native 60fps 16-bit Medieval Pixel RPG.
+
+          ### Downloads
+          - **Windows (64-bit, double-click to run)**: \`consolord-windows-amd64.exe\`
+          - **Linux (64-bit)**: \`consolord-linux-amd64\`
+          - **macOS (Apple Silicon / Intel)**: attached automatically when macOS runner finishes"
+          fi
 
   build-macos:
+    needs: [build-windows-linux]
     runs-on: macos-latest
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -52,31 +67,8 @@ jobs:
           GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o dist/consolord-darwin-arm64 ./cmd/consolord
           GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-darwin-amd64 ./cmd/consolord
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-macos
-          path: dist/*
-
-  publish:
-    needs: [build-windows-linux, build-macos]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
-          merge-multiple: true
-
-      - name: Publish GitHub Release
+      - name: Upload macOS binaries to Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" artifacts/* \
-            -R "${GITHUB_REPOSITORY}" \
-            --title "Consolord ${GITHUB_REF_NAME}" \
-            --notes "Consolord ${GITHUB_REF_NAME} — Native 60fps 16-bit Medieval Pixel RPG.
-
-          ### Downloads
-          - **Windows (64-bit, double-click to run)**: \`consolord-windows-amd64.exe\`
-          - **macOS (Apple Silicon / M1-M4)**: \`consolord-darwin-arm64\`
-          - **macOS (Intel)**: \`consolord-darwin-amd64\`
-          - **Linux (64-bit)**: \`consolord-linux-amd64\`"
+          gh release upload "${GITHUB_REF_NAME}" dist/* -R "${GITHUB_REPOSITORY}" --clobber
