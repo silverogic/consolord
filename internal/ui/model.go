@@ -48,6 +48,7 @@ type Model struct {
 	playerGlow   bool
 	facingLeft   bool
 	walkStep     int
+	hideSide     bool
 }
 
 func NewModel(cat *data.Catalog, bundle *i18n.Bundle) Model {
@@ -237,6 +238,8 @@ func (m Model) updateGame(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			} else {
 				m.engine.ReturnToTown()
 			}
+		case "tab":
+			m.hideSide = !m.hideSide
 		case "m":
 			m.engine.Screen = game.ScreenTravel
 		case "q":
@@ -441,19 +444,20 @@ func (m Model) viewGame() string {
 		styleSubtle.Render(m.i18n.T("stat.exp", e.Player.EXP, e.Player.NextEXP)),
 	)
 
-	leftW := 58
-	rightW := 38
-	if m.width > 110 {
-		leftW = 64
-		rightW = m.width - leftW - 8
-		if rightW > 46 {
-			rightW = 46
-		}
+	rightW := 32
+	if m.width >= 130 {
+		rightW = 36
 	}
-
-	leftPanel := stylePanel.Width(leftW).Render(m.viewMainPanel(leftW))
-	rightPanel := stylePanel.Width(rightW).Render(m.viewSidePanel())
-	body := lipgloss.JoinHorizontal(lipgloss.Top, leftPanel, rightPanel)
+	var body string
+	if m.hideSide && m.engine.Screen == game.ScreenExplore {
+		leftW := max(56, m.width-4)
+		body = stylePanel.Width(leftW).Render(m.viewMainPanel(leftW))
+	} else {
+		leftW := max(56, m.width-rightW-6)
+		leftPanel := stylePanel.Width(leftW).Render(m.viewMainPanel(leftW))
+		rightPanel := stylePanel.Width(rightW).Render(m.viewSidePanel())
+		body = lipgloss.JoinHorizontal(lipgloss.Top, leftPanel, rightPanel)
+	}
 
 	hintKey := "hint." + string(e.Screen)
 	if m.cmdFocused {
@@ -498,14 +502,8 @@ func (m Model) viewExplore(leftW int) string {
 		title = city.WildsName.Get(lang)
 	}
 
-	viewCols := leftW - 4
-	if viewCols < 52 {
-		viewCols = 52
-	}
-	viewRows := 18
-	if m.height > 34 {
-		viewRows = 22
-	}
+	viewCols := max(52, leftW-4)
+	viewRows := max(16, m.height-10)
 
 	var b strings.Builder
 	b.WriteString(styleTitle.Render("["+title+"]") + "\n\n")
@@ -538,7 +536,7 @@ func (m Model) viewTavern() string {
 	lang := m.i18n.Lang()
 	city := e.CurrentCity()
 
-	innkeeper := RenderSprite("npcs", "innkeeper")
+	interior := RenderTavernInterior(m.animFrame)
 	var menuText strings.Builder
 	menuText.WriteString(styleTitle.Render(m.i18n.T("tavern.title", city.TavernName.Get(lang))) + "\n\n")
 	menuText.WriteString(m.i18n.T("tavern.greeting") + "\n\n")
@@ -558,7 +556,7 @@ func (m Model) viewTavern() string {
 
 	return lipgloss.JoinHorizontal(
 		lipgloss.Top,
-		lipgloss.NewStyle().PaddingRight(2).Render(innkeeper),
+		lipgloss.NewStyle().PaddingRight(2).Render(interior),
 		menuText.String(),
 	)
 }

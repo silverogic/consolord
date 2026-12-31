@@ -46,7 +46,7 @@ legend.monster: "m Monster (Bump to fight)"
 legend.herb: "* Forage (Herbs/Ore)"
 legend.chest: "$ Treasure Chest"
 
-hint.explore: "[WASD/Arrows] Move | [E] Interact | [:] Command | [H] Wilds | [M] Travel | [?] Help"
+hint.explore: "[WASD/Arrows] Move | [E] Interact | [Tab] Full Map | [:] Command | [H] Wilds | [M] Travel"
 hint.command: "Type command + Enter | [Esc] Back to Explore (e.g. eat stew, buy wheat 3, lang ko, save)"
 hint.tavern: "[1-4] Food/Rest | [5] Rumor | [6/Esc] Leave | [:] Command"
 hint.market: "[↑/↓] Select | [B] Buy | [S] Sell | [E] Equip | [Esc] Leave"

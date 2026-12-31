@@ -46,7 +46,7 @@ legend.monster: "m 몬스터 (접촉 시 전투)"
 legend.herb: "* 채집물 (약초/광물)"
 legend.chest: "$ 보물상자"
 
-hint.explore: "[WASD/방향키] 이동 | [E] 상호작용 | [:] 명령어 | [H] 사냥터 | [M] 이동 | [?] 도움말"
+hint.explore: "[WASD/방향키] 이동 | [E] 상호작용 | [Tab] 풀맵 | [:] 명령어 | [H] 사냥터 | [M] 이동"
 hint.command: "명령어 입력 후 Enter | [Esc] 탐험 복귀 (예: eat stew, buy wheat 3, lang en, save)"
 hint.tavern: "[1-4] 음식/숙박 | [5] 소문 듣기 | [6/Esc] 나가기 | [:] 명령어"
 hint.market: "[↑/↓] 품목 선택 | [B] 구매 | [S] 판매 | [E] 장비 착용 | [Esc] 나가기"

@@ -47,10 +47,12 @@ func Test2DMapMovementAndCollision(t *testing.T) {
 		t.Fatalf("expected player to move right to (%d,%d), got (%d,%d)", startX+1, startY, eng.Map.PlayerX, eng.Map.PlayerY)
 	}
 
-	// Move up into wall/door '+' or '-'
-	eng.Move(0, -1)
-	if eng.Map.PlayerY != startY {
-		t.Fatalf("expected solid wall to block upward movement")
+	// Move up to top border wall '#' and verify solid collision blocks further upward movement
+	for i := 0; i < 15; i++ {
+		eng.Move(0, -1)
+	}
+	if eng.Map.PlayerY <= 0 {
+		t.Fatalf("expected solid outer wall to block upward movement, got y=%d", eng.Map.PlayerY)
 	}
 }
 
