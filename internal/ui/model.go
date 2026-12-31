@@ -2,8 +2,10 @@ package ui
 
 import (
 	"fmt"
+	"image/color"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
@@ -12,6 +14,21 @@ import (
 	"github.com/silverogic/consolord/internal/game"
 	"github.com/silverogic/consolord/internal/i18n"
 )
+
+type animTickMsg time.Time
+type flashClearMsg struct{}
+
+func animTickCmd() tea.Cmd {
+	return tea.Tick(500*time.Millisecond, func(t time.Time) tea.Msg {
+		return animTickMsg(t)
+	})
+}
+
+func flashClearCmd() tea.Cmd {
+	return tea.Tick(190*time.Millisecond, func(time.Time) tea.Msg {
+		return flashClearMsg{}
+	})
+}
 
 type Model struct {
 	cat          *data.Catalog
@@ -26,6 +43,9 @@ type Model struct {
 	width        int
 	height       int
 	createErr    string
+	animFrame    int
+	enemyFlash   bool
+	playerGlow   bool
 }
 
 func NewModel(cat *data.Catalog, bundle *i18n.Bundle) Model {
@@ -46,17 +66,26 @@ func NewModel(cat *data.Catalog, bundle *i18n.Bundle) Model {
 		creating:  true,
 		nameInput: ni,
 		cmdInput:  ci,
-		width:     96,
-		height:    30,
+		width:     104,
+		height:    32,
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	return textinput.Blink
+	return tea.Batch(textinput.Blink, animTickCmd())
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
+	case animTickMsg:
+		m.animFrame++
+		return m, animTickCmd()
+
+	case flashClearMsg:
+		m.enemyFlash = false
+		m.playerGlow = false
+		return m, nil
+
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
@@ -171,7 +200,6 @@ func (m Model) updateGame(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	key := msg.String()
-	// Open command prompt from any screen
 	if key == ":" || key == "/" {
 		m.cmdFocused = true
 		m.cmdInput.Focus()
@@ -269,12 +297,21 @@ func (m Model) updateGame(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch key {
 		case "1":
 			m.engine.CombatAttack()
+			m.enemyFlash = true
+			return m, flashClearCmd()
 		case "2":
 			m.engine.CombatSkill()
+			m.enemyFlash = true
+			m.playerGlow = true
+			return m, flashClearCmd()
 		case "3":
 			m.engine.CombatDefend()
+			m.playerGlow = true
+			return m, flashClearCmd()
 		case "4":
 			m.engine.CombatUseHealingItem()
+			m.playerGlow = true
+			return m, flashClearCmd()
 		case "5":
 			m.engine.CombatFlee()
 		}
@@ -304,7 +341,7 @@ func (m Model) View() string {
 
 func (m Model) viewCreation() string {
 	lang := m.i18n.Lang()
-	var b strings.Builder
+	var left strings.Builder
 
 	banner := styleTitle.Render(`
   ____ ___  _   _ ____   ___  _     ___  ____  ____  
@@ -313,11 +350,11 @@ func (m Model) viewCreation() string {
 | |__| |_| | |\  |___) | |_| | |__| |_| |  _ <| |_| |
  \____\___/|_| \_|____/ \___/|_____\___/|_| \_\____/ 
 `)
-	b.WriteString(banner + "\n")
-	b.WriteString(styleSubtle.Render("  "+m.i18n.T("app.subtitle")) + "\n\n")
-	b.WriteString("  " + m.i18n.T("app.create_prompt") + "\n\n")
-	b.WriteString(fmt.Sprintf("  %s: %s\n\n", styleTitle.Render(m.i18n.T("app.name_label")), m.nameInput.View()))
-	b.WriteString("  " + styleTitle.Render(m.i18n.T("app.class_label")) + "\n\n")
+	left.WriteString(banner + "\n")
+	left.WriteString(styleSubtle.Render("  "+m.i18n.T("app.subtitle")) + "\n\n")
+	left.WriteString("  " + m.i18n.T("app.create_prompt") + "\n\n")
+	left.WriteString(fmt.Sprintf("  %s: %s\n\n", styleTitle.Render(m.i18n.T("app.name_label")), m.nameInput.View()))
+	left.WriteString("  " + styleTitle.Render(m.i18n.T("app.class_label")) + "\n\n")
 
 	for i, cls := range m.cat.Classes {
 		cursor := "  "
@@ -334,14 +371,27 @@ func (m Model) viewCreation() string {
 			styleGoldTxt.Render(cls.Skill.Name.Get(lang)),
 			styleSubtle.Render(cls.Skill.Desc.Get(lang)),
 		)
-		b.WriteString(line + "\n")
+		left.WriteString(line + "\n")
 	}
 
 	if m.createErr != "" {
-		b.WriteString("  " + styleDanger.Render(m.createErr) + "\n\n")
+		left.WriteString("  " + styleDanger.Render(m.createErr) + "\n\n")
 	}
-	b.WriteString("  " + styleSubtle.Render(m.i18n.T("app.load_hint")) + "\n")
-	return stylePanel.Render(b.String())
+	left.WriteString("  " + styleSubtle.Render(m.i18n.T("app.load_hint")) + "\n")
+
+	// Right portrait card showing full-body TrueColor pixel art for the selected class
+	selected := m.cat.Classes[m.classCursor]
+	sprite := RenderSprite("classes", selected.ID)
+	portraitCard := stylePanel.Width(30).Align(lipgloss.Center).Render(
+		styleTitle.Render(selected.Name.Get(lang)) + "\n\n" +
+			sprite + "\n\n" +
+			styleSubtle.Render(fmt.Sprintf("STR:%d AGI:%d VIT:%d\nINT:%d CHA:%d",
+				selected.Stats.STR, selected.Stats.AGI, selected.Stats.VIT,
+				selected.Stats.INT, selected.Stats.CHA)),
+	)
+
+	leftCard := stylePanel.Render(left.String())
+	return lipgloss.JoinHorizontal(lipgloss.Top, leftCard, portraitCard)
 }
 
 func (m Model) viewGame() string {
@@ -383,17 +433,17 @@ func (m Model) viewGame() string {
 		styleSubtle.Render(m.i18n.T("stat.exp", e.Player.EXP, e.Player.NextEXP)),
 	)
 
-	leftW := 52
-	rightW := 36
-	if m.width > 100 {
-		leftW = 56
+	leftW := 58
+	rightW := 38
+	if m.width > 110 {
+		leftW = 64
 		rightW = m.width - leftW - 8
 		if rightW > 46 {
 			rightW = 46
 		}
 	}
 
-	leftPanel := stylePanel.Width(leftW).Render(m.viewMainPanel())
+	leftPanel := stylePanel.Width(leftW).Render(m.viewMainPanel(leftW))
 	rightPanel := stylePanel.Width(rightW).Render(m.viewSidePanel())
 	body := lipgloss.JoinHorizontal(lipgloss.Top, leftPanel, rightPanel)
 
@@ -414,7 +464,7 @@ func (m Model) viewGame() string {
 	return strings.Join([]string{header, statsBar, body, hintLine, promptLine}, "\n")
 }
 
-func (m Model) viewMainPanel() string {
+func (m Model) viewMainPanel(leftW int) string {
 	switch m.engine.Screen {
 	case game.ScreenTavern:
 		return m.viewTavern()
@@ -427,11 +477,11 @@ func (m Model) viewMainPanel() string {
 	case game.ScreenTravel:
 		return m.viewTravel()
 	default:
-		return m.viewExplore()
+		return m.viewExplore(leftW)
 	}
 }
 
-func (m Model) viewExplore() string {
+func (m Model) viewExplore(leftW int) string {
 	e := m.engine
 	lang := m.i18n.Lang()
 	city := e.CurrentCity()
@@ -440,9 +490,15 @@ func (m Model) viewExplore() string {
 		title = city.WildsName.Get(lang)
 	}
 
+	// Each tile is 2 columns wide; fit cleanly inside left panel padding
+	viewCols := (leftW - 4) / 2
+	if viewCols < 18 {
+		viewCols = 18
+	}
+
 	var b strings.Builder
 	b.WriteString(styleTitle.Render("["+title+"]") + "\n\n")
-	b.WriteString(RenderTileMap(e.Map) + "\n\n")
+	b.WriteString(RenderTileMap(e.Map, e.Time, m.animFrame, viewCols) + "\n\n")
 
 	near := e.NearbyFacility()
 	switch near {
@@ -471,23 +527,29 @@ func (m Model) viewTavern() string {
 	lang := m.i18n.Lang()
 	city := e.CurrentCity()
 
-	var b strings.Builder
-	b.WriteString(styleTitle.Render(m.i18n.T("tavern.title", city.TavernName.Get(lang))) + "\n\n")
-	b.WriteString(m.i18n.T("tavern.greeting") + "\n\n")
+	innkeeper := RenderSprite("npcs", "innkeeper")
+	var menuText strings.Builder
+	menuText.WriteString(styleTitle.Render(m.i18n.T("tavern.title", city.TavernName.Get(lang))) + "\n\n")
+	menuText.WriteString(m.i18n.T("tavern.greeting") + "\n\n")
 
 	for i, it := range e.TavernMenu() {
-		b.WriteString(fmt.Sprintf("  [%d] %-16s %3dG  (%s)\n",
+		menuText.WriteString(fmt.Sprintf(" [%d] %-14s %3dG\n     %s\n",
 			i+1,
 			it.Name.Get(lang),
 			it.BasePrice,
 			styleSubtle.Render(it.Desc.Get(lang)),
 		))
 	}
-	b.WriteString("\n")
-	b.WriteString(fmt.Sprintf("  [R] %s (%dG)\n", m.i18n.T("tavern.rest"), game.TavernRestCost))
-	b.WriteString(fmt.Sprintf("  [5] %s\n", m.i18n.T("tavern.rumor")))
-	b.WriteString(fmt.Sprintf("  [6] %s\n", m.i18n.T("tavern.leave")))
-	return b.String()
+	menuText.WriteString("\n")
+	menuText.WriteString(fmt.Sprintf(" [R] %s (%dG)\n", m.i18n.T("tavern.rest"), game.TavernRestCost))
+	menuText.WriteString(fmt.Sprintf(" [5] %s\n", m.i18n.T("tavern.rumor")))
+	menuText.WriteString(fmt.Sprintf(" [6] %s\n", m.i18n.T("tavern.leave")))
+
+	return lipgloss.JoinHorizontal(
+		lipgloss.Top,
+		lipgloss.NewStyle().PaddingRight(2).Render(innkeeper),
+		menuText.String(),
+	)
 }
 
 func (m Model) viewMarket() string {
@@ -592,9 +654,34 @@ func (m Model) viewCombat() string {
 	}
 	skill := e.CurrentClass().Skill
 
+	var heroSprite, enemySprite string
+	if m.playerGlow {
+		heroSprite = RenderSpriteFlash("classes", e.Player.ClassID, color.RGBA{R: 255, G: 215, B: 80, A: 255}, 0.45)
+	} else {
+		heroSprite = RenderSprite("classes", e.Player.ClassID)
+	}
+	if m.enemyFlash {
+		enemySprite = RenderSpriteFlash("monsters", mon.ID, color.RGBA{R: 255, G: 55, B: 55, A: 255}, 0.60)
+	} else {
+		enemySprite = RenderSprite("monsters", mon.ID)
+	}
+
+	vsBadge := lipgloss.NewStyle().
+		Bold(true).
+		Foreground(colorGold).
+		Padding(4, 2).
+		Render("VS")
+
+	stage := lipgloss.JoinHorizontal(
+		lipgloss.Bottom,
+		heroSprite,
+		vsBadge,
+		enemySprite,
+	)
+
 	var b strings.Builder
 	b.WriteString(styleDanger.Render(m.i18n.T("combat.title", mon.Name.Get(lang), mon.Level)) + "\n\n")
-	b.WriteString(tileMonster.Render(MonsterASCII(mon.ID)) + "\n\n")
+	b.WriteString(stage + "\n\n")
 	b.WriteString("  " + renderBar(e.Combat.EnemyHP, e.Combat.EnemyMaxHP, 18, styleHP) + " ")
 	b.WriteString(m.i18n.T("combat.enemy_hp", e.Combat.EnemyHP, e.Combat.EnemyMaxHP, mon.ATK, mon.DEF) + "\n\n")
 	b.WriteString("  " + m.i18n.T("combat.opt_attack") + "\n")
@@ -631,7 +718,6 @@ func (m Model) viewSidePanel() string {
 	lang := m.i18n.Lang()
 	var b strings.Builder
 
-	// Legend when exploring
 	if e.Screen == game.ScreenExplore {
 		b.WriteString(styleTitle.Render("["+m.i18n.T("panel.legend")+"]") + "\n")
 		if e.Zone == game.ZoneTown {
@@ -644,7 +730,6 @@ func (m Model) viewSidePanel() string {
 		}
 	}
 
-	// Stats & Equipment
 	b.WriteString(styleTitle.Render("["+m.i18n.T("panel.stats")+"]") + "\n")
 	b.WriteString(fmt.Sprintf(" ATK:%d DEF:%d STR:%d AGI:%d INT:%d CHA:%d\n",
 		e.PlayerATK(), e.PlayerDEF(), e.Player.Stats.STR, e.Player.Stats.AGI, e.Player.Stats.INT, e.Player.Stats.CHA))
@@ -658,7 +743,6 @@ func (m Model) viewSidePanel() string {
 	}
 	b.WriteString(fmt.Sprintf(" WPN: %s | ARM: %s\n\n", wName, aName))
 
-	// Inventory
 	b.WriteString(styleTitle.Render("["+m.i18n.T("panel.inventory", e.UsedCarry(), e.MaxCarry())+"]") + "\n")
 	keys := make([]string, 0, len(e.Player.Inventory))
 	for id, qty := range e.Player.Inventory {
@@ -677,7 +761,6 @@ func (m Model) viewSidePanel() string {
 	}
 	b.WriteString("\n")
 
-	// Recent Logs
 	b.WriteString(styleTitle.Render("["+m.i18n.T("panel.log")+"]") + "\n")
 	start := max(0, len(e.Logs)-5)
 	for _, line := range e.Logs[start:] {
