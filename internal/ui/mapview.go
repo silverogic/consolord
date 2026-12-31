@@ -1,149 +1,203 @@
 package ui
 
 import (
-	"fmt"
-	"math"
-	"strings"
+	"sort"
 
 	"github.com/silverogic/consolord/internal/game"
 )
 
-type rgb struct {
-	r, g, b int
+type drawOp struct {
+	sortY int
+	fn    func()
 }
 
-// RenderTileMap renders a 2x1 color-block tilemap centered around the player with
-// day/night lighting tint, night torchlight radius, and animated water ripples.
-func RenderTileMap(tm *game.TileMap, tod game.TimeOfDay, animFrame int, viewCols int) string {
+// RenderWorldView composes the entire 2D medieval world onto a single RGBA pixel framebuffer
+// (terrain -> Y-sorted buildings/trees/monsters/player -> day/night lighting & lit windows)
+// and outputs it in one unified Half-Block (▀) pass so there are zero mixels.
+func RenderWorldView(e *game.Engine, viewCols, viewRows, animFrame int, facingLeft bool, walkStep int) string {
+	tm := e.Map
 	if tm == nil || tm.Height == 0 {
 		return ""
 	}
-	if viewCols <= 0 || viewCols > tm.Width {
-		viewCols = tm.Width
+	if viewCols < 48 {
+		viewCols = 48
+	}
+	if viewRows < 16 {
+		viewRows = 16
+	}
+	fbW := viewCols
+	fbH := viewRows * 2 // 2 vertical pixels per terminal row via Half-Block (▀)
+	fb := NewFramebuffer(fbW, fbH)
+
+	worldW := tm.Width * TileSize
+	worldH := tm.Height * TileSize
+
+	// Smooth camera centered on player pixel position
+	playerPxX := tm.PlayerX*TileSize + TileSize/2
+	playerPxY := tm.PlayerY*TileSize + TileSize/2
+
+	camX := playerPxX - fbW/2
+	camY := playerPxY - fbH/2
+	if worldW <= fbW {
+		camX = -(fbW - worldW) / 2
+	} else {
+		camX = clampInt(camX, 0, worldW-fbW)
+	}
+	if worldH <= fbH {
+		camY = -(fbH - worldH) / 2
+	} else {
+		camY = clampInt(camY, 0, worldH-fbH)
 	}
 
-	// Horizontal camera centered on player
-	startX := tm.PlayerX - viewCols/2
-	if startX < 0 {
-		startX = 0
-	}
-	if startX+viewCols > tm.Width {
-		startX = max(0, tm.Width-viewCols)
-	}
-	endX := min(tm.Width, startX+viewCols)
+	isNight := e.Time == game.TimeNight
 
-	var b strings.Builder
-	for y := 0; y < tm.Height; y++ {
-		row := tm.Tiles[y]
-		for x := startX; x < endX; x++ {
-			ch := '.'
-			if x < len(row) {
-				ch = row[x]
+	// Fill backdrop with deep grass/stone so edges look natural
+	fb.FillRect(0, 0, fbW, fbH, ColGrassDeep)
+
+	// Build monster symbol lookup
+	monBySym := make(map[rune]string, len(e.Cat.Monsters))
+	for _, m := range e.Cat.Monsters {
+		if len(m.Symbol) > 0 {
+			monBySym[rune(m.Symbol[0])] = m.ID
+		}
+	}
+
+	var ops []drawOp
+
+	// Layer 1: Ground terrain tiles (8x8 px) + collect Y-sorted buildings/props/monsters
+	for ty := 0; ty < tm.Height; ty++ {
+		row := tm.Tiles[ty]
+		for tx := 0; tx < len(row); tx++ {
+			ch := row[tx]
+			px := tx*TileSize - camX
+			py := ty*TileSize - camY
+
+			// Skip tiles completely outside framebuffer (with generous margin for tall buildings)
+			if px < -40 || px > fbW+40 || py < -40 || py > fbH+40 {
+				continue
 			}
-			isPlayer := x == tm.PlayerX && y == tm.PlayerY
-			glyph, fg, bg := tileAppearance(ch, isPlayer, animFrame)
 
-			// Apply time-of-day & night torchlight lighting
-			dx := float64(x - tm.PlayerX)
-			dy := float64(y - tm.PlayerY)
-			dist := math.Sqrt(dx*dx + dy*dy)
-			fg = applyLighting(fg, tod, dist)
-			bg = applyLighting(bg, tod, dist)
+			// Draw ground base
+			switch ch {
+			case '#':
+				DrawWallTile(fb, px, py, tx, ty)
+			case '~':
+				DrawWaterTile(fb, px, py, tx, ty, animFrame, tm)
+			case ',', '^':
+				DrawGrassTile(fb, px, py, tx, ty)
+			case '+', '-', '|':
+				// Old ASCII box walls around buildings become grass/cobble underneath 3/4 pixel buildings
+				DrawGrassTile(fb, px, py, tx, ty)
+			default:
+				DrawRoadTile(fb, px, py, tx, ty, tm)
+			}
 
-			if isPlayer {
-				fmt.Fprintf(&b, "\x1b[1;38;2;%d;%d;%d;48;2;%d;%d;%dm%s\x1b[0m",
-					fg.r, fg.g, fg.b, bg.r, bg.g, bg.b, glyph)
-			} else {
-				fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%d;48;2;%d;%d;%dm%s\x1b[0m",
-					fg.r, fg.g, fg.b, bg.r, bg.g, bg.b, glyph)
+			// Queue Y-sorted 3/4 objects
+			switch ch {
+			case 'T':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 6,
+					fn: func() {
+						DrawTavern(fb, ax, ay, e.CityID, isNight, animFrame)
+					},
+				})
+			case 'M':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 6,
+					fn: func() {
+						DrawMarket(fb, ax, ay, e.CityID)
+					},
+				})
+			case 'B':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 6,
+					fn: func() {
+						DrawQuestBoard(fb, ax, ay)
+					},
+				})
+			case '>', '<':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 7,
+					fn: func() {
+						DrawGate(fb, ax, ay, isNight)
+					},
+				})
+			case '^':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 6,
+					fn: func() {
+						DrawTree(fb, ax, ay)
+					},
+				})
+			case '*':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 5,
+					fn: func() {
+						DrawForage(fb, ax, ay)
+					},
+				})
+			case '$':
+				ax, ay := px, py
+				ops = append(ops, drawOp{
+					sortY: ay + 5,
+					fn: func() {
+						DrawChest(fb, ax, ay)
+					},
+				})
+			default:
+				if monID, ok := monBySym[ch]; ok {
+					ax, ay := px, py
+					id := monID
+					ops = append(ops, drawOp{
+						sortY: ay + 7,
+						fn: func() {
+							fb.DrawContactShadow(ax+4, ay+6, 3, 1)
+							fb.Blit(OverworldMonsterSprite(id), ax, ay-2, false)
+						},
+					})
+				}
 			}
 		}
-		if y < tm.Height-1 {
-			b.WriteByte('\n')
-		}
 	}
-	return b.String()
+
+	// Add player to Y-Sort list
+	pScreenX := tm.PlayerX*TileSize - camX
+	pScreenY := tm.PlayerY*TileSize - camY
+	ops = append(ops, drawOp{
+		sortY: pScreenY + 7,
+		fn: func() {
+			fb.DrawContactShadow(pScreenX+4, pScreenY+7, 3, 1)
+			fb.Blit(OverworldPlayerSprite(e.Player.ClassID, walkStep), pScreenX, pScreenY-4, facingLeft)
+		},
+	})
+
+	// Layer 2: Render all objects back-to-front by Y coordinate
+	sort.SliceStable(ops, func(i, j int) bool {
+		return ops[i].sortY < ops[j].sortY
+	})
+	for _, op := range ops {
+		op.fn()
+	}
+
+	// Layer 3: Time-of-day atmospheric lighting & night torchlight around player
+	fb.ApplyLighting(e.Time, float64(pScreenX+4), float64(pScreenY+2))
+
+	// Layer 4: Single Half-Block TrueColor pass
+	return RenderRGBA(fb.Img, nil, 0)
 }
 
-func tileAppearance(ch rune, isPlayer bool, animFrame int) (string, rgb, rgb) {
-	if isPlayer {
-		return "@@", rgb{255, 224, 112}, rgb{74, 58, 42}
+func clampInt(v, lo, hi int) int {
+	if v < lo {
+		return lo
 	}
-	switch ch {
-	case '#':
-		return "▓▒", rgb{124, 116, 106}, rgb{56, 52, 48}
-	case '+', '-', '|':
-		return "▓▓", rgb{156, 106, 68}, rgb{72, 48, 34}
-	case '.':
-		return "··", rgb{112, 100, 84}, rgb{46, 42, 36}
-	case '~':
-		if animFrame%2 == 0 {
-			return "≈~", rgb{116, 192, 245}, rgb{32, 74, 128}
-		}
-		return "~≈", rgb{144, 212, 255}, rgb{28, 66, 118}
-	case '^':
-		return "▲▲", rgb{88, 166, 86}, rgb{36, 66, 38}
-	case ',':
-		return ",,", rgb{114, 178, 86}, rgb{42, 64, 38}
-	case 'T':
-		return "T!", rgb{255, 210, 102}, rgb{128, 62, 32}
-	case 'M':
-		return "M$", rgb{126, 232, 240}, rgb{34, 88, 106}
-	case 'B':
-		return "B?", rgb{224, 164, 248}, rgb{78, 46, 98}
-	case '>':
-		return ">>", rgb{162, 242, 122}, rgb{44, 88, 42}
-	case '<':
-		return "<<", rgb{162, 242, 122}, rgb{44, 88, 42}
-	case '*':
-		return "**", rgb{176, 246, 112}, rgb{42, 72, 38}
-	case '$':
-		return "$$", rgb{255, 218, 84}, rgb{92, 68, 28}
-	default:
-		if (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') {
-			return string(ch) + "!", rgb{255, 112, 118}, rgb{92, 34, 38}
-		}
-		return "  ", rgb{180, 170, 155}, rgb{40, 36, 32}
+	if v > hi {
+		return hi
 	}
-}
-
-func applyLighting(c rgb, tod game.TimeOfDay, dist float64) rgb {
-	r, g, b := float64(c.r), float64(c.g), float64(c.b)
-	switch tod {
-	case game.TimeMorning:
-		r += 12
-		g += 6
-		b -= 6
-	case game.TimeEvening:
-		r += 16
-		g -= 8
-		b -= 18
-	case game.TimeNight:
-		// Torchlight warm glow near player (radius 5.5), deep indigo darkness outside
-		if dist < 5.5 {
-			warmth := 1.0 - (dist / 5.5)
-			r = r*(0.45+0.60*warmth) + 28*warmth
-			g = g*(0.45+0.50*warmth) + 14*warmth
-			b = b*(0.58+0.25*warmth)
-		} else {
-			r *= 0.34
-			g *= 0.38
-			b *= 0.56
-		}
-	}
-	return rgb{
-		r: clampRGB(r),
-		g: clampRGB(g),
-		b: clampRGB(b),
-	}
-}
-
-func clampRGB(v float64) int {
-	if v < 0 {
-		return 0
-	}
-	if v > 255 {
-		return 255
-	}
-	return int(v)
+	return v
 }

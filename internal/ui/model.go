@@ -46,6 +46,8 @@ type Model struct {
 	animFrame    int
 	enemyFlash   bool
 	playerGlow   bool
+	facingLeft   bool
+	walkStep     int
 }
 
 func NewModel(cat *data.Catalog, bundle *i18n.Bundle) Model {
@@ -215,12 +217,18 @@ func (m Model) updateGame(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch key {
 		case "w", "up":
 			m.engine.Move(0, -1)
+			m.walkStep++
 		case "s", "down":
 			m.engine.Move(0, 1)
+			m.walkStep++
 		case "a", "left":
+			m.facingLeft = true
 			m.engine.Move(-1, 0)
+			m.walkStep++
 		case "d", "right":
+			m.facingLeft = false
 			m.engine.Move(1, 0)
+			m.walkStep++
 		case "e", "enter":
 			m.engine.Interact()
 		case "h":
@@ -490,15 +498,18 @@ func (m Model) viewExplore(leftW int) string {
 		title = city.WildsName.Get(lang)
 	}
 
-	// Each tile is 2 columns wide; fit cleanly inside left panel padding
-	viewCols := (leftW - 4) / 2
-	if viewCols < 18 {
-		viewCols = 18
+	viewCols := leftW - 4
+	if viewCols < 52 {
+		viewCols = 52
+	}
+	viewRows := 18
+	if m.height > 34 {
+		viewRows = 22
 	}
 
 	var b strings.Builder
 	b.WriteString(styleTitle.Render("["+title+"]") + "\n\n")
-	b.WriteString(RenderTileMap(e.Map, e.Time, m.animFrame, viewCols) + "\n\n")
+	b.WriteString(RenderWorldView(e, viewCols, viewRows, m.animFrame, m.facingLeft, m.walkStep) + "\n\n")
 
 	near := e.NearbyFacility()
 	switch near {
