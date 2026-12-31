@@ -22,25 +22,26 @@ const (
 )
 
 var (
-	colBg        = color.RGBA{0x16, 0x13, 0x11, 0xFF}
-	colPanelBg   = color.RGBA{0x1F, 0x1B, 0x17, 0xFF}
-	colBorder    = color.RGBA{0x5A, 0x50, 0x43, 0xFF}
-	colGold      = color.RGBA{0xEB, 0xBE, 0x5E, 0xFF}
-	colCream     = color.RGBA{0xF2, 0xEA, 0xD8, 0xFF}
-	colMuted     = color.RGBA{0x96, 0x8E, 0x80, 0xFF}
-	colRed       = color.RGBA{0xE0, 0x62, 0x6A, 0xFF}
-	colAmber     = color.RGBA{0xDF, 0x9C, 0x58, 0xFF}
-	colCyan      = color.RGBA{0x5E, 0xBE, 0xCA, 0xFF}
-	colGreen     = color.RGBA{0x96, 0xCA, 0x72, 0xFF}
-	colBarBg     = color.RGBA{0x2E, 0x28, 0x22, 0xFF}
-	colSelectBg  = color.RGBA{0x36, 0x2D, 0x22, 0xFF}
-	colPromptBg  = color.RGBA{0x12, 0x10, 0x0E, 0xFF}
+	colBg       = color.RGBA{0x16, 0x13, 0x11, 0xFF}
+	colPanelBg  = color.RGBA{0x1F, 0x1B, 0x17, 0xFF}
+	colBorder   = color.RGBA{0x5A, 0x50, 0x43, 0xFF}
+	colGold     = color.RGBA{0xEB, 0xBE, 0x5E, 0xFF}
+	colCream    = color.RGBA{0xF2, 0xEA, 0xD8, 0xFF}
+	colMuted    = color.RGBA{0x96, 0x8E, 0x80, 0xFF}
+	colRed      = color.RGBA{0xE0, 0x62, 0x6A, 0xFF}
+	colAmber    = color.RGBA{0xDF, 0x9C, 0x58, 0xFF}
+	colCyan     = color.RGBA{0x5E, 0xBE, 0xCA, 0xFF}
+	colGreen    = color.RGBA{0x96, 0xCA, 0x72, 0xFF}
+	colBarBg    = color.RGBA{0x2E, 0x28, 0x22, 0xFF}
+	colSelectBg = color.RGBA{0x36, 0x2D, 0x22, 0xFF}
+	colPromptBg = color.RGBA{0x12, 0x10, 0x0E, 0xFF}
 )
 
 type App struct {
 	cat          *data.Catalog
 	i18n         *i18n.Bundle
 	assets       *Assets
+	sound        *SoundEngine
 	engine       *game.Engine
 	creating     bool
 	nameBuf      string
@@ -64,10 +65,13 @@ type App struct {
 }
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
+	snd := NewSoundEngine()
+	snd.PlayBGM(TrackTown)
 	return &App{
 		cat:      cat,
 		i18n:     bundle,
 		assets:   assets,
+		sound:    snd,
 		creating: true,
 		nameBuf:  "Aldric",
 	}
@@ -75,6 +79,21 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 
 func (a *App) Layout(_, _ int) (int, int) {
 	return ScreenW, ScreenH
+}
+
+func (a *App) syncBGM() {
+	if a.creating || a.engine == nil {
+		a.sound.PlayBGM(TrackTown)
+		return
+	}
+	switch {
+	case a.engine.Screen == game.ScreenCombat:
+		a.sound.PlayBGM(TrackCombat)
+	case a.engine.Zone == game.ZoneWilds:
+		a.sound.PlayBGM(TrackWilds)
+	default:
+		a.sound.PlayBGM(TrackTown)
+	}
 }
 
 func (a *App) Update() error {
@@ -89,6 +108,12 @@ func (a *App) Update() error {
 		a.playerGlow--
 	}
 
+	// F8 toggles BGM & SFX mute anywhere
+	if inpututil.IsKeyJustPressed(ebiten.KeyF8) {
+		a.sound.ToggleMute()
+		return nil
+	}
+
 	// Ctrl+L toggles Korean / English anywhere
 	if (ebiten.IsKeyPressed(ebiten.KeyControl) || ebiten.IsKeyPressed(ebiten.KeyMeta)) && inpututil.IsKeyJustPressed(ebiten.KeyL) {
 		if a.i18n.Lang() == i18n.LangKO {
@@ -96,33 +121,49 @@ func (a *App) Update() error {
 		} else {
 			a.i18n.SetLang(i18n.LangKO)
 		}
+		a.sound.PlaySFX("click")
 		if a.engine != nil {
 			a.engine.Log(a.i18n.T("msg.lang_changed"))
 		}
 		return nil
 	}
 
+	var err error
 	if a.creating {
-		return a.updateCreation()
+		err = a.updateCreation()
+	} else {
+		err = a.updateGame()
 	}
-	return a.updateGame()
+	a.syncBGM()
+	return err
 }
 
 func (a *App) updateCreation() error {
 	if inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) && a.classCursor > 0 {
 		a.classCursor--
+		a.sound.PlaySFX("click")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyArrowDown) && a.classCursor < len(a.cat.Classes)-1 {
 		a.classCursor++
+		a.sound.PlaySFX("click")
 		return nil
 	}
 	for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 		if inpututil.IsKeyJustPressed(k) && i < len(a.cat.Classes) {
 			a.classCursor = i
+			a.sound.PlaySFX("click")
 			return nil
 		}
 	}
+	// F1 resumes current in-progress game if returning from title
+	if inpututil.IsKeyJustPressed(ebiten.KeyF1) && a.engine != nil {
+		a.creating = false
+		a.createErr = ""
+		a.sound.PlaySFX("click")
+		return nil
+	}
+	// F2 loads local save file
 	if inpututil.IsKeyJustPressed(ebiten.KeyF2) {
 		eng, err := game.NewEngine(a.cat, a.i18n, "Aldric", "knight", 0)
 		if err == nil && eng.LoadFromFile(game.DefaultSavePath()) == nil {
@@ -130,9 +171,11 @@ func (a *App) updateCreation() error {
 			a.engine = eng
 			a.creating = false
 			a.createErr = ""
+			a.sound.PlaySFX("victory")
 			return nil
 		}
 		a.createErr = a.i18n.T("msg.no_save")
+		a.sound.PlaySFX("hit")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyKPEnter) {
@@ -145,6 +188,7 @@ func (a *App) updateCreation() error {
 		a.engine = eng
 		a.creating = false
 		a.createErr = ""
+		a.sound.PlaySFX("victory")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyBackspace) {
@@ -170,10 +214,21 @@ func (a *App) updateGame() error {
 			return nil
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyKPEnter) {
-			raw := a.cmdBuf
+			raw := strings.TrimSpace(a.cmdBuf)
 			a.cmdBuf = ""
 			a.cmdFocused = false
+			low := strings.ToLower(raw)
+			if low == "mute" || low == "음소거" {
+				a.sound.ToggleMute()
+				return nil
+			}
 			a.engine.ExecuteCommand(raw)
+			a.sound.PlaySFX("click")
+			if a.engine.TitleSignal {
+				a.engine.TitleSignal = false
+				a.creating = true
+				return nil
+			}
 			if a.engine.QuitSignal {
 				return ebiten.Termination
 			}
@@ -199,33 +254,54 @@ func (a *App) updateGame() error {
 		if r == ':' || r == '/' {
 			a.cmdFocused = true
 			a.cmdBuf = ""
+			a.sound.PlaySFX("click")
 			return nil
 		}
 		if r == '?' {
 			a.engine.Log(a.i18n.T("msg.help"))
+			a.sound.PlaySFX("click")
 			return nil
 		}
 	}
 
 	switch a.engine.Screen {
 	case game.ScreenExplore:
+		// Esc returns to Main Title Screen
+		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			a.creating = true
+			a.sound.PlaySFX("click")
+			return nil
+		}
+
+		prevX, prevY := a.engine.Map.PlayerX, a.engine.Map.PlayerY
+		prevGold := a.engine.Player.Gold
+		moved := false
 		if keyRepeated(ebiten.KeyW) || keyRepeated(ebiten.KeyArrowUp) {
 			a.engine.Move(0, -1)
-			a.walkStep++
+			moved = true
 		} else if keyRepeated(ebiten.KeyS) || keyRepeated(ebiten.KeyArrowDown) {
 			a.engine.Move(0, 1)
-			a.walkStep++
+			moved = true
 		} else if keyRepeated(ebiten.KeyA) || keyRepeated(ebiten.KeyArrowLeft) {
 			a.facingLeft = true
 			a.engine.Move(-1, 0)
-			a.walkStep++
+			moved = true
 		} else if keyRepeated(ebiten.KeyD) || keyRepeated(ebiten.KeyArrowRight) {
 			a.facingLeft = false
 			a.engine.Move(1, 0)
+			moved = true
+		}
+		if moved {
 			a.walkStep++
+			if a.engine.Player.Gold > prevGold {
+				a.sound.PlaySFX("coin")
+			} else if a.engine.Map.PlayerX != prevX || a.engine.Map.PlayerY != prevY {
+				a.sound.PlaySFX("step")
+			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 			a.engine.Interact()
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyH) {
 			if a.engine.Zone == game.ZoneTown {
@@ -233,12 +309,15 @@ func (a *App) updateGame() error {
 			} else {
 				a.engine.ReturnToTown()
 			}
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
 			a.hideSide = !a.hideSide
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyM) {
 			a.engine.Screen = game.ScreenTravel
+			a.sound.PlaySFX("click")
 		}
 
 	case game.ScreenTavern:
@@ -246,16 +325,20 @@ func (a *App) updateGame() error {
 		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 			if inpututil.IsKeyJustPressed(k) && i < len(menu) {
 				a.engine.EatItem(menu[i].ID, true)
+				a.sound.PlaySFX("eat")
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyR) {
 			a.engine.RestAtTavern()
+			a.sound.PlaySFX("eat")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.Key5) {
 			a.engine.HearRumor()
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.Key6) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.engine.Screen = game.ScreenExplore
+			a.sound.PlaySFX("click")
 		}
 
 	case game.ScreenMarket:
@@ -265,50 +348,77 @@ func (a *App) updateGame() error {
 		}
 		if (inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) || inpututil.IsKeyJustPressed(ebiten.KeyW)) && a.marketCursor > 0 {
 			a.marketCursor--
+			a.sound.PlaySFX("click")
 		}
 		if (inpututil.IsKeyJustPressed(ebiten.KeyArrowDown) || inpututil.IsKeyJustPressed(ebiten.KeyS)) && a.marketCursor < len(items)-1 {
 			a.marketCursor++
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyB) && len(items) > 0 {
 			a.engine.BuyItem(items[a.marketCursor].ID, 1)
+			a.sound.PlaySFX("coin")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyX) && len(items) > 0 {
 			a.engine.SellItem(items[a.marketCursor].ID, 1)
+			a.sound.PlaySFX("coin")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) && len(items) > 0 {
 			a.engine.EquipItem(items[a.marketCursor].ID)
+			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.engine.Screen = game.ScreenExplore
+			a.sound.PlaySFX("click")
 		}
 
 	case game.ScreenBoard:
 		quests := a.engine.CityQuests()
 		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3} {
 			if inpututil.IsKeyJustPressed(k) && i < len(quests) {
+				prevGold := a.engine.Player.Gold
 				a.engine.InteractQuest(quests[i])
+				if a.engine.Player.Gold > prevGold {
+					a.sound.PlaySFX("victory")
+				} else {
+					a.sound.PlaySFX("click")
+				}
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.engine.Screen = game.ScreenExplore
+			a.sound.PlaySFX("click")
 		}
 
 	case game.ScreenCombat:
+		wasCombat := a.engine.Screen == game.ScreenCombat
+		prevLv := a.engine.Player.Level
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
 			a.engine.CombatAttack()
 			a.enemyFlash = 12
+			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
 			a.engine.CombatSkill()
 			a.enemyFlash = 14
 			a.playerGlow = 14
+			a.sound.PlaySFX("skill")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key3) {
 			a.engine.CombatDefend()
 			a.playerGlow = 12
+			a.sound.PlaySFX("hit")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key4) {
 			a.engine.CombatUseHealingItem()
 			a.playerGlow = 12
+			a.sound.PlaySFX("eat")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key5) {
 			a.engine.CombatFlee()
+			a.sound.PlaySFX("step")
+		}
+		if wasCombat && a.engine.Screen != game.ScreenCombat && a.engine.Player.HP > 0 {
+			if a.engine.Player.Level > prevLv {
+				a.sound.PlaySFX("victory")
+			} else {
+				a.sound.PlaySFX("coin")
+			}
 		}
 
 	case game.ScreenTravel:
@@ -316,10 +426,12 @@ func (a *App) updateGame() error {
 		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 			if inpututil.IsKeyJustPressed(k) && i < len(routes) {
 				a.engine.TravelTo(routes[i].To)
+				a.sound.PlaySFX("step")
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.engine.Screen = game.ScreenExplore
+			a.sound.PlaySFX("click")
 		}
 	}
 
@@ -348,61 +460,71 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	drawBox(screen, 28, 24, 830, 672, colPanelBg, colBorder)
 	drawBox(screen, 876, 24, 376, 672, colPanelBg, colBorder)
 
-	a.drawText(screen, "CONSOLORD", 60, 48, 36, colGold)
-	a.drawText(screen, a.i18n.T("app.subtitle"), 60, 96, 18, colMuted)
-	a.drawText(screen, a.i18n.T("app.create_prompt"), 60, 134, 18, colCream)
+	a.drawText(screen, "CONSOLORD", 60, 46, 36, colGold)
+	a.drawText(screen, a.i18n.T("app.subtitle"), 60, 94, 18, colMuted)
+	a.drawText(screen, a.i18n.T("app.create_prompt"), 60, 130, 17, colCream)
 
 	// Name input field
-	a.drawText(screen, a.i18n.T("app.name_label")+":", 60, 174, 18, colGold)
-	drawBox(screen, 150, 166, 300, 34, colPromptBg, colGold)
+	a.drawText(screen, a.i18n.T("app.name_label")+":", 60, 170, 18, colGold)
+	drawBox(screen, 148, 162, 310, 34, colPromptBg, colGold)
 	cursor := ""
 	if (a.tick/25)%2 == 0 {
 		cursor = "_"
 	}
-	a.drawText(screen, a.nameBuf+cursor, 162, 174, 18, colCream)
+	a.drawTextClipped(screen, a.nameBuf+cursor, 160, 170, 288, 18, colCream)
 
-	a.drawText(screen, a.i18n.T("app.class_label"), 60, 224, 18, colGold)
+	a.drawText(screen, a.i18n.T("app.class_label"), 60, 218, 17, colGold)
 
 	for i, cls := range a.cat.Classes {
-		y := 260 + i*92
+		y := 252 + i*90
 		bg := colPanelBg
 		border := colBorder
 		if i == a.classCursor {
 			bg = colSelectBg
 			border = colGold
 		}
-		drawBox(screen, 56, y, 774, 82, bg, border)
+		drawBox(screen, 56, y, 774, 80, bg, border)
 		titleCol := colCream
 		if i == a.classCursor {
 			titleCol = colGold
 		}
-		a.drawText(screen, fmt.Sprintf("[%d] %s   HP:%d  STM:%d  BAG:%d  GOLD:%dG",
+		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s   HP:%d  STM:%d  BAG:%d  GOLD:%dG",
 			i+1, cls.Name.Get(lang), cls.BaseHP, cls.BaseStamina, cls.BaseCarry, cls.StartingGold),
-			74, y+10, 18, titleCol)
-		a.drawText(screen, cls.Desc.Get(lang), 74, y+36, 15, colMuted)
-		a.drawText(screen, fmt.Sprintf("★ %s: %s", cls.Skill.Name.Get(lang), cls.Skill.Desc.Get(lang)),
-			74, y+56, 15, colAmber)
+			72, y+8, 742, 17, titleCol)
+		a.drawTextClipped(screen, cls.Desc.Get(lang), 72, y+32, 742, 14, colMuted)
+		a.drawTextClipped(screen, fmt.Sprintf("★ %s: %s", cls.Skill.Name.Get(lang), cls.Skill.Desc.Get(lang)),
+			72, y+54, 742, 14, colAmber)
 	}
 
 	if a.createErr != "" {
-		a.drawText(screen, a.createErr, 60, 634, 16, colRed)
+		a.drawTextClipped(screen, a.createErr, 60, 622, 760, 15, colRed)
 	}
-	a.drawText(screen, "[Enter] Start  |  [F2] Load Save  |  [Ctrl+L] 한국어/English", 60, 660, 16, colMuted)
+
+	soundLabel := "♪ ON"
+	if a.sound.IsMuted() {
+		soundLabel = "♪ OFF"
+	}
+	footer := "[Enter] Start  |  [F2] Load Save  |  [Ctrl+L] KO/EN  |  [F8] " + soundLabel
+	if a.engine != nil {
+		footer = a.i18n.Pick("[F1] 이어하기  |  ", "[F1] Continue  |  ") + footer
+	}
+	a.drawTextClipped(screen, footer, 60, 656, 770, 15, colMuted)
 
 	// Right full-resolution HD pixel art portrait
 	sel := a.cat.Classes[a.classCursor]
-	a.drawText(screen, sel.Name.Get(lang), 1020, 62, 26, colGold)
+	titleW := a.measureWidth(sel.Name.Get(lang), 26)
+	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 54, 26, colGold)
 	if sp := a.assets.Classes[sel.ID]; sp != nil {
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(2.5, 2.5)
-		op.GeoM.Translate(944, 120)
+		op.GeoM.Scale(2.4, 2.4)
+		op.GeoM.Translate(948, 108)
 		screen.DrawImage(sp, op)
 	}
-	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), 936, 480, 18, colCream)
-	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), 984, 512, 18, colCream)
-	a.drawText(screen, sel.Skill.Name.Get(lang), 936, 560, 18, colGold)
-	a.drawText(screen, sel.Skill.Desc.Get(lang), 936, 590, 15, colMuted)
+	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), 912, 464, 17, colCream)
+	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), 964, 494, 17, colCream)
+	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), 904, 542, 320, 17, colGold)
+	a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), 904, 572, 320, 15, 22, colMuted)
 }
 
 func (a *App) drawGame(screen *ebiten.Image) {
@@ -411,8 +533,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	city := e.CurrentCity()
 	cls := e.CurrentClass()
 
-	// Top Header Bar
-	drawBox(screen, 10, 8, ScreenW-20, 60, colPanelBg, colBorder)
+	// Top Header Bar (clean, zero overlap)
+	drawBox(screen, 10, 8, ScreenW-20, 64, colPanelBg, colBorder)
 	zoneLabel := a.i18n.T("loc.town")
 	if e.Zone == game.ZoneWilds {
 		zoneLabel = city.WildsName.Get(lang)
@@ -421,16 +543,26 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		e.Player.Name, cls.Name.Get(lang), a.i18n.T("stat.level", e.Player.Level),
 		a.i18n.T("stat.day", e.Day, a.i18n.T(e.Time.Key())),
 		city.Name.Get(lang), zoneLabel)
-	a.drawText(screen, header, 24, 14, 17, colGold)
+	a.drawTextClipped(screen, header, 24, 14, 960, 17, colGold)
 
-	// Stat Bars Row
-	a.drawGauge(screen, 24, 42, 170, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
-	a.drawGauge(screen, 270, 42, 150, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
-	a.drawGauge(screen, 495, 42, 150, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
-	a.drawText(screen, fmt.Sprintf("%s: %dG   %s", a.i18n.T("stat.gold"), e.Player.Gold, a.i18n.T("stat.exp", e.Player.EXP, e.Player.NextEXP)), 720, 41, 16, colGold)
+	// Right-aligned Audio & Title shortcut badge
+	sndState := "♪ ON"
+	if a.sound.IsMuted() {
+		sndState = "♪ OFF"
+	}
+	topRight := fmt.Sprintf("[F8] %s  |  [Esc] %s", sndState, a.i18n.Pick("타이틀", "Title"))
+	trW := a.measureWidth(topRight, 14)
+	a.drawText(screen, topRight, ScreenW-24-int(trW), 16, 14, colMuted)
+
+	// Stat Bars Row — carefully spaced so labels, bars, and 3-digit values never collide
+	a.drawGauge(screen, 24, 44, 134, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
+	a.drawGauge(screen, 304, 44, 130, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
+	a.drawGauge(screen, 580, 44, 130, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
+	goldExp := fmt.Sprintf("%s: %dG   %s", a.i18n.T("stat.gold"), e.Player.Gold, a.i18n.T("stat.exp", e.Player.EXP, e.Player.NextEXP))
+	a.drawTextClipped(screen, goldExp, 862, 43, 396, 16, colGold)
 
 	// Main Area + Side Panel
-	mainX, mainY, mainH := 10, 74, 576
+	mainX, mainY, mainH := 10, 78, 572
 	mainW := 910
 	if a.hideSide && e.Screen == game.ScreenExplore {
 		mainW = ScreenW - 20
@@ -462,10 +594,11 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	if a.cmdFocused {
 		hintKey = "hint.command"
 	}
-	a.drawText(screen, a.i18n.T(hintKey), 24, 662, 14, colMuted)
+	a.drawTextClipped(screen, a.i18n.T(hintKey), 24, 662, ScreenW-48, 14, colMuted)
 
 	promptPrefix := fmt.Sprintf("%s@%s:~$ ", strings.ToLower(e.Player.Name), e.CityID)
 	a.drawText(screen, promptPrefix, 24, 684, 17, colGreen)
+	prefixW := int(a.measureWidth(promptPrefix, 17))
 	cmdText := "(:)"
 	cmdCol := colMuted
 	if a.cmdFocused {
@@ -476,7 +609,7 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		cmdText = a.cmdBuf + cursor
 		cmdCol = colCream
 	}
-	a.drawText(screen, cmdText, 24+len(promptPrefix)*9, 684, 17, cmdCol)
+	a.drawTextClipped(screen, cmdText, 24+prefixW+2, 684, ScreenW-60-prefixW, 17, cmdCol)
 }
 
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
@@ -503,7 +636,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	op.GeoM.Translate(float64(innerX), float64(innerY))
 	screen.DrawImage(a.worldImg, op)
 
-	// Composite crisp HD original pixel sprites on top of the 16-bit world!
 	for _, ent := range entities {
 		var sp *ebiten.Image
 		var drawW, drawH float64
@@ -546,7 +678,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		screen.DrawImage(sp, sop)
 	}
 
-	// Context prompt line at bottom of map panel
 	near := e.NearbyFacility()
 	msg := city.Desc.Get(lang)
 	col := colMuted
@@ -566,7 +697,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			msg = a.i18n.T("prompt.wilds_walk")
 		}
 	}
-	a.drawText(screen, "> "+msg, x+16, y+h-28, 16, col)
+	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
 }
 
 func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
@@ -574,10 +705,10 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	a.drawText(screen, a.i18n.T("tavern.title", city.TavernName.Get(lang)), x+24, y+20, 22, colGold)
-	a.drawText(screen, a.i18n.T("tavern.greeting"), x+24, y+54, 16, colCream)
+	a.drawTextClipped(screen, a.i18n.T("tavern.title", city.TavernName.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	a.drawTextWrapped(screen, a.i18n.T("tavern.greeting"), x+24, y+52, w-48, 16, 22, colCream)
 
-	// 16-bit tavern interior pixel scene (44x30 -> 352x240 crisp Nearest)
+	// 16-bit tavern interior pixel scene (44x30 -> 308x210 crisp Nearest)
 	rgba := ui.RenderTavernInteriorRGBA(a.animFrame)
 	if a.tavernImg == nil {
 		a.tavernImg = ebiten.NewImage(44, 30)
@@ -585,21 +716,24 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	a.tavernImg.WritePixels(rgba.Pix)
 	op := &ebiten.DrawImageOptions{}
 	op.Filter = ebiten.FilterNearest
-	op.GeoM.Scale(8, 8)
-	op.GeoM.Translate(float64(x+24), float64(y+96))
+	op.GeoM.Scale(7, 7)
+	op.GeoM.Translate(float64(x+24), float64(y+100))
 	screen.DrawImage(a.tavernImg, op)
 
-	mx := x + 400
+	mx := x + 356
+	maxMenuW := (x + w) - mx - 24
 	my := y + 96
 	for i, it := range e.TavernMenu() {
-		a.drawText(screen, fmt.Sprintf("[%d] %s  (%dG)", i+1, it.Name.Get(lang), it.BasePrice), mx, my, 18, colGold)
-		a.drawText(screen, it.Desc.Get(lang), mx+18, my+24, 14, colMuted)
-		my += 56
+		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s  (%dG)", i+1, it.Name.Get(lang), it.BasePrice), mx, my, maxMenuW, 17, colGold)
+		my = a.drawTextWrapped(screen, it.Desc.Get(lang), mx+14, my+22, maxMenuW-14, 14, 19, colMuted)
+		my += 12
 	}
-	my += 16
-	a.drawText(screen, fmt.Sprintf("[R] %s (%dG)", a.i18n.T("tavern.rest"), game.TavernRestCost), mx, my, 17, colCyan)
-	a.drawText(screen, fmt.Sprintf("[5] %s", a.i18n.T("tavern.rumor")), mx, my+34, 17, colAmber)
-	a.drawText(screen, fmt.Sprintf("[6/Esc] %s", a.i18n.T("tavern.leave")), mx, my+68, 17, colMuted)
+	my += 8
+	my = a.drawTextWrapped(screen, fmt.Sprintf("[R] %s (%dG)", a.i18n.T("tavern.rest"), game.TavernRestCost), mx, my, maxMenuW, 16, 22, colCyan)
+	my += 8
+	my = a.drawTextWrapped(screen, fmt.Sprintf("[5] %s", a.i18n.T("tavern.rumor")), mx, my, maxMenuW, 16, 22, colAmber)
+	my += 8
+	a.drawTextClipped(screen, fmt.Sprintf("[6/Esc] %s", a.i18n.T("tavern.leave")), mx, my, maxMenuW, 16, colMuted)
 }
 
 func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
@@ -607,10 +741,19 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	items := e.MarketItems()
 
-	a.drawText(screen, a.i18n.T("market.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, 22, colGold)
-	a.drawText(screen, fmt.Sprintf("%-22s %8s %8s %6s   %s",
-		a.i18n.T("market.col_item"), a.i18n.T("market.col_buy"), a.i18n.T("market.col_sell"),
-		a.i18n.T("market.col_own"), a.i18n.T("market.col_tag")), x+36, y+60, 16, colMuted)
+	a.drawTextClipped(screen, a.i18n.T("market.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	// Fixed pixel columns so Korean/English never misaligns
+	colItemX := x + 36
+	colBuyX := x + 420
+	colSellX := x + 540
+	colOwnX := x + 660
+	colTagX := x + 750
+
+	a.drawText(screen, a.i18n.T("market.col_item"), colItemX, y+58, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_buy"), colBuyX, y+58, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_sell"), colSellX, y+58, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_own"), colOwnX, y+58, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_tag"), colTagX, y+58, 15, colMuted)
 
 	start := 0
 	maxRows := 13
@@ -620,7 +763,7 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	end := min(len(items), start+maxRows)
 	for i := start; i < end; i++ {
 		it := items[i]
-		ry := y + 90 + (i-start)*32
+		ry := y + 88 + (i-start)*32
 		if i == a.marketCursor {
 			drawBox(screen, x+20, ry-4, w-40, 28, colSelectBg, colGold)
 		}
@@ -633,14 +776,16 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 		} else if tagKey == "market.tag_high" {
 			rowCol = colGold
 		}
-		a.drawText(screen, fmt.Sprintf("%-22s %7dG %7dG %5d   %s",
-			it.Name.Get(lang), e.BuyPrice(it.ID), e.SellPrice(it.ID),
-			e.Player.Inventory[it.ID], a.i18n.T(tagKey)), x+36, ry, 16, rowCol)
+		a.drawTextClipped(screen, it.Name.Get(lang), colItemX, ry, 368, 16, rowCol)
+		a.drawText(screen, fmt.Sprintf("%dG", e.BuyPrice(it.ID)), colBuyX, ry, 16, rowCol)
+		a.drawText(screen, fmt.Sprintf("%dG", e.SellPrice(it.ID)), colSellX, ry, 16, rowCol)
+		a.drawText(screen, fmt.Sprintf("%d", e.Player.Inventory[it.ID]), colOwnX, ry, 16, colCream)
+		a.drawTextClipped(screen, a.i18n.T(tagKey), colTagX, ry, 120, 15, rowCol)
 	}
 	if len(items) > 0 && a.marketCursor < len(items) {
-		a.drawText(screen, items[a.marketCursor].Desc.Get(lang), x+24, y+h-38, 16, colAmber)
+		a.drawTextClipped(screen, items[a.marketCursor].Desc.Get(lang), x+24, y+h-44, w-48, 15, colAmber)
 	}
-	a.drawText(screen, "[↑/↓] Select  |  [B] Buy  |  [X] Sell  |  [E] Equip  |  [Esc] Leave", x+24, y+h-16, 13, colMuted)
+	a.drawTextClipped(screen, "[↑/↓] Select  |  [B] Buy  |  [X] Sell  |  [E] Equip  |  [Esc] Leave", x+24, y+h-20, w-48, 13, colMuted)
 }
 
 func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
@@ -648,10 +793,10 @@ func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	quests := e.CityQuests()
 
-	a.drawText(screen, a.i18n.T("board.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, 22, colGold)
+	a.drawTextClipped(screen, a.i18n.T("board.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
 	for i, q := range quests {
-		qy := y + 72 + i*120
-		drawBox(screen, x+24, qy, w-48, 104, colPromptBg, colBorder)
+		qy := y + 72 + i*124
+		drawBox(screen, x+24, qy, w-48, 108, colPromptBg, colBorder)
 		qp := e.QuestState(q.ID)
 		status := a.i18n.T("board.open")
 		stCol := colMuted
@@ -670,9 +815,9 @@ func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
 			}
 			prog = fmt.Sprintf(" (%d/%d)", cur, q.Required)
 		}
-		a.drawText(screen, fmt.Sprintf("[%d] %s  %s%s", i+1, q.Title.Get(lang), status, prog), x+40, qy+14, 18, stCol)
-		a.drawText(screen, q.Desc.Get(lang), x+40, qy+44, 15, colCream)
-		a.drawText(screen, fmt.Sprintf("Reward: %dG, %d EXP", q.RewardGold, q.RewardEXP), x+40, qy+72, 15, colGold)
+		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s  %s%s", i+1, q.Title.Get(lang), status, prog), x+40, qy+14, w-80, 18, stCol)
+		a.drawTextWrapped(screen, q.Desc.Get(lang), x+40, qy+44, w-80, 15, 20, colCream)
+		a.drawText(screen, fmt.Sprintf("Reward: %dG, %d EXP", q.RewardGold, q.RewardEXP), x+40, qy+78, 15, colGold)
 	}
 }
 
@@ -685,40 +830,37 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	}
 	skill := e.CurrentClass().Skill
 
-	a.drawText(screen, a.i18n.T("combat.title", mon.Name.Get(lang), mon.Level), x+24, y+20, 24, colRed)
-
-	// Arena stage with full-resolution HD pixel art sprites!
-	drawBox(screen, x+24, y+60, w-48, 300, color.RGBA{0x1A, 0x16, 0x14, 0xFF}, colBorder)
+	a.drawTextClipped(screen, a.i18n.T("combat.title", mon.Name.Get(lang), mon.Level), x+24, y+20, w-48, 24, colRed)
+	drawBox(screen, x+24, y+60, w-48, 294, color.RGBA{0x1A, 0x16, 0x14, 0xFF}, colBorder)
 
 	if hero := a.assets.Classes[e.Player.ClassID]; hero != nil {
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(2.0, 2.0)
-		op.GeoM.Translate(float64(x+110), float64(y+88))
+		op.GeoM.Translate(float64(x+110), float64(y+84))
 		if a.playerGlow > 0 {
 			op.ColorScale.Scale(1.35, 1.25, 0.85, 1)
 		}
 		screen.DrawImage(hero, op)
 	}
 
-	a.drawText(screen, "VS", x+w/2-20, y+195, 32, colGold)
+	a.drawText(screen, "VS", x+w/2-20, y+190, 32, colGold)
 
 	if enemy := a.assets.Monsters[mon.ID]; enemy != nil {
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(2.0, 2.0)
-		op.GeoM.Translate(float64(x+w-330), float64(y+108))
+		op.GeoM.Translate(float64(x+w-330), float64(y+102))
 		if a.enemyFlash > 0 {
 			op.ColorScale.Scale(1.8, 0.45, 0.45, 1)
 		}
 		screen.DrawImage(enemy, op)
 	}
 
-	// Enemy HP bar
-	a.drawGauge(screen, x+42, y+378, 340, 20, mon.Name.Get(lang), e.Combat.EnemyHP, e.Combat.EnemyMaxHP, colRed)
-	a.drawText(screen, fmt.Sprintf("ATK:%d  DEF:%d", mon.ATK, mon.DEF), x+540, y+379, 16, colMuted)
+	// Enemy HP bar with dynamic label spacing
+	a.drawGauge(screen, x+40, y+372, 280, 20, mon.Name.Get(lang), e.Combat.EnemyHP, e.Combat.EnemyMaxHP, colRed)
+	a.drawText(screen, fmt.Sprintf("ATK:%d  DEF:%d", mon.ATK, mon.DEF), x+540, y+373, 16, colMuted)
 
-	// Combat actions
 	opts := []string{
 		a.i18n.T("combat.opt_attack"),
 		a.i18n.T("combat.opt_skill", skill.Name.Get(lang), skill.StaminaCost),
@@ -727,7 +869,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 		a.i18n.T("combat.opt_flee"),
 	}
 	for i, line := range opts {
-		a.drawText(screen, line, x+42, y+418+i*28, 17, colCream)
+		a.drawTextClipped(screen, line, x+40, y+414+i*28, w-80, 17, colCream)
 	}
 }
 
@@ -736,16 +878,16 @@ func (a *App) drawTravel(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	a.drawText(screen, a.i18n.T("travel.title", city.Name.Get(lang)), x+24, y+20, 22, colGold)
-	a.drawText(screen, a.i18n.T("travel.desc"), x+24, y+56, 16, colMuted)
+	a.drawTextClipped(screen, a.i18n.T("travel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	a.drawTextWrapped(screen, a.i18n.T("travel.desc"), x+24, y+54, w-48, 16, 22, colMuted)
 
 	for i, r := range city.Routes {
 		dest := e.Cat.CityByID[r.To]
 		ry := y + 100 + i*100
 		drawBox(screen, x+24, ry, w-48, 84, colPromptBg, colBorder)
-		a.drawText(screen, fmt.Sprintf("[%d] %s   (%d turns, STM -%d)", i+1, dest.Name.Get(lang), r.Turns, r.Turns*10),
-			x+40, ry+14, 18, colGold)
-		a.drawText(screen, dest.Desc.Get(lang), x+40, ry+46, 15, colCream)
+		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s   (%d turns, STM -%d)", i+1, dest.Name.Get(lang), r.Turns, r.Turns*10),
+			x+40, ry+14, w-80, 18, colGold)
+		a.drawTextWrapped(screen, dest.Desc.Get(lang), x+40, ry+46, w-80, 15, 20, colCream)
 	}
 }
 
@@ -753,13 +895,14 @@ func (a *App) drawSidePanel(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
 	lang := a.i18n.Lang()
 	drawBox(screen, x, y, w, h, colPanelBg, colBorder)
+	maxW := w - 28
 
 	cy := y + 14
-	a.drawText(screen, "["+a.i18n.T("panel.stats")+"]", x+14, cy, 16, colGold)
+	a.drawTextClipped(screen, "["+a.i18n.T("panel.stats")+"]", x+14, cy, maxW, 16, colGold)
 	cy += 24
-	a.drawText(screen, fmt.Sprintf("ATK:%d DEF:%d", e.PlayerATK(), e.PlayerDEF()), x+14, cy, 15, colCream)
+	a.drawTextClipped(screen, fmt.Sprintf("ATK:%d DEF:%d", e.PlayerATK(), e.PlayerDEF()), x+14, cy, maxW, 15, colCream)
 	cy += 20
-	a.drawText(screen, fmt.Sprintf("STR:%d AGI:%d INT:%d CHA:%d", e.Player.Stats.STR, e.Player.Stats.AGI, e.Player.Stats.INT, e.Player.Stats.CHA), x+14, cy, 14, colMuted)
+	a.drawTextClipped(screen, fmt.Sprintf("STR:%d AGI:%d INT:%d CHA:%d", e.Player.Stats.STR, e.Player.Stats.AGI, e.Player.Stats.INT, e.Player.Stats.CHA), x+14, cy, maxW, 14, colMuted)
 	cy += 22
 	wName, aName := "-", "-"
 	if wItem, ok := e.Cat.ItemByID[e.Player.WeaponID]; ok {
@@ -768,13 +911,13 @@ func (a *App) drawSidePanel(screen *ebiten.Image, x, y, w, h int) {
 	if aItem, ok := e.Cat.ItemByID[e.Player.ArmorID]; ok {
 		aName = aItem.Name.Get(lang)
 	}
-	a.drawText(screen, "WPN: "+wName, x+14, cy, 14, colAmber)
+	a.drawTextClipped(screen, "WPN: "+wName, x+14, cy, maxW, 14, colAmber)
 	cy += 20
-	a.drawText(screen, "ARM: "+aName, x+14, cy, 14, colCyan)
-	cy += 30
+	a.drawTextClipped(screen, "ARM: "+aName, x+14, cy, maxW, 14, colCyan)
+	cy += 28
 
 	// Inventory
-	a.drawText(screen, "["+a.i18n.T("panel.inventory", e.UsedCarry(), e.MaxCarry())+"]", x+14, cy, 16, colGold)
+	a.drawTextClipped(screen, "["+a.i18n.T("panel.inventory", e.UsedCarry(), e.MaxCarry())+"]", x+14, cy, maxW, 16, colGold)
 	cy += 24
 	keys := make([]string, 0, len(e.Player.Inventory))
 	for id, qty := range e.Player.Inventory {
@@ -784,33 +927,34 @@ func (a *App) drawSidePanel(screen *ebiten.Image, x, y, w, h int) {
 	}
 	sort.Strings(keys)
 	for i, id := range keys {
-		if i >= 8 {
-			a.drawText(screen, fmt.Sprintf("... +%d", len(keys)-8), x+14, cy, 14, colMuted)
+		if i >= 7 {
+			a.drawText(screen, fmt.Sprintf("... +%d", len(keys)-7), x+14, cy, 14, colMuted)
 			cy += 20
 			break
 		}
 		it := e.Cat.ItemByID[id]
-		a.drawText(screen, fmt.Sprintf("- %s x%d", it.Name.Get(lang), e.Player.Inventory[id]), x+14, cy, 14, colCream)
+		a.drawTextClipped(screen, fmt.Sprintf("- %s x%d", it.Name.Get(lang), e.Player.Inventory[id]), x+14, cy, maxW, 14, colCream)
 		cy += 20
 	}
 
-	// Chronicle Logs
-	cy = max(cy+16, y+h-196)
-	a.drawText(screen, "["+a.i18n.T("panel.log")+"]", x+14, cy, 16, colGold)
+	// Chronicle Logs (strictly measured so lines never overflow sidebar)
+	cy = max(cy+14, y+h-210)
+	a.drawTextClipped(screen, "["+a.i18n.T("panel.log")+"]", x+14, cy, maxW, 16, colGold)
 	cy += 24
 	start := max(0, len(e.Logs)-6)
 	for _, line := range e.Logs[start:] {
-		if len([]rune(line)) > 34 {
-			line = string([]rune(line)[:33]) + "…"
+		if cy > y+h-24 {
+			break
 		}
-		a.drawText(screen, "> "+line, x+14, cy, 13, colMuted)
-		cy += 22
+		cy = a.drawTextWrapped(screen, "> "+line, x+14, cy, maxW, 13, 18, colMuted)
+		cy += 4
 	}
 }
 
 func (a *App) drawGauge(screen *ebiten.Image, x, y, w, h int, label string, cur, maxVal int, fillCol color.RGBA) {
 	a.drawText(screen, label, x, y-1, 15, fillCol)
-	bx := x + 48
+	labelW := int(a.measureWidth(label, 15))
+	bx := x + max(44, labelW+10)
 	vector.DrawFilledRect(screen, float32(bx), float32(y), float32(w), float32(h), colBarBg, false)
 	if maxVal > 0 && cur > 0 {
 		ratio := float32(cur) / float32(maxVal)
@@ -823,15 +967,62 @@ func (a *App) drawGauge(screen *ebiten.Image, x, y, w, h int, label string, cur,
 	a.drawText(screen, fmt.Sprintf("%d/%d", cur, maxVal), bx+w+8, y-1, 14, colCream)
 }
 
+func (a *App) measureWidth(s string, size float64) float64 {
+	face := &text.GoTextFace{Source: a.assets.FontSource, Size: size}
+	w, _ := text.Measure(s, face, 0)
+	return w
+}
+
 func (a *App) drawText(screen *ebiten.Image, s string, x, y int, size float64, c color.RGBA) {
 	op := &text.DrawOptions{}
 	op.GeoM.Translate(float64(x), float64(y))
 	op.ColorScale.ScaleWithColor(c)
-	face := &text.GoTextFace{
-		Source: a.assets.FontSource,
-		Size:   size,
-	}
+	face := &text.GoTextFace{Source: a.assets.FontSource, Size: size}
 	text.Draw(screen, s, face, op)
+}
+
+// drawTextClipped truncates s with "…" strictly by rendered pixel width so it never overflows maxW.
+func (a *App) drawTextClipped(screen *ebiten.Image, s string, x, y, maxW int, size float64, c color.RGBA) {
+	if maxW <= 0 || a.measureWidth(s, size) <= float64(maxW) {
+		a.drawText(screen, s, x, y, size, c)
+		return
+	}
+	runes := []rune(s)
+	for len(runes) > 1 {
+		runes = runes[:len(runes)-1]
+		cand := string(runes) + "…"
+		if a.measureWidth(cand, size) <= float64(maxW) {
+			a.drawText(screen, cand, x, y, size, c)
+			return
+		}
+	}
+	a.drawText(screen, "…", x, y, size, c)
+}
+
+// drawTextWrapped wraps s across lines strictly within maxW pixels and returns the next Y position.
+func (a *App) drawTextWrapped(screen *ebiten.Image, s string, x, y, maxW int, size float64, lineH int, c color.RGBA) int {
+	if maxW <= 0 || a.measureWidth(s, size) <= float64(maxW) {
+		a.drawText(screen, s, x, y, size, c)
+		return y + lineH
+	}
+	runes := []rune(s)
+	cur := ""
+	cy := y
+	for _, r := range runes {
+		next := cur + string(r)
+		if cur != "" && a.measureWidth(next, size) > float64(maxW) {
+			a.drawText(screen, strings.TrimSpace(cur), x, cy, size, c)
+			cy += lineH
+			cur = string(r)
+		} else {
+			cur = next
+		}
+	}
+	if strings.TrimSpace(cur) != "" {
+		a.drawText(screen, strings.TrimSpace(cur), x, cy, size, c)
+		cy += lineH
+	}
+	return cy
 }
 
 func drawBox(screen *ebiten.Image, x, y, w, h int, fill, border color.RGBA) {

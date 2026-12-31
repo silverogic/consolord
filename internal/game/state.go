@@ -118,8 +118,9 @@ type Engine struct {
 	Quests       map[string]*QuestProgress
 	Combat       *CombatState
 	Logs         []string
-	StepCounter  int
-	QuitSignal   bool
+	StepCounter int
+	QuitSignal  bool
+	TitleSignal bool
 }
 
 func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, seed int64) (*Engine, error) {

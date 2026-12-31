@@ -160,6 +160,9 @@ func (e *Engine) ExecuteCommand(raw string) {
 			e.Log(e.I18n.T("msg.loaded"))
 		}
 
+	case "title", "menu", "타이틀", "메인":
+		e.TitleSignal = true
+
 	case "quit", "exit", "종료":
 		e.QuitSignal = true
 
