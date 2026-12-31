@@ -71,6 +71,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release create "${GITHUB_REF_NAME}" artifacts/* \
+            -R "${GITHUB_REPOSITORY}" \
             --title "Consolord ${GITHUB_REF_NAME}" \
             --notes "Consolord ${GITHUB_REF_NAME} — Native 60fps 16-bit Medieval Pixel RPG.
 
