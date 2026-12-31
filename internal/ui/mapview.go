@@ -197,11 +197,13 @@ func RenderWorldView(e *game.Engine, viewCols, viewRows, animFrame int, facingLe
 				if monID, ok := monBySym[ch]; ok {
 					ax, ay := px, py
 					id := monID
+					bob := (animFrame + tx + ty) % 2
 					ops = append(ops, drawOp{
-						sortY: ay + 11,
+						sortY: ay + 7,
 						fn: func() {
-							fb.DrawContactShadow(ax+6, ay+10, 5, 2)
-							fb.Blit(OverworldMonsterSprite(id), ax, ay-2, false)
+							fb.DrawContactShadow(ax+4, ay+7, 4, 2)
+							// 12x12 overhang sprite centered over 8x8 tile
+							fb.Blit(OverworldMonsterSprite(id), ax-2, ay-4-bob, false)
 						},
 					})
 				}
@@ -209,20 +211,21 @@ func RenderWorldView(e *game.Engine, viewCols, viewRows, animFrame int, facingLe
 		}
 	}
 
-	// Add player to Y-Sort list (12x18 px anchored on 12x12 tile)
+	// Add player to Y-Sort list (12x14 overhang sprite centered on 8x8 tile with 1px walk bob)
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
+	walkBob := walkStep % 2
 	ops = append(ops, drawOp{
-		sortY: pScreenY + 11,
+		sortY: pScreenY + 7,
 		fn: func() {
-			fb.DrawContactShadow(pScreenX+6, pScreenY+10, 5, 2)
-			fb.Blit(OverworldPlayerSprite(e.Player.ClassID, walkStep), pScreenX, pScreenY-6, facingLeft)
+			fb.DrawContactShadow(pScreenX+4, pScreenY+7, 4, 2)
+			fb.Blit(OverworldPlayerSprite(e.Player.ClassID, walkStep), pScreenX-2, pScreenY-6-walkBob, facingLeft)
 		},
 	})
 
-	// Register player torchlight for night exploration
+	// Register player torchlight for night exploration (2/3 scaled radius)
 	if isNight {
-		fb.AddLight(float64(pScreenX+6), float64(pScreenY+3), 52.0, 1.0)
+		fb.AddLight(float64(pScreenX+4), float64(pScreenY+2), 36.0, 1.0)
 	}
 
 	// Layer 2: Back-to-front Y-Sort render

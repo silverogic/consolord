@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-//go:embed sprites/*/*.png
+//go:embed sprites/*/*.png sprites/overworld/*/*.png
 var spriteFS embed.FS
 
 var (
@@ -19,6 +19,15 @@ var (
 	spriteCache = make(map[string]string)
 	imageCache  = make(map[string]*image.RGBA)
 )
+
+// LoadOverworldImage loads and caches a 12x14/12x12 overworld PNG sprite for 1:1 framebuffer blitting.
+func LoadOverworldImage(category, id string) *image.RGBA {
+	im, err := loadSpriteImage("overworld/"+category, id)
+	if err != nil {
+		return nil
+	}
+	return im
+}
 
 // RenderSprite returns a 24-bit TrueColor Half-Block (▀/▄) ANSI rendering of an embedded PNG sprite.
 func RenderSprite(category, id string) string {

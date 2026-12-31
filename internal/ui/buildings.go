@@ -1,128 +1,105 @@
 package ui
 
-// DrawTavern renders a 16-bit 3/4 top-down medieval inn/tavern (48x44 px) with a triangular
-// gable roof, arched shingles, half-timbered upper floor, arched windows (warmly lit at night),
-// scalloped striped awning, stone steps, hanging ale sign, and animated chimney smoke.
+// DrawTavern renders a 2/3-scale 16-bit gable-roof medieval tavern (32x30 px) with arched
+// shingles, upper timber wall, glowing night windows, scalloped awning, stone steps & chimney smoke.
 func DrawTavern(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool, animFrame int) {
 	roof := CityRoofRamp(cityID)
-	x0 := anchorX - 18
-	y0 := anchorY - 30
+	x0 := anchorX - 12
+	y0 := anchorY - 21
 
-	// Ground contact shadow (bottom-right, matching top-left 45° light)
-	fb.FillRect(x0+4, y0+42, 46, 4, ColShadow)
-	fb.FillRect(x0+47, y0+18, 4, 24, ColShadow)
+	// Contact shadow
+	fb.FillRect(x0+3, y0+29, 31, 3, ColShadow)
+	fb.FillRect(x0+31, y0+12, 3, 17, ColShadow)
 
-	// Stone Chimney + animated smoke puffs
-	fb.FillRect(x0+36, y0-3, 6, 10, ColInk)
-	fb.FillRect(x0+37, y0-2, 4, 8, ColStoneMid)
-	fb.FillRect(x0+37, y0-2, 2, 8, ColStoneLight)
+	// Chimney + animated smoke
+	fb.FillRect(x0+24, y0-2, 4, 7, ColInk)
+	fb.FillRect(x0+25, y0-1, 2, 5, ColStoneMid)
 	sOff := animFrame % 2
-	fb.DrawEllipse(x0+39+sOff, y0-6, 2, 1, ColSmoke)
-	fb.DrawEllipse(x0+41-sOff, y0-9, 3, 2, ColSmoke)
+	fb.SetPixel(x0+25+sOff, y0-4, ColSmoke)
+	fb.SetPixel(x0+26+sOff, y0-5, ColSmoke)
+	fb.SetPixel(x0+27-sOff, y0-7, ColSmoke)
 
-	// Triangular Gable Roof (rows 0..19) with overlapping curved shingle courses
-	for ry := 0; ry <= 19; ry++ {
-		inset := max(0, (12-ry)/2)
+	// Triangular gable roof (rows 0..13) with scalloped shingle rhythm
+	for ry := 0; ry <= 13; ry++ {
+		inset := max(0, (8-ry)/2)
 		lx := x0 + inset
-		rx := x0 + 47 - inset
+		rx := x0 + 31 - inset
 		for rxPos := lx; rxPos <= rx; rxPos++ {
-			if rxPos == lx || rxPos == rx || ry == 0 || ry == 19 {
+			if rxPos == lx || rxPos == rx || ry == 0 || ry == 13 {
 				fb.SetPixel(rxPos, y0+ry, ColInk)
 				continue
 			}
-			// Scalloped shingle tile rhythm (3x3 rounded courses)
 			course := ry % 3
-			shingle := (rxPos + (ry/3)*2) % 4
+			shingle := (rxPos + (ry/3)*2) % 3
 			c := roof.Mid
-			if rxPos < x0+24 {
+			if rxPos < x0+16 {
 				if course == 1 && shingle == 1 {
 					c = roof.Light
 				} else if course == 0 || shingle == 0 {
 					c = roof.Dark
 				}
-			} else {
-				// Right slope slightly shaded
-				if course == 0 || shingle == 0 {
-					c = roof.Dark
-				}
+			} else if course == 0 || shingle == 0 {
+				c = roof.Dark
 			}
 			fb.SetPixel(rxPos, y0+ry, c)
 		}
 	}
-	// Decorative wooden ridge & eave trim
-	fb.FillRect(x0+23, y0+1, 2, 18, ColWoodHi)
-	fb.FillRect(x0+1, y0+18, 46, 1, ColWoodDark)
+	fb.FillRect(x0+15, y0+1, 2, 12, ColWoodHi)
 
-	// Upper Floor (rows 20..30): warm crimson/plaster wall with timber framing
-	fb.FillRect(x0+2, y0+20, 44, 22, ColInk)
-	fb.FillRect(x0+3, y0+20, 42, 10, ColCrimson)
-	fb.FillRect(x0+3, y0+20, 42, 2, ColCrimsonDrk) // deep eave shadow
-	fb.FillRect(x0+36, y0+20, 9, 10, ColCrimsonDrk) // right shadow
-	// Half-timber vertical beams & middle sill
-	for _, bx := range []int{3, 14, 33, 44} {
-		fb.FillRect(x0+bx, y0+20, 2, 10, ColWoodDark)
+	// Upper floor (rows 14..20): crimson plaster + timber beams
+	fb.FillRect(x0+1, y0+14, 30, 15, ColInk)
+	fb.FillRect(x0+2, y0+14, 28, 7, ColCrimson)
+	fb.FillRect(x0+2, y0+14, 28, 1, ColCrimsonDrk)
+	fb.FillRect(x0+24, y0+14, 6, 7, ColCrimsonDrk)
+	for _, bx := range []int{2, 10, 21, 29} {
+		fb.FillRect(x0+bx, y0+14, 1, 7, ColWoodDark)
 	}
-	fb.FillRect(x0+3, y0+29, 42, 2, ColWoodMid)
-	fb.FillRect(x0+3, y0+29, 42, 1, ColWoodHi)
+	fb.FillRect(x0+2, y0+20, 28, 1, ColWoodHi)
 
-	// Lower Floor (rows 31..41): warm stone masonry
-	fb.FillRect(x0+3, y0+31, 42, 10, ColStoneMid)
-	fb.FillRect(x0+3, y0+31, 42, 1, ColStoneDark)
-	fb.FillRect(x0+36, y0+31, 9, 10, ColStoneDark)
-	for sy := 34; sy < 41; sy += 3 {
-		for sx := 4; sx < 44; sx += 5 {
-			fb.SetPixel(x0+sx, y0+sy, ColStoneLight)
-		}
-	}
+	// Lower floor (rows 21..28): stone masonry
+	fb.FillRect(x0+2, y0+21, 28, 7, ColStoneMid)
+	fb.FillRect(x0+24, y0+21, 6, 7, ColStoneDark)
 
-	// 3 Upper Arched Windows + 2 Lower Arched Windows (warm emissive glow at night)
-	drawArchedWindow12(fb, x0+7, y0+22, isNight)
-	drawArchedWindow12(fb, x0+21, y0+22, isNight)
-	drawArchedWindow12(fb, x0+35, y0+22, isNight)
-	drawArchedWindow12(fb, x0+7, y0+33, isNight)
-	drawArchedWindow12(fb, x0+35, y0+33, isNight)
-
+	// Arched windows (warmly lit at night)
+	drawArchedWindow8(fb, x0+4, y0+15, isNight)
+	drawArchedWindow8(fb, x0+14, y0+15, isNight)
+	drawArchedWindow8(fb, x0+24, y0+15, isNight)
+	drawArchedWindow8(fb, x0+4, y0+22, isNight)
+	drawArchedWindow8(fb, x0+24, y0+22, isNight)
 	if isNight {
-		fb.AddLight(float64(x0+24), float64(y0+34), 46.0, 0.85)
+		fb.AddLight(float64(x0+16), float64(y0+23), 32.0, 0.85)
 	}
 
-	// Scalloped Striped Awning over entrance
-	for ax := 0; ax < 16; ax++ {
+	// Scalloped striped awning
+	for ax := 0; ax < 12; ax++ {
 		c := ColCrimson
 		if (ax/2)%2 == 1 {
 			c = ColCream
 		}
-		h := 3
+		h := 2
 		if ax%2 == 1 {
-			h = 4 // scalloped rounded bottom edge
+			h = 3
 		}
-		fb.FillRect(x0+16+ax, y0+30, 1, h, c)
+		fb.FillRect(x0+10+ax, y0+20, 1, h, c)
 	}
 
-	// Arched Wooden Front Door + Brass Handle + Stone Steps
-	fb.FillRect(x0+19, y0+33, 10, 9, ColInk)
-	fb.FillRect(x0+20, y0+34, 8, 7, ColWoodMid)
-	fb.FillRect(x0+21, y0+34, 6, 1, ColWoodLight)
-	fb.FillRect(x0+21, y0+35, 2, 5, ColWoodLight)
-	fb.SetPixel(x0+26, y0+37, ColGoldBright)
-	fb.FillRect(x0+18, y0+41, 12, 2, ColStoneLight)
-	fb.FillRect(x0+17, y0+43, 14, 1, ColStoneMid)
-
-	// Hanging golden ale mug sign
-	fb.FillRect(x0+29, y0+34, 3, 3, ColGoldDark)
-	fb.FillRect(x0+29, y0+34, 2, 2, ColGoldBright)
+	// Wooden front door + stone steps + golden ale sign
+	fb.FillRect(x0+13, y0+23, 6, 6, ColInk)
+	fb.FillRect(x0+14, y0+23, 4, 5, ColWoodMid)
+	fb.SetPixel(x0+17, y0+25, ColGoldBright)
+	fb.FillRect(x0+12, y0+28, 8, 2, ColStoneLight)
+	fb.FillRect(x0+19, y0+23, 2, 2, ColGoldBright)
 }
 
-func drawArchedWindow12(fb *Framebuffer, x, y int, isNight bool) {
-	// Rounded stone arch
-	fb.FillRect(x+1, y, 4, 1, ColStoneLight)
-	fb.FillRect(x, y+1, 6, 5, ColInk)
+func drawArchedWindow8(fb *Framebuffer, x, y int, isNight bool) {
+	fb.FillRect(x, y, 4, 4, ColInk)
+	fb.FillRect(x+1, y, 2, 1, ColStoneLight)
 	glass := ColWaterDark
 	if isNight {
 		glass = ColGoldBright
 	}
-	for dy := 1; dy <= 4; dy++ {
-		for dx := 1; dx <= 4; dx++ {
+	for dy := 1; dy <= 3; dy++ {
+		for dx := 1; dx <= 2; dx++ {
 			if isNight {
 				fb.SetEmissivePixel(x+dx, y+dy, glass)
 			} else {
@@ -130,92 +107,71 @@ func drawArchedWindow12(fb *Framebuffer, x, y int, isNight bool) {
 			}
 		}
 	}
-	if !isNight {
-		fb.SetPixel(x+1, y+1, ColWaterLight) // daylight glass reflection
-	}
-	// Timber cross muntin & sill
-	fb.FillRect(x+2, y+1, 1, 4, ColWoodDark)
-	fb.FillRect(x+1, y+3, 4, 1, ColWoodDark)
-	fb.FillRect(x, y+6, 6, 1, ColWoodHi)
+	fb.FillRect(x, y+4, 4, 1, ColWoodHi)
 }
 
-// DrawCottage renders a cozy 3/4 top-down medieval village house (34x32 px, H tile).
+// DrawCottage renders a 2/3-scale medieval village house (24x22 px).
 func DrawCottage(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool) {
 	roof := CityRoofRamp(cityID)
-	x0 := anchorX - 11
-	y0 := anchorY - 20
+	x0 := anchorX - 8
+	y0 := anchorY - 14
 
-	fb.FillRect(x0+3, y0+31, 32, 3, ColShadow)
-	fb.FillRect(x0+33, y0+14, 3, 18, ColShadow)
+	fb.FillRect(x0+2, y0+21, 22, 2, ColShadow)
+	fb.FillRect(x0+23, y0+9, 2, 13, ColShadow)
 
-	// Pitched shingle roof
-	for ry := 0; ry <= 14; ry++ {
-		inset := max(0, (8-ry)/2)
+	for ry := 0; ry <= 9; ry++ {
+		inset := max(0, (5-ry)/2)
 		lx := x0 + inset
-		rx := x0 + 33 - inset
+		rx := x0 + 23 - inset
 		for rxPos := lx; rxPos <= rx; rxPos++ {
-			if rxPos == lx || rxPos == rx || ry == 0 || ry == 14 {
+			if rxPos == lx || rxPos == rx || ry == 0 || ry == 9 {
 				fb.SetPixel(rxPos, y0+ry, ColInk)
 				continue
 			}
 			c := roof.Mid
-			if rxPos < x0+17 && (ry+rxPos)%3 == 0 {
+			if rxPos < x0+12 && (ry+rxPos)%3 == 0 {
 				c = roof.Light
-			} else if ry%3 == 0 || rxPos > x0+23 {
+			} else if ry%3 == 0 || rxPos > x0+16 {
 				c = roof.Dark
 			}
 			fb.SetPixel(rxPos, y0+ry, c)
 		}
 	}
 
-	// Plaster & stone walls
-	fb.FillRect(x0+2, y0+15, 30, 16, ColInk)
-	fb.FillRect(x0+3, y0+15, 28, 9, ColPlaster)
-	fb.FillRect(x0+3, y0+15, 28, 2, ColPlasterShd)
-	fb.FillRect(x0+3, y0+24, 28, 6, ColStoneMid)
-	fb.FillRect(x0+25, y0+15, 6, 15, ColPlasterShd)
+	fb.FillRect(x0+1, y0+10, 22, 11, ColInk)
+	fb.FillRect(x0+2, y0+10, 20, 6, ColPlaster)
+	fb.FillRect(x0+2, y0+16, 20, 4, ColStoneMid)
+	fb.FillRect(x0+17, y0+10, 5, 10, ColPlasterShd)
 
-	// Windows & wooden door
-	drawArchedWindow12(fb, x0+5, y0+18, isNight)
-	drawArchedWindow12(fb, x0+23, y0+18, isNight)
+	drawArchedWindow8(fb, x0+3, y0+12, isNight)
+	drawArchedWindow8(fb, x0+17, y0+12, isNight)
 	if isNight {
-		fb.AddLight(float64(x0+17), float64(y0+24), 32.0, 0.72)
+		fb.AddLight(float64(x0+12), float64(y0+16), 22.0, 0.72)
 	}
 
-	fb.FillRect(x0+14, y0+22, 6, 9, ColInk)
-	fb.FillRect(x0+15, y0+23, 4, 7, ColWoodMid)
-	fb.SetPixel(x0+18, y0+26, ColGoldBright)
+	fb.FillRect(x0+10, y0+15, 4, 6, ColInk)
+	fb.FillRect(x0+11, y0+16, 2, 4, ColWoodMid)
 }
 
-// DrawMarket renders a 16-bit scalloped striped market stall (36x28 px) with jars & crates.
+// DrawMarket renders a 2/3-scale scalloped striped market stall (24x20 px).
 func DrawMarket(fb *Framebuffer, anchorX, anchorY int, cityID string) {
 	roof := CityRoofRamp(cityID)
-	x0 := anchorX - 12
-	y0 := anchorY - 16
+	x0 := anchorX - 8
+	y0 := anchorY - 12
 
-	fb.FillRect(x0+3, y0+27, 34, 3, ColShadow)
+	fb.FillRect(x0+2, y0+19, 22, 2, ColShadow)
 
-	// Striped scalloped awning roof
-	for ry := 0; ry < 12; ry++ {
-		for rx := 0; rx < 36; rx++ {
-			if rx == 0 || rx == 35 || ry == 0 {
+	for ry := 0; ry < 8; ry++ {
+		for rx := 0; rx < 24; rx++ {
+			if rx == 0 || rx == 23 || ry == 0 {
 				fb.SetPixel(x0+rx, y0+ry, ColInk)
 				continue
 			}
-			// Scalloped rounded bottom trim on row 11
-			if ry == 11 && (rx%4 == 0) {
+			if ry == 7 && rx%3 == 0 {
 				continue
 			}
-			if ry == 10 || ry == 11 {
-				if (rx/4)%2 == 0 {
-					fb.SetPixel(x0+rx, y0+ry, roof.Dark)
-				} else {
-					fb.SetPixel(x0+rx, y0+ry, ColPlasterShd)
-				}
-				continue
-			}
-			if (rx/4)%2 == 0 {
-				if ry < 4 {
+			if (rx/3)%2 == 0 {
+				if ry < 3 {
 					fb.SetPixel(x0+rx, y0+ry, roof.Light)
 				} else {
 					fb.SetPixel(x0+rx, y0+ry, roof.Mid)
@@ -226,81 +182,66 @@ func DrawMarket(fb *Framebuffer, anchorX, anchorY int, cityID string) {
 		}
 	}
 
-	// Support posts & wooden counter
-	fb.FillRect(x0+2, y0+12, 3, 15, ColWoodDark)
-	fb.FillRect(x0+31, y0+12, 3, 15, ColWoodDark)
-	fb.FillRect(x0+2, y0+19, 32, 8, ColInk)
-	fb.FillRect(x0+3, y0+20, 30, 6, ColWoodMid)
-	fb.FillRect(x0+3, y0+20, 30, 2, ColWoodHi)
+	fb.FillRect(x0+2, y0+8, 2, 11, ColWoodDark)
+	fb.FillRect(x0+20, y0+8, 2, 11, ColWoodDark)
+	fb.FillRect(x0+2, y0+13, 20, 6, ColInk)
+	fb.FillRect(x0+3, y0+14, 18, 4, ColWoodMid)
+	fb.FillRect(x0+3, y0+14, 18, 1, ColWoodHi)
 
-	// Detailed wares: potion bottles, grain sack, spice basket, gold scales
-	fb.FillRect(x0+6, y0+15, 4, 5, ColCream)
-	fb.SetPixel(x0+7, y0+16, ColCrimson)
-	fb.FillRect(x0+12, y0+16, 5, 4, ColWoodLight)
-	fb.FillRect(x0+19, y0+15, 5, 5, ColCrimson)
-	fb.FillRect(x0+26, y0+16, 4, 4, ColGoldBright)
+	fb.FillRect(x0+5, y0+11, 3, 3, ColCream)
+	fb.FillRect(x0+10, y0+11, 4, 3, ColCrimson)
+	fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
 }
 
-// DrawQuestBoard renders a roofed medieval notice board (18x18 px).
+// DrawQuestBoard renders a 12x12 roofed medieval notice board.
 func DrawQuestBoard(fb *Framebuffer, anchorX, anchorY int) {
-	x0 := anchorX - 3
-	y0 := anchorY - 8
-	fb.DrawContactShadow(x0+9, y0+17, 8, 2)
-	fb.FillRect(x0+3, y0+12, 2, 5, ColWoodDark)
-	fb.FillRect(x0+13, y0+12, 2, 5, ColWoodDark)
-	fb.FillRect(x0, y0, 18, 4, ColInk)
-	fb.FillRect(x0+1, y0+1, 16, 2, ColWoodHi)
-	fb.FillRect(x0+1, y0+4, 16, 9, ColInk)
-	fb.FillRect(x0+2, y0+5, 14, 7, ColWoodMid)
-	// Pinned parchment flyers
-	fb.FillRect(x0+3, y0+6, 3, 4, ColCream)
-	fb.FillRect(x0+8, y0+6, 3, 3, ColGoldBright)
-	fb.FillRect(x0+12, y0+7, 3, 4, ColCream)
+	x0 := anchorX - 2
+	y0 := anchorY - 5
+	fb.DrawContactShadow(x0+6, y0+12, 5, 1)
+	fb.FillRect(x0+2, y0+8, 2, 4, ColWoodDark)
+	fb.FillRect(x0+8, y0+8, 2, 4, ColWoodDark)
+	fb.FillRect(x0, y0, 12, 3, ColInk)
+	fb.FillRect(x0+1, y0+1, 10, 1, ColWoodHi)
+	fb.FillRect(x0+1, y0+3, 10, 6, ColInk)
+	fb.FillRect(x0+2, y0+4, 8, 4, ColWoodMid)
+	fb.FillRect(x0+3, y0+5, 2, 2, ColCream)
+	fb.FillRect(x0+6, y0+5, 2, 2, ColGoldBright)
 }
 
-// DrawGate renders a stone medieval gatehouse (24x24 px) with arched passage & glowing torches.
+// DrawGate renders a 16x16 stone medieval gatehouse with night torches.
 func DrawGate(fb *Framebuffer, anchorX, anchorY int, isNight bool) {
-	x0 := anchorX - 6
-	y0 := anchorY - 12
-	fb.FillRect(x0+2, y0+23, 22, 3, ColShadow)
+	x0 := anchorX - 4
+	y0 := anchorY - 8
+	fb.FillRect(x0+1, y0+15, 15, 2, ColShadow)
 
-	// Left & right fortified stone towers
-	fb.FillRect(x0, y0, 7, 23, ColInk)
-	fb.FillRect(x0+1, y0+1, 5, 21, ColStoneMid)
-	fb.FillRect(x0+1, y0+1, 5, 3, ColStoneLight)
+	fb.FillRect(x0, y0, 5, 15, ColInk)
+	fb.FillRect(x0+1, y0+1, 3, 13, ColStoneMid)
+	fb.FillRect(x0+1, y0+1, 3, 2, ColStoneLight)
 
-	fb.FillRect(x0+17, y0, 7, 23, ColInk)
-	fb.FillRect(x0+18, y0+1, 5, 21, ColStoneMid)
-	fb.FillRect(x0+18, y0+1, 5, 3, ColStoneLight)
+	fb.FillRect(x0+11, y0, 5, 15, ColInk)
+	fb.FillRect(x0+12, y0+1, 3, 13, ColStoneMid)
+	fb.FillRect(x0+12, y0+1, 3, 2, ColStoneLight)
 
-	// Archway lintel & dark passage
-	fb.FillRect(x0+6, y0+4, 12, 6, ColInk)
-	fb.FillRect(x0+7, y0+5, 10, 4, ColStoneLight)
-	fb.FillRect(x0+7, y0+10, 10, 13, ColInk)
-	fb.FillRect(x0+8, y0+11, 8, 12, ColWoodDark)
+	fb.FillRect(x0+4, y0+3, 8, 4, ColInk)
+	fb.FillRect(x0+5, y0+4, 6, 2, ColStoneLight)
+	fb.FillRect(x0+5, y0+7, 6, 8, ColInk)
+	fb.FillRect(x0+6, y0+8, 4, 7, ColWoodDark)
 
-	// Wall torches
 	if isNight {
-		fb.SetEmissivePixel(x0+3, y0+13, ColGoldBright)
-		fb.SetEmissivePixel(x0+4, y0+13, ColCream)
-		fb.SetEmissivePixel(x0+20, y0+13, ColGoldBright)
-		fb.SetEmissivePixel(x0+21, y0+13, ColCream)
-		fb.AddLight(float64(x0+12), float64(y0+14), 40.0, 0.9)
+		fb.SetEmissivePixel(x0+2, y0+9, ColGoldBright)
+		fb.SetEmissivePixel(x0+13, y0+9, ColGoldBright)
+		fb.AddLight(float64(x0+8), float64(y0+9), 28.0, 0.9)
 	} else {
-		fb.SetPixel(x0+3, y0+13, ColGoldDark)
-		fb.SetPixel(x0+20, y0+13, ColGoldDark)
+		fb.SetPixel(x0+2, y0+9, ColGoldDark)
+		fb.SetPixel(x0+13, y0+9, ColGoldDark)
 	}
 }
 
-// RenderTavernInterior renders a warm 16-bit pixel interior scene (44x30 px -> 44x15 terminal cells)
-// inspired by the reference top-left medieval tavern kitchen/hall: checkered wood floor,
-// patterned rug, round oak table, stone hearth with animated fire, shelves, and ale barrels.
+// RenderTavernInterior renders a warm 16-bit pixel interior scene (44x30 px -> 44x15 terminal cells).
 func RenderTavernInterior(animFrame int) string {
 	fb := NewFramebuffer(44, 30)
 
-	// Outer timber room border
 	fb.FillRect(0, 0, 44, 30, ColInk)
-	// Warm checkered wooden floor
 	for y := 10; y < 29; y++ {
 		for x := 1; x < 43; x++ {
 			if ((x/4)+(y/4))%2 == 0 {
@@ -311,12 +252,11 @@ func RenderTavernInterior(animFrame int) string {
 		}
 	}
 
-	// Back plaster/wood wall (rows 1..9)
 	fb.FillRect(1, 1, 42, 9, ColWoodMid)
 	fb.FillRect(1, 1, 42, 2, ColWoodDark)
 	fb.FillRect(1, 9, 42, 1, ColInk)
 
-	// Stone Hearth / Fireplace on left wall (with animated flame)
+	// Stone Hearth with animated flame
 	fb.FillRect(3, 2, 9, 8, ColInk)
 	fb.FillRect(4, 3, 7, 6, ColStoneMid)
 	fb.FillRect(4, 3, 7, 2, ColStoneLight)
@@ -333,28 +273,26 @@ func RenderTavernInterior(animFrame int) string {
 	fb.FillRect(14, 7, 16, 3, ColWoodDark)
 	fb.FillRect(15, 8, 14, 2, ColWoodHi)
 
-	// Warm Window on right back wall
-	drawArchedWindow12(fb, 34, 2, true)
+	// Warm Window
+	drawArchedWindow8(fb, 35, 3, true)
 
-	// Patterned Blue & Gold Tavern Rug (center floor)
+	// Patterned Rug
 	fb.FillRect(12, 14, 20, 12, ColWaterDark)
 	fb.FillRect(13, 15, 18, 10, ColWaterMid)
 	fb.FillRect(14, 16, 16, 8, ColGoldBright)
 	fb.FillRect(15, 17, 14, 6, ColWaterMid)
 
-	// Round Oak Table & Wooden Chairs + Steaming Stew & Ale Mug
+	// Round Oak Table & Chairs + Stew & Ale
 	fb.DrawContactShadow(22, 21, 6, 4)
 	fb.DrawEllipse(22, 19, 6, 4, ColInk)
 	fb.DrawEllipse(22, 19, 5, 3, ColWoodHi)
-	fb.FillRect(20, 18, 2, 2, ColCrimson)    // stew bowl
-	fb.FillRect(24, 18, 2, 2, ColGoldBright) // honey ale mug
-	// Left & Right chairs
+	fb.FillRect(20, 18, 2, 2, ColCrimson)
+	fb.FillRect(24, 18, 2, 2, ColGoldBright)
 	fb.FillRect(13, 18, 3, 4, ColWoodDark)
 	fb.FillRect(28, 18, 3, 4, ColWoodDark)
 
-	// Corner Ale Barrels & Potted Plant
-	DrawBarrel(fb, 1, 16)
-	DrawFlowerBox(fb, 32, 17)
+	DrawBarrel(fb, 2, 18)
+	DrawFlowerBox(fb, 34, 19)
 
 	return RenderRGBA(fb.Img, nil, 0)
 }

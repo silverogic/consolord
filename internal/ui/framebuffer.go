@@ -8,8 +8,8 @@ import (
 	"github.com/silverogic/consolord/internal/game"
 )
 
-// TileSize is the master 1:1 high-detail pixel grid unit (12x12 px per tile).
-const TileSize = 12
+// TileSize is the master 1:1 pixel grid unit (8x8 px per tile; 2/3 scale for 2.25x wider view).
+const TileSize = 8
 
 // PointLight defines a warm or arcane light source in pixel coordinates (used at night/dusk).
 type PointLight struct {
