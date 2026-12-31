@@ -632,10 +632,12 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
 	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 54, 26, colGold)
 	if sp := a.assets.Classes[sel.ID]; sp != nil {
+		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
+		sc := 300.0 / sh
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(2.4, 2.4)
-		op.GeoM.Translate(948, 108)
+		op.GeoM.Scale(sc, sc)
+		op.GeoM.Translate(876+(376-sw*sc)/2, 114)
 		screen.DrawImage(sp, op)
 	}
 	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), 912, 464, 17, colCream)
@@ -811,13 +813,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
-	// Add player with live interpolated coordinates
+	// Add player with live interpolated coordinates (4-frame walk cycle: idle, walk1, walk_mid, walk2)
 	var pSp *ebiten.Image
 	switch pFrameIdx {
 	case 1:
 		pSp = a.assets.ClassWalk[e.Player.ClassID][0]
 	case 2:
 		pSp = a.assets.ClassWalk[e.Player.ClassID][1]
+	case 3:
+		pSp = a.assets.ClassWalk[e.Player.ClassID][2]
 	default:
 		pSp = a.assets.Classes[e.Player.ClassID]
 	}
@@ -975,29 +979,33 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 func hdBuildingSize(id string) (float64, float64) {
 	switch id {
-	case "tavern", "smithy", "chapel", "dock_warehouse":
-		return 156, 148
+	case "market":
+		return 86, 82
+	case "cottage":
+		return 116, 112
+	case "chapel":
+		return 144, 156
 	case "watchtower":
-		return 104, 156
-	default: // cottage, market
-		return 128, 124
+		return 92, 144
+	default: // tavern, smithy, dock_warehouse
+		return 144, 138
 	}
 }
 
 func hdPropSize(id string) (float64, float64) {
 	switch id {
 	case "tavern_bar":
-		return 144, 96
+		return 116, 58
 	case "tavern_hearth":
-		return 96, 96
+		return 58, 58
 	case "tavern_table":
-		return 92, 76
+		return 54, 44
 	case "tavern_bed":
-		return 68, 84
+		return 42, 54
 	case "tree":
 		return 72, 80
 	case "fountain", "well", "cart":
-		return 64, 64
+		return 60, 60
 	default:
 		return 40, 44
 	}
@@ -1192,10 +1200,18 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 
 	heroX := float64(x+110) + lungeX
 	heroY := float64(y + 84)
-	if hero := a.assets.Classes[e.Player.ClassID]; hero != nil {
+	hero := a.assets.Classes[e.Player.ClassID]
+	if a.fx.Timer > 0 && (a.fx.Kind == "sword" || a.fx.Kind == "arrow" || a.fx.Kind == "dagger" || a.fx.Kind == "fireball") {
+		if atk := a.assets.ClassAttack[e.Player.ClassID]; atk != nil {
+			hero = atk
+		}
+	}
+	if hero != nil {
+		sh := float64(hero.Bounds().Dy())
+		sc := 240.0 / sh
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(2.0, 2.0)
+		op.GeoM.Scale(sc, sc)
 		op.GeoM.Translate(heroX, heroY)
 		if a.playerGlow > 0 {
 			op.ColorScale.Scale(1.35, 1.25, 0.85, 1)
@@ -1546,7 +1562,7 @@ func drawBox(screen *ebiten.Image, x, y, w, h int, fill, border color.RGBA) {
 }
 
 // computeWalkTransform calculates smooth grounded tile-to-tile glide and selects the
-// real leg-stride sprite frame (0=idle, 1=walk1 left foot, 2=walk2 right foot).
+// 4-frame walk cycle (0=idle, 1=walk1 left foot, 2=walk_mid passing, 3=walk2 right foot).
 // Vertical bob is kept near zero (<=0.8px) so the character walks naturally instead of hopping.
 func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldScale float64) (offX, offY, bob float64, frameIdx int, scaleY float64) {
 	if moveTimer > 0 {
@@ -1558,14 +1574,14 @@ func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldSc
 
 		// Subtle natural head-dip (max 0.8px, never hopping)
 		bob = math.Sin(math.Pi*progress) * 0.8
-		if progress < 0.74 {
+		if progress < 0.62 {
 			if walkStep%2 == 0 {
-				frameIdx = 1
+				frameIdx = 1 // left stride
 			} else {
-				frameIdx = 2
+				frameIdx = 3 // right stride
 			}
 		} else {
-			frameIdx = 0 // passing/landing idle frame
+			frameIdx = 2 // smooth passing mid-stride frame (walk_mid)
 		}
 		return offX, offY, bob, frameIdx, 1.0
 	}

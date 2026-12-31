@@ -18,7 +18,8 @@ var assetsFS embed.FS
 type Assets struct {
 	FontSource  *text.GoTextFaceSource
 	Classes     map[string]*ebiten.Image
-	ClassWalk   map[string][2]*ebiten.Image // walk1 (left foot forward), walk2 (right foot forward)
+	ClassWalk   map[string][3]*ebiten.Image // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
+	ClassAttack map[string]*ebiten.Image    // combat attack motion sprite
 	Monsters    map[string]*ebiten.Image
 	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
 	Buildings   map[string]*ebiten.Image // optional HD building PNGs (falls back to procedural 16-bit if nil)
@@ -39,7 +40,8 @@ func LoadAssets() (*Assets, error) {
 	a := &Assets{
 		FontSource:  src,
 		Classes:     make(map[string]*ebiten.Image),
-		ClassWalk:   make(map[string][2]*ebiten.Image),
+		ClassWalk:   make(map[string][3]*ebiten.Image),
+		ClassAttack: make(map[string]*ebiten.Image),
 		Monsters:    make(map[string]*ebiten.Image),
 		MonsterMove: make(map[string]*ebiten.Image),
 		Buildings:   make(map[string]*ebiten.Image),
@@ -57,11 +59,20 @@ func LoadAssets() (*Assets, error) {
 		if err != nil {
 			return nil, err
 		}
+		wm, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk_mid.png", id))
+		if err != nil {
+			return nil, err
+		}
 		w2, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk2.png", id))
 		if err != nil {
 			return nil, err
 		}
-		a.ClassWalk[id] = [2]*ebiten.Image{w1, w2}
+		atk, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_attack.png", id))
+		if err != nil {
+			return nil, err
+		}
+		a.ClassWalk[id] = [3]*ebiten.Image{w1, wm, w2}
+		a.ClassAttack[id] = atk
 	}
 
 	for _, id := range []string{"slime", "wolf", "goblin", "rock_golem", "pirate", "sea_serpent", "skeleton", "dark_knight", "bandit"} {

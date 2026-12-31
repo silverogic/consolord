@@ -138,8 +138,19 @@ func DrawRoadTile(fb *Framebuffer, px, py, tx, ty int, tm *game.TileMap) {
 	}
 }
 
-// DrawWaterTile renders an 8x8 animated caustic-wave water tile with 2.5D recessed embankment lip.
+func isWaterLike(ch rune) bool {
+	return ch == '~' || ch == '='
+}
+
+// DrawWaterTile renders an 8x8 animated caustic-wave water tile with organic curved shoreline corners
+// so rivers, canals, and ponds never look like sharp 90-degree rectangular blocks.
 func DrawWaterTile(fb *Framebuffer, px, py, tx, ty, animFrame int, tm *game.TileMap) {
+	upW := isWaterLike(tileAt(tm, tx, ty-1))
+	dnW := isWaterLike(tileAt(tm, tx, ty+1))
+	ltW := isWaterLike(tileAt(tm, tx-1, ty))
+	rtW := isWaterLike(tileAt(tm, tx+1, ty))
+
+	// Base water fill
 	fb.FillRect(px, py, TileSize, TileSize, ColWaterMid)
 	shift := (animFrame + tx*2) % TileSize
 
@@ -152,14 +163,95 @@ func DrawWaterTile(fb *Framebuffer, px, py, tx, ty, animFrame int, tm *game.Tile
 		fb.SetPixel(px+(wx+4)%TileSize, wy+1, ColWaterDark)
 	}
 
-	// 2.5D recessed shoreline embankment along north edge
-	if tileAt(tm, tx, ty-1) != '~' {
+	// 2.5D recessed shoreline embankments along exposed edges
+	if !upW {
 		fb.FillRect(px, py, TileSize, 1, ColDirtLight)
 		fb.FillRect(px, py+1, TileSize, 1, ColDirtMid)
 		fb.FillRect(px, py+2, TileSize, 1, ColWaterDark)
 	}
-	if tileAt(tm, tx, ty+1) != '~' {
+	if !dnW {
 		fb.FillRect(px, py+TileSize-1, TileSize, 1, ColDirtMid)
+		fb.SetPixel(px+2, py+TileSize-2, ColWaterFoam)
+		fb.SetPixel(px+5, py+TileSize-2, ColWaterLight)
+	}
+	if !ltW {
+		fb.FillRect(px, py, 1, TileSize, ColDirtMid)
+		fb.FillRect(px+1, py, 1, TileSize, ColWaterDark)
+	}
+	if !rtW {
+		fb.FillRect(px+TileSize-1, py, 1, TileSize, ColDirtMid)
+		fb.FillRect(px+TileSize-2, py, 1, TileSize, ColWaterDark)
+	}
+
+	// Organic curved outer corners (carve 3px rounded corner filled with surrounding ground)
+	cornerCol := ColGrassMid
+	if !isGrassLike(tileAt(tm, tx-1, ty)) && !isGrassLike(tileAt(tm, tx, ty-1)) &&
+		!isGrassLike(tileAt(tm, tx+1, ty)) && !isGrassLike(tileAt(tm, tx, ty+1)) {
+		cornerCol = ColCobbleMid
+	}
+	if !upW && !ltW {
+		fb.FillRect(px, py, 3, 2, cornerCol)
+		fb.SetPixel(px, py+2, cornerCol)
+		fb.SetPixel(px+2, py+2, ColDirtMid)
+		fb.SetPixel(px+3, py+1, ColDirtLight)
+	}
+	if !upW && !rtW {
+		fb.FillRect(px+5, py, 3, 2, cornerCol)
+		fb.SetPixel(px+7, py+2, cornerCol)
+		fb.SetPixel(px+5, py+2, ColDirtMid)
+		fb.SetPixel(px+4, py+1, ColDirtLight)
+	}
+	if !dnW && !ltW {
+		fb.FillRect(px, py+6, 3, 2, cornerCol)
+		fb.SetPixel(px, py+5, cornerCol)
+		fb.SetPixel(px+2, py+5, ColDirtMid)
+	}
+	if !dnW && !rtW {
+		fb.FillRect(px+5, py+6, 3, 2, cornerCol)
+		fb.SetPixel(px+7, py+5, cornerCol)
+		fb.SetPixel(px+5, py+5, ColDirtMid)
+	}
+}
+
+// DrawCliffLedgeTile renders a 2.5D stone/earth terrace ledge with grass/stone cap and cast shadow.
+func DrawCliffLedgeTile(fb *Framebuffer, px, py, tx, ty int, isWilds bool) {
+	capCol := ColCobbleLight
+	if isWilds {
+		capCol = ColGrassLight
+	}
+	fb.FillRect(px, py, TileSize, 2, capCol)
+	fb.FillRect(px, py+2, TileSize, 5, ColStoneMid)
+	fb.FillRect(px, py+2, TileSize, 1, ColStoneLight)
+	// Vertical masonry joints
+	jx := (tx*3 + 2) % 6
+	fb.FillRect(px+jx, py+3, 1, 4, ColStoneDark)
+	fb.FillRect(px, py+5, TileSize, 1, ColStoneDark)
+	fb.FillRect(px, py+7, TileSize, 1, ColInk)
+	fb.FillRect(px, py+8, TileSize, 2, ColShadow)
+}
+
+// DrawStairsTile renders a walkable 2.5D stone staircase bridging raised terraces and lower plazas.
+func DrawStairsTile(fb *Framebuffer, px, py int) {
+	fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
+	for s := 0; s < 4; s++ {
+		sy := py + s*2
+		fb.FillRect(px+1, sy, TileSize-2, 1, ColStoneLight)
+		fb.FillRect(px+1, sy+1, TileSize-2, 1, ColStoneMid)
+	}
+	fb.FillRect(px, py, 1, TileSize, ColCobbleDark)
+	fb.FillRect(px+TileSize-1, py, 1, TileSize, ColInk)
+}
+
+// DrawWheatTile renders a walkable medieval golden wheat field swaying gently in the breeze.
+func DrawWheatTile(fb *Framebuffer, px, py, tx, ty, animFrame int) {
+	fb.FillRect(px, py, TileSize, TileSize, ColDirtMid)
+	sway := (animFrame + tx + ty) % 2
+	for rx := 1; rx < TileSize; rx += 2 {
+		for ry := 1; ry < TileSize; ry += 3 {
+			fb.SetPixel(px+rx, py+ry+1, ColWoodDark)
+			fb.SetPixel(px+rx, py+ry, ColGoldDark)
+			fb.SetPixel(px+min(TileSize-1, rx+sway), py+ry-1, ColGoldBright)
+		}
 	}
 }
 

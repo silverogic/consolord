@@ -118,6 +118,12 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			switch base {
 			case '#':
 				DrawWallTile(fb, px, py, tx, ty, isCave)
+			case ':':
+				DrawCliffLedgeTile(fb, px, py, tx, ty, isWilds)
+			case '_':
+				DrawStairsTile(fb, px, py)
+			case '"':
+				DrawWheatTile(fb, px, py, tx, ty, animFrame)
 			case '~':
 				DrawWaterTile(fb, px, py, tx, ty, animFrame, tm)
 			case '=':

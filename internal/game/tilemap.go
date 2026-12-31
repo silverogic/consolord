@@ -53,7 +53,7 @@ func (e *Engine) LoadCurrentMap() {
 	for y := 0; y < h; y++ {
 		for x := 0; x < len(tiles[y]); x++ {
 			ch := tiles[y][x]
-			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || (e.Zone == ZoneTavern && ch == 'C') {
+			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || (e.Zone == ZoneTavern && ch == 'C') {
 				continue
 			}
 			grassNeighbors := 0
@@ -64,7 +64,7 @@ func (e *Engine) LoadCurrentMap() {
 					nb := tiles[ny][nx]
 					if nb == ',' || nb == '^' || nb == 'r' || nb == 'u' {
 						grassNeighbors++
-					} else if nb == '.' || nb == '=' || nb == '<' || nb == '>' {
+					} else if nb == '.' || nb == '=' || nb == '<' || nb == '>' || nb == '_' {
 						roadNeighbors++
 					}
 				}
@@ -88,7 +88,7 @@ func (e *Engine) LoadCurrentMap() {
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', '~', '^', '+', '-', '|', 'W', 'L', 'H', 'O', 'F', 't',
+	case '#', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
 		'A', 'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E':
 		return true
 	default:

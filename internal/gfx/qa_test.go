@@ -24,14 +24,14 @@ func TestWalkTransformGroundedAndCycle(t *testing.T) {
 	}
 
 	_, _, _, frame2, _ := computeWalkTransform(walkDuration/2, 1, 10, 1, 0, 3)
-	if frame2 != 2 {
-		t.Fatalf("expected walk2 frame (2) on odd step, got %d", frame2)
+	if frame2 != 3 {
+		t.Fatalf("expected walk2 frame (3) on odd step, got %d", frame2)
 	}
 
-	// Late stride returns to passing idle frame (0)
-	_, _, _, frameEnd, _ := computeWalkTransform(1, 0, 10, 1, 0, 3)
-	if frameEnd != 0 {
-		t.Fatalf("expected passing idle frame (0) near end of stride, got %d", frameEnd)
+	// Late stride transitions smoothly through walk_mid passing frame (2)
+	_, _, _, frameMid, _ := computeWalkTransform(1, 0, 10, 1, 0, 3)
+	if frameMid != 2 {
+		t.Fatalf("expected passing walk_mid frame (2) near end of stride, got %d", frameMid)
 	}
 
 	// 2. When stopped (moveTimer == 0), strictly grounded idle
@@ -48,7 +48,7 @@ func TestWalkTransformGroundedAndCycle(t *testing.T) {
 
 func TestAllWalkAndMonsterMoveAssetsEmbedded(t *testing.T) {
 	for _, cid := range []string{"knight", "archer", "merchant", "mage"} {
-		for _, suffix := range []string{"", "_walk1", "_walk2"} {
+		for _, suffix := range []string{"", "_walk1", "_walk_mid", "_walk2", "_attack"} {
 			p := fmt.Sprintf("assets/sprites/classes/%s%s.png", cid, suffix)
 			raw, err := assetsFS.ReadFile(p)
 			if err != nil || len(raw) == 0 {
