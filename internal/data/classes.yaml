@@ -1,0 +1,132 @@
+- id: knight
+  name:
+    ko: "기사"
+    en: "Knight"
+  desc:
+    ko: "높은 체력과 방어력으로 전장을 지배하는 중갑 전사"
+    en: "Armored warrior with high HP, defense, and heavy strikes"
+  base_hp: 120
+  base_stamina: 90
+  base_carry: 12
+  starting_gold: 60
+  trade_bonus: 0.0
+  drop_bonus: 0.0
+  stats:
+    str: 9
+    agi: 5
+    vit: 9
+    int: 3
+    cha: 5
+  start_weapon: iron_sword
+  start_armor: chainmail
+  skill:
+    id: shield_bash
+    name:
+      ko: "방패 강타"
+      en: "Shield Bash"
+    desc:
+      ko: "1.7배 물리 피해 + 이번 턴 방어력 상승"
+      en: "1.7x physical damage + temporary defense boost"
+    stamina_cost: 18
+    multiplier: 1.7
+    def_boost: 5
+
+- id: merchant
+  name:
+    ko: "상인"
+    en: "Merchant"
+  desc:
+    ko: "넉넉한 가방과 뛰어난 흥정술로 무역의 제왕을 노리는 교역가"
+    en: "Shrewd trader with +50% bag capacity and better market prices"
+  base_hp: 95
+  base_stamina: 100
+  base_carry: 18
+  starting_gold: 110
+  trade_bonus: 0.12
+  drop_bonus: 0.05
+  stats:
+    str: 5
+    agi: 6
+    vit: 7
+    int: 6
+    cha: 10
+  start_weapon: iron_dagger
+  start_armor: leather_vest
+  skill:
+    id: coin_toss
+    name:
+      ko: "금화 투척"
+      en: "Gilded Strike"
+    desc:
+      ko: "방어 무시 1.5배 기습 타격"
+      en: "1.5x armor-piercing surprise strike"
+    stamina_cost: 15
+    multiplier: 1.5
+    ignore_def: true
+
+- id: archer
+  name:
+    ko: "궁수"
+    en: "Archer"
+  desc:
+    ko: "날렵한 회피와 치명타, 높은 전리품 획득률을 자랑하는 명사수"
+    en: "Agile marksman with high crit, dodge, and bonus monster loot"
+  base_hp: 95
+  base_stamina: 105
+  base_carry: 13
+  starting_gold: 70
+  trade_bonus: 0.0
+  drop_bonus: 0.25
+  stats:
+    str: 7
+    agi: 10
+    vit: 6
+    int: 4
+    cha: 5
+  start_weapon: oak_bow
+  start_armor: leather_vest
+  skill:
+    id: aimed_shot
+    name:
+      ko: "정조준 사격"
+      en: "Aimed Shot"
+    desc:
+      ko: "필중 1.9배 정밀 사격"
+      en: "Guaranteed 1.9x precision shot"
+    stamina_cost: 18
+    multiplier: 1.9
+    guaranteed: true
+
+- id: mage
+  name:
+    ko: "마법사"
+    en: "Mage"
+  desc:
+    ko: "방어를 꿰뚫는 강력한 비전 마법과 풍부한 기력을 지닌 학자"
+    en: "Arcane scholar wielding defense-ignoring spells and high stamina"
+  base_hp: 85
+  base_stamina: 125
+  base_carry: 11
+  starting_gold: 75
+  trade_bonus: 0.04
+  drop_bonus: 0.10
+  stats:
+    str: 3
+    agi: 6
+    vit: 5
+    int: 11
+    cha: 7
+  start_weapon: apprentice_staff
+  start_armor: cloth_robe
+  skill:
+    id: fireball
+    name:
+      ko: "파이어볼"
+      en: "Fireball"
+    desc:
+      ko: "적 방어 무시 2.1배 화염 마법 피해"
+      en: "2.1x arcane fire damage ignoring defense"
+    stamina_cost: 22
+    multiplier: 2.1
+    ignore_def: true
+    guaranteed: true

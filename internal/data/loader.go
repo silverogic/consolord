@@ -1,0 +1,225 @@
+package data
+
+import (
+	"embed"
+	"fmt"
+
+	"github.com/silverogic/consolord/internal/i18n"
+	"gopkg.in/yaml.v3"
+)
+
+//go:embed *.yaml
+var dataFS embed.FS
+
+// LocalizedText stores bilingual text for game content.
+type LocalizedText struct {
+	KO string `yaml:"ko" json:"ko"`
+	EN string `yaml:"en" json:"en"`
+}
+
+// Get returns the text for the requested language.
+func (l LocalizedText) Get(lang i18n.Lang) string {
+	if lang == i18n.LangKO && l.KO != "" {
+		return l.KO
+	}
+	if l.EN != "" {
+		return l.EN
+	}
+	return l.KO
+}
+
+type Stats struct {
+	STR int `yaml:"str" json:"str"`
+	AGI int `yaml:"agi" json:"agi"`
+	VIT int `yaml:"vit" json:"vit"`
+	INT int `yaml:"int" json:"int"`
+	CHA int `yaml:"cha" json:"cha"`
+}
+
+type SkillDef struct {
+	ID          string        `yaml:"id"`
+	Name        LocalizedText `yaml:"name"`
+	Desc        LocalizedText `yaml:"desc"`
+	StaminaCost int           `yaml:"stamina_cost"`
+	Multiplier  float64       `yaml:"multiplier"`
+	IgnoreDef   bool          `yaml:"ignore_def"`
+	Guaranteed  bool          `yaml:"guaranteed"`
+	DefBoost    int           `yaml:"def_boost"`
+}
+
+type ClassDef struct {
+	ID            string        `yaml:"id"`
+	Name          LocalizedText `yaml:"name"`
+	Desc          LocalizedText `yaml:"desc"`
+	BaseHP        int           `yaml:"base_hp"`
+	BaseStamina   int           `yaml:"base_stamina"`
+	BaseCarry     int           `yaml:"base_carry"`
+	StartingGold  int           `yaml:"starting_gold"`
+	TradeBonus    float64       `yaml:"trade_bonus"` // e.g., 0.10 = 10% better prices
+	DropBonus     float64       `yaml:"drop_bonus"`  // e.g., 0.20 = +20% drop chance
+	Stats         Stats         `yaml:"stats"`
+	StartWeapon   string        `yaml:"start_weapon"`
+	StartArmor    string        `yaml:"start_armor"`
+	Skill         SkillDef      `yaml:"skill"`
+}
+
+type ItemType string
+
+const (
+	ItemFood   ItemType = "food"
+	ItemTrade  ItemType = "trade"
+	ItemLoot   ItemType = "loot"
+	ItemWeapon ItemType = "weapon"
+	ItemArmor  ItemType = "armor"
+	ItemBag    ItemType = "bag"
+	ItemPotion ItemType = "potion"
+)
+
+type ItemDef struct {
+	ID        string        `yaml:"id"`
+	Aliases   []string      `yaml:"aliases"`
+	Name      LocalizedText `yaml:"name"`
+	Desc      LocalizedText `yaml:"desc"`
+	Type      ItemType      `yaml:"type"`
+	BasePrice int           `yaml:"base_price"`
+	Weight    int           `yaml:"weight"`
+	HP        int           `yaml:"hp"`
+	Hunger    int           `yaml:"hunger"`
+	Stamina   int           `yaml:"stamina"`
+	ATK       int           `yaml:"atk"`
+	DEF       int           `yaml:"def"`
+	Carry     int           `yaml:"carry"`
+	ATKBonus  int           `yaml:"atk_bonus"` // temporary next-fight bonus
+}
+
+type RouteDef struct {
+	To    string `yaml:"to"`
+	Turns int    `yaml:"turns"`
+}
+
+type CityDef struct {
+	ID         string        `yaml:"id"`
+	Name       LocalizedText `yaml:"name"`
+	TavernName LocalizedText `yaml:"tavern_name"`
+	WildsName  LocalizedText `yaml:"wilds_name"`
+	Desc       LocalizedText `yaml:"desc"`
+	Specialties []string     `yaml:"specialties"` // cheaper here
+	Demands     []string     `yaml:"demands"`     // more expensive here
+	GearStock   []string     `yaml:"gear_stock"`
+	Monsters    []string     `yaml:"monsters"`
+	ForageItems []string     `yaml:"forage_items"`
+	Routes      []RouteDef   `yaml:"routes"`
+	TownMap     []string     `yaml:"town_map"`
+	WildsMap    []string     `yaml:"wilds_map"`
+}
+
+type DropDef struct {
+	ItemID string  `yaml:"item_id"`
+	Chance float64 `yaml:"chance"`
+}
+
+type MonsterDef struct {
+	ID      string        `yaml:"id"`
+	Symbol  string        `yaml:"symbol"`
+	Name    LocalizedText `yaml:"name"`
+	Level   int           `yaml:"level"`
+	HP      int           `yaml:"hp"`
+	ATK     int           `yaml:"atk"`
+	DEF     int           `yaml:"def"`
+	EXP     int           `yaml:"exp"`
+	MinGold int           `yaml:"min_gold"`
+	MaxGold int           `yaml:"max_gold"`
+	Drops   []DropDef     `yaml:"drops"`
+}
+
+type QuestType string
+
+const (
+	QuestDeliver QuestType = "deliver"
+	QuestHunt    QuestType = "hunt"
+)
+
+type QuestDef struct {
+	ID         string        `yaml:"id"`
+	CityID     string        `yaml:"city_id"`
+	Title      LocalizedText `yaml:"title"`
+	Desc       LocalizedText `yaml:"desc"`
+	Type       QuestType     `yaml:"type"`
+	TargetID   string        `yaml:"target_id"`
+	Required   int           `yaml:"required"`
+	RewardGold int           `yaml:"reward_gold"`
+	RewardEXP  int           `yaml:"reward_exp"`
+}
+
+// Catalog holds all static game definitions loaded from embedded YAML.
+type Catalog struct {
+	Classes     []ClassDef
+	ClassByID   map[string]ClassDef
+	Items       []ItemDef
+	ItemByID    map[string]ItemDef
+	Cities      []CityDef
+	CityByID    map[string]CityDef
+	Monsters    []MonsterDef
+	MonsterByID map[string]MonsterDef
+	Quests      []QuestDef
+	QuestByID   map[string]QuestDef
+}
+
+// LoadCatalog parses and validates all embedded YAML game data.
+func LoadCatalog() (*Catalog, error) {
+	cat := &Catalog{
+		ClassByID:   make(map[string]ClassDef),
+		ItemByID:    make(map[string]ItemDef),
+		CityByID:    make(map[string]CityDef),
+		MonsterByID: make(map[string]MonsterDef),
+		QuestByID:   make(map[string]QuestDef),
+	}
+
+	if err := loadYAML("classes.yaml", &cat.Classes); err != nil {
+		return nil, err
+	}
+	for _, c := range cat.Classes {
+		cat.ClassByID[c.ID] = c
+	}
+
+	if err := loadYAML("items.yaml", &cat.Items); err != nil {
+		return nil, err
+	}
+	for _, it := range cat.Items {
+		cat.ItemByID[it.ID] = it
+	}
+
+	if err := loadYAML("monsters.yaml", &cat.Monsters); err != nil {
+		return nil, err
+	}
+	for _, m := range cat.Monsters {
+		cat.MonsterByID[m.ID] = m
+	}
+
+	if err := loadYAML("world.yaml", &cat.Cities); err != nil {
+		return nil, err
+	}
+	for _, city := range cat.Cities {
+		cat.CityByID[city.ID] = city
+	}
+
+	if err := loadYAML("quests.yaml", &cat.Quests); err != nil {
+		return nil, err
+	}
+	for _, q := range cat.Quests {
+		cat.QuestByID[q.ID] = q
+	}
+
+	return cat, nil
+}
+
+func loadYAML(filename string, out any) error {
+	raw, err := dataFS.ReadFile(filename)
+	if err != nil {
+		return fmt.Errorf("read %s: %w", filename, err)
+	}
+	if err := yaml.Unmarshal(raw, out); err != nil {
+		return fmt.Errorf("parse %s: %w", filename, err)
+	}
+	return nil
+}
