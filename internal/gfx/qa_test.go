@@ -164,5 +164,39 @@ func TestArcherBowInteriorTransparent(t *testing.T) {
 	}
 }
 
+func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
+	checkSprite := func(path string, expectTransparentCorners bool) {
+		raw, err := assetsFS.ReadFile(path)
+		if err != nil || len(raw) == 0 {
+			t.Fatalf("missing embedded HD asset %s: %v", path, err)
+		}
+		img, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("failed to decode %s: %v", path, err)
+		}
+		b := img.Bounds()
+		if b.Dx() < 32 || b.Dy() < 32 {
+			t.Fatalf("unexpected tiny bounds for %s: %v", path, b)
+		}
+		if expectTransparentCorners {
+			_, _, _, a := img.At(0, 0).RGBA()
+			if a != 0 {
+				t.Fatalf("expected transparent top-left corner for %s, got alpha=%d", path, a>>8)
+			}
+		}
+	}
+
+	for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
+		checkSprite(fmt.Sprintf("assets/sprites/buildings/%s.png", id), true)
+	}
+	for _, id := range []string{"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board"} {
+		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
+	}
+	for _, id := range []string{"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman"} {
+		checkSprite(fmt.Sprintf("assets/sprites/portraits/%s.png", id), false)
+	}
+}
+
+
 
 
