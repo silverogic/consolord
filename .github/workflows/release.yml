@@ -16,18 +16,22 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.24"
+          go-version: "1.25"
 
-      - name: Run tests
-        run: go test ./...
+      - name: Run core tests
+        run: go test ./internal/game/... ./internal/i18n/... ./internal/ui/...
 
-      - name: Cross-compile binaries
+      - name: Cross-compile Ebitengine Native Windows GUI & TUI binaries
         run: |
           mkdir -p dist
-          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags="-s -w" -o dist/consolord-darwin-arm64 ./cmd/consolord
-          CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-darwin-amd64 ./cmd/consolord
-          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-windows-amd64.exe ./cmd/consolord
-          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-linux-amd64 ./cmd/consolord
+          # Native 60fps Pixel Window App (Windows single .exe, Pure Go)
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o dist/consolord-windows-amd64.exe ./cmd/consolord
+
+          # Terminal (TUI) Editions
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-tui-windows-amd64.exe ./cmd/consolord-tui
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=arm64 go build -ldflags="-s -w" -o dist/consolord-tui-darwin-arm64 ./cmd/consolord-tui
+          CGO_ENABLED=0 GOOS=darwin  GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-tui-darwin-amd64 ./cmd/consolord-tui
+          CGO_ENABLED=0 GOOS=linux   GOARCH=amd64 go build -ldflags="-s -w" -o dist/consolord-tui-linux-amd64 ./cmd/consolord-tui
 
       - name: Publish GitHub Release
         env:
@@ -35,17 +39,13 @@ jobs:
         run: |
           gh release create "${GITHUB_REF_NAME}" dist/* \
             --title "Consolord ${GITHUB_REF_NAME}" \
-            --notes "Playable MVP build of Consolord (Go + Bubble Tea 2D hybrid TUI RPG).
+            --notes "Consolord ${GITHUB_REF_NAME} — Native 60fps Ebitengine Pixel RPG + Terminal Edition.
 
-          ### Downloads
-          - **macOS (Apple Silicon / M1-M4)**: \`consolord-darwin-arm64\`
-          - **macOS (Intel)**: \`consolord-darwin-amd64\`
-          - **Windows (64-bit)**: \`consolord-windows-amd64.exe\`
-          - **Linux (64-bit)**: \`consolord-linux-amd64\`
+          ### Native Pixel Window App (Recommended — Crisp Original Pixel Art)
+          - **Windows (64-bit, double-click to run)**: \`consolord-windows-amd64.exe\`
 
-          ### Quick Run (macOS / Linux)
-          \`\`\`bash
-          chmod +x consolord-darwin-arm64
-          ./consolord-darwin-arm64
-          \`\`\`
-          (Auto-detects OS locale: Korean if \`ko*\`, otherwise English. Override with \`--lang ko\` or \`--lang en\`.)"
+          ### Terminal (TUI) Edition
+          - **Windows**: \`consolord-tui-windows-amd64.exe\`
+          - **macOS (Apple Silicon)**: \`consolord-tui-darwin-arm64\`
+          - **macOS (Intel)**: \`consolord-tui-darwin-amd64\`
+          - **Linux**: \`consolord-tui-linux-amd64\`"

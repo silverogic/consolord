@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"os"
 
-	tea "github.com/charmbracelet/bubbletea"
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/silverogic/consolord/internal/data"
+	"github.com/silverogic/consolord/internal/gfx"
 	"github.com/silverogic/consolord/internal/i18n"
-	"github.com/silverogic/consolord/internal/ui"
 )
 
 func main() {
@@ -28,8 +28,17 @@ func main() {
 		os.Exit(1)
 	}
 
-	p := tea.NewProgram(ui.NewModel(cat, bundle), tea.WithAltScreen())
-	if _, err := p.Run(); err != nil {
+	assets, err := gfx.LoadAssets()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "failed to load graphic assets: %v\n", err)
+		os.Exit(1)
+	}
+
+	ebiten.SetWindowSize(gfx.ScreenW, gfx.ScreenH)
+	ebiten.SetWindowTitle("Consolord — Medieval Pixel RPG")
+	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+
+	if err := ebiten.RunGame(gfx.NewApp(cat, bundle, assets)); err != nil {
 		fmt.Fprintf(os.Stderr, "error running consolord: %v\n", err)
 		os.Exit(1)
 	}

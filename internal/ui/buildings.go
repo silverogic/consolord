@@ -1,5 +1,7 @@
 package ui
 
+import "image"
+
 // DrawTavern renders a 2/3-scale 16-bit gable-roof medieval tavern (32x30 px) with arched
 // shingles, upper timber wall, glowing night windows, scalloped awning, stone steps & chimney smoke.
 func DrawTavern(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bool, animFrame int) {
@@ -237,8 +239,8 @@ func DrawGate(fb *Framebuffer, anchorX, anchorY int, isNight bool) {
 	}
 }
 
-// RenderTavernInterior renders a warm 16-bit pixel interior scene (44x30 px -> 44x15 terminal cells).
-func RenderTavernInterior(animFrame int) string {
+// RenderTavernInteriorRGBA renders the 16-bit tavern interior onto an RGBA image (44x30 px).
+func RenderTavernInteriorRGBA(animFrame int) *image.RGBA {
 	fb := NewFramebuffer(44, 30)
 
 	fb.FillRect(0, 0, 44, 30, ColInk)
@@ -294,5 +296,10 @@ func RenderTavernInterior(animFrame int) string {
 	DrawBarrel(fb, 2, 18)
 	DrawFlowerBox(fb, 34, 19)
 
-	return RenderRGBA(fb.Img, nil, 0)
+	return fb.Img
+}
+
+// RenderTavernInterior renders the warm 16-bit tavern interior as Half-Block ANSI for TUI mode.
+func RenderTavernInterior(animFrame int) string {
+	return RenderRGBA(RenderTavernInteriorRGBA(animFrame), nil, 0)
 }
