@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"image/color"
-	"strings"
 	"testing"
 
 	"github.com/silverogic/consolord/internal/data"
@@ -10,44 +8,7 @@ import (
 	"github.com/silverogic/consolord/internal/i18n"
 )
 
-func TestAllEmbeddedSpritesRender(t *testing.T) {
-	cases := []struct {
-		cat string
-		id  string
-	}{
-		{"classes", "knight"},
-		{"classes", "merchant"},
-		{"classes", "archer"},
-		{"classes", "mage"},
-		{"npcs", "innkeeper"},
-		{"monsters", "slime"},
-		{"monsters", "wolf"},
-		{"monsters", "goblin"},
-		{"monsters", "rock_golem"},
-		{"monsters", "pirate"},
-		{"monsters", "sea_serpent"},
-		{"monsters", "skeleton"},
-		{"monsters", "dark_knight"},
-		{"monsters", "bandit"},
-	}
-
-	for _, tc := range cases {
-		out := RenderSprite(tc.cat, tc.id)
-		if out == "" {
-			t.Fatalf("sprite %s/%s rendered empty", tc.cat, tc.id)
-		}
-		if !strings.Contains(out, "▀") && !strings.Contains(out, "▄") {
-			t.Fatalf("sprite %s/%s missing half-block characters", tc.cat, tc.id)
-		}
-	}
-
-	flash := RenderSpriteFlash("classes", "knight", color.RGBA{R: 255, G: 60, B: 60, A: 255}, 0.55)
-	if flash == "" || !strings.Contains(flash, "\x1b[38;2;") {
-		t.Fatalf("expected truecolor ANSI flash sprite")
-	}
-}
-
-func TestUnifiedPixelFramebufferAllCitiesAndZones(t *testing.T) {
+func TestWorldSceneRGBAAllCitiesAndZones(t *testing.T) {
 	cat, err := data.LoadCatalog()
 	if err != nil {
 		t.Fatalf("LoadCatalog: %v", err)
@@ -66,25 +27,27 @@ func TestUnifiedPixelFramebufferAllCitiesAndZones(t *testing.T) {
 		eng.Zone = game.ZoneTown
 		eng.LoadCurrentMap()
 
-		// Test daytime and nighttime (lit windows + torchlight)
 		for _, tod := range []game.TimeOfDay{game.TimeNoon, game.TimeNight} {
 			eng.Time = tod
-			out := RenderWorldView(eng, 64, 18, 1, false, 1)
-			if !strings.Contains(out, "▀") {
-				t.Fatalf("city %s tod %d missing half-block output", city.ID, tod)
+			img, entities := RenderWorldSceneRGBA(eng, 240, 160, 1)
+			if img.Bounds().Dx() != 240 || img.Bounds().Dy() != 160 {
+				t.Fatalf("city %s unexpected bounds: %v", city.ID, img.Bounds())
 			}
-			lines := strings.Split(out, "\n")
-			if len(lines) != 18 {
-				t.Fatalf("city %s expected 18 terminal rows, got %d", city.ID, len(lines))
+			if len(entities) == 0 {
+				t.Fatalf("city %s expected at least player entity", city.ID)
 			}
 		}
 
-		// Test wilds zone with overworld monsters & trees
 		eng.Zone = game.ZoneWilds
 		eng.LoadCurrentMap()
-		out := RenderWorldView(eng, 64, 18, 2, true, 0)
-		if !strings.Contains(out, "▀") {
-			t.Fatalf("wilds %s missing half-block output", city.ID)
+		img, entities := RenderWorldSceneRGBA(eng, 240, 160, 2)
+		if img.Bounds().Dx() != 240 || len(entities) < 2 {
+			t.Fatalf("wilds %s expected player and monster entities, got %d", city.ID, len(entities))
 		}
+	}
+
+	tavern := RenderTavernInteriorRGBA(1)
+	if tavern.Bounds().Dx() != 44 || tavern.Bounds().Dy() != 30 {
+		t.Fatalf("unexpected tavern interior bounds: %v", tavern.Bounds())
 	}
 }

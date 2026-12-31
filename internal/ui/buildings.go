@@ -298,8 +298,3 @@ func RenderTavernInteriorRGBA(animFrame int) *image.RGBA {
 
 	return fb.Img
 }
-
-// RenderTavernInterior renders the warm 16-bit tavern interior as Half-Block ANSI for TUI mode.
-func RenderTavernInterior(animFrame int) string {
-	return RenderRGBA(RenderTavernInteriorRGBA(animFrame), nil, 0)
-}

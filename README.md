@@ -1,18 +1,18 @@
 # Consolord
 
 > **Live, Trade, and Hunt from the Prompt.**  
-> 2D ASCII 타일맵 이동 + 선술집(Tavern) + 동적 시세 무역 + 턴제 몹 사냥을 담은 중세 하이브리드 터미널 RPG
+> 16-bit 유기적 픽셀 월드 · 선술집(Tavern) · 동적 시세 무역 · 턴제 몹 사냥 · 하단 터미널 프롬프트를 결합한 중세 네이티브 픽셀 RPG (Go + Ebitengine)
 
 ## Features
 
-- **4 Classes**: 기사(Knight), 상인(Merchant), 궁수(Archer), 마법사(Mage) — 각 직업별 스탯 성장 및 고유 스킬
-- **2D ASCII Tilemap Exploration**: `WASD` / 방향키로 마을(선술집·시장·게시판·성문)과 사냥터(몬스터·채집·보물상자)를 직접 이동
-- **Tavern (선술집)**: 음식·에일 구매로 포만감/체력/기력 회복, 여관 숙박, 시세 소문 듣기, 의뢰 게시판
+- **4 Classes**: 기사(Knight), 상인(Merchant), 궁수(Archer), 마법사(Mage) — 각 직업별 스탯 성장, 고유 스킬 및 고해상도 픽셀아트 원화
+- **60fps 16-bit Pixel World**: 부드러운 타일 간 보간 이동·포물선 착지, 둥근 조약돌 & 16-Way 라운드 코너 오토타일링, 삼각 박공 선술집·민가·시장·우물·가로등, 밤 다중 포인트 라이트 야경
+- **Tavern (선술집)**: 16-bit 선술집 실내 픽셀 씬, 음식·에일 구매로 포만감/체력/기력 회복, 여관 숙박, 시세 소문 듣기, 의뢰 게시판
 - **Dynamic Economy & Trade**: 4개 도시(오크헤이븐 · 아이언크래그 · 솔트포트 · 크라운홀드) 간 특산물·수요·일일 시세 변동 및 폭등 이벤트
-- **Turn-based Combat**: 사냥터 몬스터 및 교역로 산적과의 턴제 전투, 전리품 드롭, 장비 착용, 레벨업
-- **Hybrid Controls**: 탐험 모드(`WASD`/방향키, `E` 상호작용, 숫자 단축키) + Vim 스타일 명령어 프롬프트(`:` 키)
-- **Auto i18n (`ko` / `en`)**: PC OS 로케일이 한국어이면 자동으로 한국어, 그 외 언어는 영어로 실행 (`--lang ko|en`, `CONSOLORD_LANG`, 인게임 `lang ko|en` 또는 `Ctrl+L` 전환 지원)
-- **Local Save/Load**: `:save` / `:load` (`~/.consolord_save.json`)
+- **Turn-based Combat**: 9종 몬스터와의 대치 전투 화면, 타격 플래시·스킬 글로우, 전리품 드롭, 장비 착용, 레벨업
+- **Medieval Procedural Audio**: 마을(도리안 왈츠 류트+플루트) · 사냥터 · 전투 3종 BGM 자동 전환 + 돌길/풀길 왼발·오른발 가죽 부츠 발소리 및 RPG 효과음 (`F8` 음소거)
+- **Hybrid Controls**: `WASD`/방향키 이동 + 숫자 단축키 + 하단 터미널 명령어 프롬프트(`:` / `/` 키)
+- **Auto i18n (`ko` / `en`)**: PC OS 로케일이 한국어이면 자동으로 한국어, 그 외 언어는 영어로 실행 (`--lang ko|en`, `CONSOLORD_LANG`, `Ctrl+L` 즉시 전환)
 
 ## Quick Start
 
@@ -20,33 +20,26 @@
 go run ./cmd/consolord
 ```
 
-언어를 직접 지정해 실행하려면:
+Windows 크로스 컴파일 (Linux/macOS에서 단일 `.exe` 빌드):
 
 ```bash
-go run ./cmd/consolord --lang ko
-go run ./cmd/consolord --lang en
-```
-
-단일 바이너리 빌드:
-
-```bash
-go build -o consolord ./cmd/consolord
-./consolord
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" -o consolord-windows-amd64.exe ./cmd/consolord
 ```
 
 ## Controls
 
 | Mode | Keys / Commands |
 | :--- | :--- |
-| **Explore (2D Map)** | `WASD` / `↑↓←→` 이동, `E` / `Enter` 상호작용, `H` 사냥터/마을 전환, `M` 도시 이동, `:` 명령어 모드, `?` 도움말, `Ctrl+L` 언어 전환 |
-| **Command Prompt (`:`)** | `eat <food>`, `rest`, `rumor`, `buy <item> [qty]`, `sell <item> [qty]`, `equip <gear>`, `hunt`, `town`, `travel <city>`, `lang ko\|en`, `save`, `load`, `quit` *(한글 별칭 `먹기`, `구매`, `판매`, `사냥`, `이동` 등 지원)* |
+| **Title** | 이름 입력, `↑/↓` 또는 `1-4` 직업 선택, `Enter` 시작, `F1` 이어하기, `F2` 저장 불러오기, `Ctrl+L` 언어 전환, `F8` 음소거 |
+| **Explore** | `WASD` / `↑↓←→` 이동, `E` / `Enter` 상호작용, `Tab` 풀스크린 맵, `H` 사냥터/마을 전환, `M` 도시 이동, `Esc` 메인 타이틀, `:` 명령어 모드 |
+| **Command Prompt (`:`)** | `eat <food>`, `rest`, `rumor`, `buy <item> [qty]`, `sell <item> [qty]`, `equip <gear>`, `hunt`, `town`, `travel <city>`, `lang ko\|en`, `mute`, `title`, `save`, `load`, `quit` *(한글 별칭 지원)* |
 | **Tavern / Board / Travel** | 숫자키 `1-6`, `R`(숙박), `Esc`(나가기) |
-| **Market** | `↑/↓` 선택, `B` 구매, `S`/`X` 판매, `E` 장비 착용, `Esc` 나가기 |
+| **Market** | `↑/↓` 선택, `B` 구매, `X` 판매, `E` 장비 착용, `Esc` 나가기 |
 | **Combat** | `1` 공격, `2` 직업 스킬, `3` 방어, `4` 회복 아이템, `5` 도주 |
 
 ## Development & Tests
 
 ```bash
-go vet ./...
-go test -v ./...
+go test -v ./internal/...
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./cmd/... ./internal/...
 ```
