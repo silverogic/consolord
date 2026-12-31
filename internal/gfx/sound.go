@@ -41,8 +41,11 @@ func NewSoundEngine() *SoundEngine {
 	s.registerBGM(TrackWilds, synthWildsBGM(), 0.26)
 	s.registerBGM(TrackCombat, synthCombatBGM(), 0.30)
 
-	// Pre-synthesize 8 medieval RPG SFX
-	s.sfxData["step"] = synthStepSFX()
+	// Pre-synthesize medieval RPG SFX (including alternating left/right cobblestone & grass footsteps)
+	s.sfxData["step_stone_l"] = synthFootstepSFX(true, false)
+	s.sfxData["step_stone_r"] = synthFootstepSFX(true, true)
+	s.sfxData["step_grass_l"] = synthFootstepSFX(false, false)
+	s.sfxData["step_grass_r"] = synthFootstepSFX(false, true)
 	s.sfxData["click"] = synthClickSFX()
 	s.sfxData["coin"] = synthCoinSFX()
 	s.sfxData["eat"] = synthEatSFX()
@@ -287,16 +290,100 @@ func synthCombatBGM() []byte {
 	return mixToPCM16Stereo(buf)
 }
 
+// PlayFootstep alternates left/right leather-boot footsteps matched to stone roads or grass/dirt wilds.
+func (s *SoundEngine) PlayFootstep(onStone bool, stepCount int) {
+	if onStone {
+		if stepCount%2 == 0 {
+			s.PlaySFX("step_stone_l")
+		} else {
+			s.PlaySFX("step_stone_r")
+		}
+		return
+	}
+	if stepCount%2 == 0 {
+		s.PlaySFX("step_grass_l")
+	} else {
+		s.PlaySFX("step_grass_r")
+	}
+}
+
 // --- SFX Generators ---
 
-func synthStepSFX() []byte {
-	n := int(math.Round(0.055 * sampleRate))
+// synthFootstepSFX synthesizes a realistic medieval leather-boot footstep:
+// 1. Low heel-strike resonance (65-115 Hz damped thud)
+// 2. Low-pass filtered grit/grass scuff (removes harsh radio static)
+// 3. Subtle secondary toe-roll tap ~32ms later
+func synthFootstepSFX(onStone bool, rightFoot bool) []byte {
+	n := int(math.Round(0.115 * sampleRate))
 	buf := make([]float64, n)
-	rng := rand.New(rand.NewSource(1))
+	seed := int64(101)
+	if onStone {
+		seed += 17
+	}
+	if rightFoot {
+		seed += 31
+	}
+	rng := rand.New(rand.NewSource(seed))
+
+	// Slight natural pitch variation between left and right boot
+	pitchMul := 1.0
+	if rightFoot {
+		pitchMul = 1.11
+	}
+
+	// One-pole low-pass filter state for soft natural scuff (no white-noise hiss)
+	lp := 0.0
+	lp2 := 0.0
+	alpha := 0.14 // warm grass/earth brush
+	if onStone {
+		alpha = 0.24 // crisper cobblestone grit
+	}
+
+	toeStart := int(math.Round(0.032 * sampleRate))
 	for i := 0; i < n; i++ {
 		t := float64(i) / sampleRate
-		env := math.Exp(-t * 55.0)
-		buf[i] = (rng.Float64()*2 - 1) * 0.22 * env
+
+		// 1. Heel-strike low thud
+		heelFreq := (82.0 * pitchMul) * math.Exp(-t*22.0)
+		if onStone {
+			heelFreq = (108.0 * pitchMul) * math.Exp(-t*26.0)
+		}
+		heelEnv := math.Exp(-t * 44.0)
+		if i < 24 {
+			heelEnv *= float64(i) / 24.0
+		}
+		heel := math.Sin(2*math.Pi*heelFreq*t) * heelEnv * 0.42
+
+		// 2. Double low-pass filtered grit/leaf rustle
+		raw := rng.Float64()*2 - 1
+		lp += alpha * (raw - lp)
+		lp2 += alpha * (lp - lp2)
+		scuffEnv := math.Exp(-t * 36.0)
+		if i < 40 {
+			scuffEnv *= float64(i) / 40.0
+		}
+		scuffAmp := 0.26
+		if !onStone {
+			scuffAmp = 0.34 // softer rustle on grass/dirt
+		}
+		scuff := lp2 * scuffEnv * scuffAmp
+
+		// 3. Secondary toe-roll tap (cobblestone click / soft earth press)
+		toe := 0.0
+		if i >= toeStart {
+			tt := float64(i-toeStart) / sampleRate
+			toeFreq := 145.0 * pitchMul
+			if onStone {
+				toeFreq = 215.0 * pitchMul
+			}
+			toeEnv := math.Exp(-tt * 65.0)
+			if i-toeStart < 16 {
+				toeEnv *= float64(i-toeStart) / 16.0
+			}
+			toe = math.Sin(2*math.Pi*toeFreq*tt) * toeEnv * 0.18
+		}
+
+		buf[i] = heel + scuff + toe
 	}
 	return mixToPCM16Stereo(buf)
 }

@@ -3,6 +3,7 @@ package gfx
 import (
 	"fmt"
 	"image/color"
+	"math"
 	"sort"
 	"strings"
 
@@ -17,8 +18,9 @@ import (
 )
 
 const (
-	ScreenW = 1280
-	ScreenH = 720
+	ScreenW      = 1280
+	ScreenH      = 720
+	walkDuration = 8 // 8 frames (~133ms at 60fps) for smooth tile-to-tile glide
 )
 
 var (
@@ -53,6 +55,9 @@ type App struct {
 	hideSide     bool
 	facingLeft   bool
 	walkStep     int
+	moveTimer    int
+	moveDX       float64
+	moveDY       float64
 	tick         int
 	animFrame    int
 	enemyFlash   int
@@ -106,6 +111,9 @@ func (a *App) Update() error {
 	}
 	if a.playerGlow > 0 {
 		a.playerGlow--
+	}
+	if a.moveTimer > 0 {
+		a.moveTimer--
 	}
 
 	// F8 toggles BGM & SFX mute anywhere
@@ -274,6 +282,8 @@ func (a *App) updateGame() error {
 		}
 
 		prevX, prevY := a.engine.Map.PlayerX, a.engine.Map.PlayerY
+		prevZone := a.engine.Zone
+		prevScreen := a.engine.Screen
 		prevGold := a.engine.Player.Gold
 		moved := false
 		if keyRepeated(ebiten.KeyW) || keyRepeated(ebiten.KeyArrowUp) {
@@ -292,11 +302,29 @@ func (a *App) updateGame() error {
 			moved = true
 		}
 		if moved {
-			a.walkStep++
 			if a.engine.Player.Gold > prevGold {
 				a.sound.PlaySFX("coin")
-			} else if a.engine.Map.PlayerX != prevX || a.engine.Map.PlayerY != prevY {
-				a.sound.PlaySFX("step")
+			}
+			if a.engine.Zone != prevZone || a.engine.Screen != prevScreen {
+				a.moveTimer = 0
+				a.sound.PlaySFX("click")
+			} else {
+				dx := a.engine.Map.PlayerX - prevX
+				dy := a.engine.Map.PlayerY - prevY
+				if dx != 0 || dy != 0 {
+					a.walkStep++
+					a.moveDX = float64(dx)
+					a.moveDY = float64(dy)
+					a.moveTimer = walkDuration
+					onStone := a.engine.Zone == game.ZoneTown
+					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
+						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
+						if tile == ',' {
+							onStone = false
+						}
+					}
+					a.sound.PlayFootstep(onStone, a.walkStep)
+				}
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
@@ -411,7 +439,7 @@ func (a *App) updateGame() error {
 			a.sound.PlaySFX("eat")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key5) {
 			a.engine.CombatFlee()
-			a.sound.PlaySFX("step")
+			a.sound.PlayFootstep(false, a.walkStep)
 		}
 		if wasCombat && a.engine.Screen != game.ScreenCombat && a.engine.Player.HP > 0 {
 			if a.engine.Player.Level > prevLv {
@@ -426,7 +454,7 @@ func (a *App) updateGame() error {
 		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 			if inpututil.IsKeyJustPressed(k) && i < len(routes) {
 				a.engine.TravelTo(routes[i].To)
-				a.sound.PlaySFX("step")
+				a.sound.PlayFootstep(true, a.walkStep)
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
@@ -443,7 +471,7 @@ func keyRepeated(k ebiten.Key) bool {
 	if d == 1 {
 		return true
 	}
-	return d > 10 && d%7 == 0
+	return d >= walkDuration && d%walkDuration == 0
 }
 
 func (a *App) Draw(screen *ebiten.Image) {
@@ -640,38 +668,41 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		var sp *ebiten.Image
 		var drawW, drawH float64
 		flip := false
-		bob := 0.0
+		offX, offY, bob, tilt, scaleY := 0.0, 0.0, 0.0, 0.0, 1.0
 		if ent.Kind == "player" {
 			sp = a.assets.Classes[ent.ID]
 			drawW, drawH = 34, 46
 			flip = a.facingLeft
-			if a.walkStep%2 == 1 {
-				bob = 3
-			}
+			offX, offY, bob, tilt, scaleY = computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, scale)
 		} else {
 			sp = a.assets.Monsters[ent.ID]
 			drawW, drawH = 34, 34
-			if (a.animFrame+ent.ScreenX)%2 == 1 {
-				bob = 2
-			}
+			// Subtle smooth sine idle breathing for monsters
+			scaleY = 1.0 + 0.025*math.Sin(float64(a.tick)*0.07+float64(ent.ScreenX))
 		}
 		if sp == nil {
 			continue
 		}
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
 		sx := drawW / sw
-		sy := drawH / sh
+		sy := (drawH * scaleY) / sh
 		sop := &ebiten.DrawImageOptions{}
 		sop.Filter = ebiten.FilterNearest
+
+		// Transform around bottom-center foot pivot so tilt & breathing stay planted on ground
+		sop.GeoM.Translate(-sw/2, -sh)
 		if flip {
 			sop.GeoM.Scale(-sx, sy)
-			sop.GeoM.Translate(drawW, 0)
 		} else {
 			sop.GeoM.Scale(sx, sy)
 		}
-		dx := float64(innerX) + float64(ent.ScreenX)*scale - drawW/2
-		dy := float64(innerY) + float64(ent.ScreenY)*scale - drawH + 4 - bob
-		sop.GeoM.Translate(dx, dy)
+		if tilt != 0 {
+			sop.GeoM.Rotate(tilt)
+		}
+		footX := float64(innerX) + float64(ent.ScreenX)*scale + offX
+		footY := float64(innerY) + float64(ent.ScreenY)*scale + 4 + offY - bob
+		sop.GeoM.Translate(footX, footY)
+
 		if e.Time == game.TimeNight && ent.Kind == "monster" {
 			sop.ColorScale.Scale(0.75, 0.78, 0.92, 1)
 		}
@@ -1028,4 +1059,30 @@ func (a *App) drawTextWrapped(screen *ebiten.Image, s string, x, y, maxW int, si
 func drawBox(screen *ebiten.Image, x, y, w, h int, fill, border color.RGBA) {
 	vector.DrawFilledRect(screen, float32(x), float32(y), float32(w), float32(h), fill, false)
 	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 1, border, false)
+}
+
+// computeWalkTransform calculates smooth tile-to-tile glide offsets, parabolic step arc,
+// alternating left/right stride tilt, and grounded idle breathing.
+// When moveTimer == 0, offX/offY/bob/tilt are strictly 0 so the character never freezes mid-air.
+func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldScale float64) (offX, offY, bob, tilt, scaleY float64) {
+	if moveTimer > 0 {
+		progress := 1.0 - float64(moveTimer)/float64(walkDuration)
+		rem := 1.0 - progress
+		stepPx := float64(ui.TileSize) * worldScale
+		offX = -moveDX * rem * stepPx
+		offY = -moveDY * rem * stepPx
+
+		arc := math.Sin(math.Pi * progress)
+		bob = arc * 4.5
+		dir := 1.0
+		if walkStep%2 == 1 {
+			dir = -1.0
+		}
+		tilt = dir * arc * 0.065
+		scaleY = 1.0 + arc*0.035
+		return
+	}
+	// Grounded idle breathing
+	scaleY = 1.0 + 0.014*math.Sin(float64(tick)*0.08)
+	return 0, 0, 0, 0, scaleY
 }
