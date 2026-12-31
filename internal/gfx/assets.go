@@ -21,6 +21,9 @@ type Assets struct {
 	ClassWalk   map[string][2]*ebiten.Image // walk1 (left foot forward), walk2 (right foot forward)
 	Monsters    map[string]*ebiten.Image
 	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
+	Buildings   map[string]*ebiten.Image // optional HD building PNGs (falls back to procedural 16-bit if nil)
+	Props       map[string]*ebiten.Image // optional HD prop PNGs (falls back to procedural 16-bit if nil)
+	Portraits   map[string]*ebiten.Image // optional HD NPC portraits & tavern interior scene
 }
 
 func LoadAssets() (*Assets, error) {
@@ -39,6 +42,9 @@ func LoadAssets() (*Assets, error) {
 		ClassWalk:   make(map[string][2]*ebiten.Image),
 		Monsters:    make(map[string]*ebiten.Image),
 		MonsterMove: make(map[string]*ebiten.Image),
+		Buildings:   make(map[string]*ebiten.Image),
+		Props:       make(map[string]*ebiten.Image),
+		Portraits:   make(map[string]*ebiten.Image),
 	}
 
 	for _, id := range []string{"knight", "merchant", "archer", "mage"} {
@@ -70,7 +76,32 @@ func LoadAssets() (*Assets, error) {
 		}
 		a.MonsterMove[id] = mv
 	}
+
+	// Optional HD Buildings, Props, and Portraits — automatically activated when PNGs are added
+	for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
+		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/buildings/%s.png", id)); im != nil {
+			a.Buildings[id] = im
+		}
+	}
+	for _, id := range []string{"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board"} {
+		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/props/%s.png", id)); im != nil {
+			a.Props[id] = im
+		}
+	}
+	for _, id := range []string{"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman"} {
+		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/portraits/%s.png", id)); im != nil {
+			a.Portraits[id] = im
+		}
+	}
 	return a, nil
+}
+
+func loadOptionalPNG(path string) *ebiten.Image {
+	im, err := loadEbitenPNG(path)
+	if err != nil {
+		return nil
+	}
+	return im
 }
 
 func loadEbitenPNG(path string) (*ebiten.Image, error) {

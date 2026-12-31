@@ -95,12 +95,22 @@ type App struct {
 	worldH         int
 	lastCacheKey   worldCacheKey
 	cachedEntities []ui.WorldEntity
+	hdLoaded       map[string]bool
 	tavernImg      *ebiten.Image
 }
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 	snd := NewSoundEngine()
 	snd.PlayBGM(TrackTown)
+	hd := make(map[string]bool)
+	if assets != nil {
+		for id := range assets.Buildings {
+			hd["building:"+id] = true
+		}
+		for id := range assets.Props {
+			hd["prop:"+id] = true
+		}
+	}
 	return &App{
 		cat:      cat,
 		i18n:     bundle,
@@ -109,6 +119,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		creating: true,
 		nameBuf:  "Aldric",
 		monAnims: make(map[[2]int]*monsterAnim),
+		hdLoaded: hd,
 	}
 }
 
@@ -663,12 +674,14 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	trW := a.measureWidth(topRight, 14)
 	a.drawText(screen, topRight, ScreenW-24-int(trW), 16, 14, colMuted)
 
-	// Stat Bars Row — carefully spaced so labels, bars, and 3-digit values never collide
-	a.drawGauge(screen, 24, 44, 134, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
-	a.drawGauge(screen, 304, 44, 130, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
-	a.drawGauge(screen, 580, 44, 130, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
-	goldExp := fmt.Sprintf("%s: %dG   %s", a.i18n.T("stat.gold"), e.Player.Gold, a.i18n.T("stat.exp", e.Player.EXP, e.Player.NextEXP))
-	a.drawTextClipped(screen, goldExp, 862, 43, 396, 16, colGold)
+	// Stat Bars Row — 4 gauges (HP, Hunger, Stamina, EXP) + Gold, zero overlap in KO/EN
+	a.drawGauge(screen, 24, 44, 104, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
+	a.drawGauge(screen, 266, 44, 104, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
+	a.drawGauge(screen, 518, 44, 104, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
+	a.drawGauge(screen, 780, 44, 110, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
+	goldTxt := fmt.Sprintf("%s: %dG", a.i18n.T("stat.gold"), e.Player.Gold)
+	gw := a.measureWidth(goldTxt, 16)
+	a.drawText(screen, goldTxt, ScreenW-24-int(gw), 43, 16, colGold)
 
 	// Main Area + Side Panel
 	mainX, mainY, mainH := 10, 78, 572
@@ -739,7 +752,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		monRev:    a.monRev,
 	}
 	if a.worldImg == nil || a.lastCacheKey != cacheKey {
-		rgba, entities := ui.RenderFullMapRGBA(e, a.animFrame)
+		rgba, entities := ui.RenderFullMapRGBAWithHD(e, a.animFrame, a.hdLoaded)
 		rw, rh := rgba.Bounds().Dx(), rgba.Bounds().Dy()
 		if a.worldImg == nil || a.worldW != rw || a.worldH != rh {
 			a.worldImg = ebiten.NewImage(rw, rh)
@@ -793,7 +806,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		footX   float64
 		groundY float64
 		bob     float64
-		isMon   bool
+		shW     float32
+		nightFx bool
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
@@ -819,53 +833,88 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			footX:   float64(innerX) + (pWorldFootX-camX)*scale,
 			groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
 			bob:     pBob * scale,
-			isMon:   false,
+			shW:     22,
+			nightFx: false,
 		})
 	}
 
-	// Add monsters from cached entity list with smooth wandering interpolation
+	// Add monsters, HD buildings, and HD props for true 2.5D Y-Depth sorting
 	for _, ent := range a.cachedEntities {
-		if ent.Kind == "player" {
+		switch ent.Kind {
+		case "player":
 			continue
-		}
-		sp := a.assets.Monsters[ent.ID]
-		if sp == nil {
-			continue
-		}
-		flip := false
-		offX, offY := 0.0, 0.0
-		if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
-			flip = ma.FacingLeft
-			if ma.Timer > 0 {
-				prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
-				rem := 1.0 - prog
-				offX = -ma.DX * rem * float64(ui.TileSize)
-				offY = -ma.DY * rem * float64(ui.TileSize)
-				if prog < 0.72 {
-					if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
-						sp = mv
+		case "building":
+			sp := a.assets.Buildings[ent.ID]
+			if sp == nil {
+				continue
+			}
+			dw, dh := hdBuildingSize(ent.ID)
+			drawList = append(drawList, drawEnt{
+				sp:      sp,
+				drawW:   dw,
+				drawH:   dh,
+				scaleY:  1.0,
+				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
+				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
+				shW:     float32(dw * 0.72),
+				nightFx: ent.ID != "smithy" && ent.ID != "tavern",
+			})
+		case "prop":
+			sp := a.assets.Props[ent.ID]
+			if sp == nil {
+				continue
+			}
+			dw, dh := hdPropSize(ent.ID)
+			drawList = append(drawList, drawEnt{
+				sp:      sp,
+				drawW:   dw,
+				drawH:   dh,
+				scaleY:  1.0,
+				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
+				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
+				shW:     float32(dw * 0.65),
+				nightFx: ent.ID != "campfire",
+			})
+		default: // "monster"
+			sp := a.assets.Monsters[ent.ID]
+			if sp == nil {
+				continue
+			}
+			flip := false
+			offX, offY := 0.0, 0.0
+			if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
+				flip = ma.FacingLeft
+				if ma.Timer > 0 {
+					prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
+					rem := 1.0 - prog
+					offX = -ma.DX * rem * float64(ui.TileSize)
+					offY = -ma.DY * rem * float64(ui.TileSize)
+					if prog < 0.72 {
+						if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+							sp = mv
+						}
 					}
 				}
+			} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
+				if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
+					sp = mv
+				}
 			}
-		} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
-			if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
-				sp = mv
-			}
+			scaleY := 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
+			mWorldFootX := float64(ent.ScreenX) + offX
+			mWorldFootY := float64(ent.ScreenY) + offY
+			drawList = append(drawList, drawEnt{
+				sp:      sp,
+				drawW:   34,
+				drawH:   34,
+				scaleY:  scaleY,
+				flip:    flip,
+				footX:   float64(innerX) + (mWorldFootX-camX)*scale,
+				groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
+				shW:     24,
+				nightFx: true,
+			})
 		}
-		scaleY := 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
-		mWorldFootX := float64(ent.ScreenX) + offX
-		mWorldFootY := float64(ent.ScreenY) + offY
-		drawList = append(drawList, drawEnt{
-			sp:      sp,
-			drawW:   34,
-			drawH:   34,
-			scaleY:  scaleY,
-			flip:    flip,
-			footX:   float64(innerX) + (mWorldFootX-camX)*scale,
-			groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
-			bob:     0,
-			isMon:   true,
-		})
 	}
 
 	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
@@ -886,16 +935,12 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 
 		// Synchronized contact shadow at exact interpolated ground position
-		shW := float32(22)
-		if d.isMon {
-			shW = 24
-		}
-		vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
-		vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, shW-6, 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
+		vector.DrawFilledRect(vp, float32(d.footX)-d.shW/2, float32(d.groundY)-2, d.shW, 5, shadowCol, false)
+		vector.DrawFilledRect(vp, float32(d.footX)-(d.shW-6)/2, float32(d.groundY)-4, max(float32(4), d.shW-6), 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
 
 		sop.GeoM.Translate(d.footX, d.groundY+2-d.bob)
-		if e.Time == game.TimeNight && d.isMon {
-			sop.ColorScale.Scale(0.75, 0.78, 0.92, 1)
+		if e.Time == game.TimeNight && d.nightFx {
+			sop.ColorScale.Scale(0.74, 0.78, 0.92, 1)
 		}
 		vp.DrawImage(d.sp, sop)
 	}
@@ -928,6 +973,44 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
 }
 
+func hdBuildingSize(id string) (float64, float64) {
+	switch id {
+	case "tavern", "smithy", "chapel", "dock_warehouse":
+		return 78, 78
+	case "watchtower":
+		return 64, 78
+	default:
+		return 66, 66
+	}
+}
+
+func hdPropSize(id string) (float64, float64) {
+	switch id {
+	case "tree":
+		return 48, 54
+	case "fountain", "well", "cart":
+		return 46, 46
+	default:
+		return 32, 34
+	}
+}
+
+func (a *App) drawPortraitBox(screen *ebiten.Image, img *ebiten.Image, x, y, w, h int) {
+	if img == nil {
+		return
+	}
+	drawBox(screen, x-2, y-2, w+4, h+4, colPromptBg, colGold)
+	sw, sh := float64(img.Bounds().Dx()), float64(img.Bounds().Dy())
+	if sw <= 0 || sh <= 0 {
+		return
+	}
+	op := &ebiten.DrawImageOptions{}
+	op.Filter = ebiten.FilterNearest
+	op.GeoM.Scale(float64(w)/sw, float64(h)/sh)
+	op.GeoM.Translate(float64(x), float64(y))
+	screen.DrawImage(img, op)
+}
+
 func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
 	lang := a.i18n.Lang()
@@ -936,17 +1019,28 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, a.i18n.T("tavern.title", city.TavernName.Get(lang)), x+24, y+20, w-48, 22, colGold)
 	a.drawTextWrapped(screen, a.i18n.T("tavern.greeting"), x+24, y+52, w-48, 16, 22, colCream)
 
-	// 16-bit tavern interior pixel scene (44x30 -> 308x210 crisp Nearest)
-	rgba := ui.RenderTavernInteriorRGBA(a.animFrame)
-	if a.tavernImg == nil {
-		a.tavernImg = ebiten.NewImage(44, 30)
+	// HD tavern interior illustration when embedded, otherwise 16-bit procedural fallback
+	if hdScene := a.assets.Portraits["tavern_interior"]; hdScene != nil {
+		a.drawPortraitBox(screen, hdScene, x+24, y+100, 308, 210)
+	} else {
+		rgba := ui.RenderTavernInteriorRGBA(a.animFrame)
+		if a.tavernImg == nil {
+			a.tavernImg = ebiten.NewImage(44, 30)
+		}
+		a.tavernImg.WritePixels(rgba.Pix)
+		op := &ebiten.DrawImageOptions{}
+		op.Filter = ebiten.FilterNearest
+		op.GeoM.Scale(7, 7)
+		op.GeoM.Translate(float64(x+24), float64(y+100))
+		screen.DrawImage(a.tavernImg, op)
 	}
-	a.tavernImg.WritePixels(rgba.Pix)
-	op := &ebiten.DrawImageOptions{}
-	op.Filter = ebiten.FilterNearest
-	op.GeoM.Scale(7, 7)
-	op.GeoM.Translate(float64(x+24), float64(y+100))
-	screen.DrawImage(a.tavernImg, op)
+
+	// Optional HD Tavern Innkeeper portrait below the interior scene
+	if innkeeper := a.assets.Portraits["npc_innkeeper"]; innkeeper != nil {
+		a.drawPortraitBox(screen, innkeeper, x+24, y+328, 128, 128)
+		a.drawTextClipped(screen, a.i18n.Pick("여관 주인", "Innkeeper"), x+166, y+334, 168, 16, colGold)
+		a.drawTextWrapped(screen, a.i18n.Pick("따뜻한 스튜와 에일이 준비되어 있소!", "Warm stew and fresh ale are ready!"), x+166, y+360, 168, 14, 20, colCream)
+	}
 
 	mx := x + 356
 	maxMenuW := (x + w) - mx - 24
@@ -969,7 +1063,12 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	items := e.MarketItems()
 
-	a.drawTextClipped(screen, a.i18n.T("market.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	titleMaxW := w - 48
+	if merch := a.assets.Portraits["npc_merchant"]; merch != nil {
+		a.drawPortraitBox(screen, merch, x+w-92, y+12, 64, 64)
+		titleMaxW = w - 124
+	}
+	a.drawTextClipped(screen, a.i18n.T("market.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
 	// Fixed pixel columns so Korean/English never misaligns
 	colItemX := x + 36
 	colBuyX := x + 420
@@ -1021,7 +1120,12 @@ func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	quests := e.CityQuests()
 
-	a.drawTextClipped(screen, a.i18n.T("board.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	titleMaxW := w - 48
+	if gm := a.assets.Portraits["npc_guildmaster"]; gm != nil {
+		a.drawPortraitBox(screen, gm, x+w-88, y+10, 56, 56)
+		titleMaxW = w - 120
+	}
+	a.drawTextClipped(screen, a.i18n.T("board.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
 	for i, q := range quests {
 		qy := y + 72 + i*124
 		drawBox(screen, x+24, qy, w-48, 108, colPromptBg, colBorder)
@@ -1276,8 +1380,13 @@ func (a *App) drawTravel(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	a.drawTextClipped(screen, a.i18n.T("travel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
-	a.drawTextWrapped(screen, a.i18n.T("travel.desc"), x+24, y+54, w-48, 16, 22, colMuted)
+	titleMaxW := w - 48
+	if coach := a.assets.Portraits["npc_coachman"]; coach != nil {
+		a.drawPortraitBox(screen, coach, x+w-92, y+12, 64, 64)
+		titleMaxW = w - 124
+	}
+	a.drawTextClipped(screen, a.i18n.T("travel.title", city.Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
+	a.drawTextWrapped(screen, a.i18n.T("travel.desc"), x+24, y+54, titleMaxW, 16, 22, colMuted)
 
 	for i, r := range city.Routes {
 		dest := e.Cat.CityByID[r.To]

@@ -25,13 +25,19 @@ type WorldEntity struct {
 // RenderFullMapRGBA renders the entire active map (worldW x worldH) independent of player position
 // so the Ebitengine client can cache the terrain once and scroll with a smooth 60fps sub-pixel camera.
 func RenderFullMapRGBA(e *game.Engine, animFrame int) (*image.RGBA, []WorldEntity) {
+	return RenderFullMapRGBAWithHD(e, animFrame, nil)
+}
+
+// RenderFullMapRGBAWithHD renders the full map terrain and skips procedural drawing for any building/prop
+// ID present in hdLoaded, emitting it as a 2.5D Y-depth WorldEntity for HD GPU compositing instead.
+func RenderFullMapRGBAWithHD(e *game.Engine, animFrame int, hdLoaded map[string]bool) (*image.RGBA, []WorldEntity) {
 	tm := e.Map
 	if tm == nil || tm.Height == 0 || tm.Width == 0 {
 		return image.NewRGBA(image.Rect(0, 0, 8, 8)), nil
 	}
 	worldW := tm.Width * TileSize
 	worldH := tm.Height * TileSize
-	return renderWorldInternal(e, worldW, worldH, 0, 0, animFrame, false)
+	return renderWorldInternal(e, worldW, worldH, 0, 0, animFrame, false, hdLoaded)
 }
 
 // RenderWorldSceneRGBA renders a viewport-sized RGBA framebuffer centered on the player.
@@ -58,10 +64,10 @@ func RenderWorldSceneRGBA(e *game.Engine, fbW, fbH, animFrame int) (*image.RGBA,
 	} else {
 		camY = clampInt(camY, 0, worldH-fbH)
 	}
-	return renderWorldInternal(e, fbW, fbH, camX, camY, animFrame, true)
+	return renderWorldInternal(e, fbW, fbH, camX, camY, animFrame, true, nil)
 }
 
-func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, includePlayerLight bool) (*image.RGBA, []WorldEntity) {
+func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, includePlayerLight bool, hdLoaded map[string]bool) (*image.RGBA, []WorldEntity) {
 	tm := e.Map
 	fb := NewFramebuffer(fbW, fbH)
 
@@ -88,6 +94,14 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 
 	var ops []drawOp
 	var entities []WorldEntity
+
+	emitOrDraw := func(kind, id string, tx, ty, px, py int, fallback func()) {
+		if hdLoaded != nil && hdLoaded[kind+":"+id] {
+			entities = append(entities, WorldEntity{Kind: kind, ID: id, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
+			return
+		}
+		ops = append(ops, drawOp{sortY: py + 7, fn: fallback})
+	}
 
 	for ty := 0; ty < tm.Height; ty++ {
 		row := tm.Tiles[ty]
@@ -116,85 +130,64 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			}
 
 			// Buildings, props, and dynamic entities
+			ax, ay, ctx, cty := px, py, tx, ty
 			switch ch {
 			case 'T':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawTavern(fb, ax, ay, e.CityID, isNight, animFrame) }})
+				emitOrDraw("building", "tavern", tx, ty, px, py, func() { DrawTavern(fb, ax, ay, e.CityID, isNight, animFrame) })
 			case 'H':
-				ax, ay, ctx, cty := px, py, tx, ty
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCottage(fb, ax, ay, ctx, cty, e.CityID, isNight) }})
+				emitOrDraw("building", "cottage", tx, ty, px, py, func() { DrawCottage(fb, ax, ay, ctx, cty, e.CityID, isNight) })
 			case 'F':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawSmithy(fb, ax, ay, isNight, animFrame) }})
+				if isNight {
+					fb.AddLight(float64(px+4), float64(py+2), 36.0, 0.95)
+				}
+				emitOrDraw("building", "smithy", tx, ty, px, py, func() { DrawSmithy(fb, ax, ay, isNight, animFrame) })
 			case 'A':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawChapel(fb, ax, ay, e.CityID, isNight) }})
+				emitOrDraw("building", "chapel", tx, ty, px, py, func() { DrawChapel(fb, ax, ay, e.CityID, isNight) })
 			case 'D':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawDockWarehouse(fb, ax, ay, animFrame) }})
+				emitOrDraw("building", "dock_warehouse", tx, ty, px, py, func() { DrawDockWarehouse(fb, ax, ay, animFrame) })
 			case 'V':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawWatchtower(fb, ax, ay, e.CityID, isNight, animFrame) }})
+				emitOrDraw("building", "watchtower", tx, ty, px, py, func() { DrawWatchtower(fb, ax, ay, e.CityID, isNight, animFrame) })
 			case 'M':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawMarket(fb, ax, ay, e.CityID) }})
+				emitOrDraw("building", "market", tx, ty, px, py, func() { DrawMarket(fb, ax, ay, e.CityID) })
 			case 'B':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawQuestBoard(fb, ax, ay) }})
+				emitOrDraw("prop", "quest_board", tx, ty, px, py, func() { DrawQuestBoard(fb, ax, ay) })
 			case '>', '<':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawGate(fb, ax, ay, isNight) }})
 			case 'W':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawWell(fb, ax, ay) }})
+				emitOrDraw("prop", "well", tx, ty, px, py, func() { DrawWell(fb, ax, ay) })
 			case 'U':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFountain(fb, ax, ay, animFrame) }})
+				emitOrDraw("prop", "fountain", tx, ty, px, py, func() { DrawFountain(fb, ax, ay, animFrame) })
 			case 'L':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawLampPost(fb, ax, ay, isNight) }})
 			case 'O':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
 			case 'f':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
 			case 'c':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCart(fb, ax, ay, e.CityID) }})
+				emitOrDraw("prop", "cart", tx, ty, px, py, func() { DrawCart(fb, ax, ay, e.CityID) })
 			case 'x':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCrates(fb, ax, ay) }})
+				emitOrDraw("prop", "crates", tx, ty, px, py, func() { DrawCrates(fb, ax, ay) })
 			case 'y':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawHaystack(fb, ax, ay) }})
+				emitOrDraw("prop", "haystack", tx, ty, px, py, func() { DrawHaystack(fb, ax, ay) })
 			case 'P':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBanner(fb, ax, ay, e.CityID, animFrame) }})
 			case 'I':
-				ax, ay, ctx, cty := px, py, tx, ty
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFence(fb, ax, ay, ctx, cty, tm) }})
 			case 'r':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawRock(fb, ax, ay, isCave) }})
+				emitOrDraw("prop", "boulder", tx, ty, px, py, func() { DrawRock(fb, ax, ay, isCave) })
 			case 'u':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawStump(fb, ax, ay) }})
 			case 'X':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawCampfire(fb, ax, ay, animFrame) }})
+				fb.AddLight(float64(px+4), float64(py+4), 34.0, 1.0)
+				emitOrDraw("prop", "campfire", tx, ty, px, py, func() { DrawCampfire(fb, ax, ay, animFrame) })
 			case 'E':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawRuinPillar(fb, ax, ay) }})
+				emitOrDraw("prop", "ruin_pillar", tx, ty, px, py, func() { DrawRuinPillar(fb, ax, ay) })
 			case '^':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawTree(fb, ax, ay) }})
+				emitOrDraw("prop", "tree", tx, ty, px, py, func() { DrawTree(fb, ax, ay) })
 			case '*':
-				ax, ay := px, py
 				ops = append(ops, drawOp{sortY: ay + 6, fn: func() { DrawForage(fb, ax, ay) }})
 			case '$':
-				ax, ay := px, py
-				ops = append(ops, drawOp{sortY: ay + 6, fn: func() { DrawChest(fb, ax, ay) }})
+				emitOrDraw("prop", "chest", tx, ty, px, py, func() { DrawChest(fb, ax, ay) })
 			default:
 				if monID, ok := monBySym[ch]; ok {
 					entities = append(entities, WorldEntity{Kind: "monster", ID: monID, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})

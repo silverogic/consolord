@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"fmt"
+	"image"
+	_ "image/png"
 	"math"
 	"testing"
 )
@@ -133,5 +135,34 @@ func TestFirstFrameImmediateMotion(t *testing.T) {
 		t.Fatalf("expected active walk stride frame on first frame, got idle (0)")
 	}
 }
+
+func TestArcherBowInteriorTransparent(t *testing.T) {
+	for _, suffix := range []string{"", "_walk1", "_walk2"} {
+		p := fmt.Sprintf("assets/sprites/classes/archer%s.png", suffix)
+		raw, err := assetsFS.ReadFile(p)
+		if err != nil {
+			t.Fatalf("read %s: %v", p, err)
+		}
+		img, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("decode %s: %v", p, err)
+		}
+		b := img.Bounds()
+		whiteOpaque := 0
+		for y := 30; y <= 90 && y < b.Max.Y; y++ {
+			for x := 66; x <= 80 && x < b.Max.X; x++ {
+				r, g, bl, a := img.At(x, y).RGBA()
+				r8, g8, b8, a8 := r>>8, g>>8, bl>>8, a>>8
+				if a8 > 200 && r8 > 228 && g8 > 228 && b8 > 228 {
+					whiteOpaque++
+				}
+			}
+		}
+		if whiteOpaque > 0 {
+			t.Fatalf("%s still has %d opaque near-white pixels trapped inside bow interior", p, whiteOpaque)
+		}
+	}
+}
+
 
 
