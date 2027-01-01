@@ -183,7 +183,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 				}
 			case 'B':
 				emitOrDraw("prop", "quest_board", tx, ty, px, py, func() { DrawQuestBoard(fb, ax, ay) })
-			case '>', '<':
+			case '>', '<', '1', '2':
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawGate(fb, ax, ay, isNight) }})
 			case 'W':
 				emitOrDraw("prop", "well", tx, ty, px, py, func() { DrawWell(fb, ax, ay) })

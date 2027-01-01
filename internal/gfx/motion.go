@@ -112,24 +112,28 @@ func (WalkClip) Name() string  { return "walk" }
 func (WalkClip) Duration() int { return walkDuration }
 func (WalkClip) Loop() bool    { return false }
 func (WalkClip) Evaluate(progress float64, stepIndex int) RigPose {
-	// Alternating left/right stride sign so legs and opposite arms swing smoothly
+	// Alternating left/right stride sign with unhurried 3-beat weight transfer
 	sign := 1.0
 	if stepIndex%2 == 1 {
 		sign = -1.0
 	}
 	swing := math.Sin(progress*math.Pi) * sign
-	bob := math.Sin(progress*math.Pi) * 0.75
-	headOff := PartOffset{DY: -bob * 0.4}
+	// Subtle grounded vertical cadence (exact 1px dip at mid-stride peak)
+	bob := 0.0
+	if progress >= 0.22 && progress <= 0.76 {
+		bob = 0.5
+	}
+	headOff := PartOffset{DX: swing * 0.25, DY: -bob}
 	return RigPose{
 		Head:     headOff,
 		Face:     headOff,
-		Torso:    PartOffset{DY: -bob * 0.35},
+		Torso:    PartOffset{DX: swing * 0.25, DY: -bob},
 		LeftLeg:  PartOffset{DX: -swing * 2.2, DY: -math.Max(0, swing) * 2.2},
 		RightLeg: PartOffset{DX: swing * 2.2, DY: -math.Max(0, -swing) * 2.2},
-		LeftArm:  PartOffset{DX: -swing * 1.4, DY: -bob * 0.25},
-		RightArm: PartOffset{DX: swing * 1.4, DY: -bob * 0.25},
-		Weapon:   PartOffset{DX: swing * 1.2, DY: -bob * 0.25, Angle: swing * 0.08},
-		Back:     PartOffset{DX: -0.8 - math.Abs(swing)*0.6, DY: -bob * 0.2},
+		LeftArm:  PartOffset{DX: -swing * 1.4, DY: -bob * 0.5},
+		RightArm: PartOffset{DX: swing * 1.4, DY: -bob * 0.5},
+		Weapon:   PartOffset{DX: swing * 1.1, DY: -bob * 0.5, Angle: swing * 0.07},
+		Back:     PartOffset{DX: -1.1 - math.Abs(swing)*0.9, DY: -bob * 0.5},
 		RootBob:  bob,
 		ScaleY:   1.0,
 	}

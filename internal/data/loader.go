@@ -102,20 +102,30 @@ type RouteDef struct {
 	Turns int    `yaml:"turns"`
 }
 
+type ExitDef struct {
+	Tile      string        `yaml:"tile"`       // map rune: ">", "<", "1", "2"
+	ToCity    string        `yaml:"to_city"`    // target city ID
+	ToZone    string        `yaml:"to_zone"`    // "town" or "wilds"
+	SpawnTile string        `yaml:"spawn_tile"` // corresponding gate rune on destination map
+	Label     LocalizedText `yaml:"label"`      // signpost display label
+}
+
 type CityDef struct {
-	ID         string        `yaml:"id"`
-	Name       LocalizedText `yaml:"name"`
-	TavernName LocalizedText `yaml:"tavern_name"`
-	WildsName  LocalizedText `yaml:"wilds_name"`
-	Desc       LocalizedText `yaml:"desc"`
-	Specialties []string     `yaml:"specialties"` // cheaper here
-	Demands     []string     `yaml:"demands"`     // more expensive here
-	GearStock   []string     `yaml:"gear_stock"`
-	Monsters    []string     `yaml:"monsters"`
-	ForageItems []string     `yaml:"forage_items"`
-	Routes      []RouteDef   `yaml:"routes"`
-	TownMap     []string     `yaml:"town_map"`
-	WildsMap    []string     `yaml:"wilds_map"`
+	ID          string        `yaml:"id"`
+	Name        LocalizedText `yaml:"name"`
+	TavernName  LocalizedText `yaml:"tavern_name"`
+	WildsName   LocalizedText `yaml:"wilds_name"`
+	Desc        LocalizedText `yaml:"desc"`
+	Specialties []string      `yaml:"specialties"` // cheaper here
+	Demands     []string      `yaml:"demands"`     // more expensive here
+	GearStock   []string      `yaml:"gear_stock"`
+	Monsters    []string      `yaml:"monsters"`
+	ForageItems []string      `yaml:"forage_items"`
+	Routes      []RouteDef    `yaml:"routes"`
+	TownExits   []ExitDef     `yaml:"town_exits"`
+	WildsExits  []ExitDef     `yaml:"wilds_exits"`
+	TownMap     []string      `yaml:"town_map"`
+	WildsMap    []string      `yaml:"wilds_map"`
 }
 
 type DropDef struct {

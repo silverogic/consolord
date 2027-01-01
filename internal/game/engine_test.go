@@ -267,12 +267,12 @@ func TestAllTownMapsValidDimensions(t *testing.T) {
 		t.Fatalf("LoadCatalog: %v", err)
 	}
 	for _, city := range cat.Cities {
-		if len(city.TownMap) != 19 {
-			t.Fatalf("city %s town_map height = %d, want 19", city.ID, len(city.TownMap))
+		if len(city.TownMap) != 28 {
+			t.Fatalf("city %s town_map height = %d, want 28", city.ID, len(city.TownMap))
 		}
 		for y, row := range city.TownMap {
-			if len([]rune(row)) != 44 {
-				t.Fatalf("city %s town_map row %d width = %d, want 44", city.ID, y, len([]rune(row)))
+			if len([]rune(row)) != 54 {
+				t.Fatalf("city %s town_map row %d width = %d, want 54", city.ID, y, len([]rune(row)))
 			}
 		}
 	}
@@ -432,6 +432,48 @@ func TestSixSlotEquipmentAndLiveAvatarSync(t *testing.T) {
 	if eng.Player.HeadID != "" || eng.Player.Inventory["straw_hat_gear"] != 1 || eng.Player.Avatar.Head != "short_cut" {
 		t.Fatalf("unexpected state after UnequipSlot(SlotHead): headID=%q inv=%d avatar=%q",
 			eng.Player.HeadID, eng.Player.Inventory["straw_hat_gear"], eng.Player.Avatar.Head)
+	}
+}
+
+func TestInterconnectedWorldWalkableExits(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	for _, cid := range []string{"alderbury", "eisenberg", "bruges", "winchester"} {
+		for _, z := range []ZoneType{ZoneTown, ZoneWilds} {
+			eng.CityID = cid
+			eng.Zone = z
+			eng.LoadCurrentMap()
+			if eng.Map.Width != 54 || eng.Map.Height != 28 {
+				t.Fatalf("%s/%s dimensions = %dx%d, want 54x28", cid, z, eng.Map.Width, eng.Map.Height)
+			}
+			exits := eng.ActiveExits()
+			if len(exits) == 0 {
+				t.Fatalf("%s/%s has no interconnected exits defined", cid, z)
+			}
+			for _, ex := range exits {
+				// Step through exit and verify destination spawns beside ex.SpawnTile
+				eng.CityID = cid
+				eng.Zone = z
+				eng.LoadCurrentMap()
+				eng.StepThroughExit(ex)
+				if eng.CityID != ex.ToCity || string(eng.Zone) != ex.ToZone {
+					t.Fatalf("exit %s from %s/%s landed in %s/%s, want %s/%s",
+						ex.Tile, cid, z, eng.CityID, eng.Zone, ex.ToCity, ex.ToZone)
+				}
+				wantRune := rune(ex.SpawnTile[0])
+				nearGate := false
+				for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+					gx, gy := eng.Map.PlayerX+d[0], eng.Map.PlayerY+d[1]
+					if gy >= 0 && gy < eng.Map.Height && gx >= 0 && gx < len(eng.Map.Tiles[gy]) && eng.Map.Tiles[gy][gx] == wantRune {
+						nearGate = true
+						break
+					}
+				}
+				if !nearGate {
+					t.Fatalf("exit %s from %s/%s -> %s/%s spawned at (%d,%d), not adjacent to gate %q",
+						ex.Tile, cid, z, eng.CityID, eng.Zone, eng.Map.PlayerX, eng.Map.PlayerY, wantRune)
+				}
+			}
+		}
 	}
 }
 

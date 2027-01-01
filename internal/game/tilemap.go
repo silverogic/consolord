@@ -172,8 +172,12 @@ func (e *Engine) Move(dx, dy int) {
 		return
 	}
 
-	// Stepping into facilities in town (natural front-door entry)
+	// Stepping into facilities or interconnected world road gates in town
 	if e.Zone == ZoneTown {
+		if ex, ok := e.ExitForTile(target); ok {
+			e.StepThroughExit(ex)
+			return
+		}
 		switch target {
 		case 'T':
 			e.EnterTavern()
@@ -220,8 +224,12 @@ func (e *Engine) Move(dx, dy int) {
 		}
 	}
 
-	// Wilds interactions
+	// Wilds interactions & interconnected world exits
 	if e.Zone == ZoneWilds {
+		if ex, ok := e.ExitForTile(target); ok {
+			e.StepThroughExit(ex)
+			return
+		}
 		if target == '<' {
 			e.ReturnToTown()
 			return

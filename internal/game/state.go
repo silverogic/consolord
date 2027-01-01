@@ -146,6 +146,7 @@ type Engine struct {
 	LastTownX      int
 	LastTownY      int
 	HasLastTownPos bool
+	RegionBanner   string
 	QuitSignal     bool
 	TitleSignal    bool
 }

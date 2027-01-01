@@ -1,6 +1,10 @@
 package game
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/silverogic/consolord/internal/data"
+)
 
 func timeOfDayFromMinutes(mins int) TimeOfDay {
 	h := (mins / 60) % 24
@@ -146,7 +150,105 @@ func (e *Engine) ReturnToTown() {
 	}
 doneDoor:
 	city := e.CurrentCity()
+	e.RegionBanner = city.Name.Get(e.I18n.Lang()) + " · " + e.I18n.T("loc.town")
 	e.Log(e.I18n.T("msg.returned_town", city.Name.Get(e.I18n.Lang())))
+}
+
+// ActiveExits returns all walkable border road gates defined for the current city & zone.
+func (e *Engine) ActiveExits() []data.ExitDef {
+	city := e.CurrentCity()
+	switch e.Zone {
+	case ZoneTown:
+		return city.TownExits
+	case ZoneWilds:
+		return city.WildsExits
+	default:
+		return nil
+	}
+}
+
+// ExitForTile returns the ExitDef matching a stepped-on gate rune ('>', '<', '1', '2').
+func (e *Engine) ExitForTile(ch rune) (data.ExitDef, bool) {
+	s := string(ch)
+	for _, ex := range e.ActiveExits() {
+		if ex.Tile == s {
+			return ex, true
+		}
+	}
+	return data.ExitDef{}, false
+}
+
+// NearbyExit returns an adjacent ExitDef within 2 tiles of the player for signpost UI prompts.
+func (e *Engine) NearbyExit() (data.ExitDef, bool) {
+	if e.Map == nil {
+		return data.ExitDef{}, false
+	}
+	exits := e.ActiveExits()
+	if len(exits) == 0 {
+		return data.ExitDef{}, false
+	}
+	for dy := -2; dy <= 2; dy++ {
+		for dx := -2; dx <= 2; dx++ {
+			nx, ny := e.Map.PlayerX+dx, e.Map.PlayerY+dy
+			if ny < 0 || ny >= e.Map.Height || nx < 0 || nx >= len(e.Map.Tiles[ny]) {
+				continue
+			}
+			if ex, ok := e.ExitForTile(e.Map.Tiles[ny][nx]); ok {
+				return ex, true
+			}
+		}
+	}
+	return data.ExitDef{}, false
+}
+
+// StepThroughExit transitions seamlessly along an interconnected road/wilds gate into the target
+// city & zone, spawning the player right beside the corresponding entrance gate (never center '@').
+func (e *Engine) StepThroughExit(ex data.ExitDef) {
+	prevCity := e.CityID
+	if ex.ToCity != "" {
+		e.CityID = ex.ToCity
+	}
+	if ex.ToZone == string(ZoneWilds) {
+		e.Zone = ZoneWilds
+	} else {
+		e.Zone = ZoneTown
+	}
+	e.Screen = ScreenExplore
+	if e.CityID != prevCity {
+		e.AdvanceMinutes(25)
+		e.RefreshMarket()
+	}
+	e.LoadCurrentMap()
+
+	// Spawn directly adjacent to the corresponding arrival gate tile on the destination map
+	if e.Map != nil && len(ex.SpawnTile) > 0 {
+		want := rune(ex.SpawnTile[0])
+		for y := 0; y < e.Map.Height; y++ {
+			for x := 0; x < len(e.Map.Tiles[y]); x++ {
+				if e.Map.Tiles[y][x] == want {
+					for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, 1}, {0, -1}} {
+						nx, ny := x+d[0], y+d[1]
+						if ny >= 0 && ny < e.Map.Height && nx >= 0 && nx < len(e.Map.Tiles[ny]) &&
+							!isSolidTile(e.Map.Tiles[ny][nx]) && !e.isBlockedByBuildingWall(nx, ny) {
+							e.Map.PlayerX = nx
+							e.Map.PlayerY = ny
+							goto placed
+						}
+					}
+				}
+			}
+		}
+	}
+placed:
+	city := e.CurrentCity()
+	lang := e.I18n.Lang()
+	if e.Zone == ZoneWilds {
+		e.RegionBanner = city.WildsName.Get(lang) + " · " + city.Name.Get(lang)
+		e.Log(e.I18n.T("msg.entered_wilds", city.WildsName.Get(lang)))
+	} else {
+		e.RegionBanner = city.Name.Get(lang) + " · " + city.Desc.Get(lang)
+		e.Log(e.I18n.T("msg.returned_town", city.Name.Get(lang)))
+	}
 }
 
 // TravelTo moves the player along a trade route to a connected city, triggering road events.

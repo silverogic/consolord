@@ -21,8 +21,8 @@ import (
 const (
 	ScreenW         = 1600
 	ScreenH         = 900
-	walkDuration    = 10 // 10 frames (~166ms at 60fps) for smooth grounded walking stride
-	monWalkDuration = 12 // 12 frames (~200ms) for smooth wandering monsters
+	walkDuration    = 14 // 14 frames (~233ms at 60fps) for unhurried classic 16-bit RPG stride
+	monWalkDuration = 14 // 14 frames (~233ms) for smooth wandering monsters
 )
 
 var (
@@ -103,6 +103,8 @@ type App struct {
 	invSlotCursor int
 	invFocusEquip bool
 	invPreviewDir int
+	bannerText    string
+	bannerTimer   int
 	hideSide      bool
 	monRev       int
 	tick         int
@@ -433,6 +435,14 @@ func (a *App) updateGame() error {
 	// Global [F11] fullscreen toggle
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	}
+	if a.bannerTimer > 0 {
+		a.bannerTimer--
+	}
+	if a.engine != nil && a.engine.RegionBanner != "" {
+		a.bannerText = a.engine.RegionBanner
+		a.bannerTimer = 165
+		a.engine.RegionBanner = ""
 	}
 
 	switch a.engine.Screen {
@@ -823,8 +833,13 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	city := e.CurrentCity()
 	cls := e.CurrentClass()
 
-	// Top Header Bar (clean, zero overlap)
-	drawBox(screen, 10, 8, ScreenW-20, 64, colPanelBg, colBorder)
+	// Top Medieval HUD Bar (68px) with Live Paper-Doll Portrait Medallion
+	drawMedievalPanel(screen, 10, 6, ScreenW-20, 68, colPanelBg, true)
+	if pr := a.playerRenderer(); pr != nil {
+		medPose := MotionPose{Frame: "idle", ScaleY: 1.0, Facing: DirDown}
+		drawHeroMedallion(screen, pr.Render(medPose), 18, 12, 56)
+	}
+
 	zoneLabel := a.i18n.T("loc.town")
 	switch e.Zone {
 	case game.ZoneWilds:
@@ -835,38 +850,38 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		zoneLabel = a.i18n.T("loc.chapel")
 	}
 	dayClock := fmt.Sprintf("DAY %d · %s (%s)", e.Day, e.ClockString(), a.i18n.T(e.Time.Key()))
-	header := fmt.Sprintf("CONSOLORD  |  %s (%s %s)  |  %s  |  %s :: %s",
+	header := fmt.Sprintf("%s  ·  %s %s   |   %s   |   %s :: %s",
 		e.Player.Name, cls.Name.Get(lang), a.i18n.T("stat.level", e.Player.Level),
 		dayClock,
 		city.Name.Get(lang), zoneLabel)
-	a.drawTextClipped(screen, header, 24, 14, 960, 17, colGold)
+	a.drawTextClipped(screen, header, 86, 13, 960, 17, colGold)
 
-	// Right-aligned Inventory, Fullscreen, Audio & Title shortcut badge
+	// Right-aligned Medieval Shortcut Badges
 	sndState := "♪ ON"
 	if a.sound.IsMuted() {
 		sndState = "♪ OFF"
 	}
-	topRight := fmt.Sprintf("[I] %s  |  [F11] %s  |  [F8] %s  |  [Esc] %s",
+	topRight := fmt.Sprintf("[I] %s  ·  [F11] %s  ·  [F8] %s  ·  [Esc] %s",
 		a.i18n.Pick("장비/가방", "Gear"), a.i18n.Pick("전체화면", "Full"), sndState, a.i18n.Pick("타이틀", "Title"))
 	trW := a.measureWidth(topRight, 14)
-	a.drawText(screen, topRight, ScreenW-24-int(trW), 16, 14, colMuted)
+	a.drawText(screen, topRight, ScreenW-24-int(trW), 15, 14, colMuted)
 
-	// Stat Bars Row — 4 gauges (HP, Hunger, Stamina, EXP) + Gold, zero overlap in KO/EN
-	a.drawGauge(screen, 24, 44, 128, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
-	a.drawGauge(screen, 300, 44, 128, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
-	a.drawGauge(screen, 580, 44, 128, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
-	a.drawGauge(screen, 868, 44, 134, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
-	goldTxt := fmt.Sprintf("%s: %dG", a.i18n.T("stat.gold"), e.Player.Gold)
+	// Stat Bars Row — 4 gauges (HP, Hunger, Stamina, EXP) + Gold
+	a.drawGauge(screen, 86, 44, 132, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
+	a.drawGauge(screen, 360, 44, 132, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
+	a.drawGauge(screen, 642, 44, 132, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
+	a.drawGauge(screen, 932, 44, 136, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
+	goldTxt := fmt.Sprintf("● %s: %dG", a.i18n.T("stat.gold"), e.Player.Gold)
 	gw := a.measureWidth(goldTxt, 16)
 	a.drawText(screen, goldTxt, ScreenW-24-int(gw), 43, 16, colGold)
 
-	// Main Area + Side Panel (~74% expansive map viewport on 1600x900)
-	mainX, mainY, mainH := 10, 78, ScreenH-148
-	mainW := 1180
+	// Main Area + Side Panel (~74% expansive map viewport; slim bottom bar gives +24px taller map!)
+	mainX, mainY, mainH := 10, 80, ScreenH-124
+	mainW := 1188
 	if a.hideSide && e.Screen == game.ScreenExplore {
 		mainW = ScreenW - 20
 	}
-	drawBox(screen, mainX, mainY, mainW, mainH, colPanelBg, colBorder)
+	drawMedievalPanel(screen, mainX, mainY, mainW, mainH, colPanelBg, false)
 
 	switch e.Screen {
 	case game.ScreenExplore:
@@ -894,34 +909,30 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		a.drawSidePanel(screen, mainX+mainW+10, mainY, ScreenW-mainW-30, mainH)
 	}
 
-	// Bottom Terminal Prompt Bar (dynamically anchored to ScreenH)
-	barY := ScreenH - 64
-	drawBox(screen, 10, barY, ScreenW-20, 56, colPromptBg, colBorder)
-	hintKey := "hint." + string(e.Screen)
+	// Bottom Slim Medieval Hotkey Ribbon (34px) — expands cleanly into Command Prompt only when ':' or '/' is pressed
+	barY := ScreenH - 38
+	drawMedievalPanel(screen, 10, barY, ScreenW-20, 32, colPromptBg, a.cmdFocused)
 	if a.cmdFocused {
-		hintKey = "hint.command"
-	}
-	hintText := a.i18n.T(hintKey)
-	if e.Screen == game.ScreenInventory {
-		hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
-			"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
-	}
-	a.drawTextClipped(screen, hintText, 24, barY+6, ScreenW-48, 14, colMuted)
-
-	promptPrefix := fmt.Sprintf("%s@%s:~$ ", strings.ToLower(e.Player.Name), e.CityID)
-	a.drawText(screen, promptPrefix, 24, barY+28, 17, colGreen)
-	prefixW := int(a.measureWidth(promptPrefix, 17))
-	cmdText := "(:)"
-	cmdCol := colMuted
-	if a.cmdFocused {
+		promptPrefix := fmt.Sprintf("%s@%s:~$ ", strings.ToLower(e.Player.Name), e.CityID)
+		a.drawText(screen, promptPrefix, 24, barY+7, 16, colGreen)
+		prefixW := int(a.measureWidth(promptPrefix, 16))
 		cursor := ""
 		if (a.tick/22)%2 == 0 {
 			cursor = "_"
 		}
-		cmdText = a.cmdBuf + cursor
-		cmdCol = colCream
+		a.drawTextClipped(screen, a.cmdBuf+cursor, 24+prefixW+2, barY+7, ScreenW-60-prefixW, 16, colCream)
+	} else {
+		hintKey := "hint." + string(e.Screen)
+		hintText := a.i18n.T(hintKey)
+		if e.Screen == game.ScreenInventory {
+			hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
+				"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
+		} else if e.Screen == game.ScreenExplore {
+			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [F11] 전체화면   [:] 명령어",
+				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [F11] Fullscreen   [:] Command")
+		}
+		a.drawTextClipped(screen, hintText, 24, barY+8, ScreenW-48, 14, colCream)
 	}
-	a.drawTextClipped(screen, cmdText, 24+prefixW+2, barY+28, ScreenW-60-prefixW, 17, cmdCol)
 }
 
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
@@ -929,7 +940,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	const scale = 3.0
+	const scale = 3.5
 	innerX, innerY := x+10, y+10
 	innerW, innerH := w-20, h-46
 
@@ -1223,9 +1234,21 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
+	if a.bannerTimer > 0 && a.bannerText != "" {
+		alpha := uint8(255)
+		if a.bannerTimer < 45 {
+			alpha = uint8(float64(a.bannerTimer) / 45.0 * 255.0)
+		}
+		a.drawRegionBanner(vp, a.bannerText, alpha, innerX, innerY, innerW)
+	}
+
 	near := e.NearbyFacility()
 	msg := city.Desc.Get(lang)
 	col := colMuted
+	if ex, ok := e.NearbyExit(); ok {
+		msg = "⚑ " + ex.Label.Get(lang)
+		col = colGold
+	}
 	switch near {
 	case 'T':
 		msg, col = a.i18n.T("prompt.near_tavern"), colGreen
@@ -1999,12 +2022,15 @@ func (a *App) drawTextWrapped(screen *ebiten.Image, s string, x, y, maxW int, si
 
 func drawBox(screen *ebiten.Image, x, y, w, h int, fill, border color.RGBA) {
 	vector.DrawFilledRect(screen, float32(x), float32(y), float32(w), float32(h), fill, false)
-	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 1, border, false)
+	vector.StrokeRect(screen, float32(x), float32(y), float32(w), float32(h), 1.5, border, false)
+	if w > 8 && h > 8 {
+		vector.DrawFilledRect(screen, float32(x+2), float32(y+1), float32(w-4), 1, color.RGBA{0xFF, 0xEA, 0xC4, 0x1E}, false)
+	}
 }
 
 // computeWalkTransform calculates smooth grounded tile-to-tile glide and selects the
-// 4-frame walk cycle (0=idle, 1=walk1 left foot, 2=walk_mid passing, 3=walk2 right foot).
-// Vertical bob is kept near zero (<=0.8px) so the character walks naturally instead of hopping.
+// 3-beat walk cycle (0..22% push-off walk_mid -> 22..76% extended walk1/walk2 -> 76..100% walk_mid).
+// Vertical bob is kept near zero (<=0.6px) and ScaleY is strictly 1.0 (zero rubbery stretching).
 func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldScale float64) (offX, offY, bob float64, frameIdx int, scaleY float64) {
 	if moveTimer > 0 {
 		progress := 1.0 - float64(moveTimer)/float64(walkDuration)
@@ -2013,16 +2039,16 @@ func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldSc
 		offX = -moveDX * rem * stepPx
 		offY = -moveDY * rem * stepPx
 
-		// Subtle natural head-dip (max 0.8px, never hopping)
-		bob = math.Sin(math.Pi*progress) * 0.8
-		if progress < 0.62 {
+		// Subtle natural head-dip (max 0.6px, never hopping)
+		bob = math.Sin(math.Pi*progress) * 0.6
+		if progress >= 0.22 && progress <= 0.76 {
 			if walkStep%2 == 0 {
 				frameIdx = 1 // left stride
 			} else {
 				frameIdx = 3 // right stride
 			}
 		} else {
-			frameIdx = 2 // smooth passing mid-stride frame (walk_mid)
+			frameIdx = 2 // smooth push-off & weight-transfer passing frame (walk_mid)
 		}
 		return offX, offY, bob, frameIdx, 1.0
 	}
