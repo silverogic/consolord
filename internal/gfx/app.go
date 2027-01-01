@@ -824,7 +824,7 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	if a.stylist.open && a.stylist.hide {
 		previewRend = &PaperDollRenderer{Composer: a.paperdoll, Spec: a.stylist.undress(previewSpec), FallbackClassID: sel.ID}
 	}
-	if sp := previewRend.Render(previewPose); sp != nil {
+	if sp := renderDetail(previewRend,previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
 		sc := 400.0 / sh
 		op := &ebiten.DrawImageOptions{}
@@ -1829,7 +1829,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	heroY := float64(y + 84)
 	var hero *ebiten.Image
 	if pr := a.playerRenderer(); pr != nil {
-		hero = pr.Render(battlePose(a.playerMotion.Pose(a.tick)))
+		hero = renderDetail(pr,battlePose(a.playerMotion.Pose(a.tick)))
 	}
 	if hero != nil {
 		combatShadow(screen, heroX+96, heroY+230)

@@ -13,7 +13,7 @@ import (
 	"github.com/silverogic/consolord/internal/data"
 )
 
-// Art is composed on a two-pixel grid and returned on the original 128x160 canvas.
+// Keep rig units independent of raster resolution.
 type atelier struct {
 	parts map[string]*image.NRGBA
 	cache map[lookKey]*ebiten.Image
@@ -25,6 +25,7 @@ type lookKey struct {
 	blink   bool
 	offsets [9]image.Point
 	angle   int
+	scale   int
 }
 
 func loadAtelier() *atelier {
@@ -61,7 +62,7 @@ func loadAtelier() *atelier {
 			return nil
 		}
 	}
-	for _, id := range []string{"elder", "elderCoat", "cane", "visorSide", "visorFront", "visorBack", "silverSide", "silverFront", "silverBack", "plateBoot"} {
+	for _, id := range []string{"headF", "headB", "headS", "shirtF", "shirtB", "shirtS", "pantsF", "pantsB", "pantsS", "bootF", "bootB", "bootS", "mitt", "elder", "elderCoat", "cane", "visorSide", "visorFront", "visorBack", "silverSide", "silverFront", "silverBack", "plateBoot"} {
 		if a.parts[id] == nil {
 			return nil
 		}
@@ -83,11 +84,13 @@ func poseKey(s data.AvatarSpec, p MotionPose) lookKey {
 	return k
 }
 func (a *atelier) compose(s data.AvatarSpec, p MotionPose) *ebiten.Image {
-	k := poseKey(s, p)
+	return a.render(poseKey(s, p))
+}
+func (a *atelier) render(k lookKey) *ebiten.Image {
 	if img := a.cache[k]; img != nil {
 		return img
 	}
-	if len(a.cache) >= 384 {
+	if len(a.cache) >= 192 {
 		clear(a.cache)
 	}
 	im := ebiten.NewImageFromImage(a.paint(k))
@@ -106,7 +109,8 @@ var builds = map[string]build{
 
 type portrait struct {
 	*image.NRGBA
-	art *atelier
+	art   *atelier
+	scale int
 }
 type shade = color.NRGBA
 
@@ -114,6 +118,13 @@ func rgb(n int) shade { return shade{R: uint8(n >> 16), G: uint8(n >> 8), B: uin
 
 var outline = rgb(0x311f27)
 
+func (c portrait) SetNRGBA(x, y int, v shade) {
+	for j := 0; j < c.scale; j++ {
+		for i := 0; i < c.scale; i++ {
+			c.NRGBA.SetNRGBA(x*c.scale+i, y*c.scale+j, v)
+		}
+	}
+}
 func (c portrait) box(x, y, w, h int, col shade) {
 	for j := y; j < y+h; j++ {
 		for i := x; i < x+w; i++ {
@@ -168,25 +179,42 @@ func skinTones(n string) palette {
 	return colors(0xb85b43, 0xec9765, 0xffc495)
 }
 func (c portrait) stamp(name string, cx, y, w, h int, adjust func(int, int, shade) (int, int, shade)) {
+	c.layer(name, cx, y, w, h, false, adjust)
+}
+func (c portrait) layer(name string, cx, y, w, h int, flip bool, adjust func(int, int, shade) (int, int, shade)) {
 	src := c.art.parts[name]
 	if src == nil {
 		return
 	}
-	for j := 0; j < h; j++ {
-		for i := 0; i < w; i++ {
-			v := src.NRGBAAt((2*i+1)*src.Rect.Dx()/(2*w), (2*j+1)*src.Rect.Dy()/(2*h))
+	q := c.scale
+	for j := 0; j < h*q; j++ {
+		for i := 0; i < w*q; i++ {
+			sx := i
+			if flip {
+				sx = w*q - 1 - i
+			}
+			v := src.NRGBAAt((2*sx+1)*src.Rect.Dx()/(2*w*q), (2*j+1)*src.Rect.Dy()/(2*h*q))
 			if v.A < 128 {
 				continue
 			}
-			dx, dy := i-w/2, j
+			dx, dy := i/q-w/2, j/q
 			if adjust != nil {
 				dx, dy, v = adjust(dx, dy, v)
 			}
 			if v.A != 0 {
-				c.SetNRGBA(cx+dx, y+dy, v)
+				c.NRGBA.SetNRGBA((cx+dx)*q+i%q, (y+dy)*q+j%q, v)
 			}
 		}
 	}
+}
+func view(k lookKey) string {
+	switch k.dir {
+	case DirUp:
+		return "B"
+	case DirDown:
+		return "F"
+	}
+	return "S"
 }
 func strideNumber(frame string) int {
 	if strings.HasPrefix(frame, "stride") {
@@ -236,6 +264,10 @@ func (c portrait) legs(k lookKey, b build, side bool) {
 		}
 		c.line(hip, b.waist-3, x, y-4, 3, outline)
 		c.line(hip, b.waist-3, x, y-4, 2, shoe[1])
+		if k.spec.Outfit == "" {
+			c.layer("boot"+view(k), x, y-7, 11, 11, !side && i == 0, nil)
+			continue
+		}
 		name := "kit1"
 		switch k.spec.Outfit {
 		case "knight_plate":
@@ -245,23 +277,7 @@ func (c portrait) legs(k lookKey, b build, side bool) {
 		case "archer_tunic":
 			name = "kit2"
 		}
-		c.stamp(name, x, y-8, 11, 10, func(u, v int, col shade) (int, int, shade) {
-			if !side && i == 0 {
-				u = -u
-			}
-			if k.spec.Outfit == "" {
-				if v < 2 {
-					col = outline
-				} else if col.R < 60 {
-					col = outline
-				} else if v < 5 {
-					col = shoe[1]
-				} else if u < 0 && v < 8 {
-					col = shoe[3]
-				} else {
-					col = shoe[2]
-				}
-			}
+		c.layer(name, x, y-8, 11, 10, !side && i == 0, func(u, v int, col shade) (int, int, shade) {
 			if side && i == 0 {
 				col.R = uint8(int(col.R) * 3 / 4)
 				col.G = uint8(int(col.G) * 3 / 4)
@@ -275,7 +291,8 @@ func (c portrait) legs(k lookKey, b build, side bool) {
 var costumeIndex = map[string]int{"knight_plate": 0, "archer_tunic": 1, "merchant_coat": 2, "mage_robe": 3, "miller_tunic": 8, "smith_apron": 9, "captain_coat": 10, "scholar_robe": 11}
 
 func (a *atelier) paint(k lookKey) *image.NRGBA {
-	c := portrait{image.NewNRGBA(image.Rect(0, 0, 64, 80)), a}
+	q := max(2, k.scale)
+	c := portrait{image.NewNRGBA(image.Rect(0, 0, 64*q, 80*q)), a, q}
 	s := k.spec
 	b, ok := builds[s.BodyType]
 	if !ok {
@@ -341,34 +358,14 @@ func (a *atelier) paint(k lookKey) *image.NRGBA {
 	}
 	c.legs(k, b, side)
 	skin := skinTones(s.Skin)
-	base := map[string]int{"compact": 1, "broad": 2, "tall": 3}[s.BodyType]
-	if rear {
-		base += 8
-	} else if side {
-		base += 4
-	}
 	if s.Outfit == "" {
 		for _, p := range []image.Point{left, hand} {
-			c.line(tx+(p.X-tx)*3/4, b.neck+7, p.X, p.Y, 2, outline)
-			c.line(tx+(p.X-tx)*3/4, b.neck+7, p.X, p.Y, 1, skin[2])
+			x := tx + (p.X-tx)*3/4
+			c.line(x, b.neck+7, p.X, p.Y, 3, outline)
+			c.line(x, b.neck+7, p.X, p.Y, 2, skin[2])
 		}
-		c.stamp("base"+strconv.Itoa(base), tx, b.neck-2+torso.Y, w, 77-b.neck, func(x, y int, col shade) (int, int, shade) {
-			if y > 10 && absPixel(x) > w/3 {
-				offset := arm
-				if x < 0 {
-					offset = k.offsets[2]
-				}
-				x += offset.X
-				y += offset.Y
-			}
-			if y > b.waist-b.neck+2 {
-				col.A = 0
-			}
-			if col.R > 185 && col.G < 185 && col.B < 145 {
-				col = skin[3]
-			}
-			return x, y, col
-		})
+		c.stamp("pants"+view(k), 32, b.waist-5, w*2/3, 10, nil)
+		c.stamp("shirt"+view(k), tx, b.neck-2+torso.Y, w, b.waist-b.neck+1-torso.Y, nil)
 	} else {
 		for _, p := range []image.Point{left, hand} {
 			c.line(tx+(p.X-tx)*2/3, b.neck+6, p.X, p.Y, 2, outline)
@@ -428,6 +425,12 @@ func (a *atelier) paint(k lookKey) *image.NRGBA {
 		glove = colors(0x583327, 0x9d5b32, 0xe29950)
 	}
 	fist := func(p image.Point) {
+		if s.Outfit == "" {
+			c.layer("mitt", p.X, p.Y-4, 9, 9, p == hand, func(u, v int, col shade) (int, int, shade) {
+				return u, v, tintSkin(col, skin)
+			})
+			return
+		}
 		if s.Outfit == "knight_plate" {
 			c.stamp("kit10", p.X, p.Y-4, 8, 8, nil)
 			return
@@ -447,21 +450,7 @@ func (a *atelier) paint(k lookKey) *image.NRGBA {
 	}
 	fist(left)
 	fist(hand)
-	out := image.NewNRGBA(image.Rect(0, 0, PaperDollW, PaperDollH))
-	for y := 0; y < 80; y++ {
-		for x := 0; x < 64; x++ {
-			v := c.NRGBAAt(x, y)
-			if v.A == 0 {
-				continue
-			}
-			for j := 0; j < 2; j++ {
-				for i := 0; i < 2; i++ {
-					out.SetNRGBA(x*2+i, y*2+j, v)
-				}
-			}
-		}
-	}
-	return out
+	return c.NRGBA
 }
 
 func (c portrait) weapon(k lookKey, p image.Point) {
@@ -528,4 +517,14 @@ func (c portrait) weapon(k lookKey, p image.Point) {
 			}
 		}
 	}
+}
+
+// Large UI portraits use native part detail without changing ComposePose dimensions.
+func renderDetail(r CharacterRenderer, p MotionPose) *ebiten.Image {
+	if d, ok := r.(*PaperDollRenderer); ok && d.Composer != nil && d.Composer.atelier != nil {
+		k := poseKey(d.Spec, p)
+		k.scale = 5
+		return d.Composer.atelier.render(k)
+	}
+	return r.Render(p)
 }

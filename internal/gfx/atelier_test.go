@@ -14,8 +14,11 @@ func TestAtelierWardrobeMatrix(t *testing.T) {
 		t.Fatal("missing fitted artwork")
 	}
 	for body := range builds {
-		for _, class := range []string{"knight", "archer", "merchant", "mage"} {
+		for _, class := range []string{"knight", "archer", "merchant", "mage", "base"} {
 			spec := DefaultClassAvatar(class, "warm", "calm", "", "brown")
+			if class == "base" {
+				spec = data.AvatarSpec{HairStyle: "bald"}
+			}
 			spec.BodyType = body
 			for _, dir := range []FacingDir{DirRight, DirDown, DirLeft, DirUp} {
 				seen := map[string]bool{}
@@ -72,6 +75,36 @@ func TestAtelierEyesAndBeards(t *testing.T) {
 			y := (b.neck - 6) * 2 * im.Stride
 			if !bytes.Equal(im.Pix[y:], blink.Pix[y:]) {
 				t.Fatal("blink replaced beard")
+			}
+		}
+	}
+}
+
+func TestDetailedPortrait(t *testing.T) {
+	a := loadAtelier()
+	for body := range builds {
+		for _, dir := range []FacingDir{DirDown, DirRight, DirUp, DirLeft} {
+			k := poseKey(data.AvatarSpec{BodyType: body, HairStyle: "bald"}, MotionPose{Facing: dir})
+			k.scale = 5
+			im := a.paint(k)
+			if im.Rect != image.Rect(0, 0, 320, 400) {
+				t.Fatal(im.Rect)
+			}
+			k.blink = true
+			if bytes.Equal(im.Pix, a.paint(k).Pix) != (dir == DirUp) {
+				t.Fatalf("blink direction %v for %s", dir, body)
+			}
+			// The enlarged portrait must resolve detail inside the old 5x5 pixel blocks.
+			detail := false
+			for y := 0; y < 400; y++ {
+				for x := 0; x < 320; x++ {
+					if im.NRGBAAt(x, y) != im.NRGBAAt(x-x%5, y-y%5) {
+						detail = true
+					}
+				}
+			}
+			if !detail {
+				t.Fatal("portrait is a nearest-neighbor upscale")
 			}
 		}
 	}

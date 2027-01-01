@@ -2,9 +2,18 @@ package gfx
 
 import (
 	"math"
-	"strconv"
 )
 
+func tintSkin(v shade, p palette) shade {
+	if v.R < 95 {
+		return v
+	}
+	t := p[3]
+	v.R = uint8(int(v.R) * int(t.R) / 255)
+	v.G = uint8(min(255, int(v.G)*int(t.G)/196))
+	v.B = uint8(min(255, int(v.B)*int(t.B)/149))
+	return v
+}
 func (c portrait) face(k lookKey, b build) {
 	s := k.spec
 	rear := k.dir == DirUp
@@ -68,31 +77,22 @@ func (c portrait) face(k lookKey, b build) {
 		}
 		return
 	}
-	idx := map[string]int{"round": 1, "square": 2, "wide": 3}[s.FaceShape]
-	if side {
-		idx += 4
-	} else if rear {
-		idx += 8
+	h := 29
+	if s.FaceShape == "round" {
+		h = 28
 	}
-	c.stamp("face"+strconv.Itoa(idx), cx, chin-28, w+4, 29, func(x, y int, v shade) (int, int, shade) {
-		if !rear && y >= 13 && y <= 19 && absPixel(x) < w/2-1 && v.R < 120 {
-			v = skin[3]
+	c.stamp("head"+view(k), cx, chin-h+1, w+5, h, func(x, y int, v shade) (int, int, shade) {
+		if s.FaceShape == "square" && y > 21 && absPixel(x) > 7 {
+			y += min(1, y-21)
 		}
-		if v.R > 180 && v.G > 120 && v.B < 220 && v.G > v.B+10 {
-			if v.G < 160 {
-				v = skin[2]
-			} else {
-				v = skin[3]
-			}
-		}
-		return x, y, v
+		return x, y, tintSkin(v, skin)
 	})
-	eye = chin - 12
+	eye = chin - 10
 	if !rear {
 		mid := cx
 		gap := 6
 		if side {
-			mid += 4
+			mid += 5
 			gap = 5
 		}
 		for _, d := range []int{-1, 1} {
@@ -109,7 +109,7 @@ func (c portrait) face(k lookKey, b build) {
 			if s.Eyes == "soft" {
 				tilt = 1
 			}
-			c.line(x-2*d, brow, x+2*d, brow+tilt, 0, hair[1])
+			c.line(x-2*d, brow, x+2*d, brow+tilt, 0, hair[2])
 			if s.Brows == "thick" {
 				c.box(x-2, brow-1, 5, 1, hair[1])
 			}
@@ -133,10 +133,17 @@ func (c portrait) face(k lookKey, b build) {
 					h = 3
 					y++
 				}
-				c.box(x-1, y-1, 3, h, outline)
-				c.box(x-1, y-1, 1, 1, rgb(0xfff6c9))
+				q := c.scale
+				for j := 0; j < h*q; j++ {
+					for i := 0; i < 3*q; i++ {
+						if (i == 0 || i == 3*q-1) && (j < q/2 || j >= h*q-q/2) {
+							continue
+						}
+						c.NRGBA.SetNRGBA((x-1)*q+i, (y-1)*q+j, rgb(0x432016))
+					}
+				}
 			}
-			c.box(x-2, eye+4, 4, 1, skin[2])
+
 			if s.Eyewear == "spectacles" {
 				for i := -4; i <= 4; i++ {
 					dy := int(math.Round(math.Sqrt(float64(16 - i*i))))
@@ -151,7 +158,7 @@ func (c portrait) face(k lookKey, b build) {
 		if s.Eyewear == "spectacles" {
 			c.box(mid-gap+4, eye, 2*gap-7, 1, outline)
 		}
-		c.box(mid, eye+3, 2, 1, skin[1])
+		c.box(mid, eye+3, 2, 1, skin[2])
 		if s.Beard != "none" {
 			p := hair
 			if s.BeardColor != "" && s.BeardColor != "match" {
@@ -181,8 +188,13 @@ func (c portrait) face(k lookKey, b build) {
 		}
 		c.box(mid-1, eye+7, 3, 1, outline)
 		if s.Expression == "calm" && s.Beard == "none" {
-			c.box(mid-2, eye+6, 1, 1, outline)
-			c.box(mid+2, eye+6, 1, 1, outline)
+			for _, d := range []int{-2, 2} {
+				for j := 0; j < c.scale; j++ {
+					for i := 0; i < c.scale; i++ {
+						c.NRGBA.SetNRGBA((mid+d)*c.scale+i, (eye+7)*c.scale+j-c.scale/2, outline)
+					}
+				}
+			}
 		}
 		if s.Expression == "cheerful" {
 			c.box(mid-2, eye+6, 1, 1, outline)

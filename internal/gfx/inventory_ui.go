@@ -164,7 +164,7 @@ func (a *App) drawInventory(screen *ebiten.Image, x, y, w, h int) {
 			Facing:     dir,
 			FacingLeft: dir == DirLeft,
 		}
-		if sp := pr.Render(pose); sp != nil {
+		if sp := renderDetail(pr, pose); sp != nil {
 			sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
 			sc := 168.0 / sh
 			op := &ebiten.DrawImageOptions{}
