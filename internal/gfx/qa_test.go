@@ -251,7 +251,11 @@ func TestPaperDollAndMotionController(t *testing.T) {
 }
 
 func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
-	dirs := []string{"assets/sprites/classes", "assets/sprites/monsters", "assets/sprites/buildings", "assets/sprites/props"}
+	dirs := []string{
+		"assets/sprites/classes", "assets/sprites/monsters", "assets/sprites/buildings", "assets/sprites/props",
+		"assets/sprites/paperdoll/body", "assets/sprites/paperdoll/face", "assets/sprites/paperdoll/head",
+		"assets/sprites/paperdoll/outfit", "assets/sprites/paperdoll/weapon",
+	}
 	for _, dir := range dirs {
 		entries, err := assetsFS.ReadDir(dir)
 		if err != nil {
@@ -293,6 +297,32 @@ func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 			}
 			if harshBlack > 0 {
 				t.Fatalf("%s has %d harsh pure-black pixels (should use warm dark brown #231B17)", p, harshBlack)
+			}
+		}
+	}
+}
+
+func TestAllPaperDollPNGPartsEmbedded(t *testing.T) {
+	expected := map[string][]string{
+		"body":   {"base_idle", "base_walk1", "base_walk_mid", "base_walk2", "base_attack"},
+		"face":   {"calm", "determined", "cheerful", "white_beard", "brown_beard", "spectacles", "mustache"},
+		"head":   {"short_cut", "short_brown", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"},
+		"outfit": {"knight_plate", "archer_tunic", "merchant_coat", "mage_robe", "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"},
+		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome"},
+	}
+	for sub, names := range expected {
+		for _, id := range names {
+			p := fmt.Sprintf("assets/sprites/paperdoll/%s/%s.png", sub, id)
+			raw, err := assetsFS.ReadFile(p)
+			if err != nil || len(raw) == 0 {
+				t.Fatalf("missing embedded HD paperdoll part %s: %v", p, err)
+			}
+			im, _, err := image.Decode(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatalf("decode %s: %v", p, err)
+			}
+			if im.Bounds().Dx() != PaperDollW || im.Bounds().Dy() != PaperDollH {
+				t.Fatalf("paperdoll part %s bounds = %v, want %dx%d", p, im.Bounds(), PaperDollW, PaperDollH)
 			}
 		}
 	}

@@ -11,7 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-//go:embed assets/font.otf assets/icon.png assets/sprites/*/*.png
+//go:embed assets/font.otf assets/icon.png assets/sprites/*/*.png assets/sprites/paperdoll/*/*.png
 var assetsFS embed.FS
 
 // LoadWindowIcons decodes the embedded app icon for ebiten.SetWindowIcon (runtime window & taskbar).
