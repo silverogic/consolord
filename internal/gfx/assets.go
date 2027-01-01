@@ -11,7 +11,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-//go:embed assets/font.otf assets/icon.png assets/sprites/*/*.png assets/sprites/paperdoll/*/*.png
+//go:embed assets/font.otf assets/icon.png assets/tiles/*.png assets/sprites/*/*.png assets/sprites/paperdoll/*/*.png
 var assetsFS embed.FS
 
 // LoadWindowIcons decodes the embedded app icon for ebiten.SetWindowIcon (runtime window & taskbar).
@@ -30,6 +30,7 @@ func LoadWindowIcons() []image.Image {
 // Assets holds the embedded Korean/English pixel font and multi-frame HD sprites.
 type Assets struct {
 	FontSource  *text.GoTextFaceSource
+	Tiles       map[string]*ebiten.Image // HD 32x32 medieval terrain tileset atlas
 	Classes     map[string]*ebiten.Image
 	ClassWalk   map[string][3]*ebiten.Image // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
 	ClassAttack map[string]*ebiten.Image    // combat attack motion sprite
@@ -52,6 +53,7 @@ func LoadAssets() (*Assets, error) {
 
 	a := &Assets{
 		FontSource:  src,
+		Tiles:       make(map[string]*ebiten.Image),
 		Classes:     make(map[string]*ebiten.Image),
 		ClassWalk:   make(map[string][3]*ebiten.Image),
 		ClassAttack: make(map[string]*ebiten.Image),
@@ -60,6 +62,17 @@ func LoadAssets() (*Assets, error) {
 		Buildings:   make(map[string]*ebiten.Image),
 		Props:       make(map[string]*ebiten.Image),
 		Portraits:   make(map[string]*ebiten.Image),
+	}
+
+	for _, tid := range []string{
+		"grass", "grass_flower", "cobble", "plaza",
+		"wall", "cliff", "stairs", "water1",
+		"water2", "bridge", "wheat", "cave_floor",
+		"cave_wall", "tavern_floor", "chapel_floor", "dirt_path",
+	} {
+		if im := loadOptionalPNG(fmt.Sprintf("assets/tiles/%s.png", tid)); im != nil {
+			a.Tiles[tid] = im
+		}
 	}
 
 	for _, id := range []string{"knight", "merchant", "archer", "mage"} {

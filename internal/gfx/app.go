@@ -940,11 +940,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	const scale = 3.5
+	const scale = 4.5 // 36px per tile on 1600x900 (renders 32x32 HD tiles at crisp 1.125x!)
 	innerX, innerY := x+10, y+10
 	innerW, innerH := w-20, h-46
 
-	// Cache the entire zone map offscreen independent of player position -> 0ms CPU work while walking
+	// Cache the entire zone HD 32x32 tilemap offscreen on GPU independent of player position
 	cacheKey := worldCacheKey{
 		cityID:    e.CityID,
 		zone:      e.Zone,
@@ -952,14 +952,22 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		animFrame: a.animFrame,
 		monRev:    a.monRev,
 	}
+	useHDTiles := a.assets != nil && len(a.assets.Tiles) >= 12
 	if a.worldImg == nil || a.lastCacheKey != cacheKey {
 		rgba, entities := ui.RenderFullMapRGBAWithHD(e, a.animFrame, a.hdLoaded)
-		rw, rh := rgba.Bounds().Dx(), rgba.Bounds().Dy()
-		if a.worldImg == nil || a.worldW != rw || a.worldH != rh {
-			a.worldImg = ebiten.NewImage(rw, rh)
-			a.worldW, a.worldH = rw, rh
+		a.worldW, a.worldH = rgba.Bounds().Dx(), rgba.Bounds().Dy()
+		if useHDTiles && e.Map != nil {
+			hdW, hdH := e.Map.Width*HDTilePx, e.Map.Height*HDTilePx
+			if a.worldImg == nil || a.worldImg.Bounds().Dx() != hdW || a.worldImg.Bounds().Dy() != hdH {
+				a.worldImg = ebiten.NewImage(hdW, hdH)
+			}
+			RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame)
+		} else {
+			if a.worldImg == nil || a.worldImg.Bounds().Dx() != a.worldW || a.worldImg.Bounds().Dy() != a.worldH {
+				a.worldImg = ebiten.NewImage(a.worldW, a.worldH)
+			}
+			a.worldImg.WritePixels(rgba.Pix)
 		}
-		a.worldImg.WritePixels(rgba.Pix)
 		a.cachedEntities = entities
 		a.lastCacheKey = cacheKey
 	}
@@ -969,7 +977,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	playerWorldX := float64(e.Map.PlayerX*ui.TileSize+ui.TileSize/2) + pPose.OffsetX
 	playerWorldY := float64(e.Map.PlayerY*ui.TileSize+ui.TileSize/2) + pPose.OffsetY
 
-	// Sub-pixel smooth camera tracking playerWorldX/Y (zero 24px tile snapping)
+	// Sub-pixel smooth camera tracking playerWorldX/Y
 	viewW := float64(innerW) / scale
 	viewH := float64(innerH) / scale
 	worldW := float64(a.worldW)
@@ -993,8 +1001,14 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	op := &ebiten.DrawImageOptions{}
 	op.Filter = ebiten.FilterNearest
-	op.GeoM.Translate(-camX, -camY)
-	op.GeoM.Scale(scale, scale)
+	if useHDTiles {
+		const ratio = float64(HDTilePx) / float64(ui.TileSize) // 4.0
+		op.GeoM.Translate(-camX*ratio, -camY*ratio)
+		op.GeoM.Scale(scale/ratio, scale/ratio)
+	} else {
+		op.GeoM.Translate(-camX, -camY)
+		op.GeoM.Scale(scale, scale)
+	}
 	op.GeoM.Translate(float64(innerX), float64(innerY))
 	vp.DrawImage(a.worldImg, op)
 
@@ -1025,7 +1039,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			}
 			drawList = append(drawList, drawEnt{
 				sp:      pSp,
-				targetH: 52,
+				targetH: 72,
 				scaleY:  pPose.ScaleY,
 				anchorX: 0.5,
 				flip:    pPose.FacingLeft,
@@ -1072,7 +1086,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			npcGroundY := float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				targetH: 52,
+				targetH: 72,
 				scaleY:  pose.ScaleY,
 				anchorX: 0.5,
 				flip:    e.Map.PlayerX < ent.TileX,
@@ -1118,7 +1132,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			mWorldFootY := float64(ent.ScreenY) + mPose.OffsetY
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				targetH: 36,
+				targetH: 54,
 				scaleY:  mPose.ScaleY,
 				anchorX: 0.5,
 				flip:    mPose.FacingLeft,
@@ -1395,15 +1409,15 @@ func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
 func hdBuildingHeight(id string) float64 {
 	switch id {
 	case "market":
-		return 82
-	case "cottage":
 		return 112
+	case "cottage":
+		return 156
 	case "chapel":
-		return 148
+		return 204
 	case "watchtower":
-		return 148
+		return 204
 	default: // tavern, smithy, dock_warehouse
-		return 138
+		return 188
 	}
 }
 
@@ -1421,23 +1435,23 @@ func hdBuildingAnchorX(id string) float64 {
 func hdPropHeight(id string) float64 {
 	switch id {
 	case "tavern_bar":
-		return 68
+		return 92
 	case "tavern_hearth":
-		return 62
+		return 84
 	case "tavern_table":
-		return 48
+		return 64
 	case "tavern_bed":
-		return 56
+		return 76
 	case "chapel_altar":
-		return 72
+		return 98
 	case "chapel_pew":
-		return 40
+		return 56
 	case "chapel_candelabra":
-		return 54
+		return 72
 	case "chapel_font":
-		return 44
+		return 60
 	case "tree":
-		return 78
+		return 106
 	case "fountain", "well", "cart":
 		return 58
 	default:

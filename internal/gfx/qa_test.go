@@ -478,3 +478,25 @@ func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
 		}
 	}
 }
+
+func TestAllHD32x32TilesEmbedded(t *testing.T) {
+	for _, tid := range []string{
+		"grass", "grass_flower", "cobble", "plaza",
+		"wall", "cliff", "stairs", "water1",
+		"water2", "bridge", "wheat", "cave_floor",
+		"cave_wall", "tavern_floor", "chapel_floor", "dirt_path",
+	} {
+		p := fmt.Sprintf("assets/tiles/%s.png", tid)
+		raw, err := assetsFS.ReadFile(p)
+		if err != nil || len(raw) == 0 {
+			t.Fatalf("missing embedded HD tile %s: %v", p, err)
+		}
+		im, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("decode tile %s: %v", p, err)
+		}
+		if im.Bounds().Dx() != HDTilePx || im.Bounds().Dy() != HDTilePx {
+			t.Fatalf("tile %s bounds = %v, want %dx%d", p, im.Bounds(), HDTilePx, HDTilePx)
+		}
+	}
+}
