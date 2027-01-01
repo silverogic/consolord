@@ -111,7 +111,7 @@ func (e *Engine) EquipFromInventory(itemID string) bool {
 		e.Player.Inventory[prev]++
 	}
 	e.setEquippedID(slot, itemID)
-	e.SyncAvatarFromEquipment()
+	e.syncAppearanceSlot(slot)
 	e.Log(e.I18n.T("msg.equipped", it.Name.Get(e.I18n.Lang())))
 	return true
 }
@@ -124,26 +124,45 @@ func (e *Engine) UnequipSlot(slot EquipSlot) bool {
 	}
 	e.setEquippedID(slot, "")
 	e.Player.Inventory[cur]++
-	e.SyncAvatarFromEquipment()
+	e.syncAppearanceSlot(slot)
 	if it, ok := e.Cat.ItemByID[cur]; ok {
 		e.Log(e.I18n.Pick(it.Name.KO+" 장착을 해제했습니다.", "Unequipped "+it.Name.EN+"."))
 	}
 	return true
 }
 
+// Changing a belt or weapon must not clear a cosmetic hat or cloak.
+func (e *Engine) syncAppearanceSlot(slot EquipSlot) {
+	old := e.Player.Avatar.Appearance()
+	e.SyncAvatarFromEquipment()
+	a := &e.Player.Avatar
+	if slot != SlotHead {
+		a.Head = old.Head
+		a.Headgear = old.Headgear
+	}
+	if slot != SlotArmor {
+		a.Outfit = old.Outfit
+	}
+	if slot != SlotBack {
+		a.Back = old.Back
+	}
+	if slot != SlotWeapon {
+		a.Weapon = old.Weapon
+	}
+}
+
 // SyncAvatarFromEquipment updates Player.Avatar visual layers (Head, Outfit, Weapon, Back)
 // to reflect all currently equipped wearable items in real time.
 func (e *Engine) SyncAvatarFromEquipment() {
+	e.Player.Avatar = e.Player.Avatar.Appearance()
 	if e.Player.HeadID != "" {
 		if it, ok := e.Cat.ItemByID[e.Player.HeadID]; ok && it.AvatarPart != "" {
 			e.Player.Avatar.Head = it.AvatarPart
+			e.Player.Avatar.Headgear = it.AvatarPart
 		}
 	} else {
-		// Restore bare hair when headgear is unequipped
-		switch e.Player.Avatar.Head {
-		case "iron_helm", "ranger_hood", "wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap":
-			e.Player.Avatar.Head = "short_cut"
-		}
+		e.Player.Avatar.Headgear = "none"
+		e.Player.Avatar.Head = e.Player.Avatar.HairStyle
 	}
 
 	if e.Player.ArmorID != "" {

@@ -27,8 +27,8 @@ const (
 
 var (
 	customSkins    = []string{"warm", "light", "tan", "bronze"}
-	customFaces    = []string{"calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"}
-	customHeads    = []string{"", "short_cut", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"}
+	customFaces    = []string{"calm", "determined", "cheerful"}
+	customHeads    = []string{"", "none", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"}
 	customHairCols = []string{"brown", "black", "blonde", "silver", "auburn"}
 )
 
@@ -77,23 +77,22 @@ var (
 )
 
 type App struct {
-	cat           *data.Catalog
-	i18n          *i18n.Bundle
-	assets        *Assets
-	sound         *SoundEngine
-	engine        *game.Engine
-	paperdoll     *PaperDollComposer
-	playerMotion  MotionController
-	npcMotion     MotionController
-	monMotions    map[[2]int]MotionController
-	doorFX        doorTransition
-	creating      bool
-	nameBuf       string
-	classCursor   int
-	skinIdx       int
-	faceIdx       int
-	headIdx       int
-	hairColIdx    int
+	cat          *data.Catalog
+	i18n         *i18n.Bundle
+	assets       *Assets
+	sound        *SoundEngine
+	engine       *game.Engine
+	paperdoll    *PaperDollComposer
+	playerMotion MotionController
+	npcMotion    MotionController
+	monMotions   map[[2]int]MotionController
+	doorFX       doorTransition
+	creating     bool
+	nameBuf      string
+	classCursor  int
+	drawWeapon   bool
+	stylist      styling
+
 	createErr     string
 	cmdFocused    bool
 	cmdBuf        string
@@ -160,7 +159,7 @@ func (a *App) playerRenderer() CharacterRenderer {
 		return nil
 	}
 	spec := a.engine.Player.Avatar
-	if spec.Outfit == "" {
+	if spec == (data.AvatarSpec{}) {
 		spec = DefaultClassAvatar(a.engine.Player.ClassID, spec.Skin, spec.Face, spec.Head, spec.HairColor)
 	}
 	return &PaperDollRenderer{
@@ -287,6 +286,9 @@ func (a *App) Update() error {
 }
 
 func (a *App) updateCreation() error {
+	if a.editAppearance() {
+		return nil
+	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyArrowUp) && a.classCursor > 0 {
 		a.classCursor--
 		a.sound.PlaySFX("click")
@@ -328,22 +330,22 @@ func (a *App) updateCreation() error {
 	}
 	// F3-F6 cycle live Paper-Doll appearance customization (Skin, Face, Hair/Hat, Hair Color)
 	if inpututil.IsKeyJustPressed(ebiten.KeyF3) {
-		a.skinIdx = (a.skinIdx + 1) % len(customSkins)
+		a.stylist.values[9] = (a.stylist.values[9] + 1) % len(customSkins)
 		a.sound.PlaySFX("click")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF4) {
-		a.faceIdx = (a.faceIdx + 1) % len(customFaces)
+		a.stylist.values[10] = (a.stylist.values[10] + 1) % len(customFaces)
 		a.sound.PlaySFX("click")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF5) {
-		a.headIdx = (a.headIdx + 1) % len(customHeads)
+		a.stylist.values[11] = (a.stylist.values[11] + 1) % len(customHeads)
 		a.sound.PlaySFX("click")
 		return nil
 	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyF6) {
-		a.hairColIdx = (a.hairColIdx + 1) % len(customHairCols)
+		a.stylist.values[8] = (a.stylist.values[8] + 1) % len(customHairCols)
 		a.sound.PlaySFX("click")
 		return nil
 	}
@@ -354,8 +356,10 @@ func (a *App) updateCreation() error {
 			a.createErr = err.Error()
 			return nil
 		}
-		eng.Player.Avatar = DefaultClassAvatar(cls.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
+		eng.Player.Avatar = a.createdAvatar(cls.ID)
 		a.engine = eng
+		a.playerMotion.Trigger(MotionIdle, 0, 0)
+		a.playerMotion.SetFacing(DirRight)
 		a.creating = false
 		a.createErr = ""
 		a.sound.PlaySFX("victory")
@@ -452,6 +456,10 @@ func (a *App) updateGame() error {
 		a.updateInventory()
 		return nil
 	case game.ScreenExplore:
+		if inpututil.IsKeyJustPressed(ebiten.KeyV) {
+			a.drawWeapon = !a.drawWeapon
+			return nil
+		}
 		// [I] opens Equipment & Inventory Fitting Room
 		if inpututil.IsKeyJustPressed(ebiten.KeyI) {
 			a.openInventory()
@@ -810,29 +818,41 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	sel := a.cat.Classes[a.classCursor]
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
 	a.drawText(screen, sel.Name.Get(lang), rightX+(rightW-int(titleW))/2, 50, 26, colGold)
-	previewSpec := DefaultClassAvatar(sel.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
+	previewSpec := a.createdAvatar(sel.ID)
 	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec, FallbackClassID: sel.ID}
-	previewPose := creationPose()
+	previewPose := a.stylist.preview(a.tick)
+	if a.stylist.open && a.stylist.hide {
+		previewRend = &PaperDollRenderer{Composer: a.paperdoll, Spec: a.stylist.undress(previewSpec), FallbackClassID: sel.ID}
+	}
 	if sp := previewRend.Render(previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
 		sc := 400.0 / sh
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
-		op.GeoM.Translate(rightX+(rightW-sw*sc)/2, 102)
+		if previewPose.FacingLeft {
+			op.GeoM.Scale(-1, 1)
+			op.GeoM.Translate(sw*sc, 0)
+		}
+		op.GeoM.Translate(rightX+(rightW-sw*sc)/2, 95-previewPose.Bob*4*160/72*2.5+footBaseline(previewPose)*400/72)
 		screen.DrawImage(sp, op)
 	}
+	if a.stylist.open {
+		a.drawStylist(screen, rightX, rightW)
+		return
+	}
+	a.drawText(screen, a.i18n.Pick("[Tab] 체형 · 얼굴 · 수염 · 장비", "[Tab] Body, face, beard & gear"), rightX+40, 490, 17, colGold)
 	// Live F3-F6 Paper-Doll customization bar
-	headLabel := customHeads[a.headIdx]
+	headLabel := customHeads[a.stylist.values[11]]
 	if headLabel == "" {
 		headLabel = a.i18n.Pick("기본", "default")
 	}
 	a.drawTextClipped(screen, fmt.Sprintf("[F3] %s:%s  [F4] %s:%s",
-		a.i18n.Pick("피부", "Skin"), customSkins[a.skinIdx],
-		a.i18n.Pick("표정", "Face"), customFaces[a.faceIdx]), rightX+40, 518, rightW-80, 13, colCyan)
+		a.i18n.Pick("피부", "Skin"), customSkins[a.stylist.values[9]],
+		a.i18n.Pick("표정", "Face"), customFaces[a.stylist.values[10]]), rightX+40, 518, rightW-80, 13, colCyan)
 	a.drawTextClipped(screen, fmt.Sprintf("[F5] %s:%s  [F6] %s:%s",
 		a.i18n.Pick("머리", "Head"), headLabel,
-		a.i18n.Pick("색상", "Hair"), customHairCols[a.hairColIdx]), rightX+40, 548, rightW-80, 13, colAmber)
+		a.i18n.Pick("색상", "Hair"), customHairCols[a.stylist.values[8]]), rightX+40, 548, rightW-80, 13, colAmber)
 
 	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), rightX+68, 602, 17, colCream)
 	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), rightX+120, 636, 17, colCream)
@@ -941,8 +961,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 			hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
 				"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
 		} else if e.Screen == game.ScreenExplore {
-			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [F11] 전체화면   [:] 명령어",
-				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [F11] Fullscreen   [:] Command")
+			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [V] 마을 무기 표시   [F11] 전체화면   [:] 명령어",
+				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [V] Town weapon   [F11] Fullscreen   [:] Command")
 		}
 		a.drawTextClipped(screen, hintText, 24, barY+8, ScreenW-48, 14, colCream)
 	}
@@ -1064,6 +1084,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Add player via unified CharacterRenderer + MotionController interface
 	if pr := a.playerRenderer(); pr != nil {
+		if r, ok := pr.(*PaperDollRenderer); ok && !a.drawWeapon && e.Zone == game.ZoneTown {
+			r.Spec.Weapon = ""
+		}
 		if pSp := pr.Render(pPose); pSp != nil {
 			pWorldFootX := float64(e.Map.PlayerX*ui.TileSize+4) + pPose.OffsetX
 			pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pPose.OffsetY
@@ -1081,7 +1104,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				flip:    pPose.FacingLeft,
 				footX:   float64(innerX) + (pWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
-				bob:     pPose.Bob*scale - footBaseline(pPose),
+				bob:     pPose.Bob*scale - footBaseline(pPose) - 4,
 				nightFx: false,
 			})
 		}
@@ -1116,6 +1139,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				continue
 			}
 			pose := a.npcMotion.Pose(a.tick)
+			pose.Facing = DirRight
 			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: npc.Avatar}
 			sp := npcRend.Render(pose)
 			if sp == nil {
@@ -1131,7 +1155,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				flip:    e.Map.PlayerX < ent.TileX,
 				footX:   npcFootX,
 				groundY: npcGroundY,
-				bob:     pose.Bob * scale,
+				bob:     pose.Bob*scale - 4,
 				nightFx: false,
 			})
 		case "prop":

@@ -18,11 +18,12 @@ const (
 	PaperDollH = 160
 )
 
-// PaperDollComposer is a 100% PNG-backed 6-layer GPU sprite composer (zero procedural shapes).
+// PaperDollComposer combines fitted sprites and pixel features, retaining the original layer fallback.
 // It loads modular 128x160 HD pixel-art PNG layers from assets/sprites/paperdoll/{body,back,outfit,face,head,weapon}/
 // and composites them in Z-order driven by RigPose from MotionController.
 // Until all modular PNG part sheets are present, it cleanly falls back to the embedded Nano-Banana HD sprites.
 type PaperDollComposer struct {
+	atelier *atelier
 	assets  *Assets
 	bodies  map[string]*ebiten.Image // "idle", "walk1", "walk_mid", "walk2", "attack"
 	backs   map[string]*ebiten.Image
@@ -44,6 +45,7 @@ func NewPaperDollComposer(assets *Assets) *PaperDollComposer {
 		weapons: make(map[string]*ebiten.Image),
 		cache:   make(map[string]*ebiten.Image),
 	}
+	p.atelier = loadAtelier()
 	p.loadEmbeddedParts()
 	return p
 }
@@ -138,6 +140,9 @@ func subRegion(img *ebiten.Image, x0, y0, x1, y1 int) *ebiten.Image {
 // applies WearMode masking (headless full-helm occlusion, BrowLineY hair clipping under hats,
 // underwear torso masking under outfits, and DirUp back-view Z-order), and caches the 128x160 GPU sprite.
 func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, fallbackClassID string) *ebiten.Image {
+	if p.atelier != nil {
+		return p.atelier.compose(spec, pose)
+	}
 	frame := pose.Frame
 	if frame == "" {
 		frame = "idle"

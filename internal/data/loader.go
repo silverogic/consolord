@@ -48,19 +48,19 @@ type SkillDef struct {
 }
 
 type ClassDef struct {
-	ID            string        `yaml:"id"`
-	Name          LocalizedText `yaml:"name"`
-	Desc          LocalizedText `yaml:"desc"`
-	BaseHP        int           `yaml:"base_hp"`
-	BaseStamina   int           `yaml:"base_stamina"`
-	BaseCarry     int           `yaml:"base_carry"`
-	StartingGold  int           `yaml:"starting_gold"`
-	TradeBonus    float64       `yaml:"trade_bonus"` // e.g., 0.10 = 10% better prices
-	DropBonus     float64       `yaml:"drop_bonus"`  // e.g., 0.20 = +20% drop chance
-	Stats         Stats         `yaml:"stats"`
-	StartWeapon   string        `yaml:"start_weapon"`
-	StartArmor    string        `yaml:"start_armor"`
-	Skill         SkillDef      `yaml:"skill"`
+	ID           string        `yaml:"id"`
+	Name         LocalizedText `yaml:"name"`
+	Desc         LocalizedText `yaml:"desc"`
+	BaseHP       int           `yaml:"base_hp"`
+	BaseStamina  int           `yaml:"base_stamina"`
+	BaseCarry    int           `yaml:"base_carry"`
+	StartingGold int           `yaml:"starting_gold"`
+	TradeBonus   float64       `yaml:"trade_bonus"` // e.g., 0.10 = 10% better prices
+	DropBonus    float64       `yaml:"drop_bonus"`  // e.g., 0.20 = +20% drop chance
+	Stats        Stats         `yaml:"stats"`
+	StartWeapon  string        `yaml:"start_weapon"`
+	StartArmor   string        `yaml:"start_armor"`
+	Skill        SkillDef      `yaml:"skill"`
 }
 
 type ItemType string
@@ -168,13 +168,23 @@ type QuestDef struct {
 
 // AvatarSpec defines a MapleStory-style layered paper-doll character appearance.
 type AvatarSpec struct {
-	Skin      string `yaml:"skin" json:"skin"`             // "light", "warm", "tan", "bronze"
-	Back      string `yaml:"back" json:"back"`             // optional cloak/pack
-	Outfit    string `yaml:"outfit" json:"outfit"`         // class armor or town NPC outfit
-	Face      string `yaml:"face" json:"face"`             // "calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"
-	Head      string `yaml:"head" json:"head"`             // hairstyle or medieval headgear
-	HairColor string `yaml:"hair_color" json:"hair_color"` // "brown", "black", "blonde", "silver", "auburn"
-	Weapon    string `yaml:"weapon" json:"weapon"`         // equipped weapon or held prop
+	BodyType   string `yaml:"body_type,omitempty" json:"body_type,omitempty"`
+	FaceShape  string `yaml:"face_shape,omitempty" json:"face_shape,omitempty"`
+	Eyes       string `yaml:"eyes,omitempty" json:"eyes,omitempty"`
+	Brows      string `yaml:"brows,omitempty" json:"brows,omitempty"`
+	Expression string `yaml:"expression,omitempty" json:"expression,omitempty"`
+	Beard      string `yaml:"beard,omitempty" json:"beard,omitempty"`
+	BeardColor string `yaml:"beard_color,omitempty" json:"beard_color,omitempty"`
+	Eyewear    string `yaml:"eyewear,omitempty" json:"eyewear,omitempty"`
+	HairStyle  string `yaml:"hair_style,omitempty" json:"hair_style,omitempty"`
+	Headgear   string `yaml:"headgear,omitempty" json:"headgear,omitempty"`
+	Skin       string `yaml:"skin" json:"skin"`             // "light", "warm", "tan", "bronze"
+	Back       string `yaml:"back" json:"back"`             // optional cloak/pack
+	Outfit     string `yaml:"outfit" json:"outfit"`         // class armor or town NPC outfit
+	Face       string `yaml:"face" json:"face"`             // "calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"
+	Head       string `yaml:"head" json:"head"`             // hairstyle or medieval headgear
+	HairColor  string `yaml:"hair_color" json:"hair_color"` // "brown", "black", "blonde", "silver", "auburn"
+	Weapon     string `yaml:"weapon" json:"weapon"`         // equipped weapon or held prop
 }
 
 type NPCDef struct {

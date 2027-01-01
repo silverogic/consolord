@@ -6,9 +6,14 @@
   avatar:
     skin: warm
     outfit: miller_tunic
+    body_type: compact
+    face_shape: round
+    brows: thick
+    beard_color: silver
+    beard: long
     face: white_beard
-    head: straw_hat
-    weapon: wheat_sack
+    head: bald
+    weapon: walking_cane
   dialogues:
     - ko: "어서 오게, 젊은 모험가여! 올해 알더베리 밀밭은 그 어느 때보다 황금빛으로 잘 익었지."
       en: "Welcome, young traveler! Alderbury's golden wheat fields have never looked finer than this season."
@@ -25,6 +30,8 @@
   avatar:
     skin: tan
     outfit: smith_apron
+    body_type: broad
+    face_shape: square
     face: brown_beard
     head: short_brown
     weapon: forge_hammer
@@ -44,6 +51,8 @@
   avatar:
     skin: warm
     outfit: captain_coat
+    body_type: tall
+    brows: sharp
     face: mustache
     head: tricorn_hat
     weapon: spyglass
@@ -63,6 +72,8 @@
   avatar:
     skin: light
     outfit: scholar_robe
+    face_shape: wide
+    hair_style: long_wave
     face: spectacles
     head: scholar_cap
     weapon: tome
