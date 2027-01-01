@@ -73,9 +73,10 @@ type Player struct {
 	WeaponID   string         `json:"weapon_id"`
 	ArmorID    string         `json:"armor_id"`
 	BagID      string         `json:"bag_id"`
-	Inventory  map[string]int `json:"inventory"`
-	TempATK    int            `json:"temp_atk"`
-	DrankAle   bool           `json:"drank_ale"`
+	Inventory  map[string]int  `json:"inventory"`
+	Avatar     data.AvatarSpec `json:"avatar"`
+	TempATK    int             `json:"temp_atk"`
+	DrankAle   bool            `json:"drank_ale"`
 }
 
 type QuestProgress struct {

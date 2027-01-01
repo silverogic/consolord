@@ -25,11 +25,12 @@ const (
 	monWalkDuration = 12 // 12 frames (~200ms) for smooth wandering monsters
 )
 
-type monsterAnim struct {
-	Timer      int
-	DX, DY     float64
-	FacingLeft bool
-}
+var (
+	customSkins     = []string{"warm", "light", "tan", "bronze"}
+	customFaces     = []string{"calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"}
+	customHeads     = []string{"", "short_cut", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"}
+	customHairCols  = []string{"brown", "black", "blonde", "silver", "auburn"}
+)
 
 type combatFX struct {
 	Timer   int
@@ -40,12 +41,15 @@ type combatFX struct {
 }
 
 type doorTransition struct {
-	Active   bool
-	Timer    int
-	MaxTime  int
-	Switched bool
-	GlowCol  color.RGBA
-	Action   func()
+	Active    bool
+	Timer     int
+	MaxTime   int
+	Switched  bool
+	DoorTileX int
+	DoorTileY int
+	HasDoor   bool
+	GlowCol   color.RGBA
+	Action    func()
 }
 
 type worldCacheKey struct {
@@ -79,22 +83,22 @@ type App struct {
 	sound        *SoundEngine
 	engine       *game.Engine
 	paperdoll    *PaperDollComposer
-	npcMotion    *HumanoidMotion
+	playerMotion MotionController
+	npcMotion    MotionController
+	monMotions   map[[2]int]MotionController
 	doorFX       doorTransition
 	creating     bool
 	nameBuf      string
 	classCursor  int
+	skinIdx      int
+	faceIdx      int
+	headIdx      int
+	hairColIdx   int
 	createErr    string
 	cmdFocused   bool
 	cmdBuf       string
 	marketCursor int
 	hideSide     bool
-	facingLeft   bool
-	walkStep     int
-	moveTimer    int
-	moveDX       float64
-	moveDY       float64
-	monAnims     map[[2]int]*monsterAnim
 	monRev       int
 	tick         int
 	animFrame    int
@@ -124,21 +128,33 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		}
 	}
 	return &App{
-		cat:       cat,
-		i18n:      bundle,
-		assets:    assets,
-		sound:     snd,
-		paperdoll: NewPaperDollComposer(),
-		npcMotion: NewHumanoidMotion(1.7),
-		creating:  true,
-		nameBuf:   "William",
-		monAnims:  make(map[[2]int]*monsterAnim),
-		hdLoaded:  hd,
+		cat:          cat,
+		i18n:         bundle,
+		assets:       assets,
+		sound:        snd,
+		paperdoll:    NewPaperDollComposer(),
+		playerMotion: NewHumanoidMotion(0),
+		npcMotion:    NewHumanoidMotion(1.7),
+		monMotions:   make(map[[2]int]MotionController),
+		creating:     true,
+		nameBuf:      "William",
+		hdLoaded:     hd,
 	}
 }
 
 func (a *App) Layout(_, _ int) (int, int) {
 	return ScreenW, ScreenH
+}
+
+func (a *App) playerRenderer() CharacterRenderer {
+	if a.engine == nil {
+		return nil
+	}
+	spec := a.engine.Player.Avatar
+	if spec.Outfit == "" {
+		spec = DefaultClassAvatar(a.engine.Player.ClassID, spec.Skin, spec.Face, spec.Head, spec.HairColor)
+	}
+	return &PaperDollRenderer{Composer: a.paperdoll, Spec: spec}
 }
 
 func (a *App) syncBGM() {
@@ -151,6 +167,16 @@ func (a *App) syncBGM() {
 		a.sound.PlayBGM(TrackCombat)
 	case a.engine.Zone == game.ZoneWilds:
 		a.sound.PlayBGM(TrackWilds)
+	case a.engine.Zone == game.ZoneTavern || a.engine.Screen == game.ScreenTavern:
+		a.sound.PlayBGM(TrackTavern)
+	case a.engine.Zone == game.ZoneChapel || a.engine.Screen == game.ScreenChapel:
+		a.sound.PlayBGM(TrackChapel)
+	case a.engine.CityID == "eisenberg":
+		a.sound.PlayBGM(TrackEisenberg)
+	case a.engine.CityID == "bruges":
+		a.sound.PlayBGM(TrackBruges)
+	case a.engine.CityID == "winchester":
+		a.sound.PlayBGM(TrackWinchester)
 	default:
 		a.sound.PlayBGM(TrackTown)
 	}
@@ -170,8 +196,8 @@ func (a *App) Update() error {
 	if a.fx.Timer > 0 {
 		a.fx.Timer--
 	}
-	if a.moveTimer > 0 {
-		a.moveTimer--
+	if a.playerMotion != nil {
+		a.playerMotion.Update()
 	}
 	if a.npcMotion != nil {
 		a.npcMotion.Update()
@@ -183,7 +209,7 @@ func (a *App) Update() error {
 			if a.doorFX.Action != nil {
 				a.doorFX.Action()
 			}
-			a.moveTimer = 0
+			a.playerMotion.Trigger(MotionIdle, 0, 0)
 			a.monRev++
 		}
 		if a.doorFX.Timer <= 0 {
@@ -193,33 +219,27 @@ func (a *App) Update() error {
 		a.syncBGM()
 		return nil
 	}
-	for k, ma := range a.monAnims {
-		if ma.Timer > 0 {
-			ma.Timer--
-		} else if a.engine == nil || a.engine.Zone != game.ZoneWilds {
-			delete(a.monAnims, k)
+	for k, mc := range a.monMotions {
+		mc.Update()
+		if !mc.IsMoving() && (a.engine == nil || a.engine.Zone != game.ZoneWilds) {
+			delete(a.monMotions, k)
 		}
 	}
 	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.tick%20 == 0 {
 		// 1 in-game minute every 20 frames (0.33s) -> 3 mins/sec -> 1 full 24h day = 8 real play minutes
 		a.engine.AdvanceMinutes(1)
 	}
-	// Periodically move wilds monsters so the world feels alive
+	// Periodically move wilds monsters via MotionController interface
 	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.engine.Zone == game.ZoneWilds && a.tick%54 == 0 {
 		evs := a.engine.StepMonsters()
 		if len(evs) > 0 {
 			a.monRev++
 		}
 		for _, ev := range evs {
-			delete(a.monAnims, [2]int{ev.FromX, ev.FromY})
-			dx := float64(ev.ToX - ev.FromX)
-			dy := float64(ev.ToY - ev.FromY)
-			a.monAnims[[2]int{ev.ToX, ev.ToY}] = &monsterAnim{
-				Timer:      monWalkDuration,
-				DX:         dx,
-				DY:         dy,
-				FacingLeft: dx < 0,
-			}
+			delete(a.monMotions, [2]int{ev.FromX, ev.FromY})
+			mc := &MonsterMotion{PhaseShift: float64(ev.ToX + ev.ToY)}
+			mc.Trigger(MotionWalk, float64(ev.ToX-ev.FromX), float64(ev.ToY-ev.FromY))
+			a.monMotions[[2]int{ev.ToX, ev.ToY}] = mc
 		}
 	}
 
@@ -293,6 +313,27 @@ func (a *App) updateCreation() error {
 		a.sound.PlaySFX("hit")
 		return nil
 	}
+	// F3-F6 cycle live Paper-Doll appearance customization (Skin, Face, Hair/Hat, Hair Color)
+	if inpututil.IsKeyJustPressed(ebiten.KeyF3) {
+		a.skinIdx = (a.skinIdx + 1) % len(customSkins)
+		a.sound.PlaySFX("click")
+		return nil
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF4) {
+		a.faceIdx = (a.faceIdx + 1) % len(customFaces)
+		a.sound.PlaySFX("click")
+		return nil
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF5) {
+		a.headIdx = (a.headIdx + 1) % len(customHeads)
+		a.sound.PlaySFX("click")
+		return nil
+	}
+	if inpututil.IsKeyJustPressed(ebiten.KeyF6) {
+		a.hairColIdx = (a.hairColIdx + 1) % len(customHairCols)
+		a.sound.PlaySFX("click")
+		return nil
+	}
 	if inpututil.IsKeyJustPressed(ebiten.KeyEnter) || inpututil.IsKeyJustPressed(ebiten.KeyKPEnter) {
 		cls := a.cat.Classes[a.classCursor]
 		eng, err := game.NewEngine(a.cat, a.i18n, a.nameBuf, cls.ID, 0)
@@ -300,6 +341,7 @@ func (a *App) updateCreation() error {
 			a.createErr = err.Error()
 			return nil
 		}
+		eng.Player.Avatar = DefaultClassAvatar(cls.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
 		a.engine = eng
 		a.creating = false
 		a.createErr = ""
@@ -394,18 +436,18 @@ func (a *App) updateGame() error {
 		prevGold := a.engine.Player.Gold
 		prevCarry := a.engine.UsedCarry()
 		moved := false
-		// Instant zero-lag walk initiation & seamless continuous stride whenever moveTimer == 0
-		if a.moveTimer == 0 {
+		// Instant zero-lag walk initiation & seamless continuous stride via MotionController interface
+		if !a.playerMotion.IsMoving() {
 			dxIn, dyIn := 0, 0
 			if ebiten.IsKeyPressed(ebiten.KeyW) || ebiten.IsKeyPressed(ebiten.KeyArrowUp) {
 				dyIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyS) || ebiten.IsKeyPressed(ebiten.KeyArrowDown) {
 				dyIn = 1
 			} else if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
-				a.facingLeft = true
+				a.playerMotion.SetFacingLeft(true)
 				dxIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyD) || ebiten.IsKeyPressed(ebiten.KeyArrowRight) {
-				a.facingLeft = false
+				a.playerMotion.SetFacingLeft(false)
 				dxIn = 1
 			}
 			if dxIn != 0 || dyIn != 0 {
@@ -425,18 +467,14 @@ func (a *App) updateGame() error {
 				a.monRev++
 			}
 			if a.engine.Zone != prevZone || a.engine.Screen != prevScreen {
-				a.moveTimer = 0
+				a.playerMotion.Trigger(MotionIdle, 0, 0)
 				a.monRev++
 				a.sound.PlaySFX("click")
 			} else {
 				dx := a.engine.Map.PlayerX - prevX
 				dy := a.engine.Map.PlayerY - prevY
 				if dx != 0 || dy != 0 {
-					a.walkStep++
-					a.moveDX = float64(dx)
-					a.moveDY = float64(dy)
-					// Start immediately at frame 1 of stride (walkDuration-1) so there is zero 1-frame freeze on keypress
-					a.moveTimer = walkDuration - 1
+					a.playerMotion.Trigger(MotionWalk, float64(dx), float64(dy))
 					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
 						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
@@ -444,29 +482,31 @@ func (a *App) updateGame() error {
 							onStone = false
 						}
 					}
-					a.sound.PlayFootstep(onStone, a.walkStep)
+					a.sound.PlayFootstep(onStone, a.playerMotion.StepCount())
 				}
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
 			near := a.engine.NearbyFacility()
 			if near == 'T' && a.engine.Zone == game.ZoneTown {
-				a.startDoorTransition(color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+				dx, dy, ok := a.findNearestTile('T')
+				a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
 				return nil
 			}
 			if near == 'A' && a.engine.Zone == game.ZoneTown {
-				a.startDoorTransition(color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+				dx, dy, ok := a.findNearestTile('A')
+				a.startDoorTransition(dx, dy, ok, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
 				return nil
 			}
 			if near == '<' && (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) {
-				a.startDoorTransition(color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+				a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
 				return nil
 			}
 			if near == 'N' {
 				a.npcMotion.Trigger(MotionTalk, 0, 0)
 			}
 			a.engine.Interact()
-			a.moveTimer = 0
+			a.playerMotion.Trigger(MotionIdle, 0, 0)
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyH) {
@@ -475,7 +515,7 @@ func (a *App) updateGame() error {
 			} else {
 				a.engine.EnterWilds()
 			}
-			a.moveTimer = 0
+			a.playerMotion.Trigger(MotionIdle, 0, 0)
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyTab) {
@@ -595,6 +635,7 @@ func (a *App) updateGame() error {
 		}
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
 			a.engine.CombatAttack()
+			a.playerMotion.Trigger(MotionAttack, 1, 0)
 			dmg := prevEnemyHP
 			if a.engine.Combat != nil {
 				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
@@ -604,6 +645,7 @@ func (a *App) updateGame() error {
 			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
 			a.engine.CombatSkill()
+			a.playerMotion.Trigger(MotionAttack, 1, 0)
 			dmg := prevEnemyHP
 			if a.engine.Combat != nil {
 				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
@@ -624,7 +666,7 @@ func (a *App) updateGame() error {
 			a.sound.PlaySFX("eat")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key5) {
 			a.engine.CombatFlee()
-			a.sound.PlayFootstep(false, a.walkStep)
+			a.sound.PlayFootstep(false, a.playerMotion.StepCount())
 		}
 		if wasCombat && a.engine.Screen != game.ScreenCombat && a.engine.Player.HP > 0 {
 			a.monRev++
@@ -640,7 +682,7 @@ func (a *App) updateGame() error {
 		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
 			if inpututil.IsKeyJustPressed(k) && i < len(routes) {
 				a.engine.TravelTo(routes[i].To)
-				a.sound.PlayFootstep(true, a.walkStep)
+				a.sound.PlayFootstep(true, a.playerMotion.StepCount())
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
@@ -716,19 +758,34 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	}
 	a.drawTextClipped(screen, footer, 60, 656, 770, 15, colMuted)
 
-	// Right full-resolution HD pixel art portrait
+	// Right live HD Paper-Doll preview via CharacterRenderer & MotionController interfaces
 	sel := a.cat.Classes[a.classCursor]
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
-	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 54, 26, colGold)
-	if sp := a.assets.Classes[sel.ID]; sp != nil {
+	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 50, 26, colGold)
+	previewSpec := DefaultClassAvatar(sel.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
+	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec}
+	previewPose := a.playerMotion.Pose(a.tick)
+	if sp := previewRend.Render(previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sc := 300.0 / sh
+		sc := 280.0 / sh
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
-		op.GeoM.Scale(sc, sc)
-		op.GeoM.Translate(876+(376-sw*sc)/2, 114)
+		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
+		op.GeoM.Translate(876+(376-sw*sc)/2, 102)
 		screen.DrawImage(sp, op)
 	}
+	// Live F3-F6 Paper-Doll customization bar
+	headLabel := customHeads[a.headIdx]
+	if headLabel == "" {
+		headLabel = a.i18n.Pick("기본", "default")
+	}
+	a.drawTextClipped(screen, fmt.Sprintf("[F3] %s:%s  [F4] %s:%s",
+		a.i18n.Pick("피부", "Skin"), customSkins[a.skinIdx],
+		a.i18n.Pick("표정", "Face"), customFaces[a.faceIdx]), 896, 398, 340, 13, colCyan)
+	a.drawTextClipped(screen, fmt.Sprintf("[F5] %s:%s  [F6] %s:%s",
+		a.i18n.Pick("머리", "Head"), headLabel,
+		a.i18n.Pick("색상", "Hair"), customHairCols[a.hairColIdx]), 896, 420, 340, 13, colAmber)
+
 	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), 912, 464, 17, colCream)
 	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), 964, 494, 17, colCream)
 	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), 904, 542, 320, 17, colGold)
@@ -862,10 +919,10 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		a.lastCacheKey = cacheKey
 	}
 
-	// Player's exact smooth interpolated position in world pixel space
-	pOffX, pOffY, pBob, pFrameIdx, pScaleY := computeWalkTransform(a.moveTimer, a.walkStep, a.tick, a.moveDX, a.moveDY, 1.0)
-	playerWorldX := float64(e.Map.PlayerX*ui.TileSize+ui.TileSize/2) + pOffX
-	playerWorldY := float64(e.Map.PlayerY*ui.TileSize+ui.TileSize/2) + pOffY
+	// Player's exact smooth interpolated position via MotionController interface
+	pPose := a.playerMotion.Pose(a.tick)
+	playerWorldX := float64(e.Map.PlayerX*ui.TileSize+ui.TileSize/2) + pPose.OffsetX
+	playerWorldY := float64(e.Map.PlayerY*ui.TileSize+ui.TileSize/2) + pPose.OffsetY
 
 	// Sub-pixel smooth camera tracking playerWorldX/Y (zero 24px tile snapping)
 	viewW := float64(innerW) / scale
@@ -909,34 +966,31 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
-	// Add player with live interpolated coordinates (4-frame walk cycle: idle, walk1, walk_mid, walk2)
-	var pSp *ebiten.Image
-	switch pFrameIdx {
-	case 1:
-		pSp = a.assets.ClassWalk[e.Player.ClassID][0]
-	case 2:
-		pSp = a.assets.ClassWalk[e.Player.ClassID][1]
-	case 3:
-		pSp = a.assets.ClassWalk[e.Player.ClassID][2]
-	default:
-		pSp = a.assets.Classes[e.Player.ClassID]
-	}
-	if pSp != nil {
-		pWorldFootX := float64(e.Map.PlayerX*ui.TileSize+4) + pOffX
-		pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pOffY
-		drawList = append(drawList, drawEnt{
-			sp:      pSp,
-			targetH: 46,
-			scaleY:  pScaleY,
-			flip:    a.facingLeft,
-			footX:   float64(innerX) + (pWorldFootX-camX)*scale,
-			groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
-			bob:     pBob * scale,
-			nightFx: false,
-		})
+	// Add player via unified CharacterRenderer + MotionController interface
+	if pr := a.playerRenderer(); pr != nil {
+		if pSp := pr.Render(pPose); pSp != nil {
+			pWorldFootX := float64(e.Map.PlayerX*ui.TileSize+4) + pPose.OffsetX
+			pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pPose.OffsetY
+			// During Phase 1 of entering a building door, step gently into the open doorway
+			if a.doorFX.Active && a.doorFX.HasDoor && !a.doorFX.Switched && a.doorFX.MaxTime > 0 {
+				half := float64(a.doorFX.MaxTime) / 2.0
+				p := float64(a.doorFX.MaxTime-a.doorFX.Timer) / half
+				pWorldFootY -= p * 6.0
+			}
+			drawList = append(drawList, drawEnt{
+				sp:      pSp,
+				targetH: 46,
+				scaleY:  pPose.ScaleY,
+				flip:    pPose.FacingLeft,
+				footX:   float64(innerX) + (pWorldFootX-camX)*scale,
+				groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
+				bob:     pPose.Bob * scale,
+				nightFx: false,
+			})
+		}
 	}
 
-	// Add monsters, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
+	// Add monsters, NPCs, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
 	for _, ent := range a.cachedEntities {
 		switch ent.Kind {
 		case "player":
@@ -961,7 +1015,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				continue
 			}
 			pose := a.npcMotion.Pose(a.tick)
-			sp := a.paperdoll.Compose(npc.Avatar, pose.Frame)
+			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: npc.Avatar}
+			sp := npcRend.Render(pose)
 			if sp == nil {
 				continue
 			}
@@ -969,7 +1024,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			npcGroundY := float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				targetH: 44,
+				targetH: 46,
 				scaleY:  pose.ScaleY,
 				flip:    e.Map.PlayerX < ent.TileX,
 				footX:   npcFootX,
@@ -995,34 +1050,27 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if sp == nil {
 				continue
 			}
-			flip := false
-			offX, offY := 0.0, 0.0
-			if ma, ok := a.monAnims[[2]int{ent.TileX, ent.TileY}]; ok {
-				flip = ma.FacingLeft
-				if ma.Timer > 0 {
-					prog := 1.0 - float64(ma.Timer)/float64(monWalkDuration)
-					rem := 1.0 - prog
-					offX = -ma.DX * rem * float64(ui.TileSize)
-					offY = -ma.DY * rem * float64(ui.TileSize)
-					if prog < 0.72 {
-						if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
-							sp = mv
-						}
-					}
+			var mPose MotionPose
+			if mc, ok := a.monMotions[[2]int{ent.TileX, ent.TileY}]; ok {
+				mPose = mc.Pose(a.tick)
+			} else {
+				mPose = (&MonsterMotion{PhaseShift: float64(ent.TileX + ent.TileY)}).Pose(a.tick)
+				if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
+					mPose.Frame = "move"
 				}
-			} else if (a.animFrame+ent.TileX+ent.TileY)%3 == 0 {
+			}
+			if mPose.Frame == "move" {
 				if mv := a.assets.MonsterMove[ent.ID]; mv != nil {
 					sp = mv
 				}
 			}
-			scaleY := 1.0 + 0.02*math.Sin(float64(a.tick)*0.07+float64(ent.TileX+ent.TileY))
-			mWorldFootX := float64(ent.ScreenX) + offX
-			mWorldFootY := float64(ent.ScreenY) + offY
+			mWorldFootX := float64(ent.ScreenX) + mPose.OffsetX
+			mWorldFootY := float64(ent.ScreenY) + mPose.OffsetY
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
 				targetH: 36,
-				scaleY:  scaleY,
-				flip:    flip,
+				scaleY:  mPose.ScaleY,
+				flip:    mPose.FacingLeft,
 				footX:   float64(innerX) + (mWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
 				nightFx: true,
@@ -1090,33 +1138,44 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
-	// 2-Phase Door Opening & Light-Spill Fade Transition Overlay
+	// Natural In-World Building Doorway Swing + Smooth Fade Transition
 	if a.doorFX.Active && a.doorFX.MaxTime > 0 {
 		half := float64(a.doorFX.MaxTime) / 2.0
 		elapsed := float64(a.doorFX.MaxTime - a.doorFX.Timer)
 		var fadeAlpha uint8
 		if elapsed < half {
-			// Phase 1: Twin oak door panels swing open & warm interior light spills outward while fading to black
 			p := elapsed / half
-			cx := float32(innerX) + float32((playerWorldX-camX)*scale)
-			cy := float32(innerY) + float32((playerWorldY-camY)*scale) - 16
-			beamW := float32(18.0 + p*54.0)
-			beamH := float32(36.0 + p*28.0)
-			gc := a.doorFX.GlowCol
-			gc.A = uint8((1.0 - p*0.35) * 185)
-			vector.DrawFilledRect(vp, cx-beamW/2, cy-beamH/2, beamW, beamH, gc, false)
-			// Parting wooden door leaves
-			leafW := float32(14.0 * (1.0 - p*0.65))
-			doorCol := color.RGBA{0x4E, 0x30, 0x1C, uint8((1.0 - p*0.3) * 230)}
-			vector.DrawFilledRect(vp, cx-beamW/2-leafW, cy-20, leafW, 40, doorCol, false)
-			vector.DrawFilledRect(vp, cx+beamW/2, cy-20, leafW, 40, doorCol, false)
-			fadeAlpha = uint8(p * 235)
+			// Draw a crisp 18x24px swinging oak door anchored directly on the actual building doorway
+			if a.doorFX.HasDoor {
+				doorWorldX := float64(a.doorFX.DoorTileX*ui.TileSize + 4)
+				doorWorldY := float64(a.doorFX.DoorTileY*ui.TileSize + 7)
+				dx := float32(innerX) + float32((doorWorldX-camX)*scale)
+				dy := float32(innerY) + float32((doorWorldY-camY)*scale)
+				const dw, dh float32 = 18, 24
+				// Dark doorway recess + subtle warm interior light strictly inside the doorframe
+				vector.DrawFilledRect(vp, dx-dw/2, dy-dh, dw, dh, color.RGBA{0x12, 0x0E, 0x0C, 235}, false)
+				gc := a.doorFX.GlowCol
+				gc.A = uint8(55 + p*125)
+				vector.DrawFilledRect(vp, dx-dw/2+2, dy-dh+2, dw-4, dh-2, gc, false)
+				// Left-hinged oak door leaf swinging smoothly inward (width 100% -> 18%)
+				leafW := max(float32(3), dw*float32(1.0-p*0.82))
+				vector.DrawFilledRect(vp, dx-dw/2, dy-dh, leafW, dh, color.RGBA{0x58, 0x36, 0x20, 245}, false)
+				vector.StrokeRect(vp, dx-dw/2, dy-dh, leafW, dh, 1, color.RGBA{0x23, 0x1B, 0x17, 255}, false)
+				// Tiny brass doorknob near swinging edge
+				vector.DrawFilledRect(vp, dx-dw/2+max(float32(1), leafW-3), dy-dh/2, 2, 2, colGold, false)
+			}
+			// Gentle fade-out starting smoothly in the second half of Phase 1
+			if p > 0.35 {
+				fadeAlpha = uint8(((p - 0.35) / 0.65) * 240)
+			}
 		} else {
 			// Phase 2: Smooth fade-in revealing the newly loaded interior or town doorway
 			p := (elapsed - half) / half
-			fadeAlpha = uint8((1.0 - p) * 235)
+			fadeAlpha = uint8((1.0 - p) * 240)
 		}
-		vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), color.RGBA{0x0C, 0x0A, 0x08, fadeAlpha}, false)
+		if fadeAlpha > 0 {
+			vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), color.RGBA{0x0C, 0x0A, 0x08, fadeAlpha}, false)
+		}
 	}
 
 	near := e.NearbyFacility()
@@ -1159,16 +1218,39 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
 }
 
-func (a *App) startDoorTransition(glow color.RGBA, action func()) {
-	a.doorFX = doorTransition{
-		Active:   true,
-		Timer:    20,
-		MaxTime:  20,
-		Switched: false,
-		GlowCol:  glow,
-		Action:   action,
+func (a *App) findNearestTile(sym rune) (int, int, bool) {
+	if a.engine == nil || a.engine.Map == nil {
+		return 0, 0, false
 	}
-	a.moveTimer = 0
+	px, py := a.engine.Map.PlayerX, a.engine.Map.PlayerY
+	bestD := 9999
+	bx, by, ok := 0, 0, false
+	for y, row := range a.engine.Map.Tiles {
+		for x, ch := range row {
+			if ch == sym {
+				d := (x-px)*(x-px) + (y-py)*(y-py)
+				if d < bestD {
+					bestD, bx, by, ok = d, x, y, true
+				}
+			}
+		}
+	}
+	return bx, by, ok
+}
+
+func (a *App) startDoorTransition(doorX, doorY int, hasDoor bool, glow color.RGBA, action func()) {
+	a.doorFX = doorTransition{
+		Active:    true,
+		Timer:     22,
+		MaxTime:   22,
+		Switched:  false,
+		DoorTileX: doorX,
+		DoorTileY: doorY,
+		HasDoor:   hasDoor,
+		GlowCol:   glow,
+		Action:    action,
+	}
+	a.playerMotion.Trigger(MotionIdle, 0, 0)
 	a.sound.PlaySFX("door")
 }
 
@@ -1182,15 +1264,15 @@ func (a *App) tryDoorStep(nx, ny int) bool {
 	ch := a.engine.Map.Tiles[ny][nx]
 	if a.engine.Zone == game.ZoneTown {
 		if ch == 'T' {
-			a.startDoorTransition(color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+			a.startDoorTransition(nx, ny, true, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
 			return true
 		}
 		if ch == 'A' {
-			a.startDoorTransition(color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+			a.startDoorTransition(nx, ny, true, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
 			return true
 		}
 	} else if (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) && ch == '<' {
-		a.startDoorTransition(color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+		a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
 		return true
 	}
 	return false
@@ -1505,11 +1587,9 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 
 	heroX := float64(x+110) + lungeX
 	heroY := float64(y + 84)
-	hero := a.assets.Classes[e.Player.ClassID]
-	if a.fx.Timer > 0 && (a.fx.Kind == "sword" || a.fx.Kind == "arrow" || a.fx.Kind == "dagger" || a.fx.Kind == "fireball") {
-		if atk := a.assets.ClassAttack[e.Player.ClassID]; atk != nil {
-			hero = atk
-		}
+	var hero *ebiten.Image
+	if pr := a.playerRenderer(); pr != nil {
+		hero = pr.Render(a.playerMotion.Pose(a.tick))
 	}
 	if hero != nil {
 		sh := float64(hero.Bounds().Dy())

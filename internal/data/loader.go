@@ -153,12 +153,13 @@ type QuestDef struct {
 
 // AvatarSpec defines a MapleStory-style layered paper-doll character appearance.
 type AvatarSpec struct {
-	Skin   string `yaml:"skin" json:"skin"`     // "light", "warm", "tan"
-	Back   string `yaml:"back" json:"back"`     // optional cloak/pack
-	Outfit string `yaml:"outfit" json:"outfit"` // "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"
-	Face   string `yaml:"face" json:"face"`     // "white_beard", "brown_beard", "mustache", "spectacles"
-	Head   string `yaml:"head" json:"head"`     // "straw_hat", "short_brown", "tricorn_hat", "scholar_cap"
-	Weapon string `yaml:"weapon" json:"weapon"` // "wheat_sack", "forge_hammer", "spyglass", "tome"
+	Skin      string `yaml:"skin" json:"skin"`             // "light", "warm", "tan", "bronze"
+	Back      string `yaml:"back" json:"back"`             // optional cloak/pack
+	Outfit    string `yaml:"outfit" json:"outfit"`         // class armor or town NPC outfit
+	Face      string `yaml:"face" json:"face"`             // "calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"
+	Head      string `yaml:"head" json:"head"`             // hairstyle or medieval headgear
+	HairColor string `yaml:"hair_color" json:"hair_color"` // "brown", "black", "blonde", "silver", "auburn"
+	Weapon    string `yaml:"weapon" json:"weapon"`         // equipped weapon or held prop
 }
 
 type NPCDef struct {

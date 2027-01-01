@@ -3,6 +3,7 @@ package gfx
 import (
 	"math"
 
+	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/silverogic/consolord/internal/ui"
 )
 
@@ -14,11 +15,43 @@ const (
 	MotionWalk
 	MotionAttack
 	MotionTalk
+	MotionHurt
 )
 
-// MotionPose is the resolved frame and spatial transform produced by any MotionController.
+// PartOffset defines per-layer pixel offset & subtle tilt for MapleStory-style rigged animation.
+type PartOffset struct {
+	DX, DY float64
+	Angle  float64 // radians (weapon swing / arm sway)
+}
+
+// RigPose describes the anatomical pose of every Paper-Doll layer at a given progress (0..1).
+type RigPose struct {
+	Head     PartOffset
+	Face     PartOffset
+	Torso    PartOffset
+	LeftArm  PartOffset
+	RightArm PartOffset
+	LeftLeg  PartOffset
+	RightLeg PartOffset
+	Weapon   PartOffset
+	Back     PartOffset
+	RootBob  float64
+	ScaleY   float64
+	Blink    bool
+}
+
+// MotionClip is an extensible interface for any named character motion (idle, walk, attack, talk, hurt).
+type MotionClip interface {
+	Name() string
+	Duration() int
+	Loop() bool
+	Evaluate(progress float64, stepIndex int) RigPose
+}
+
+// MotionPose is the resolved frame, rigged anatomy pose, and spatial transform produced by any MotionController.
 type MotionPose struct {
-	Frame      string  // "idle", "walk1", "walk_mid", "walk2", "attack", "move"
+	Frame      string // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
+	Rig        RigPose
 	OffsetX    float64 // sub-tile horizontal interpolation offset (world px)
 	OffsetY    float64 // sub-tile vertical interpolation offset (world px)
 	Bob        float64 // subtle grounded vertical dip (<= 0.8px)
@@ -31,24 +64,180 @@ type MotionController interface {
 	Update()
 	Trigger(state MotionState, dx, dy float64)
 	Pose(tick int) MotionPose
+	IsMoving() bool
+	StepCount() int
+	FacingLeft() bool
+	SetFacingLeft(left bool)
+}
+
+// CharacterRenderer renders a character sprite for any given MotionPose (implemented by PaperDollRenderer).
+type CharacterRenderer interface {
+	Render(pose MotionPose) *ebiten.Image
+}
+
+// --- Built-in MotionClip Implementations (Idle, Walk, Attack, Talk, Hurt) ---
+
+type IdleClip struct{}
+
+func (IdleClip) Name() string  { return "idle" }
+func (IdleClip) Duration() int { return 90 }
+func (IdleClip) Loop() bool    { return true }
+func (IdleClip) Evaluate(progress float64, _ int) RigPose {
+	breath := math.Sin(progress * 2 * math.Pi)
+	return RigPose{
+		Head:     PartOffset{DY: breath * 0.45},
+		Face:     PartOffset{DY: breath * 0.45},
+		Torso:    PartOffset{DY: breath * 0.25},
+		LeftArm:  PartOffset{DY: breath * 0.55},
+		RightArm: PartOffset{DY: breath * 0.55},
+		Weapon:   PartOffset{DY: breath * 0.55},
+		Back:     PartOffset{DX: -breath * 0.35, DY: breath * 0.25},
+		ScaleY:   1.0 + 0.012*breath,
+		Blink:    progress > 0.91 && progress < 0.96,
+	}
+}
+
+type WalkClip struct{}
+
+func (WalkClip) Name() string  { return "walk" }
+func (WalkClip) Duration() int { return walkDuration }
+func (WalkClip) Loop() bool    { return false }
+func (WalkClip) Evaluate(progress float64, stepIndex int) RigPose {
+	// Alternating left/right stride sign so legs and opposite arms swing smoothly
+	sign := 1.0
+	if stepIndex%2 == 1 {
+		sign = -1.0
+	}
+	swing := math.Sin(progress*math.Pi) * sign
+	bob := math.Sin(progress*math.Pi) * 0.75
+	return RigPose{
+		Head:     PartOffset{DY: -bob * 0.4},
+		Face:     PartOffset{DY: -bob * 0.4},
+		Torso:    PartOffset{DY: -bob * 0.35},
+		LeftLeg:  PartOffset{DX: -swing * 2.2, DY: -math.Max(0, swing) * 2.2},
+		RightLeg: PartOffset{DX: swing * 2.2, DY: -math.Max(0, -swing) * 2.2},
+		LeftArm:  PartOffset{DX: swing * 1.8, DY: -bob * 0.25},
+		RightArm: PartOffset{DX: -swing * 1.8, DY: -bob * 0.25},
+		Weapon:   PartOffset{DX: -swing * 1.6, DY: -bob * 0.25},
+		Back:     PartOffset{DX: -1.0 - math.Abs(swing)*0.8, DY: -bob * 0.2},
+		RootBob:  bob,
+		ScaleY:   1.0,
+	}
+}
+
+type AttackClip struct{}
+
+func (AttackClip) Name() string  { return "attack" }
+func (AttackClip) Duration() int { return 18 }
+func (AttackClip) Loop() bool    { return false }
+func (AttackClip) Evaluate(progress float64, _ int) RigPose {
+	arc := math.Sin(progress * math.Pi)
+	return RigPose{
+		Head:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
+		Face:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
+		Torso:    PartOffset{DX: arc * 2.0},
+		LeftArm:  PartOffset{DX: -arc * 1.5, DY: -arc * 1.0},
+		RightArm: PartOffset{DX: arc * 4.5, DY: -arc * 3.5},
+		Weapon:   PartOffset{DX: arc * 5.5, DY: -arc * 4.5, Angle: arc * 0.6},
+		LeftLeg:  PartOffset{DX: -arc * 1.2},
+		RightLeg: PartOffset{DX: arc * 2.0},
+		Back:     PartOffset{DX: -arc * 2.5},
+		ScaleY:   1.0,
+	}
+}
+
+type TalkClip struct{}
+
+func (TalkClip) Name() string  { return "talk" }
+func (TalkClip) Duration() int { return 18 }
+func (TalkClip) Loop() bool    { return false }
+func (TalkClip) Evaluate(progress float64, _ int) RigPose {
+	nod := math.Sin(progress * math.Pi * 2)
+	return RigPose{
+		Head:     PartOffset{DY: nod * 1.1},
+		Face:     PartOffset{DY: nod * 1.1},
+		RightArm: PartOffset{DX: math.Abs(nod) * 1.0, DY: -math.Abs(nod) * 1.2},
+		Weapon:   PartOffset{DX: math.Abs(nod) * 1.0, DY: -math.Abs(nod) * 1.2},
+		RootBob:  math.Abs(nod) * 0.5,
+		ScaleY:   1.0 + 0.02*math.Sin(progress*math.Pi),
+	}
+}
+
+type HurtClip struct{}
+
+func (HurtClip) Name() string  { return "hurt" }
+func (HurtClip) Duration() int { return 14 }
+func (HurtClip) Loop() bool    { return false }
+func (HurtClip) Evaluate(progress float64, _ int) RigPose {
+	recoil := math.Sin(progress * math.Pi)
+	return RigPose{
+		Head:     PartOffset{DX: -recoil * 2.2, DY: -recoil * 0.6},
+		Face:     PartOffset{DX: -recoil * 2.2, DY: -recoil * 0.6},
+		Torso:    PartOffset{DX: -recoil * 1.8},
+		LeftArm:  PartOffset{DX: -recoil * 2.0, DY: -recoil * 1.5},
+		RightArm: PartOffset{DX: -recoil * 1.5, DY: -recoil * 1.5},
+		Weapon:   PartOffset{DX: -recoil * 1.5, DY: -recoil * 1.5},
+		ScaleY:   1.0 - 0.04*recoil,
+	}
+}
+
+// MotionRegistry maps MotionState values to extensible MotionClip implementations.
+type MotionRegistry struct {
+	clips map[MotionState]MotionClip
+}
+
+func DefaultMotionRegistry() *MotionRegistry {
+	return &MotionRegistry{
+		clips: map[MotionState]MotionClip{
+			MotionIdle:   IdleClip{},
+			MotionWalk:   WalkClip{},
+			MotionAttack: AttackClip{},
+			MotionTalk:   TalkClip{},
+			MotionHurt:   HurtClip{},
+		},
+	}
+}
+
+func (r *MotionRegistry) Register(state MotionState, clip MotionClip) {
+	r.clips[state] = clip
+}
+
+func (r *MotionRegistry) Get(state MotionState) MotionClip {
+	if c, ok := r.clips[state]; ok {
+		return c
+	}
+	return IdleClip{}
 }
 
 // HumanoidMotion implements MotionController for both player heroes and layered Paper-Doll NPCs.
 type HumanoidMotion struct {
+	Registry   *MotionRegistry
 	State      MotionState
 	Timer      int
 	MaxTime    int
-	StepCount  int
+	steps      int
 	DX, DY     float64
-	FacingLeft bool
+	facingLeft bool
 	PhaseShift float64
 }
 
 func NewHumanoidMotion(phaseShift float64) *HumanoidMotion {
 	return &HumanoidMotion{
+		Registry:   DefaultMotionRegistry(),
 		State:      MotionIdle,
 		PhaseShift: phaseShift,
 	}
+}
+
+func (m *HumanoidMotion) IsMoving() bool        { return m.State == MotionWalk && m.Timer > 0 }
+func (m *HumanoidMotion) StepCount() int        { return m.steps }
+func (m *HumanoidMotion) FacingLeft() bool      { return m.facingLeft }
+func (m *HumanoidMotion) SetFacingLeft(l bool)  { m.facingLeft = l }
+
+func (m *HumanoidMotion) Reset() {
+	m.State = MotionIdle
+	m.Timer = 0
+	m.DX, m.DY = 0, 0
 }
 
 func (m *HumanoidMotion) Update() {
@@ -63,74 +252,79 @@ func (m *HumanoidMotion) Update() {
 
 func (m *HumanoidMotion) Trigger(state MotionState, dx, dy float64) {
 	if dx < 0 {
-		m.FacingLeft = true
+		m.facingLeft = true
 	} else if dx > 0 {
-		m.FacingLeft = false
+		m.facingLeft = false
 	}
 	m.State = state
 	m.DX, m.DY = dx, dy
+	clip := m.Registry.Get(state)
+	dur := clip.Duration()
 	switch state {
 	case MotionWalk:
-		m.StepCount++
-		m.MaxTime = walkDuration
-		m.Timer = walkDuration - 1
-	case MotionAttack:
-		m.MaxTime = 18
-		m.Timer = 18
-	case MotionTalk:
-		m.MaxTime = 16
-		m.Timer = 16
+		m.steps++
+		m.MaxTime = dur
+		// Start immediately at frame 1 of stride (dur-1) for zero 1-frame keypress freeze
+		m.Timer = max(1, dur-1)
+	case MotionAttack, MotionTalk, MotionHurt:
+		m.MaxTime = dur
+		m.Timer = dur
 	default:
+		m.MaxTime = dur
 		m.Timer = 0
 	}
 }
 
 func (m *HumanoidMotion) Pose(tick int) MotionPose {
-	switch m.State {
-	case MotionWalk:
-		if m.Timer > 0 {
-			offX, offY, bob, fIdx, scY := computeWalkTransform(m.Timer, m.StepCount, tick, m.DX, m.DY, 1.0)
-			frame := "idle"
-			switch fIdx {
-			case 1:
-				frame = "walk1"
-			case 2:
-				frame = "walk_mid"
-			case 3:
-				frame = "walk2"
-			}
-			return MotionPose{
-				Frame:      frame,
-				OffsetX:    offX,
-				OffsetY:    offY,
-				Bob:        bob,
-				ScaleY:     scY,
-				FacingLeft: m.FacingLeft,
-			}
+	clip := m.Registry.Get(m.State)
+	if m.State == MotionWalk && m.Timer > 0 {
+		offX, offY, bob, fIdx, scY := computeWalkTransform(m.Timer, m.steps, tick, m.DX, m.DY, 1.0)
+		prog := 1.0 - float64(m.Timer)/float64(max(1, m.MaxTime))
+		rig := clip.Evaluate(prog, m.steps)
+		frame := "idle"
+		switch fIdx {
+		case 1:
+			frame = "walk1"
+		case 2:
+			frame = "walk_mid"
+		case 3:
+			frame = "walk2"
 		}
-	case MotionAttack:
-		if m.Timer > 0 {
-			return MotionPose{
-				Frame:      "attack",
-				ScaleY:     1.0,
-				FacingLeft: m.FacingLeft,
-			}
-		}
-	case MotionTalk:
-		if m.Timer > 0 && m.MaxTime > 0 {
-			prog := 1.0 - float64(m.Timer)/float64(m.MaxTime)
-			return MotionPose{
-				Frame:      "idle",
-				Bob:        math.Sin(prog*math.Pi*2) * 0.6,
-				ScaleY:     1.0 + 0.025*math.Sin(prog*math.Pi),
-				FacingLeft: m.FacingLeft,
-			}
+		return MotionPose{
+			Frame:      frame,
+			Rig:        rig,
+			OffsetX:    offX,
+			OffsetY:    offY,
+			Bob:        bob,
+			ScaleY:     scY,
+			FacingLeft: m.facingLeft,
 		}
 	}
+	if m.State != MotionIdle && m.Timer > 0 && m.MaxTime > 0 {
+		prog := 1.0 - float64(m.Timer)/float64(m.MaxTime)
+		rig := clip.Evaluate(prog, m.steps)
+		frame := clip.Name()
+		if m.State == MotionTalk {
+			frame = "idle"
+		}
+		return MotionPose{
+			Frame:      frame,
+			Rig:        rig,
+			Bob:        rig.RootBob,
+			ScaleY:     rig.ScaleY,
+			FacingLeft: m.facingLeft,
+		}
+	}
+	// Looping idle breathing & periodic natural eye blink
+	idleClip := m.Registry.Get(MotionIdle)
+	dur := float64(max(1, idleClip.Duration()))
+	prog := math.Mod(float64(tick)+m.PhaseShift*15.0, dur) / dur
+	rig := idleClip.Evaluate(prog, m.steps)
 	return MotionPose{
 		Frame:      "idle",
-		ScaleY:     1.0 + 0.012*math.Sin(float64(tick)*0.07+m.PhaseShift),
-		FacingLeft: m.FacingLeft,
+		Rig:        rig,
+		ScaleY:     rig.ScaleY,
+		FacingLeft: m.facingLeft,
 	}
 }
 
@@ -138,9 +332,14 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 type MonsterMotion struct {
 	Timer      int
 	DX, DY     float64
-	FacingLeft bool
+	facingLeft bool
 	PhaseShift float64
 }
+
+func (m *MonsterMotion) IsMoving() bool       { return m.Timer > 0 }
+func (m *MonsterMotion) StepCount() int       { return 0 }
+func (m *MonsterMotion) FacingLeft() bool     { return m.facingLeft }
+func (m *MonsterMotion) SetFacingLeft(l bool) { m.facingLeft = l }
 
 func (m *MonsterMotion) Update() {
 	if m.Timer > 0 {
@@ -150,9 +349,9 @@ func (m *MonsterMotion) Update() {
 
 func (m *MonsterMotion) Trigger(state MotionState, dx, dy float64) {
 	if dx < 0 {
-		m.FacingLeft = true
+		m.facingLeft = true
 	} else if dx > 0 {
-		m.FacingLeft = false
+		m.facingLeft = false
 	}
 	if state == MotionWalk {
 		m.DX, m.DY = dx, dy
@@ -174,12 +373,12 @@ func (m *MonsterMotion) Pose(tick int) MotionPose {
 			OffsetX:    -m.DX * rem * float64(ui.TileSize),
 			OffsetY:    -m.DY * rem * float64(ui.TileSize),
 			ScaleY:     scaleY,
-			FacingLeft: m.FacingLeft,
+			FacingLeft: m.facingLeft,
 		}
 	}
 	return MotionPose{
 		Frame:      "idle",
 		ScaleY:     scaleY,
-		FacingLeft: m.FacingLeft,
+		FacingLeft: m.facingLeft,
 	}
 }

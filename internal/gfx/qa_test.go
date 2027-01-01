@@ -71,21 +71,26 @@ func TestAllWalkAndMonsterMoveAssetsEmbedded(t *testing.T) {
 
 func TestAudioSynthesisIntegrity(t *testing.T) {
 	tracks := map[string][]byte{
-		"bgm_town":     synthTownBGM(),
-		"bgm_wilds":    synthWildsBGM(),
-		"bgm_combat":   synthCombatBGM(),
-		"step_stone_l": synthFootstepSFX(true, false),
-		"step_stone_r": synthFootstepSFX(true, true),
-		"step_grass_l": synthFootstepSFX(false, false),
-		"step_grass_r": synthFootstepSFX(false, true),
-		"click":        synthClickSFX(),
-		"coin":         synthCoinSFX(),
-		"eat":          synthEatSFX(),
-		"attack":       synthAttackSFX(),
-		"skill":        synthSkillSFX(),
-		"hit":          synthHitSFX(),
-		"victory":      synthVictorySFX(),
-		"door":         synthDoorSFX(),
+		"bgm_town":       synthTownBGM(),
+		"bgm_eisenberg":  synthEisenbergBGM(),
+		"bgm_bruges":     synthBrugesBGM(),
+		"bgm_winchester": synthWinchesterBGM(),
+		"bgm_tavern":     synthTavernBGM(),
+		"bgm_chapel":     synthChapelBGM(),
+		"bgm_wilds":      synthWildsBGM(),
+		"bgm_combat":     synthCombatBGM(),
+		"step_stone_l":   synthFootstepSFX(true, false),
+		"step_stone_r":   synthFootstepSFX(true, true),
+		"step_grass_l":   synthFootstepSFX(false, false),
+		"step_grass_r":   synthFootstepSFX(false, true),
+		"click":          synthClickSFX(),
+		"coin":           synthCoinSFX(),
+		"eat":            synthEatSFX(),
+		"attack":         synthAttackSFX(),
+		"skill":          synthSkillSFX(),
+		"hit":            synthHitSFX(),
+		"victory":        synthVictorySFX(),
+		"door":           synthDoorSFX(),
 	}
 
 	for name, pcm := range tracks {
@@ -298,6 +303,40 @@ func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 			if harshBlack > 0 {
 				t.Fatalf("%s has %d harsh pure-black pixels (should use warm dark brown #231B17)", p, harshBlack)
 			}
+		}
+	}
+}
+
+func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
+	reg := DefaultMotionRegistry()
+	for _, st := range []MotionState{MotionIdle, MotionWalk, MotionAttack, MotionTalk, MotionHurt} {
+		clip := reg.Get(st)
+		if clip.Duration() <= 0 || clip.Name() == "" {
+			t.Fatalf("invalid MotionClip for state %v", st)
+		}
+		rig := clip.Evaluate(0.5, 0)
+		if st == MotionWalk && rig.LeftLeg.DX == 0 && rig.RightLeg.DX == 0 {
+			t.Fatalf("expected WalkClip to articulate legs at mid-stride")
+		}
+		if st == MotionAttack && rig.Weapon.DX == 0 {
+			t.Fatalf("expected AttackClip to swing weapon")
+		}
+	}
+
+	for _, cid := range []string{"knight", "merchant", "archer", "mage"} {
+		spec := DefaultClassAvatar(cid, "warm", "determined", "", "brown")
+		rgba := ComposePaperDollRGBA(spec, "idle")
+		if rgba.Bounds().Dx() != 64 || rgba.Bounds().Dy() != 80 {
+			t.Fatalf("expected 64x80 HD PaperDoll canvas, got %v", rgba.Bounds())
+		}
+		opaque := 0
+		for i := 3; i < len(rgba.Pix); i += 4 {
+			if rgba.Pix[i] == 255 {
+				opaque++
+			}
+		}
+		if opaque < 600 {
+			t.Fatalf("HD PaperDoll for class %s too sparse: %d opaque pixels", cid, opaque)
 		}
 	}
 }

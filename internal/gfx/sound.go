@@ -14,12 +14,17 @@ const sampleRate = 22050
 type BGMTrack string
 
 const (
-	TrackTown   BGMTrack = "town"
-	TrackWilds  BGMTrack = "wilds"
-	TrackCombat BGMTrack = "combat"
+	TrackTown       BGMTrack = "town"       // Alderbury pastoral 3/4 waltz
+	TrackEisenberg  BGMTrack = "eisenberg"  // Mountain iron-mining march
+	TrackBruges     BGMTrack = "bruges"     // North Sea 6/8 harbor shanty
+	TrackWinchester BGMTrack = "winchester" // Royal court harpsichord & brass
+	TrackTavern     BGMTrack = "tavern"     // Lively tavern fiddle & lute jig
+	TrackChapel     BGMTrack = "chapel"     // Serene cathedral pipe-organ chorale
+	TrackWilds      BGMTrack = "wilds"      // Dark Aeolian wilderness exploration
+	TrackCombat     BGMTrack = "combat"     // Driving medieval battle theme
 )
 
-// SoundEngine synthesizes medieval lute/flute BGM tracks and crisp 16-bit RPG SFX in pure Go.
+// SoundEngine synthesizes medieval lute/flute/organ/harpsichord BGM tracks and crisp 16-bit RPG SFX in pure Go.
 type SoundEngine struct {
 	ctx        *audio.Context
 	muted      bool
@@ -36,8 +41,13 @@ func NewSoundEngine() *SoundEngine {
 		sfxData:    make(map[string][]byte),
 	}
 
-	// Pre-synthesize 3 looping medieval BGM tracks (Dorian / Aeolian modes)
+	// Pre-synthesize 8 distinct looping medieval BGM tracks
 	s.registerBGM(TrackTown, synthTownBGM(), 0.28)
+	s.registerBGM(TrackEisenberg, synthEisenbergBGM(), 0.27)
+	s.registerBGM(TrackBruges, synthBrugesBGM(), 0.27)
+	s.registerBGM(TrackWinchester, synthWinchesterBGM(), 0.26)
+	s.registerBGM(TrackTavern, synthTavernBGM(), 0.28)
+	s.registerBGM(TrackChapel, synthChapelBGM(), 0.26)
 	s.registerBGM(TrackWilds, synthWildsBGM(), 0.26)
 	s.registerBGM(TrackCombat, synthCombatBGM(), 0.30)
 
@@ -230,6 +240,217 @@ func synthTownBGM() []byte {
 				addLuteNote(buf, t, step*1.2, melody[i]-12, 0.14)
 			}
 		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+func addOrganNote(buf []float64, startSec, durSec float64, midi int, amp float64) {
+	if midi <= 0 {
+		return
+	}
+	freq := midiFreq(midi)
+	start := int(startSec * sampleRate)
+	n := int(durSec * sampleRate)
+	for i := 0; i < n && start+i < len(buf); i++ {
+		t := float64(i) / sampleRate
+		env := 1.0
+		if t < 0.08 {
+			env = t / 0.08
+		} else if t > durSec-0.12 {
+			env = math.Max(0, (durSec-t)/0.12)
+		}
+		w := 0.55*math.Sin(2*math.Pi*freq*t) +
+			0.28*math.Sin(2*math.Pi*freq*2*t) +
+			0.12*math.Sin(2*math.Pi*freq*3*t) +
+			0.05*math.Sin(2*math.Pi*freq*4*t)
+		buf[start+i] += w * env * amp
+	}
+}
+
+func addHarpsichordNote(buf []float64, startSec, durSec float64, midi int, amp float64) {
+	if midi <= 0 {
+		return
+	}
+	freq := midiFreq(midi)
+	start := int(startSec * sampleRate)
+	n := int(durSec * sampleRate)
+	for i := 0; i < n && start+i < len(buf); i++ {
+		t := float64(i) / sampleRate
+		env := math.Exp(-t * 6.2)
+		w := 0.45*math.Sin(2*math.Pi*freq*t) +
+			0.30*math.Sin(2*math.Pi*freq*2*t) +
+			0.18*math.Sin(2*math.Pi*freq*3*t) +
+			0.07*math.Sin(2*math.Pi*freq*5*t)
+		buf[start+i] += w * env * amp
+	}
+}
+
+func addAnvilClink(buf []float64, startSec, amp float64) {
+	start := int(startSec * sampleRate)
+	n := int(0.18 * sampleRate)
+	for i := 0; i < n && start+i < len(buf); i++ {
+		t := float64(i) / sampleRate
+		env := math.Exp(-t * 24.0)
+		w := 0.5*math.Sin(2*math.Pi*1480*t) + 0.35*math.Sin(2*math.Pi*2210*t) + 0.15*math.Sin(2*math.Pi*3320*t)
+		buf[start+i] += w * env * amp
+	}
+}
+
+// 2. Eisenberg BGM — Mountain Iron-Mining March (heavy drum, metallic anvil rhythm, minor harp)
+func synthEisenbergBGM() []byte {
+	const step = 0.26
+	melody := []int{
+		57, 60, 64, 64, 62, 60, 59, 57,
+		55, 57, 60, 62, 64, 0, 60, 57,
+		64, 67, 69, 67, 64, 62, 60, 59,
+		57, 60, 59, 55, 57, 0, 57, 0,
+	}
+	bass := []int{
+		45, 52, 45, 52, 48, 55, 43, 50,
+		43, 50, 48, 55, 45, 52, 45, 52,
+		48, 55, 50, 57, 45, 52, 43, 50,
+		45, 52, 43, 50, 45, 52, 45, 52,
+	}
+	buf := make([]float64, int(float64(len(melody))*step*sampleRate))
+	for i := range melody {
+		t := float64(i) * step
+		addLuteNote(buf, t, step*1.9, bass[i], 0.30)
+		if i%4 == 0 {
+			addDrumThump(buf, t, 0.38)
+		} else if i%4 == 2 {
+			addAnvilClink(buf, t, 0.16)
+		}
+		if melody[i] > 0 {
+			addFluteNote(buf, t, step*0.92, melody[i], 0.21)
+		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+// 3. Bruges Harbor BGM — Lively 6/8 North Sea Shanty (bright whistle & rolling lute)
+func synthBrugesBGM() []byte {
+	const step = 0.20
+	melody := []int{
+		67, 71, 74, 74, 76, 74,
+		71, 69, 67, 69, 71, 0,
+		74, 76, 79, 78, 76, 74,
+		71, 74, 71, 69, 67, 0,
+		72, 74, 76, 74, 72, 71,
+		69, 71, 72, 71, 69, 67,
+		67, 71, 74, 71, 69, 66,
+		67, 0, 74, 67, 0, 0,
+	}
+	bass := []int{
+		55, 62, 67, 55, 62, 67,
+		50, 57, 62, 50, 57, 62,
+		55, 62, 67, 52, 59, 64,
+		50, 57, 62, 55, 62, 67,
+		48, 55, 60, 55, 62, 67,
+		50, 57, 62, 55, 62, 67,
+		48, 55, 60, 50, 57, 62,
+		55, 62, 67, 55, 62, 67,
+	}
+	buf := make([]float64, int(float64(len(melody))*step*sampleRate))
+	for i := range melody {
+		t := float64(i) * step
+		addLuteNote(buf, t, step*1.6, bass[i], 0.26)
+		if i%6 == 0 || i%6 == 3 {
+			addDrumThump(buf, t, 0.22)
+		}
+		if melody[i] > 0 {
+			addFluteNote(buf, t, step*0.92, melody[i], 0.22)
+		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+// 4. Winchester Royal Capital BGM — Noble Baroque Court Theme (harpsichord + flute)
+func synthWinchesterBGM() []byte {
+	const step = 0.25
+	melody := []int{
+		69, 72, 76, 74, 72, 71, 69, 68,
+		69, 71, 72, 76, 74, 0, 71, 0,
+		76, 79, 81, 79, 76, 74, 72, 71,
+		72, 74, 71, 68, 69, 0, 69, 0,
+	}
+	bass := []int{
+		45, 57, 52, 57, 48, 60, 52, 56,
+		45, 52, 48, 55, 50, 57, 52, 59,
+		48, 55, 53, 60, 48, 55, 50, 57,
+		48, 55, 52, 56, 45, 52, 45, 57,
+	}
+	buf := make([]float64, int(float64(len(melody))*step*sampleRate))
+	for i := range melody {
+		t := float64(i) * step
+		addHarpsichordNote(buf, t, step*1.5, bass[i], 0.26)
+		if melody[i] > 0 {
+			addHarpsichordNote(buf, t, step*1.1, melody[i], 0.22)
+			if i%2 == 0 {
+				addFluteNote(buf, t, step*1.7, melody[i], 0.16)
+			}
+		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+// 5. Tavern Interior BGM — Merry Medieval Pub Jig (bouncy lute + flute + rhythmic tap)
+func synthTavernBGM() []byte {
+	const step = 0.17
+	melody := []int{
+		62, 66, 69, 74, 71, 69,
+		67, 69, 71, 69, 66, 62,
+		64, 67, 71, 73, 71, 69,
+		74, 73, 71, 69, 66, 0,
+		74, 73, 71, 69, 67, 66,
+		67, 69, 71, 69, 66, 62,
+		64, 66, 67, 69, 66, 64,
+		62, 69, 66, 62, 0, 0,
+	}
+	bass := []int{
+		50, 57, 62, 50, 57, 62,
+		55, 62, 67, 50, 57, 62,
+		52, 59, 64, 57, 64, 69,
+		50, 57, 62, 50, 57, 62,
+		50, 57, 62, 55, 62, 67,
+		55, 62, 67, 50, 57, 62,
+		52, 59, 64, 57, 64, 69,
+		50, 57, 62, 50, 57, 62,
+	}
+	buf := make([]float64, int(float64(len(melody))*step*sampleRate))
+	for i := range melody {
+		t := float64(i) * step
+		addLuteNote(buf, t, step*1.4, bass[i], 0.25)
+		if i%3 == 0 {
+			addDrumThump(buf, t, 0.24)
+		}
+		if melody[i] > 0 {
+			addFluteNote(buf, t, step*0.88, melody[i], 0.21)
+			addHarpsichordNote(buf, t, step*0.8, melody[i]-12, 0.12)
+		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+// 6. Chapel Interior BGM — Serene Gothic Pipe-Organ Chorale (4-voice sustained harmony)
+func synthChapelBGM() []byte {
+	const chordDur = 1.6
+	chords := [][4]int{
+		{48, 55, 60, 64}, // C
+		{45, 52, 60, 64}, // Am
+		{41, 53, 57, 65}, // F
+		{43, 55, 59, 62}, // G
+		{45, 52, 57, 60}, // Am
+		{41, 53, 57, 60}, // F
+		{43, 55, 59, 62}, // G
+		{48, 55, 60, 64}, // C
+	}
+	buf := make([]float64, int(float64(len(chords))*chordDur*sampleRate))
+	for i, ch := range chords {
+		t := float64(i) * chordDur
+		addOrganNote(buf, t, chordDur*0.98, ch[0], 0.20)
+		addOrganNote(buf, t, chordDur*0.98, ch[1], 0.16)
+		addOrganNote(buf, t, chordDur*0.98, ch[2], 0.16)
+		addOrganNote(buf, t, chordDur*0.98, ch[3], 0.18)
 	}
 	return mixToPCM16Stereo(buf)
 }
