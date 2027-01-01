@@ -80,6 +80,11 @@ func (e *Engine) ChapelHeal() bool {
 }
 
 func (e *Engine) EnterWilds() {
+	if e.Zone == ZoneTown && e.Map != nil {
+		e.LastTownX = e.Map.PlayerX
+		e.LastTownY = e.Map.PlayerY
+		e.HasLastTownPos = true
+	}
 	e.Zone = ZoneWilds
 	e.Screen = ScreenExplore
 	e.LoadCurrentMap()
@@ -92,20 +97,49 @@ func (e *Engine) ReturnToTown() {
 	e.Zone = ZoneTown
 	e.Screen = ScreenExplore
 	e.LoadCurrentMap()
-	// Place player naturally right in front of the building door they exited
-	var doorSym rune
-	if prevZone == ZoneTavern {
-		doorSym = 'T'
-	} else if prevZone == ZoneChapel {
-		doorSym = 'A'
-	}
-	if doorSym != 0 && e.Map != nil {
-		for y := 0; y < e.Map.Height-1; y++ {
-			for x := 0; x < len(e.Map.Tiles[y]); x++ {
-				if e.Map.Tiles[y][x] == doorSym {
-					e.Map.PlayerX = x
-					e.Map.PlayerY = y + 1
-					goto doneDoor
+	if e.Map != nil {
+		switch prevZone {
+		case ZoneTavern, ZoneChapel:
+			// Place player naturally right in front of the building door they exited
+			doorSym := 'T'
+			if prevZone == ZoneChapel {
+				doorSym = 'A'
+			}
+			for y := 0; y < e.Map.Height-1; y++ {
+				for x := 0; x < len(e.Map.Tiles[y]); x++ {
+					if e.Map.Tiles[y][x] == doorSym {
+						e.Map.PlayerX = x
+						e.Map.PlayerY = y + 1
+						goto doneDoor
+					}
+				}
+			}
+		case ZoneWilds:
+			// Restore seamlessly at the exact town gate / exit position rather than town center
+			if e.HasLastTownPos &&
+				e.LastTownY >= 0 && e.LastTownY < e.Map.Height &&
+				e.LastTownX >= 0 && e.LastTownX < len(e.Map.Tiles[e.LastTownY]) &&
+				e.Map.Tiles[e.LastTownY][e.LastTownX] != '>' &&
+				!isSolidTile(e.Map.Tiles[e.LastTownY][e.LastTownX]) &&
+				!e.isBlockedByBuildingWall(e.LastTownX, e.LastTownY) {
+				e.Map.PlayerX = e.LastTownX
+				e.Map.PlayerY = e.LastTownY
+				goto doneDoor
+			}
+			// Fallback: find the town's '>' wilds gate and place player on the walkable tile directly beside it
+			for y := 0; y < e.Map.Height; y++ {
+				for x := 0; x < len(e.Map.Tiles[y]); x++ {
+					if e.Map.Tiles[y][x] == '>' {
+						for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, 1}, {0, -1}} {
+							nx, ny := x+d[0], y+d[1]
+							if ny >= 0 && ny < e.Map.Height && nx >= 0 && nx < len(e.Map.Tiles[ny]) &&
+								!isSolidTile(e.Map.Tiles[ny][nx]) && !e.isBlockedByBuildingWall(nx, ny) {
+								e.Map.PlayerX = nx
+								e.Map.PlayerY = ny
+								goto doneDoor
+							}
+						}
+					}
 				}
 			}
 		}

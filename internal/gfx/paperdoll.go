@@ -132,10 +132,10 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				op := &ebiten.DrawImageOptions{}
 				op.Filter = ebiten.FilterNearest
 				if off.Angle != 0 {
-					// Rotate gently around auto-measured 3-head right-hand weapon pivot (83, 91)
-					op.GeoM.Translate(-83, -91)
+					// Rotate gently around auto-measured 3.2-head right-hand weapon pivot (85, 98)
+					op.GeoM.Translate(-85, -98)
 					op.GeoM.Rotate(off.Angle)
-					op.GeoM.Translate(83, 91)
+					op.GeoM.Translate(85, 98)
 				}
 				op.GeoM.Translate(math.Round(off.DX*2), math.Round(off.DY*2))
 				if hasTint {

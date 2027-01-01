@@ -361,4 +361,45 @@ func TestLegacySaveMigration(t *testing.T) {
 	}
 }
 
+func TestWildsExitReturnsToTownGate(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	for _, cid := range []string{"alderbury", "eisenberg", "bruges", "winchester"} {
+		eng.CityID = cid
+		eng.Zone = ZoneTown
+		eng.HasLastTownPos = false
+		eng.LoadCurrentMap()
+		centerX, centerY := eng.Map.PlayerX, eng.Map.PlayerY
+
+		// Find town '>' gate
+		gateX, gateY := -1, -1
+		for y, row := range eng.Map.Tiles {
+			for x, ch := range row {
+				if ch == '>' {
+					gateX, gateY = x, y
+				}
+			}
+		}
+		if gateX < 0 {
+			t.Fatalf("city %s missing '>' wilds gate", cid)
+		}
+
+		// Enter wilds (without saved pos -> fallback beside '>') and return to town
+		eng.EnterWilds()
+		eng.HasLastTownPos = false
+		eng.ReturnToTown()
+		dx := eng.Map.PlayerX - gateX
+		dy := eng.Map.PlayerY - gateY
+		if dx < 0 {
+			dx = -dx
+		}
+		if dy < 0 {
+			dy = -dy
+		}
+		if dx+dy != 1 {
+			t.Fatalf("city %s ReturnToTown from wilds spawned at (%d,%d) [center=(%d,%d)], want adjacent to gate (%d,%d)",
+				cid, eng.Map.PlayerX, eng.Map.PlayerY, centerX, centerY, gateX, gateY)
+		}
+	}
+}
+
 

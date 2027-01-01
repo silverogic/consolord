@@ -336,6 +336,9 @@ func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
 			t.Fatalf("invalid MotionClip for state %v", st)
 		}
 		rig := clip.Evaluate(0.5, 0)
+		if rig.ScaleY != 1.0 {
+			t.Fatalf("MotionClip %s ScaleY = %v, want 1.0 (no rubbery stretching)", clip.Name(), rig.ScaleY)
+		}
 		if st == MotionWalk && rig.LeftLeg.DX == 0 && rig.RightLeg.DX == 0 {
 			t.Fatalf("expected WalkClip to articulate legs at mid-stride")
 		}
@@ -356,6 +359,72 @@ func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
 			}
 			if im.Bounds().Dx() < 128 || im.Bounds().Dy() < 160 {
 				t.Fatalf("expected HD >=128x160 sprite for %s %s, got %v", cid, frame, im.Bounds())
+			}
+		}
+	}
+}
+
+func TestZeroWhiteGrayEdgeFringeOnAllSprites(t *testing.T) {
+	dirs := []string{
+		"assets/sprites/classes",
+		"assets/sprites/monsters",
+		"assets/sprites/buildings",
+		"assets/sprites/props",
+		"assets/sprites/paperdoll/body",
+		"assets/sprites/paperdoll/face",
+		"assets/sprites/paperdoll/head",
+		"assets/sprites/paperdoll/outfit",
+	}
+	for _, dir := range dirs {
+		entries, err := assetsFS.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("ReadDir %s: %v", dir, err)
+		}
+		for _, ent := range entries {
+			name := ent.Name()
+			if ent.IsDir() || len(name) <= 4 || name[len(name)-4:] != ".png" || name == "white_beard.png" {
+				continue
+			}
+			p := dir + "/" + name
+			raw, err := assetsFS.ReadFile(p)
+			if err != nil {
+				t.Fatalf("ReadFile %s: %v", p, err)
+			}
+			im, _, err := image.Decode(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatalf("Decode %s: %v", p, err)
+			}
+			b := im.Bounds()
+			fringe := 0
+			for y := b.Min.Y; y < b.Max.Y; y++ {
+				for x := b.Min.X; x < b.Max.X; x++ {
+					r16, g16, b16, a16 := im.At(x, y).RGBA()
+					if a16>>8 != 255 {
+						continue
+					}
+					r, g, bl := int(r16>>8), int(g16>>8), int(b16>>8)
+					mx := max(r, max(g, bl))
+					mn := min(r, min(g, bl))
+					if r >= 185 && g >= 185 && bl >= 185 && mx-mn <= 28 {
+						touchT := false
+						for _, d := range [][2]int{{-1, 0}, {1, 0}, {0, -1}, {0, 1}} {
+							nx, ny := x+d[0], y+d[1]
+							if nx >= b.Min.X && nx < b.Max.X && ny >= b.Min.Y && ny < b.Max.Y {
+								_, _, _, na := im.At(nx, ny).RGBA()
+								if na>>8 == 0 {
+									touchT = true
+									break
+								}
+							}
+						}
+						if touchT {
+							fringe++
+						}
+					}
+				}
+			}
+			if fringe > 0 {
+				t.Errorf("%s has %d outer pale white/gray matting fringe pixels", p, fringe)
 			}
 		}
 	}

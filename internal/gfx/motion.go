@@ -80,19 +80,25 @@ type CharacterRenderer interface {
 type IdleClip struct{}
 
 func (IdleClip) Name() string  { return "idle" }
-func (IdleClip) Duration() int { return 90 }
+func (IdleClip) Duration() int { return 96 }
 func (IdleClip) Loop() bool    { return true }
 func (IdleClip) Evaluate(progress float64, _ int) RigPose {
-	breath := math.Sin(progress * 2 * math.Pi)
+	// Classic 16-bit pixel-art idle: feet stay 100% planted (ScaleY = 1.0, zero rubber stretch),
+	// while chest/head/weapon step crisply up by exact integer 1px on inhale + periodic eye blink.
+	step := 0.0
+	if progress >= 0.35 && progress < 0.78 {
+		step = -0.5 // *2 in PaperDollComposer = exact -1px integer shift
+	}
+	headOff := PartOffset{DY: step}
 	return RigPose{
-		Head:     PartOffset{DY: breath * 0.45},
-		Face:     PartOffset{DY: breath * 0.45},
-		Torso:    PartOffset{DY: breath * 0.25},
-		LeftArm:  PartOffset{DY: breath * 0.55},
-		RightArm: PartOffset{DY: breath * 0.55},
-		Weapon:   PartOffset{DY: breath * 0.55},
-		Back:     PartOffset{DX: -breath * 0.35, DY: breath * 0.25},
-		ScaleY:   1.0 + 0.012*breath,
+		Head:     headOff,
+		Face:     headOff,
+		Torso:    PartOffset{DY: step},
+		LeftArm:  PartOffset{DY: step},
+		RightArm: PartOffset{DY: step},
+		Weapon:   PartOffset{DY: step},
+		Back:     PartOffset{DY: step},
+		ScaleY:   1.0,
 		Blink:    progress > 0.91 && progress < 0.96,
 	}
 }
@@ -155,12 +161,12 @@ func (TalkClip) Loop() bool    { return false }
 func (TalkClip) Evaluate(progress float64, _ int) RigPose {
 	nod := math.Sin(progress * math.Pi * 2)
 	return RigPose{
-		Head:     PartOffset{DY: nod * 1.1},
-		Face:     PartOffset{DY: nod * 1.1},
-		RightArm: PartOffset{DX: math.Abs(nod) * 1.0, DY: -math.Abs(nod) * 1.2},
-		Weapon:   PartOffset{DX: math.Abs(nod) * 1.0, DY: -math.Abs(nod) * 1.2},
-		RootBob:  math.Abs(nod) * 0.5,
-		ScaleY:   1.0 + 0.02*math.Sin(progress*math.Pi),
+		Head:     PartOffset{DY: nod * 1.0},
+		Face:     PartOffset{DY: nod * 1.0},
+		RightArm: PartOffset{DX: math.Abs(nod) * 0.8, DY: -math.Abs(nod) * 1.0},
+		Weapon:   PartOffset{DX: math.Abs(nod) * 0.8, DY: -math.Abs(nod) * 1.0},
+		RootBob:  0,
+		ScaleY:   1.0,
 	}
 }
 
@@ -178,7 +184,7 @@ func (HurtClip) Evaluate(progress float64, _ int) RigPose {
 		LeftArm:  PartOffset{DX: -recoil * 2.0, DY: -recoil * 1.5},
 		RightArm: PartOffset{DX: -recoil * 1.5, DY: -recoil * 1.5},
 		Weapon:   PartOffset{DX: -recoil * 1.5, DY: -recoil * 1.5},
-		ScaleY:   1.0 - 0.04*recoil,
+		ScaleY:   1.0,
 	}
 }
 
@@ -361,7 +367,6 @@ func (m *MonsterMotion) Trigger(state MotionState, dx, dy float64) {
 }
 
 func (m *MonsterMotion) Pose(tick int) MotionPose {
-	scaleY := 1.0 + 0.02*math.Sin(float64(tick)*0.07+m.PhaseShift)
 	if m.Timer > 0 {
 		prog := 1.0 - float64(m.Timer)/float64(monWalkDuration)
 		rem := 1.0 - prog
@@ -373,13 +378,18 @@ func (m *MonsterMotion) Pose(tick int) MotionPose {
 			Frame:      frame,
 			OffsetX:    -m.DX * rem * float64(ui.TileSize),
 			OffsetY:    -m.DY * rem * float64(ui.TileSize),
-			ScaleY:     scaleY,
+			ScaleY:     1.0,
 			FacingLeft: m.facingLeft,
 		}
 	}
+	// Classic 16-bit 2-frame monster idle rhythm (zero ScaleY rubber stretching)
+	idleFrame := "idle"
+	if ((tick + int(m.PhaseShift*17)) / 36 % 2) == 1 {
+		idleFrame = "move"
+	}
 	return MotionPose{
-		Frame:      "idle",
-		ScaleY:     scaleY,
+		Frame:      idleFrame,
+		ScaleY:     1.0,
 		FacingLeft: m.facingLeft,
 	}
 }

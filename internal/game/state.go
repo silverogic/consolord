@@ -136,10 +136,13 @@ type Engine struct {
 	Combat      *CombatState
 	ActiveNPCID string
 	DialogueIdx int
-	Logs        []string
-	StepCounter int
-	QuitSignal  bool
-	TitleSignal bool
+	Logs           []string
+	StepCounter    int
+	LastTownX      int
+	LastTownY      int
+	HasLastTownPos bool
+	QuitSignal     bool
+	TitleSignal    bool
 }
 
 // CurrentNPC returns the active dialogue NPC definition, if any.

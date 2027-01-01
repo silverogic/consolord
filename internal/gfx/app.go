@@ -1996,7 +1996,6 @@ func computeWalkTransform(moveTimer, walkStep, tick int, moveDX, moveDY, worldSc
 		}
 		return offX, offY, bob, frameIdx, 1.0
 	}
-	// Grounded idle breathing
-	scaleY = 1.0 + 0.012*math.Sin(float64(tick)*0.07)
-	return 0, 0, 0, 0, scaleY
+	// Grounded 16-bit idle (zero rubbery ScaleY stretching)
+	return 0, 0, 0, 0, 1.0
 }
