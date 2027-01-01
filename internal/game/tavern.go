@@ -69,6 +69,7 @@ func (e *Engine) RestAtTavern() {
 	e.Player.Hunger = clamp(e.Player.Hunger-10, 0, e.Player.MaxHunger)
 	e.Player.DrankAle = false
 	e.Day++
+	e.DayMinutes = 7 * 60
 	e.Time = TimeMorning
 	e.RefreshMarket()
 	e.Log(e.I18n.T("msg.rested", e.Day))

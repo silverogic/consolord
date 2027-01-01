@@ -15,6 +15,7 @@ type ScreenMode string
 const (
 	ScreenExplore ScreenMode = "explore"
 	ScreenTavern  ScreenMode = "tavern"
+	ScreenChapel  ScreenMode = "chapel"
 	ScreenMarket  ScreenMode = "market"
 	ScreenBoard   ScreenMode = "board"
 	ScreenCombat  ScreenMode = "combat"
@@ -27,7 +28,10 @@ const (
 	ZoneTown   ZoneType = "town"
 	ZoneWilds  ZoneType = "wilds"
 	ZoneTavern ZoneType = "tavern"
+	ZoneChapel ZoneType = "chapel"
 )
+
+const ChapelHealCost = 15
 
 type TimeOfDay int
 
@@ -113,24 +117,34 @@ func (tm *TileMap) BaseAt(x, y int) rune {
 }
 
 type Engine struct {
-	Cat          *data.Catalog
-	I18n         *i18n.Bundle
-	RNG          *rand.Rand
-	Player       Player
-	Day          int
-	Time         TimeOfDay
-	CityID       string
-	Zone         ZoneType
-	Screen       ScreenMode
-	Map          *TileMap
-	DailyPrices  map[string]map[string]int // cityID -> itemID -> price
-	Boom         MarketBoom
-	Quests       map[string]*QuestProgress
-	Combat       *CombatState
-	Logs         []string
+	Cat         *data.Catalog
+	I18n        *i18n.Bundle
+	RNG         *rand.Rand
+	Player      Player
+	Day         int
+	DayMinutes  int // 0..1439 (HH:MM in-game clock)
+	Time        TimeOfDay
+	CityID      string
+	Zone        ZoneType
+	Screen      ScreenMode
+	Map         *TileMap
+	DailyPrices map[string]map[string]int // cityID -> itemID -> price
+	Boom        MarketBoom
+	Quests      map[string]*QuestProgress
+	Combat      *CombatState
+	Logs        []string
 	StepCounter int
 	QuitSignal  bool
 	TitleSignal bool
+}
+
+// ClockString returns the formatted 24-hour in-game clock ("HH:MM").
+func (e *Engine) ClockString() string {
+	m := e.DayMinutes
+	if m < 0 {
+		m = 0
+	}
+	return fmt.Sprintf("%02d:%02d", (m/60)%24, m%60)
 }
 
 func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, seed int64) (*Engine, error) {
@@ -139,21 +153,22 @@ func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, see
 		return nil, fmt.Errorf("unknown class: %s", classID)
 	}
 	if strings.TrimSpace(name) == "" {
-		name = "Aldric"
+		name = "William"
 	}
 	if seed == 0 {
 		seed = time.Now().UnixNano()
 	}
 
 	e := &Engine{
-		Cat:    cat,
-		I18n:   bundle,
-		RNG:    rand.New(rand.NewSource(seed)),
-		Day:    1,
-		Time:   TimeMorning,
-		CityID: "oakhaven",
-		Zone:   ZoneTown,
-		Screen: ScreenExplore,
+		Cat:        cat,
+		I18n:       bundle,
+		RNG:        rand.New(rand.NewSource(seed)),
+		Day:        1,
+		DayMinutes: 9 * 60, // 09:00 bright morning/daylight start
+		Time:       TimeNoon,
+		CityID:     "oakhaven",
+		Zone:       ZoneTown,
+		Screen:     ScreenExplore,
 		Player: Player{
 			Name:       name,
 			ClassID:    cls.ID,

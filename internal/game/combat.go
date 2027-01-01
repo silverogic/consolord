@@ -205,7 +205,7 @@ func (e *Engine) handleCombatVictory(mon data.MonsterDef) {
 	e.Combat = nil
 	e.Screen = ScreenExplore
 	e.GrantEXP(mon.EXP)
-	e.AdvanceTime(1)
+	e.AdvanceMinutes(15)
 }
 
 func (e *Engine) handleCombatDefeat() {

@@ -74,6 +74,9 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 	if e.Zone == game.ZoneTavern {
 		return renderTavernWalkableScene(e, fb, camX, camY, animFrame, hdLoaded)
 	}
+	if e.Zone == game.ZoneChapel {
+		return renderChapelWalkableScene(e, fb, camX, camY, animFrame, hdLoaded)
+	}
 
 	isNight := e.Time == game.TimeNight
 	isWilds := e.Zone == game.ZoneWilds
@@ -101,6 +104,14 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			return
 		}
 		ops = append(ops, drawOp{sortY: py + 7, fn: fallback})
+	}
+
+	drawDoorstep := func(px, py int) {
+		// Grounded stone threshold & ambient shadow directly under building front entrance
+		fb.FillRect(px-3, py+5, 14, 4, ColShadow)
+		fb.FillRect(px-1, py+6, 10, 3, ColStoneDark)
+		fb.FillRect(px, py+6, 8, 2, ColStoneLight)
+		fb.FillRect(px+1, py+6, 6, 1, ColCobbleHi)
 	}
 
 	for ty := 0; ty < tm.Height; ty++ {
@@ -139,19 +150,25 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			ax, ay, ctx, cty := px, py, tx, ty
 			switch ch {
 			case 'T':
+				drawDoorstep(px, py)
 				emitOrDraw("building", "tavern", tx, ty, px, py, func() { DrawTavern(fb, ax, ay, e.CityID, isNight, animFrame) })
 			case 'H':
+				drawDoorstep(px, py)
 				emitOrDraw("building", "cottage", tx, ty, px, py, func() { DrawCottage(fb, ax, ay, ctx, cty, e.CityID, isNight) })
 			case 'F':
+				drawDoorstep(px, py)
 				if isNight {
 					fb.AddLight(float64(px+4), float64(py+2), 36.0, 0.95)
 				}
 				emitOrDraw("building", "smithy", tx, ty, px, py, func() { DrawSmithy(fb, ax, ay, isNight, animFrame) })
 			case 'A':
+				drawDoorstep(px, py)
 				emitOrDraw("building", "chapel", tx, ty, px, py, func() { DrawChapel(fb, ax, ay, e.CityID, isNight) })
 			case 'D':
+				drawDoorstep(px, py)
 				emitOrDraw("building", "dock_warehouse", tx, ty, px, py, func() { DrawDockWarehouse(fb, ax, ay, animFrame) })
 			case 'V':
+				drawDoorstep(px, py)
 				emitOrDraw("building", "watchtower", tx, ty, px, py, func() { DrawWatchtower(fb, ax, ay, e.CityID, isNight, animFrame) })
 			case 'M':
 				emitOrDraw("building", "market", tx, ty, px, py, func() { DrawMarket(fb, ax, ay, e.CityID) })
@@ -355,6 +372,146 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
 			case 'f':
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
+			}
+		}
+	}
+
+	sort.SliceStable(ops, func(i, j int) bool { return ops[i].sortY < ops[j].sortY })
+	for _, op := range ops {
+		op.fn()
+	}
+	fb.ApplyLighting(game.TimeEvening)
+
+	pScreenX := tm.PlayerX*TileSize - camX
+	pScreenY := tm.PlayerY*TileSize - camY
+	entities = append(entities, WorldEntity{
+		Kind:    "player",
+		ID:      e.Player.ClassID,
+		TileX:   tm.PlayerX,
+		TileY:   tm.PlayerY,
+		ScreenX: pScreenX + 4,
+		ScreenY: pScreenY + 7,
+	})
+	sort.SliceStable(entities, func(i, j int) bool { return entities[i].ScreenY < entities[j].ScreenY })
+	return fb.Img, entities
+}
+
+// renderChapelWalkableScene draws a serene 2.5D walkable Gothic medieval cathedral/chapel interior
+// with checkered marble flagstones, a crimson-gold central aisle, stained-glass north windows,
+// warm candlelight, and HD 2.5D chapel props (altar, oak pews, candelabras, holy water fonts).
+func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, animFrame int, hdLoaded map[string]bool) (*image.RGBA, []WorldEntity) {
+	tm := e.Map
+	fb.FillRect(0, 0, fb.Width(), fb.Height(), ColInk)
+
+	var ops []drawOp
+	var entities []WorldEntity
+
+	emitChapelProp := func(id string, tx, ty, px, py int, fallback func()) {
+		if hdLoaded != nil && hdLoaded["prop:"+id] {
+			entities = append(entities, WorldEntity{Kind: "prop", ID: id, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
+			return
+		}
+		if fallback != nil {
+			ops = append(ops, drawOp{sortY: py + 7, fn: fallback})
+		}
+	}
+
+	for ty := 0; ty < tm.Height; ty++ {
+		row := tm.Tiles[ty]
+		for tx := 0; tx < len(row); tx++ {
+			ch := row[tx]
+			px := tx*TileSize - camX
+			py := ty*TileSize - camY
+
+			switch ch {
+			case '#':
+				if ty == 0 {
+					// 2.5D Gothic ashlar stone north wall with stained-glass rose/lancet windows
+					fb.FillRect(px, py, TileSize, TileSize, ColStoneMid)
+					fb.FillRect(px, py, TileSize, 1, ColStoneDark)
+					fb.FillRect(px, py+5, TileSize, 2, ColStoneDark)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+					fb.FillRect(px, py+8, TileSize, 2, ColShadow)
+					if tx%3 == 0 {
+						fb.FillRect(px, py, 2, TileSize, ColStoneLight) // fluted stone buttress
+					}
+					if tx == 4 || tx == 11 || tx == 18 {
+						// Stained-glass Gothic window (cobalt, gold, crimson)
+						fb.FillRect(px+1, py+1, 6, 5, ColInk)
+						fb.FillRect(px+2, py+2, 2, 3, ColArcane)
+						fb.FillRect(px+4, py+2, 2, 3, ColGoldBright)
+						fb.SetEmissivePixel(px+3, py+2, ColRose)
+						fb.SetEmissivePixel(px+4, py+3, ColCream)
+						fb.AddLight(float64(px+4), float64(py+10), 34.0, 0.85)
+					}
+				} else {
+					// Side & south cut-stone chapel walls
+					fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
+					fb.FillRect(px, py, TileSize, 2, ColInk)
+					fb.FillRect(px+1, py+2, TileSize-2, 4, ColStoneMid)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+				}
+			case '<':
+				// South stone exit threshold mat
+				fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
+				fb.FillRect(px+1, py+1, TileSize-2, TileSize-2, ColGoldDark)
+				fb.FillRect(px+2, py+2, TileSize-4, TileSize-4, ColCream)
+			case 'C':
+				// Royal crimson-and-gold nave runner carpet
+				fb.FillRect(px, py, TileSize, TileSize, ColCrimsonDrk)
+				fb.FillRect(px+1, py, TileSize-2, TileSize, ColCrimson)
+				if tx == 9 {
+					fb.FillRect(px, py, 1, TileSize, ColGoldBright)
+				}
+				if tx == 13 {
+					fb.FillRect(px+7, py, 1, TileSize, ColGoldBright)
+				}
+				if (tx+ty)%2 == 0 {
+					fb.SetPixel(px+3, py+3, ColGoldDark)
+					fb.SetPixel(px+4, py+4, ColGoldBright)
+				}
+			default:
+				// Checkered pale limestone & marble sanctuary flagstones
+				if (tx+ty)%2 == 0 {
+					fb.FillRect(px, py, TileSize, TileSize, ColCobbleLight)
+					fb.FillRect(px, py, TileSize, 1, ColCobbleHi)
+				} else {
+					fb.FillRect(px, py, TileSize, TileSize, ColCobbleMid)
+				}
+				fb.FillRect(px, py+7, TileSize, 1, ColStoneDark)
+				fb.FillRect(px+7, py, 1, TileSize, ColStoneDark)
+			}
+
+			// Interior sanctuary furniture & interactive altar
+			ax, ay := px, py
+			switch ch {
+			case 'K':
+				if tx == 11 {
+					fb.AddLight(float64(px+4), float64(py+6), 56.0, 1.0)
+					emitChapelProp("chapel_altar", tx, ty, px, py, func() {
+						fb.FillRect(ax-6, ay, 20, 8, ColInk)
+						fb.FillRect(ax-5, ay+1, 18, 6, ColCream)
+						fb.FillRect(ax-3, ay+1, 14, 2, ColGoldBright)
+					})
+				}
+			case 'p':
+				emitChapelProp("chapel_pew", tx, ty, px, py, func() {
+					fb.FillRect(ax, ay+2, TileSize, 5, ColInk)
+					fb.FillRect(ax+1, ay+3, TileSize-2, 3, ColWoodMid)
+					fb.FillRect(ax+1, ay+3, TileSize-2, 1, ColWoodHi)
+				})
+			case 'L':
+				fb.AddLight(float64(px+4), float64(py+4), 42.0, 0.92)
+				emitChapelProp("chapel_candelabra", tx, ty, px, py, func() {
+					fb.FillRect(ax+3, ay+1, 2, 6, ColGoldDark)
+					fb.SetEmissivePixel(ax+3, ay, ColGoldBright)
+					fb.SetEmissivePixel(ax+4, ay, ColCream)
+				})
+			case 'f':
+				emitChapelProp("chapel_font", tx, ty, px, py, func() {
+					fb.FillRect(ax+1, ay+1, 6, 6, ColStoneLight)
+					fb.FillRect(ax+2, ay+2, 4, 3, ColWaterLight)
+				})
 			}
 		}
 	}

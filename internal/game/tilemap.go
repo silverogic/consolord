@@ -16,7 +16,21 @@ var tavernInteriorRows = []string{
 	"#########<<<##########",
 }
 
-// LoadCurrentMap parses the active city's town, wilds, or tavern interior ASCII map into Engine.Map.
+var chapelInteriorRows = []string{
+	"######################",
+	"#....L....KKK....L...#",
+	"#........CCCCC.......#",
+	"#..f.....CCCCC.....f.#",
+	"#..p.p...CCCCC...p.p.#",
+	"#........CCCCC.......#",
+	"#..p.p...CCCCC...p.p.#",
+	"#........CCCCC.......#",
+	"#..L.....CCCCC.....L.#",
+	"#..........@.........#",
+	"#########<<<##########",
+}
+
+// LoadCurrentMap parses the active city's town, wilds, tavern, or chapel interior ASCII map into Engine.Map.
 func (e *Engine) LoadCurrentMap() {
 	city := e.CurrentCity()
 	rows := city.TownMap
@@ -25,6 +39,8 @@ func (e *Engine) LoadCurrentMap() {
 		rows = city.WildsMap
 	case ZoneTavern:
 		rows = tavernInteriorRows
+	case ZoneChapel:
+		rows = chapelInteriorRows
 	}
 	h := len(rows)
 	w := 0
@@ -53,7 +69,7 @@ func (e *Engine) LoadCurrentMap() {
 	for y := 0; y < h; y++ {
 		for x := 0; x < len(tiles[y]); x++ {
 			ch := tiles[y][x]
-			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || (e.Zone == ZoneTavern && ch == 'C') {
+			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && ch == 'C') {
 				continue
 			}
 			grassNeighbors := 0
@@ -89,11 +105,36 @@ func (e *Engine) LoadCurrentMap() {
 func isSolidTile(ch rune) bool {
 	switch ch {
 	case '#', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
-		'A', 'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E':
+		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'p':
 		return true
 	default:
 		return false
 	}
+}
+
+// isBlockedByBuildingWall prevents the player from walking through the side/back walls of large
+// 2.5D buildings in town while leaving the front doorway tile open for natural entry.
+func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
+	if e.Zone != ZoneTown || e.Map == nil {
+		return false
+	}
+	// Never block interactive doorways themselves
+	cur := e.Map.Tiles[ny][nx]
+	if cur == 'T' || cur == 'A' || cur == 'M' || cur == 'B' || cur == '>' {
+		return false
+	}
+	for _, off := range [][2]int{{-1, 0}, {1, 0}, {0, 1}, {-1, 1}, {1, 1}} {
+		bx, by := nx+off[0], ny+off[1]
+		if by < 0 || by >= e.Map.Height || bx < 0 || bx >= len(e.Map.Tiles[by]) {
+			continue
+		}
+		b := e.Map.Tiles[by][bx]
+		if b == 'T' || b == 'A' || b == 'F' || b == 'D' || b == 'H' {
+			// Left/right flanking walls (offY==0) and immediate back wall (offY==1) are solid
+			return true
+		}
+	}
+	return false
 }
 
 func (e *Engine) monsterBySymbol(ch rune) (data.MonsterDef, bool) {
@@ -117,15 +158,18 @@ func (e *Engine) Move(dx, dy int) {
 		return
 	}
 	target := e.Map.Tiles[ny][nx]
-	if isSolidTile(target) {
+	if isSolidTile(target) || e.isBlockedByBuildingWall(nx, ny) {
 		return
 	}
 
-	// Stepping into facilities in town
+	// Stepping into facilities in town (natural front-door entry)
 	if e.Zone == ZoneTown {
 		switch target {
 		case 'T':
 			e.EnterTavern()
+			return
+		case 'A':
+			e.EnterChapel()
 			return
 		case 'M':
 			e.Screen = ScreenMarket
@@ -147,6 +191,18 @@ func (e *Engine) Move(dx, dy int) {
 			return
 		case 'R':
 			e.RestAtTavern()
+			return
+		case '<':
+			e.ReturnToTown()
+			return
+		}
+	}
+
+	// Walkable Chapel Interior interactions
+	if e.Zone == ZoneChapel {
+		switch target {
+		case 'K':
+			e.Screen = ScreenChapel
 			return
 		case '<':
 			e.ReturnToTown()
@@ -183,8 +239,8 @@ func (e *Engine) Move(dx, dy int) {
 	e.Map.PlayerX, e.Map.PlayerY = nx, ny
 	e.StepCounter++
 
-	// Gradual survival tick every 8 steps in wilds or 14 steps in town (none inside tavern)
-	if e.Zone == ZoneTavern {
+	// Gradual survival tick every 8 steps in wilds or 14 steps in town (none indoors)
+	if e.Zone == ZoneTavern || e.Zone == ZoneChapel {
 		return
 	}
 	interval := 14
@@ -237,12 +293,17 @@ func (e *Engine) NearbyFacility() rune {
 			switch e.Zone {
 			case ZoneTown:
 				switch ch {
-				case 'T', 'M', 'B', '>':
+				case 'T', 'A', 'M', 'B', '>':
 					return ch
 				}
 			case ZoneTavern:
 				switch ch {
 				case 'K', 'R', '<':
+					return ch
+				}
+			case ZoneChapel:
+				switch ch {
+				case 'K', '<':
 					return ch
 				}
 			case ZoneWilds:
@@ -263,6 +324,8 @@ func (e *Engine) Interact() {
 	switch e.NearbyFacility() {
 	case 'T':
 		e.EnterTavern()
+	case 'A':
+		e.EnterChapel()
 	case 'M':
 		e.Screen = ScreenMarket
 	case 'B':
@@ -272,7 +335,11 @@ func (e *Engine) Interact() {
 	case '<':
 		e.ReturnToTown()
 	case 'K':
-		e.Screen = ScreenTavern
+		if e.Zone == ZoneChapel {
+			e.Screen = ScreenChapel
+		} else {
+			e.Screen = ScreenTavern
+		}
 	case 'R':
 		e.RestAtTavern()
 	}

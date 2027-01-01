@@ -166,6 +166,10 @@ func (a *App) Update() error {
 			delete(a.monAnims, k)
 		}
 	}
+	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.tick%20 == 0 {
+		// 1 in-game minute every 20 frames (0.33s) -> 3 mins/sec -> 1 full 24h day = 8 real play minutes
+		a.engine.AdvanceMinutes(1)
+	}
 	// Periodically move wilds monsters so the world feels alive
 	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.engine.Zone == game.ZoneWilds && a.tick%54 == 0 {
 		evs := a.engine.StepMonsters()
@@ -394,7 +398,7 @@ func (a *App) updateGame() error {
 					a.moveDY = float64(dy)
 					// Start immediately at frame 1 of stride (walkDuration-1) so there is zero 1-frame freeze on keypress
 					a.moveTimer = walkDuration - 1
-					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern
+					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
 						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
 						if tile == ',' {
@@ -445,6 +449,23 @@ func (a *App) updateGame() error {
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.Key6) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			a.engine.Screen = game.ScreenExplore
+			a.sound.PlaySFX("click")
+		}
+
+	case game.ScreenChapel:
+		if inpututil.IsKeyJustPressed(ebiten.Key1) {
+			a.engine.ChapelPray()
+			a.sound.PlaySFX("eat")
+		}
+		if inpututil.IsKeyJustPressed(ebiten.Key2) {
+			if a.engine.ChapelHeal() {
+				a.sound.PlaySFX("victory")
+			} else {
+				a.sound.PlaySFX("hit")
+			}
+		}
+		if inpututil.IsKeyJustPressed(ebiten.Key3) || inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.engine.Screen = game.ScreenExplore
 			a.sound.PlaySFX("click")
 		}
@@ -660,10 +681,13 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		zoneLabel = city.WildsName.Get(lang)
 	case game.ZoneTavern:
 		zoneLabel = a.i18n.T("loc.tavern")
+	case game.ZoneChapel:
+		zoneLabel = a.i18n.T("loc.chapel")
 	}
+	dayClock := fmt.Sprintf("DAY %d · %s (%s)", e.Day, e.ClockString(), a.i18n.T(e.Time.Key()))
 	header := fmt.Sprintf("CONSOLORD  |  %s (%s %s)  |  %s  |  %s :: %s",
 		e.Player.Name, cls.Name.Get(lang), a.i18n.T("stat.level", e.Player.Level),
-		a.i18n.T("stat.day", e.Day, a.i18n.T(e.Time.Key())),
+		dayClock,
 		city.Name.Get(lang), zoneLabel)
 	a.drawTextClipped(screen, header, 24, 14, 960, 17, colGold)
 
@@ -698,6 +722,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		a.drawExplore(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenTavern:
 		a.drawTavern(screen, mainX, mainY, mainW, mainH)
+	case game.ScreenChapel:
+		a.drawChapel(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenMarket:
 		a.drawMarket(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenBoard:
@@ -800,16 +826,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	vp.DrawImage(a.worldImg, op)
 
 	type drawEnt struct {
-		sp      *ebiten.Image
-		drawW   float64
-		drawH   float64
-		scaleY  float64
-		flip    bool
-		footX   float64
-		groundY float64
-		bob     float64
-		shW     float32
-		nightFx bool
+		sp         *ebiten.Image
+		targetH    float64
+		scaleY     float64
+		flip       bool
+		footX      float64
+		groundY    float64
+		bob        float64
+		isBuilding bool
+		nightFx    bool
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
@@ -830,19 +855,17 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pOffY
 		drawList = append(drawList, drawEnt{
 			sp:      pSp,
-			drawW:   34,
-			drawH:   46,
+			targetH: 46,
 			scaleY:  pScaleY,
 			flip:    a.facingLeft,
 			footX:   float64(innerX) + (pWorldFootX-camX)*scale,
 			groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
 			bob:     pBob * scale,
-			shW:     22,
 			nightFx: false,
 		})
 	}
 
-	// Add monsters, HD buildings, and HD props for true 2.5D Y-Depth sorting
+	// Add monsters, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
 	for _, ent := range a.cachedEntities {
 		switch ent.Kind {
 		case "player":
@@ -852,32 +875,27 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if sp == nil {
 				continue
 			}
-			dw, dh := hdBuildingSize(ent.ID)
 			drawList = append(drawList, drawEnt{
-				sp:      sp,
-				drawW:   dw,
-				drawH:   dh,
-				scaleY:  1.0,
-				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
-				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
-				shW:     float32(dw * 0.72),
-				nightFx: ent.ID != "smithy" && ent.ID != "tavern",
+				sp:         sp,
+				targetH:    hdBuildingHeight(ent.ID),
+				scaleY:     1.0,
+				footX:      float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
+				groundY:    float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
+				isBuilding: true,
+				nightFx:    ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
 			})
 		case "prop":
 			sp := a.assets.Props[ent.ID]
 			if sp == nil {
 				continue
 			}
-			dw, dh := hdPropSize(ent.ID)
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				drawW:   dw,
-				drawH:   dh,
+				targetH: hdPropHeight(ent.ID),
 				scaleY:  1.0,
 				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
-				shW:     float32(dw * 0.65),
-				nightFx: ent.ID != "campfire" && !strings.HasPrefix(ent.ID, "tavern_"),
+				nightFx: ent.ID != "campfire" && !strings.HasPrefix(ent.ID, "tavern_") && !strings.HasPrefix(ent.ID, "chapel_"),
 			})
 		default: // "monster"
 			sp := a.assets.Monsters[ent.ID]
@@ -909,13 +927,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			mWorldFootY := float64(ent.ScreenY) + offY
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				drawW:   34,
-				drawH:   34,
+				targetH: 36,
 				scaleY:  scaleY,
 				flip:    flip,
 				footX:   float64(innerX) + (mWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
-				shW:     24,
 				nightFx: true,
 			})
 		}
@@ -926,8 +942,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
 	for _, d := range drawList {
 		sw, sh := float64(d.sp.Bounds().Dx()), float64(d.sp.Bounds().Dy())
-		sx := d.drawW / sw
-		sy := (d.drawH * d.scaleY) / sh
+		if sw <= 0 || sh <= 0 {
+			continue
+		}
+		// Strict uniform aspect-ratio scaling (sx == sy) — never squashes or stretches sprites
+		sc := d.targetH / sh
+		sx := sc
+		sy := sc * d.scaleY
+		actualW := float32(sw * sc)
+
 		sop := &ebiten.DrawImageOptions{}
 		sop.Filter = ebiten.FilterNearest
 
@@ -938,11 +961,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			sop.GeoM.Scale(sx, sy)
 		}
 
-		// Synchronized contact shadow at exact interpolated ground position
-		vector.DrawFilledRect(vp, float32(d.footX)-d.shW/2, float32(d.groundY)-2, d.shW, 5, shadowCol, false)
-		vector.DrawFilledRect(vp, float32(d.footX)-(d.shW-6)/2, float32(d.groundY)-4, max(float32(4), d.shW-6), 9, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
+		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY
+		if d.isBuilding {
+			aoW := actualW * 0.94
+			vector.DrawFilledRect(vp, float32(d.footX)-aoW/2+4, float32(d.groundY)-5, aoW, 11, color.RGBA{0x09, 0x07, 0x06, 0x48}, false)
+			vector.DrawFilledRect(vp, float32(d.footX)-aoW/2, float32(d.groundY)-3, aoW, 6, color.RGBA{0x09, 0x07, 0x06, 0x86}, false)
+		} else {
+			shW := max(float32(18), actualW*0.64)
+			vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
+			vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, max(float32(4), shW-6), 8, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
+		}
 
-		sop.GeoM.Translate(d.footX, d.groundY+2-d.bob)
+		sop.GeoM.Translate(d.footX, d.groundY-d.bob)
 		if e.Time == game.TimeNight && d.nightFx {
 			sop.ColorScale.Scale(0.74, 0.78, 0.92, 1)
 		}
@@ -955,12 +985,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	switch near {
 	case 'T':
 		msg, col = a.i18n.T("prompt.near_tavern"), colGreen
+	case 'A':
+		msg, col = a.i18n.T("prompt.near_chapel"), colGreen
 	case 'M':
 		msg, col = a.i18n.T("prompt.near_market"), colGreen
 	case 'B':
 		msg, col = a.i18n.T("prompt.near_board"), colGreen
 	case 'K':
-		msg, col = a.i18n.T("prompt.near_counter"), colGreen
+		if e.Zone == game.ZoneChapel {
+			msg, col = a.i18n.T("prompt.near_altar"), colGreen
+		} else {
+			msg, col = a.i18n.T("prompt.near_counter"), colGreen
+		}
 	case 'R':
 		msg, col = a.i18n.T("prompt.near_bed"), colGreen
 	case '>':
@@ -972,42 +1008,52 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			msg = a.i18n.T("prompt.wilds_walk")
 		} else if e.Zone == game.ZoneTavern {
 			msg = a.i18n.T("prompt.tavern_walk")
+		} else if e.Zone == game.ZoneChapel {
+			msg = a.i18n.T("prompt.chapel_walk")
 		}
 	}
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
 }
 
-func hdBuildingSize(id string) (float64, float64) {
+func hdBuildingHeight(id string) float64 {
 	switch id {
 	case "market":
-		return 86, 82
+		return 82
 	case "cottage":
-		return 116, 112
+		return 112
 	case "chapel":
-		return 144, 156
+		return 148
 	case "watchtower":
-		return 92, 144
+		return 148
 	default: // tavern, smithy, dock_warehouse
-		return 144, 138
+		return 138
 	}
 }
 
-func hdPropSize(id string) (float64, float64) {
+func hdPropHeight(id string) float64 {
 	switch id {
 	case "tavern_bar":
-		return 116, 58
+		return 68
 	case "tavern_hearth":
-		return 58, 58
+		return 62
 	case "tavern_table":
-		return 54, 44
+		return 48
 	case "tavern_bed":
-		return 42, 54
+		return 56
+	case "chapel_altar":
+		return 72
+	case "chapel_pew":
+		return 40
+	case "chapel_candelabra":
+		return 54
+	case "chapel_font":
+		return 44
 	case "tree":
-		return 72, 80
+		return 78
 	case "fountain", "well", "cart":
-		return 60, 60
+		return 58
 	default:
-		return 40, 44
+		return 40
 	}
 }
 
@@ -1072,6 +1118,38 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	my = a.drawTextWrapped(screen, fmt.Sprintf("[5] %s", a.i18n.T("tavern.rumor")), mx, my, maxMenuW, 16, 22, colAmber)
 	my += 8
 	a.drawTextClipped(screen, fmt.Sprintf("[6/Esc] %s", a.i18n.T("tavern.leave")), mx, my, maxMenuW, 16, colMuted)
+}
+
+func (a *App) drawChapel(screen *ebiten.Image, x, y, w, h int) {
+	e := a.engine
+	lang := a.i18n.Lang()
+	city := e.CurrentCity()
+
+	a.drawTextClipped(screen, a.i18n.T("chapel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	a.drawTextWrapped(screen, a.i18n.T("chapel.greeting"), x+24, y+54, w-48, 16, 22, colCream)
+
+	// Priest 2D dot-art portrait + sanctuary badge
+	if priest := a.assets.Portraits["npc_priest"]; priest != nil {
+		a.drawPortraitBox(screen, priest, x+24, y+112, 160, 160)
+		a.drawTextClipped(screen, a.i18n.Pick("성당 신부", "Chapel Priest"), x+24, y+284, 164, 16, colGold)
+		a.drawTextWrapped(screen, a.i18n.Pick("빛의 축복이 모험가의 앞길을 비추기를.", "May the light guide your footsteps."), x+24, y+308, 180, 14, 20, colMuted)
+	}
+
+	mx := x + 228
+	maxMenuW := (x + w) - mx - 24
+	my := y + 118
+
+	drawBox(screen, mx-12, my-10, maxMenuW+8, 74, colPromptBg, colBorder)
+	a.drawTextClipped(screen, fmt.Sprintf("[1] %s", a.i18n.T("chapel.pray")), mx, my, maxMenuW-8, 17, colGreen)
+	a.drawTextWrapped(screen, a.i18n.Pick("제단 앞에서 잠시 기도를 올립니다. (HP +20%, 기력 +25%, 15분 경과)", "Offer a quiet prayer before the altar. (+20% HP, +25% STM, 15 min)"), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
+	my += 92
+
+	drawBox(screen, mx-12, my-10, maxMenuW+8, 74, colPromptBg, colBorder)
+	a.drawTextClipped(screen, fmt.Sprintf("[2] %s", a.i18n.T("chapel.heal")), mx, my, maxMenuW-8, 17, colCyan)
+	a.drawTextWrapped(screen, a.i18n.Pick(fmt.Sprintf("%dG를 봉헌하고 축복을 받아 체력과 기력을 100%% 회복합니다.", game.ChapelHealCost), fmt.Sprintf("Donate %dG for a full sanctuary blessing restoring 100%% HP and Stamina.", game.ChapelHealCost)), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
+	my += 96
+
+	a.drawTextClipped(screen, fmt.Sprintf("[3/Esc] %s", a.i18n.T("chapel.leave")), mx, my, maxMenuW, 16, colMuted)
 }
 
 func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {

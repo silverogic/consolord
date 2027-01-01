@@ -199,4 +199,83 @@ func TestMonsterPreservesGrass(t *testing.T) {
 	}
 }
 
+func TestChapelEnterPrayHealAndDoorExit(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	chapelX, chapelY := -1, -1
+	for y, row := range eng.Map.Tiles {
+		for x, ch := range row {
+			if ch == 'A' {
+				chapelX, chapelY = x, y
+			}
+		}
+	}
+	if chapelX < 0 {
+		t.Fatalf("expected Chapel 'A' tile in starting town")
+	}
+
+	eng.EnterChapel()
+	if eng.Zone != ZoneChapel || eng.Screen != ScreenExplore {
+		t.Fatalf("expected walkable ZoneChapel in ScreenExplore, got zone=%s screen=%s", eng.Zone, eng.Screen)
+	}
+
+	eng.Player.HP = 20
+	eng.Player.Stamina = 10
+	eng.ChapelPray()
+	if eng.Player.HP <= 20 || eng.Player.Stamina <= 10 {
+		t.Fatalf("expected ChapelPray to restore HP & stamina, got hp=%d stm=%d", eng.Player.HP, eng.Player.Stamina)
+	}
+	goldBefore := eng.Player.Gold
+	if !eng.ChapelHeal() {
+		t.Fatalf("expected ChapelHeal to succeed with sufficient gold")
+	}
+	if eng.Player.HP != eng.Player.MaxHP || eng.Player.Stamina != eng.Player.MaxStamina || eng.Player.Gold != goldBefore-ChapelHealCost {
+		t.Fatalf("unexpected state after ChapelHeal: hp=%d/%d stm=%d/%d gold=%d", eng.Player.HP, eng.Player.MaxHP, eng.Player.Stamina, eng.Player.MaxStamina, eng.Player.Gold)
+	}
+
+	eng.ReturnToTown()
+	if eng.Zone != ZoneTown {
+		t.Fatalf("expected ReturnToTown to restore ZoneTown, got %s", eng.Zone)
+	}
+	if eng.Map.PlayerX != chapelX || eng.Map.PlayerY != chapelY+1 {
+		t.Fatalf("expected player to exit directly outside chapel door (%d,%d), got (%d,%d)", chapelX, chapelY+1, eng.Map.PlayerX, eng.Map.PlayerY)
+	}
+}
+
+func TestRealTimeClockDayNightCycle(t *testing.T) {
+	eng := newTestEngine(t, "archer")
+	if eng.ClockString() != "09:00" || eng.Time != TimeNoon {
+		t.Fatalf("expected initial clock 09:00 (noon), got %s (%v)", eng.ClockString(), eng.Time)
+	}
+	eng.AdvanceMinutes(540)
+	if eng.ClockString() != "18:00" || eng.Time != TimeEvening {
+		t.Fatalf("expected 18:00 (evening), got %s (%v)", eng.ClockString(), eng.Time)
+	}
+	eng.AdvanceMinutes(240)
+	if eng.ClockString() != "22:00" || eng.Time != TimeNight {
+		t.Fatalf("expected 22:00 (night), got %s (%v)", eng.ClockString(), eng.Time)
+	}
+	dayBefore := eng.Day
+	eng.AdvanceMinutes(480)
+	if eng.Day != dayBefore+1 || eng.ClockString() != "06:00" || eng.Time != TimeMorning {
+		t.Fatalf("expected Day %d 06:00 (morning), got Day %d %s (%v)", dayBefore+1, eng.Day, eng.ClockString(), eng.Time)
+	}
+}
+
+func TestAllTownMapsValidDimensions(t *testing.T) {
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	for _, city := range cat.Cities {
+		if len(city.TownMap) != 19 {
+			t.Fatalf("city %s town_map height = %d, want 19", city.ID, len(city.TownMap))
+		}
+		for y, row := range city.TownMap {
+			if len([]rune(row)) != 44 {
+				t.Fatalf("city %s town_map row %d width = %d, want 44", city.ID, y, len([]rune(row)))
+			}
+		}
+	}
+}
+
 
