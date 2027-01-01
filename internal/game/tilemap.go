@@ -105,7 +105,7 @@ func (e *Engine) LoadCurrentMap() {
 func isSolidTile(ch rune) bool {
 	switch ch {
 	case '#', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
-		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'p', 'N':
+		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'Z', 'p', 'N':
 		return true
 	default:
 		return false

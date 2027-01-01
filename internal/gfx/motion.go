@@ -50,7 +50,8 @@ type MotionClip interface {
 
 // MotionPose is the resolved frame, rigged anatomy pose, and spatial transform produced by any MotionController.
 type MotionPose struct {
-	Frame      string    // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
+	Frame      string     // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
+	FootShift  PartOffset // sub-frame boot correction in canonical sprite pixels
 	Rig        RigPose
 	OffsetX    float64   // sub-tile horizontal interpolation offset (world px)
 	OffsetY    float64   // sub-tile vertical interpolation offset (world px)
@@ -142,17 +143,17 @@ func (WalkClip) Evaluate(progress float64, stepIndex int) RigPose {
 type AttackClip struct{}
 
 func (AttackClip) Name() string  { return "attack" }
-func (AttackClip) Duration() int { return 18 }
+func (AttackClip) Duration() int { return 20 }
 func (AttackClip) Loop() bool    { return false }
 func (AttackClip) Evaluate(progress float64, _ int) RigPose {
-	arc := math.Sin(progress * math.Pi)
+	arc := meleeDisplacement(progress) / 150
 	return RigPose{
 		Head:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
 		Face:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
 		Torso:    PartOffset{DX: arc * 2.0},
 		LeftArm:  PartOffset{DX: -arc * 1.5, DY: -arc * 1.0},
 		RightArm: PartOffset{DX: arc * 4.5, DY: -arc * 3.5},
-		Weapon:   PartOffset{DX: arc * 5.5, DY: -arc * 4.5, Angle: arc * 0.6},
+		Weapon:   PartOffset{DX: arc * 4.5, DY: -arc * 3.5, Angle: arc * 0.6},
 		LeftLeg:  PartOffset{DX: -arc * 1.2},
 		RightLeg: PartOffset{DX: arc * 2.0},
 		Back:     PartOffset{DX: -arc * 2.5},
@@ -244,11 +245,11 @@ func NewHumanoidMotion(phaseShift float64) *HumanoidMotion {
 	}
 }
 
-func (m *HumanoidMotion) IsMoving() bool         { return m.State == MotionWalk && m.Timer > 0 }
-func (m *HumanoidMotion) StepCount() int         { return m.steps }
-func (m *HumanoidMotion) Facing() FacingDir      { return m.facing }
-func (m *HumanoidMotion) SetFacing(d FacingDir)  { m.facing = d }
-func (m *HumanoidMotion) FacingLeft() bool       { return m.facing == DirLeft }
+func (m *HumanoidMotion) IsMoving() bool        { return m.State == MotionWalk && m.Timer > 0 }
+func (m *HumanoidMotion) StepCount() int        { return m.steps }
+func (m *HumanoidMotion) Facing() FacingDir     { return m.facing }
+func (m *HumanoidMotion) SetFacing(d FacingDir) { m.facing = d }
+func (m *HumanoidMotion) FacingLeft() bool      { return m.facing == DirLeft }
 func (m *HumanoidMotion) SetFacingLeft(l bool) {
 	if l {
 		m.facing = DirLeft
@@ -302,23 +303,48 @@ func (m *HumanoidMotion) Trigger(state MotionState, dx, dy float64) {
 	}
 }
 
+var strideFrames = [8]string{"stride0", "stride1", "stride2", "stride3", "stride4", "stride5", "stride6", "stride7"}
+
+func stridePhase(elapsed, steps int) int { return steps%2*4 + min(3, max(0, elapsed)*4/walkDuration) }
+
+// Cancel root travel while a contact drawing is held. Sprites are 160px
+// high in the atlas and 72px high in the world. Mirroring happens later.
+func footShift(elapsed int, dir FacingDir, bob float64) PartOffset {
+	phase := stridePhase(elapsed, 0)
+	mid := [4]float64{2, 5, 8.5, 12}[phase]
+	travel := (mid - float64(elapsed)) * 32 * 160 / (walkDuration * 72)
+	p := PartOffset{DY: bob*4*160/72 - 6}
+	switch dir {
+	case DirUp:
+		p.DY -= travel
+	case DirDown:
+		p.DY += travel
+	default:
+		p.DX = travel
+	}
+	return p
+}
 func (m *HumanoidMotion) Pose(tick int) MotionPose {
 	clip := m.Registry.Get(m.State)
 	if m.State == MotionWalk && m.Timer > 0 {
-		offX, offY, bob, fIdx, scY := computeWalkTransform(m.Timer, m.steps, tick, m.DX, m.DY, 1.0)
+		offX, offY, bob, _, scY := computeWalkTransform(m.Timer, m.steps, tick, m.DX, m.DY, 1.0)
 		prog := 1.0 - float64(m.Timer)/float64(max(1, m.MaxTime))
 		rig := clip.Evaluate(prog, m.steps)
-		frame := "idle"
-		switch fIdx {
-		case 1:
-			frame = "walk1"
-		case 2:
-			frame = "walk_mid"
-		case 3:
-			frame = "walk2"
+		phase := stridePhase(m.MaxTime-m.Timer, m.steps)
+		frame := strideFrames[phase]
+		// The baked lower body encodes both legs. Offset the sleeves in counterphase.
+		swing := math.Cos(float64(phase) * math.Pi / 4)
+		if m.facing == DirUp || m.facing == DirDown {
+			swing *= .55
 		}
+		rig.LeftArm = PartOffset{DX: 2 * swing, DY: -math.Abs(swing) * .6}
+		rig.RightArm = PartOffset{DX: -2 * swing, DY: -math.Abs(swing) * .6}
+		rig.Weapon.DX = rig.RightArm.DX
+		rig.Weapon.DY = rig.RightArm.DY
+		rig.Weapon.Angle = -swing * .075
+		rig.Back.DX = -math.Cos(float64(phase)*math.Pi/4-math.Pi/7) * 1.5
 		return MotionPose{
-			Frame:      frame,
+			Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
 			Rig:        rig,
 			OffsetX:    offX,
 			OffsetY:    offY,
@@ -349,6 +375,8 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 	dur := float64(max(1, idleClip.Duration()))
 	prog := math.Mod(float64(tick)+m.PhaseShift*15.0, dur) / dur
 	rig := idleClip.Evaluate(prog, m.steps)
+	rig.Blink = (tick+int(m.PhaseShift*31))%191 >= 185
+	rig.Back.DX = math.Sin(float64(tick)*.045+m.PhaseShift) * .55
 	return MotionPose{
 		Frame:      "idle",
 		Rig:        rig,

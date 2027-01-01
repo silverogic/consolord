@@ -29,6 +29,7 @@ func LoadWindowIcons() []image.Image {
 
 // Assets holds the embedded Korean/English pixel font and multi-frame HD sprites.
 type Assets struct {
+	ground      groundArt
 	FontSource  *text.GoTextFaceSource
 	Tiles       map[string]*ebiten.Image // HD 32x32 medieval terrain tileset atlas
 	Classes     map[string]*ebiten.Image
@@ -121,7 +122,8 @@ func LoadAssets() (*Assets, error) {
 		}
 	}
 	for _, id := range []string{
-		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
+		"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
+		"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
 		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
 	} {
@@ -137,6 +139,18 @@ func LoadAssets() (*Assets, error) {
 			a.Portraits[id] = im
 		}
 	}
+	for _, id := range []string{"forest", "cave", "town", "fields", "coast", "crypt", "forge", "harbor"} {
+		im, err := loadEbitenPNG("assets/sprites/scenery/" + id + ".png")
+		if err != nil {
+			return nil, err
+		}
+		a.Tiles["art_"+id] = im
+	}
+	ground, err := loadGround()
+	if err != nil {
+		return nil, err
+	}
+	a.ground = ground
 	return a, nil
 }
 

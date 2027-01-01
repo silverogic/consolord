@@ -192,9 +192,9 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			case 'L':
 				emitOrDraw("prop", "lantern", tx, ty, px, py, func() { DrawLampPost(fb, ax, ay, isNight) })
 			case 'O':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
+				emitOrDraw("prop", "barrel", tx, ty, px, py, func() { DrawBarrel(fb, ax, ay) })
 			case 'f':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
+				emitOrDraw("prop", "planter", tx, ty, px, py, func() { DrawFlowerBox(fb, ax, ay) })
 			case 'c':
 				emitOrDraw("prop", "cart", tx, ty, px, py, func() { DrawCart(fb, ax, ay, e.CityID) })
 			case 'x':
@@ -202,22 +202,24 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			case 'y':
 				emitOrDraw("prop", "haystack", tx, ty, px, py, func() { DrawHaystack(fb, ax, ay) })
 			case 'P':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBanner(fb, ax, ay, e.CityID, animFrame) }})
+				emitOrDraw("prop", "banner", tx, ty, px, py, func() { DrawBanner(fb, ax, ay, e.CityID, animFrame) })
 			case 'I':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFence(fb, ax, ay, ctx, cty, tm) }})
+				emitOrDraw("prop", "fence", tx, ty, px, py, func() { DrawFence(fb, ax, ay, ctx, cty, tm) })
 			case 'r':
 				emitOrDraw("prop", "boulder", tx, ty, px, py, func() { DrawRock(fb, ax, ay, isCave) })
 			case 'u':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawStump(fb, ax, ay) }})
+				emitOrDraw("prop", "stump", tx, ty, px, py, func() { DrawStump(fb, ax, ay) })
 			case 'X':
 				fb.AddLight(float64(px+4), float64(py+4), 34.0, 1.0)
 				emitOrDraw("prop", "campfire", tx, ty, px, py, func() { DrawCampfire(fb, ax, ay, animFrame) })
+			case 'Z':
+				emitOrDraw("prop", "tent", tx, ty, px, py, func() { DrawRuinPillar(fb, ax, ay) })
 			case 'E':
 				emitOrDraw("prop", "ruin_pillar", tx, ty, px, py, func() { DrawRuinPillar(fb, ax, ay) })
 			case '^':
 				emitOrDraw("prop", "tree", tx, ty, px, py, func() { DrawTree(fb, ax, ay) })
 			case '*':
-				ops = append(ops, drawOp{sortY: ay + 6, fn: func() { DrawForage(fb, ax, ay) }})
+				emitOrDraw("prop", "mushrooms", tx, ty, px, py, func() { DrawForage(fb, ax, ay) })
 			case '$':
 				emitOrDraw("prop", "chest", tx, ty, px, py, func() { DrawChest(fb, ax, ay) })
 			default:
@@ -378,9 +380,9 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					fb.DrawEllipse(ax+4, ay+4, 4, 3, ColWoodHi)
 				})
 			case 'O':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
+				emitTavernProp("barrel", tx, ty, px, py, func() { DrawBarrel(fb, ax, ay) })
 			case 'f':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawFlowerBox(fb, ax, ay) }})
+				emitTavernProp("planter", tx, ty, px, py, func() { DrawFlowerBox(fb, ax, ay) })
 			}
 		}
 	}

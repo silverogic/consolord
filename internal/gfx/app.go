@@ -114,6 +114,8 @@ type App struct {
 	fx            combatFX
 
 	worldImg       *ebiten.Image
+	terrain        *ebiten.Image
+	terrainMap     *game.TileMap
 	worldW         int
 	worldH         int
 	lastCacheKey   worldCacheKey
@@ -662,6 +664,11 @@ func (a *App) updateGame() error {
 		}
 
 	case game.ScreenCombat:
+		if inpututil.IsKeyJustPressed(ebiten.KeySpace) {
+			a.fx.Timer = 0
+			a.enemyFlash = 0
+			a.playerMotion.Trigger(MotionIdle, 0, 0)
+		}
 		wasCombat := a.engine.Screen == game.ScreenCombat
 		prevLv := a.engine.Player.Level
 		prevEnemyHP := 0
@@ -676,7 +683,7 @@ func (a *App) updateGame() error {
 				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
 			}
 			a.enemyFlash = 14
-			a.fx = combatFX{Timer: 18, MaxTime: 18, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
+			a.fx = combatFX{Timer: 20, MaxTime: 20, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
 			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
 			a.engine.CombatSkill()
@@ -941,12 +948,18 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	}
 }
 
+func footBaseline(p MotionPose) float64 {
+	if p.FootShift != (PartOffset{}) {
+		return 6 * 72.0 / 160
+	}
+	return 0
+}
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	const scale = 4.5 // 36px per tile on 1600x900 (renders 32x32 HD tiles at crisp 1.125x!)
+	const scale = 4.0 // one screen pixel per HD terrain pixel
 	innerX, innerY := x+10, y+10
 	innerW, innerH := w-20, h-46
 
@@ -959,7 +972,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		monRev:    a.monRev,
 	}
 	useHDTiles := a.assets != nil && len(a.assets.Tiles) >= 12
-	if a.worldImg == nil || a.lastCacheKey != cacheKey {
+	if a.worldImg == nil || a.lastCacheKey != cacheKey || (useHDTiles && a.terrainMap != e.Map) {
 		rgba, entities := ui.RenderFullMapRGBAWithHD(e, a.animFrame, a.hdLoaded)
 		a.worldW, a.worldH = rgba.Bounds().Dx(), rgba.Bounds().Dy()
 		if useHDTiles && e.Map != nil {
@@ -967,7 +980,14 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != hdW || a.worldImg.Bounds().Dy() != hdH {
 				a.worldImg = ebiten.NewImage(hdW, hdH)
 			}
-			RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame)
+			if a.terrainMap != e.Map {
+				a.terrainMap = e.Map
+				a.terrain = a.assets.ground.bake(e.Map, e.Zone == game.ZoneWilds, e.CityID)
+				if e.Zone != game.ZoneWilds || e.CityID == "alderbury" || e.CityID == "bruges" {
+					dressGround(a.terrain, e.Map, a.assets.Props)
+				}
+			}
+			RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame, a.terrain)
 		} else {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != a.worldW || a.worldImg.Bounds().Dy() != a.worldH {
 				a.worldImg = ebiten.NewImage(a.worldW, a.worldH)
@@ -1001,6 +1021,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		camY = math.Max(0, math.Min(camY, worldH-viewH))
 	}
 
+	camX = math.Round(camX*scale) / scale
+	camY = math.Round(camY*scale) / scale
 	// Clip strictly inside the explore viewport
 	vp := screen.SubImage(image.Rect(innerX, innerY, innerX+innerW, innerY+innerH)).(*ebiten.Image)
 	vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), colBg, false)
@@ -1017,6 +1039,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 	op.GeoM.Translate(float64(innerX), float64(innerY))
 	vp.DrawImage(a.worldImg, op)
+	if useHDTiles {
+		drawRipples(vp, e.Map, camX, camY, scale, a.tick)
+	}
 
 	type drawEnt struct {
 		sp         *ebiten.Image
@@ -1027,6 +1052,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		footX      float64
 		groundY    float64
 		bob        float64
+		monster    bool
+		tree       bool
+		id         string
 		glow       bool
 		lantern    bool
 		isBuilding bool
@@ -1053,7 +1081,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				flip:    pPose.FacingLeft,
 				footX:   float64(innerX) + (pWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
-				bob:     pPose.Bob * scale,
+				bob:     pPose.Bob*scale - footBaseline(pPose),
 				nightFx: false,
 			})
 		}
@@ -1066,6 +1094,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			continue
 		case "building":
 			sp := a.assets.Buildings[ent.ID]
+			if ent.ID == "market" && ent.TileX >= 29 {
+				sp = a.assets.Props["stall"]
+			}
 			if sp == nil {
 				continue
 			}
@@ -1076,8 +1107,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				anchorX:    hdBuildingAnchorX(ent.ID),
 				footX:      float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY:    float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
-				isBuilding: true,
-				nightFx:    ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
+				isBuilding: true, id: ent.ID,
+				nightFx: ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
 			})
 		case "npc":
 			npc, ok := e.Cat.NPCByID[ent.ID]
@@ -1104,15 +1135,27 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				nightFx: false,
 			})
 		case "prop":
+			tree := ent.ID == "tree"
+			if tree {
+				options := []string{"oak", "fir", "lime", "spruce", "oak", "fir"}
+				if e.Zone == game.ZoneTown {
+					options = []string{"oak", "apple", "blossom", "oak", "willow", "oak"}
+				}
+				ent.ID = options[tileHash(ent.TileX, ent.TileY)%len(options)]
+			}
+			if ent.ID == "ruin_pillar" && e.CityID == "alderbury" {
+				ent.ID = "arch"
+			}
+			ent.ID = regionalProp(ent.ID, e, ent.TileX, ent.TileY)
 			sp := a.assets.Props[ent.ID]
 			if sp == nil {
 				continue
 			}
 			drawList = append(drawList, drawEnt{
-				sp:      sp,
-				targetH: hdPropHeight(ent.ID),
+				sp:   sp,
+				tree: tree, id: ent.ID, targetH: hdPropHeight(ent.ID),
 				lantern: ent.ID == "lantern",
-				glow:    ent.ID == "campfire" || ent.ID == "fountain" || ent.ID == "lantern" || ent.ID == "tavern_hearth",
+				glow:    ent.ID == "candles" || ent.ID == "crystal" || ent.ID == "statue" || ent.ID == "campfire" || ent.ID == "fountain" || ent.ID == "lantern" || ent.ID == "tavern_hearth",
 				scaleY:  1.0,
 				anchorX: 0.5,
 				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
@@ -1142,7 +1185,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			mWorldFootY := float64(ent.ScreenY) + mPose.OffsetY
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				targetH: 54,
+				targetH: 54, monster: true,
 				scaleY:  mPose.ScaleY,
 				anchorX: 0.5,
 				flip:    mPose.FacingLeft,
@@ -1157,6 +1200,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
 	for _, d := range drawList {
+		if d.footX < float64(innerX)-256 || d.footX > float64(innerX+innerW)+256 || d.groundY < float64(innerY)-8 || d.groundY > float64(innerY+innerH)+d.targetH+16 {
+			continue
+		}
 		sw, sh := float64(d.sp.Bounds().Dx()), float64(d.sp.Bounds().Dy())
 		if sw <= 0 || sh <= 0 {
 			continue
@@ -1193,12 +1239,43 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, max(float32(4), shW-6), 8, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
 		}
 
-		sop.GeoM.Translate(d.footX, d.groundY-d.bob)
-		if e.Time == game.TimeNight && d.nightFx {
-			sop.ColorScale.Scale(0.74, 0.78, 0.92, 1)
+		sop.GeoM.Translate(math.Round(d.footX), math.Round(d.groundY-d.bob))
+		if d.tree {
+			sop.ColorScale.Scale(.85, .91, .84, 1)
+			for _, other := range drawList {
+				if other.monster && math.Abs(d.footX-other.footX) < float64(actualW)*.45 && d.groundY > other.groundY && d.groundY-other.groundY < d.targetH+12 {
+					sop.ColorScale.ScaleAlpha(.48)
+					break
+				}
+			}
+		}
+		if d.id == "campfire" {
+			frame := (a.tick / 8) % 4
+			vector.DrawFilledCircle(vp, float32(d.footX), float32(d.groundY)-16, float32(7+frame), color.RGBA{130, 60, 9, 144}, false)
+		}
+		if d.tree && math.Abs(d.footX-float64(innerX)-(playerWorldX-camX)*scale) < float64(actualW)*.47 && d.groundY > float64(innerY)+(playerWorldY-camY)*scale && d.groundY < float64(innerY)+(playerWorldY-camY)*scale+d.targetH+40 {
+			sop.ColorScale.ScaleAlpha(.38)
+		}
+		if e.Time == game.TimeNight && (d.nightFx || d.isBuilding || d.tree) {
+			sop.ColorScale.Scale(.48, .59, .81, 1)
 		}
 		vp.DrawImage(d.sp, sop)
-		if d.isBuilding || d.glow {
+		if d.isBuilding && (e.Time == game.TimeNight || e.Time == game.TimeEvening) {
+			lightWindows(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), a.tick)
+		}
+		if d.id == "campfire" {
+			for i := 0; i < 5; i++ {
+				age := (a.tick/2 + i*7) % 28
+				vector.DrawFilledRect(vp, float32(d.footX)+float32(math.Sin(float64(age+i)*.5)*6), float32(d.groundY)-24-float32(age), 2, 3, color.RGBA{242, 164, 47, 245}, false)
+			}
+		}
+		if d.id == "statue" {
+			for i := 0; i < 3; i++ {
+				phase := (a.tick/3 + i*5) % 16
+				vector.DrawFilledRect(vp, float32(d.footX)+12, float32(d.groundY)-56+float32(phase*2), 2, 4, color.RGBA{170, 213, 242, 250}, false)
+			}
+		}
+		if d.glow {
 			height := .36
 			if d.lantern {
 				height = .76
@@ -1470,9 +1547,31 @@ func hdPropHeight(id string) float64 {
 		return 72
 	case "chapel_font":
 		return 60
-	case "tree":
-		return 106
-	case "fountain", "well", "cart":
+	case "statue":
+		return 100
+	case "stall":
+		return 107
+	case "pithead", "column":
+		return 79
+	case "shells", "fruit":
+		return 25
+	case "tree", "blossom", "oak", "apple", "willow", "lime":
+		return 92
+	case "fir", "spruce":
+		return 115
+	case "arch":
+		return 97
+	case "tent":
+		return 62
+	case "fence", "mushrooms":
+		return 20
+	case "barrel", "planter", "stump":
+		return 30
+	case "banner":
+		return 66
+	case "fountain":
+		return 88
+	case "well", "cart":
 		return 58
 	default:
 		return 40
@@ -1681,14 +1780,18 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, a.i18n.T("combat.title", mon.Name.Get(lang), mon.Level), x+24, y+20, w-48, 24, colRed)
 	drawBox(screen, x+24, y+60, w-48, 294, color.RGBA{0x1A, 0x16, 0x14, 0xFF}, colBorder)
 
+	drawArena(screen, a.assets.Tiles, e, x+25, y+61, w-50, 292)
 	lungeX, knockX := 0.0, 0.0
 	if a.fx.Timer > 0 && a.fx.MaxTime > 0 {
 		prog := 1.0 - float64(a.fx.Timer)/float64(a.fx.MaxTime)
 		switch a.fx.Kind {
 		case "sword", "dagger":
-			lungeX = math.Sin(prog*math.Pi) * 32.0
-			if prog > 0.3 {
-				knockX = math.Sin((prog-0.3)/0.7*math.Pi) * 16.0
+			lungeX = meleeDisplacement(prog) * 1.52
+			if a.fx.Kind == "dagger" {
+				lungeX *= 1.15
+			}
+			if prog > 0.5 {
+				knockX = math.Sin((prog-0.5)/0.5*math.Pi) * 16.0
 			}
 		case "arrow", "fireball":
 			lungeX = math.Sin(prog*math.Pi) * 10.0
@@ -1698,13 +1801,14 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
-	heroX := float64(x+110) + lungeX
+	heroX := float64(x+w/3-98) + lungeX
 	heroY := float64(y + 84)
 	var hero *ebiten.Image
 	if pr := a.playerRenderer(); pr != nil {
 		hero = pr.Render(battlePose(a.playerMotion.Pose(a.tick)))
 	}
 	if hero != nil {
+		combatShadow(screen, heroX+96, heroY+230)
 		sh := float64(hero.Bounds().Dy())
 		sc := 240.0 / sh
 		op := &ebiten.DrawImageOptions{}
@@ -1717,29 +1821,38 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 		screen.DrawImage(hero, op)
 	}
 
-	a.drawText(screen, "VS", x+w/2-20, y+190, 32, colGold)
-
-	enemyX := float64(x+w-330) + knockX
+	enemyX := float64(x+w*2/3-96) + knockX
 	enemyY := float64(y + 102)
 	if enemy := a.assets.Monsters[mon.ID]; enemy != nil {
+		if a.fx.Timer > 0 && a.fx.Timer <= 7 && a.assets.MonsterMove[mon.ID] != nil {
+			enemy = a.assets.MonsterMove[mon.ID]
+			enemyX -= math.Sin(float64(a.fx.Timer)*math.Pi/7) * 28
+		}
+		enemyY = heroY + 230 - float64(enemy.Bounds().Dy())*2
+		combatShadow(screen, enemyX+float64(enemy.Bounds().Dx()), heroY+230)
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(2.0, 2.0)
+		if mon.ID == "wolf" {
+			op.GeoM.Scale(-1, 1)
+			op.GeoM.Translate(float64(enemy.Bounds().Dx())*2, 0)
+		}
 		op.GeoM.Translate(enemyX, enemyY)
-		if a.enemyFlash > 0 {
+		if a.enemyFlash > 0 && a.fx.Timer <= a.fx.MaxTime/2 && a.fx.Timer > a.fx.MaxTime/2-2 {
 			op.ColorScale.Scale(1.8, 0.45, 0.45, 1)
 		}
 		screen.DrawImage(enemy, op)
 	}
 
 	// Render weapon/magic combat animation overlay & floating damage numbers
+	drawBattleForeground(screen, a.assets.Props, e, x+25, y+61, w-50, 292, a.tick)
 	if a.fx.Timer > 0 && a.fx.MaxTime > 0 {
 		a.drawCombatWeaponFX(screen, float32(heroX+116), float32(heroY+116), float32(enemyX+96), float32(enemyY+104))
 	}
 
 	// Enemy HP bar with dynamic label spacing
-	a.drawGauge(screen, x+40, y+372, 280, 20, mon.Name.Get(lang), e.Combat.EnemyHP, e.Combat.EnemyMaxHP, colRed)
-	a.drawText(screen, fmt.Sprintf("ATK:%d  DEF:%d", mon.ATK, mon.DEF), x+540, y+373, 16, colMuted)
+	a.drawGauge(screen, x+w/2, y+372, 280, 20, mon.Name.Get(lang), e.Combat.EnemyHP, e.Combat.EnemyMaxHP, colRed)
+	a.drawText(screen, fmt.Sprintf("ATK:%d  DEF:%d", mon.ATK, mon.DEF), x+40, y+373, 16, colMuted)
 
 	opts := []string{
 		a.i18n.T("combat.opt_attack"),
@@ -1748,6 +1861,8 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 		a.i18n.T("combat.opt_item"),
 		a.i18n.T("combat.opt_flee"),
 	}
+	a.drawTextWrapped(screen, skill.Desc.Get(lang), x+w/2, y+440, w/2-60, 16, 24, colAmber)
+	a.drawText(screen, a.i18n.Pick("[Space] 연출 건너뛰기", "[Space] Skip animation"), x+w/2, y+528, 15, colMuted)
 	for i, line := range opts {
 		a.drawTextClipped(screen, line, x+40, y+414+i*28, w-80, 17, colCream)
 	}
@@ -1773,6 +1888,12 @@ func (a *App) drawCombatWeaponFX(screen *ebiten.Image, hx, hy, ex, ey float32) {
 		alpha = uint8(float32(255) * (1.0 - (prog-0.7)/0.3))
 	}
 
+	if a.fx.Kind == "sword" || a.fx.Kind == "dagger" {
+		if prog < .5 {
+			return
+		}
+		prog = min(1, (prog-.5)*2+.15)
+	}
 	switch a.fx.Kind {
 	case "sword":
 		// Sweeping medieval greatsword slash arc across enemy

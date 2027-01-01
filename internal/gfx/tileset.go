@@ -105,7 +105,7 @@ func drawMotes(dst *ebiten.Image, tick int, night bool) {
 
 // RenderHDTilemapGPU renders the entire active map terrain directly on GPU using
 // crisp 32x32 HD medieval pixel-art tiles (4x higher resolution than the legacy 8x8 ground).
-func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebiten.Image, animFrame int) {
+func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebiten.Image, animFrame int, ground ...*ebiten.Image) {
 	if dst == nil || e == nil || e.Map == nil || len(tiles) == 0 {
 		return
 	}
@@ -126,10 +126,16 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 		case game.TimeEvening:
 			cr, cg, cb = 1.06, 0.90, 0.78
 		case game.TimeNight:
-			cr, cg, cb = 0.68, 0.74, 0.92
+			cr, cg, cb = 0.42, 0.53, 0.78
 		}
 	}
 
+	land := len(ground) > 0 && ground[0] != nil && !isTavern && !isChapel
+	if land {
+		op := &ebiten.DrawImageOptions{}
+		op.ColorScale.Scale(cr, cg, cb, 1)
+		dst.DrawImage(ground[0], op)
+	}
 	waterKey := "water1"
 	if (animFrame/2)%2 == 1 {
 		waterKey = "water2"
@@ -196,13 +202,16 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 			if tileImg == nil {
 				tileImg = tiles["grass"]
 			}
+			if land && (isCave && base == '#' || base == '.' || base == ',' || base == '~') {
+				tileImg = nil
+			}
 			if tileImg != nil {
 				op := &ebiten.DrawImageOptions{}
 				op.Filter = ebiten.FilterNearest
 				op.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
 				op.ColorScale.Scale(cr, cg, cb, 1.0)
 				dst.DrawImage(tileImg, op)
-				if !isTavern && !isChapel {
+				if !land && !isTavern && !isChapel {
 					detailTile(dst, tm, tx, ty, key, animFrame)
 				}
 			}

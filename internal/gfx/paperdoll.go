@@ -159,6 +159,10 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				int(dir), spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
 				frame, blink, int(math.Round(pose.Rig.Weapon.DX*2)), int(math.Round(pose.Rig.Head.DY*2)))
 			cacheKey += fmt.Sprintf("|%.0f|%.0f", math.Round(pose.Rig.Weapon.DY*2), math.Round(pose.Rig.Weapon.Angle*100))
+			for _, off := range []PartOffset{pose.Rig.Head, pose.Rig.Back, pose.Rig.Torso, pose.Rig.LeftArm, pose.Rig.RightArm} {
+				cacheKey += fmt.Sprintf("|%d,%d", int(math.Round(off.DX*2)), int(math.Round(off.DY*2)))
+			}
+			cacheKey += fmt.Sprintf("|%.0f,%.0f", math.Round(pose.FootShift.DX), math.Round(pose.FootShift.DY))
 			if cached, ok := p.cache[cacheKey]; ok {
 				return cached
 			}
@@ -207,13 +211,28 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			//    - HideUnderwear (Outfit): clip out mannequin undershirt torso [NeckY+3 .. HipY-6] so zero double-outlines show!
 			if outfitWear.HideUnderwear && outfitImg != nil {
 				// Draw legs & boots (y >= HipY-8)
-				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HipY-8, PaperDollW, PaperDollH), PartOffset{}, skinTint, hasSkin)
+				legs := subRegion(bodyImg, 0, CanonicalSockets.HipY-8, PaperDollW, PaperDollH)
+				if pose.FootShift == (PartOffset{}) {
+					drawLayer(legs, PartOffset{}, skinTint, hasSkin)
+				} else {
+					// Anchor hips, translate boots, and distribute the offset over the shin.
+					dx, dy := math.Round(pose.FootShift.DX), math.Round(pose.FootShift.DY)
+					drawLayer(subRegion(legs, 0, 101, 128, 113), PartOffset{}, skinTint, hasSkin)
+					for y := 112; y < 136; y++ {
+						t := float64(y-112) / 24
+						drawLayer(subRegion(legs, 0, y, 128, y+2), PartOffset{DX: t * dx / 2, DY: t * dy / 2}, skinTint, hasSkin)
+					}
+					drawLayer(subRegion(legs, 0, 136, 128, 160), PartOffset{DX: dx / 2, DY: dy / 2}, skinTint, hasSkin)
+				}
 				// Draw arms/hands outside core torso if needed + head/neck unless FullHelm hides head
 				if !headWear.HideHeadBase {
 					drawLayer(subRegion(bodyImg, 0, 0, PaperDollW, CanonicalSockets.NeckY+5), PartOffset{}, skinTint, hasSkin)
 				}
 				// Preserve hands at sleeve cuffs (lower forearm region) so hands emerge naturally from cuffs
-				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HandY-4, PaperDollW, CanonicalSockets.HandY+12), PartOffset{}, skinTint, hasSkin)
+				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HandY-4, 49, CanonicalSockets.HandY+12), pose.Rig.LeftArm, skinTint, hasSkin)
+				if weaponImg == nil || dir == DirUp {
+					drawLayer(subRegion(bodyImg, 79, CanonicalSockets.HandY-4, PaperDollW, CanonicalSockets.HandY+12), pose.Rig.RightArm, skinTint, hasSkin)
+				}
 			} else if headWear.HideHeadBase {
 				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.NeckY, PaperDollW, PaperDollH), PartOffset{}, skinTint, hasSkin)
 			} else {
@@ -221,7 +240,16 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			}
 
 			// 3. Outfit layer (fitted over masked torso)
-			drawLayer(outfitImg, pose.Rig.Torso, color.RGBA{}, false)
+			if outfitImg != nil && (pose.Rig.LeftArm != (PartOffset{}) || pose.Rig.RightArm != (PartOffset{})) {
+				// Keep the shoulder seam fixed. Overlap sleeve edges with the chest by 2 pixels.
+				drawLayer(subRegion(outfitImg, 0, 0, 128, 79), pose.Rig.Torso, color.RGBA{}, false)
+				drawLayer(subRegion(outfitImg, 0, 107, 128, 160), pose.Rig.Torso, color.RGBA{}, false)
+				drawLayer(subRegion(outfitImg, 46, 77, 82, 108), pose.Rig.Torso, color.RGBA{}, false)
+				drawLayer(subRegion(outfitImg, 0, 77, 48, 108), pose.Rig.LeftArm, color.RGBA{}, false)
+				drawLayer(subRegion(outfitImg, 80, 77, 128, 108), pose.Rig.RightArm, color.RGBA{}, false)
+			} else {
+				drawLayer(outfitImg, pose.Rig.Torso, color.RGBA{}, false)
+			}
 
 			// 4. Face layer (hidden in DirUp back-view; locked strictly to Head PartOffset)
 			if dir != DirUp && !headWear.HideHeadBase {
@@ -255,7 +283,13 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			// 7. Weapon layer
 			if dir != DirUp && weaponImg != nil {
 				drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
-				drawLayer(p.weapons["grip"], pose.Rig.Weapon, skinTint, hasSkin)
+				grip := "grip"
+				if spec.Outfit == "knight_plate" {
+					grip = "grip_steel"
+				} else if spec.Outfit == "archer_tunic" || spec.Outfit == "merchant_coat" {
+					grip = "grip_leather"
+				}
+				drawLayer(p.weapons[grip], pose.Rig.Weapon, skinTint, hasSkin && grip == "grip")
 			}
 
 			p.cache[cacheKey] = out
