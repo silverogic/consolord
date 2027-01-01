@@ -53,6 +53,7 @@ func NewSoundEngine() *SoundEngine {
 	s.sfxData["skill"] = synthSkillSFX()
 	s.sfxData["hit"] = synthHitSFX()
 	s.sfxData["victory"] = synthVictorySFX()
+	s.sfxData["door"] = synthDoorSFX()
 
 	return s
 }
@@ -448,5 +449,37 @@ func synthVictorySFX() []byte {
 	addLuteNote(buf, 0.22, 0.20, 69, 0.45)
 	addLuteNote(buf, 0.34, 0.32, 74, 0.55)
 	addFluteNote(buf, 0.34, 0.32, 74, 0.32)
+	return mixToPCM16Stereo(buf)
+}
+
+// synthDoorSFX synthesizes an authentic medieval oak door latch click + creak + soft wood thud.
+func synthDoorSFX() []byte {
+	n := int(0.32 * sampleRate)
+	buf := make([]float64, n)
+	rng := rand.New(rand.NewSource(42))
+	for i := 0; i < n; i++ {
+		t := float64(i) / sampleRate
+		var v float64
+		// Iron latch click (0.00 - 0.03s)
+		if t < 0.03 {
+			env := math.Exp(-t * 140.0)
+			v += (math.Sin(2*math.Pi*1150*t)*0.5 + (rng.Float64()*2-1)*0.4) * env * 0.42
+		}
+		// Warm wooden hinge creak (0.04 - 0.24s)
+		if t >= 0.04 && t < 0.24 {
+			lt := t - 0.04
+			env := math.Sin(math.Pi * lt / 0.20)
+			freq := 165.0 + 95.0*math.Sin(lt*19.0) + 120.0*lt
+			creak := 0.55*math.Sin(2*math.Pi*freq*lt) + 0.30*math.Sin(2*math.Pi*freq*2.02*lt) + 0.15*math.Sin(2*math.Pi*freq*3.05*lt)
+			v += creak * env * 0.28
+		}
+		// Soft heavy timber stop thump (0.24 - 0.32s)
+		if t >= 0.24 {
+			lt := t - 0.24
+			env := math.Exp(-lt * 42.0)
+			v += math.Sin(2*math.Pi*(110-350*lt)*lt) * env * 0.45
+		}
+		buf[i] = v
+	}
 	return mixToPCM16Stereo(buf)
 }

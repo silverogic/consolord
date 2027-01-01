@@ -213,19 +213,27 @@ func DrawWaterTile(fb *Framebuffer, px, py, tx, ty, animFrame int, tm *game.Tile
 	}
 }
 
-// DrawCliffLedgeTile renders a 2.5D stone/earth terrace ledge with grass/stone cap and cast shadow.
+// DrawCliffLedgeTile renders a 2.5D weathered stone/earth terrace ledge with overhanging turf & cast shadow.
 func DrawCliffLedgeTile(fb *Framebuffer, px, py, tx, ty int, isWilds bool) {
 	capCol := ColCobbleLight
+	overCol := ColCobbleHi
 	if isWilds {
 		capCol = ColGrassLight
+		overCol = ColGrassSun
 	}
 	fb.FillRect(px, py, TileSize, 2, capCol)
+	fb.SetPixel(px+(tx*3)%7, py, overCol)
 	fb.FillRect(px, py+2, TileSize, 5, ColStoneMid)
 	fb.FillRect(px, py+2, TileSize, 1, ColStoneLight)
-	// Vertical masonry joints
+	// Staggered weathered ashlar strata & small grass root overhang
 	jx := (tx*3 + 2) % 6
-	fb.FillRect(px+jx, py+3, 1, 4, ColStoneDark)
+	fb.FillRect(px+jx, py+3, 1, 2, ColStoneDark)
+	fb.FillRect(px+(jx+3)%7, py+5, 1, 2, ColStoneDark)
 	fb.FillRect(px, py+5, TileSize, 1, ColStoneDark)
+	if (tx+ty)%4 == 0 {
+		fb.SetPixel(px+2, py+2, ColGrassDark)
+		fb.SetPixel(px+5, py+6, ColGrassDeep)
+	}
 	fb.FillRect(px, py+7, TileSize, 1, ColInk)
 	fb.FillRect(px, py+8, TileSize, 2, ColShadow)
 }
@@ -267,26 +275,73 @@ func DrawBridgeTile(fb *Framebuffer, px, py int) {
 	fb.FillRect(px, py+TileSize, TileSize, 1, ColShadow)
 }
 
-// DrawWallTile renders a 2.5D beveled medieval stone battlement wall or cavern rock face with cast shadow.
-func DrawWallTile(fb *Framebuffer, px, py, tx, ty int, isCave bool) {
+// DrawWallTile renders a 4-way neighbor-aware 2.5D beveled medieval stone battlement wall
+// or cavern rock face with crenellations, weathered moss, mortar joints, and cast south shadow.
+func DrawWallTile(fb *Framebuffer, px, py, tx, ty int, isCave bool, tm *game.TileMap) {
+	upW := tileAt(tm, tx, ty-1) == '#'
+	dnW := tileAt(tm, tx, ty+1) == '#'
+	ltW := tileAt(tm, tx-1, ty) == '#'
+	rtW := tileAt(tm, tx+1, ty) == '#'
+	h := tileHash(tx, ty)
+
 	if isCave {
 		fb.FillRect(px, py, TileSize, TileSize, ColCaveDark)
-		fb.FillRect(px, py, TileSize, 2, ColCaveLight)
+		if !upW {
+			fb.FillRect(px, py, TileSize, 2, ColCaveLight)
+		}
 		fb.DrawEllipse(px+3, py+4, 3, 2, ColCaveMid)
 		fb.DrawEllipse(px+6, py+5, 3, 2, ColCaveMid)
-		fb.FillRect(px, py+7, TileSize, 1, ColInk)
-		fb.FillRect(px, py+8, TileSize, 2, ColShadow)
+		if !dnW {
+			fb.FillRect(px, py+7, TileSize, 1, ColInk)
+			fb.FillRect(px, py+8, TileSize, 2, ColShadow)
+		}
 		return
 	}
-	// 2.5D top coping + vertical stone masonry front face
+
+	if dnW {
+		// Top parapet walkway stone (interior wall tile)
+		fb.FillRect(px, py, TileSize, TileSize, ColStoneMid)
+		fb.FillRect(px, py, TileSize, 1, ColStoneLight)
+		fb.FillRect(px, py+4, TileSize, 1, ColStoneDark)
+		fb.FillRect(px+(tx*3)%7, py, 1, 4, ColStoneDark)
+		fb.FillRect(px+(tx*3+4)%7, py+4, 1, 4, ColStoneDark)
+		if !ltW {
+			fb.FillRect(px, py, 1, TileSize, ColInk)
+		}
+		if !rtW {
+			fb.FillRect(px+TileSize-1, py, 1, TileSize, ColInk)
+		}
+		return
+	}
+
+	// Exposed 2.5D south-facing castle masonry wall with crenellated top coping
 	fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
+	// Crenellations / merlons along top edge
 	fb.FillRect(px, py, 3, 2, ColStoneLight)
 	fb.FillRect(px+5, py, 3, 2, ColStoneLight)
+	fb.SetPixel(px+1, py, ColCobbleHi)
+	fb.SetPixel(px+6, py, ColCobbleHi)
+	// Vertical ashlar stone blocks
 	fb.FillRect(px, py+2, TileSize, 5, ColStoneMid)
-	fb.FillRect(px, py+2, TileSize, 1, ColStoneLight) // 2.5D top bevel highlight
+	fb.FillRect(px, py+2, TileSize, 1, ColStoneLight)
 	fb.FillRect(px, py+5, TileSize, 1, ColStoneDark)
+	fb.FillRect(px+3, py+2, 1, 3, ColStoneDark)
+	fb.FillRect(px+6, py+5, 1, 2, ColStoneDark)
+	// Corner stone buttress highlights
+	if !ltW {
+		fb.FillRect(px, py, 1, TileSize, ColInk)
+		fb.FillRect(px+1, py+1, 1, TileSize-2, ColStoneLight)
+	}
+	if !rtW {
+		fb.FillRect(px+TileSize-1, py, 1, TileSize, ColInk)
+		fb.FillRect(px+TileSize-2, py+1, 1, TileSize-2, ColStoneDark)
+	}
+	// Organic moss & weathered banner accents
+	if h%7 == 0 {
+		fb.SetPixel(px+1, py+6, ColGrassDark)
+		fb.SetPixel(px+2, py+6, ColGrassMid)
+	}
 	fb.FillRect(px, py+7, TileSize, 1, ColInk)
-	// Cast drop shadow onto ground south of wall
 	fb.FillRect(px, py+8, TileSize, 2, ColShadow)
 
 	if tx%6 == 2 && ty <= 3 {
@@ -449,9 +504,9 @@ func DrawCart(fb *Framebuffer, px, py int, cityID string) {
 	fb.FillRect(px-1, py+2, 10, 1, ColWoodHi)
 	// Cargo pile inside cart
 	cargoCol := ColGoldDark
-	if cityID == "ironcrag" {
+	if cityID == "eisenberg" {
 		cargoCol = ColStoneLight
-	} else if cityID == "saltport" {
+	} else if cityID == "bruges" {
 		cargoCol = ColWaterLight
 	}
 	fb.FillRect(px, py-1, 8, 3, ColInk)

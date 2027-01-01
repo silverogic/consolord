@@ -84,9 +84,9 @@ func TestEconomyBuySellAndTravel(t *testing.T) {
 		t.Fatalf("expected 2 wheat, got %d", eng.Player.Inventory["wheat"])
 	}
 
-	eng.TravelTo("ironcrag")
-	if eng.CityID != "ironcrag" {
-		t.Fatalf("expected to arrive at ironcrag, got %s", eng.CityID)
+	eng.TravelTo("eisenberg")
+	if eng.CityID != "eisenberg" {
+		t.Fatalf("expected to arrive at eisenberg, got %s", eng.CityID)
 	}
 	// Resolve bandit ambush if triggered
 	if eng.Screen == ScreenCombat {
@@ -275,6 +275,83 @@ func TestAllTownMapsValidDimensions(t *testing.T) {
 				t.Fatalf("city %s town_map row %d width = %d, want 44", city.ID, y, len([]rune(row)))
 			}
 		}
+	}
+}
+
+func TestTownNPCsAndDialogueFlow(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	for _, cid := range []string{"alderbury", "eisenberg", "bruges", "winchester"} {
+		npc, ok := eng.Cat.NPCByCity[cid]
+		if !ok || len(npc.Dialogues) < 2 {
+			t.Fatalf("city %s missing town NPC or multi-line dialogues", cid)
+		}
+		eng.CityID = cid
+		eng.Zone = ZoneTown
+		eng.LoadCurrentMap()
+		foundN := false
+		for _, row := range eng.Map.Tiles {
+			for _, ch := range row {
+				if ch == 'N' {
+					foundN = true
+				}
+			}
+		}
+		if !foundN {
+			t.Fatalf("city %s town_map missing 'N' NPC tile", cid)
+		}
+		if !eng.StartDialogue() || eng.Screen != ScreenDialogue {
+			t.Fatalf("city %s failed to open ScreenDialogue", cid)
+		}
+		for i := 0; i < len(npc.Dialogues); i++ {
+			eng.AdvanceDialogue()
+		}
+		if eng.Screen != ScreenExplore {
+			t.Fatalf("expected dialogue to close back to ScreenExplore, got %s", eng.Screen)
+		}
+	}
+}
+
+func TestBuilding5x3CollisionAndUnobstructedDoors(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	for _, cid := range []string{"alderbury", "eisenberg", "bruges", "winchester"} {
+		eng.CityID = cid
+		eng.Zone = ZoneTown
+		eng.LoadCurrentMap()
+		for y, row := range eng.Map.Tiles {
+			for x, ch := range row {
+				if ch == 'T' || ch == 'A' {
+					// Flanking walls (x-2..x+2, y) and back roof (x, y-2) must be blocked
+					if !eng.isBlockedByBuildingWall(x-2, y) || !eng.isBlockedByBuildingWall(x+2, y) {
+						t.Fatalf("city %s building %c at (%d,%d) should block flanking 5x3 walls", cid, ch, x, y)
+					}
+					if y >= 2 && !eng.isBlockedByBuildingWall(x, y-2) {
+						t.Fatalf("city %s building %c at (%d,%d) should block rear roof tile", cid, ch, x, y)
+					}
+					// Front door approach (x, y+1) must be completely unobstructed
+					if y+1 < eng.Map.Height {
+						front := eng.Map.Tiles[y+1][x]
+						if isSolidTile(front) || eng.isBlockedByBuildingWall(x, y+1) {
+							t.Fatalf("city %s building %c front door (%d,%d) blocked by %q", cid, ch, x, y+1, front)
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestLegacySaveMigration(t *testing.T) {
+	if got := migrateLegacyCityID("oakhaven"); got != "alderbury" {
+		t.Fatalf("migrateLegacyCityID(oakhaven) = %q, want alderbury", got)
+	}
+	if got := migrateLegacyCityID("ironcrag"); got != "eisenberg" {
+		t.Fatalf("migrateLegacyCityID(ironcrag) = %q, want eisenberg", got)
+	}
+	if got := migrateLegacyCityID("saltport"); got != "bruges" {
+		t.Fatalf("migrateLegacyCityID(saltport) = %q, want bruges", got)
+	}
+	if got := migrateLegacyCityID("crownhold"); got != "winchester" {
+		t.Fatalf("migrateLegacyCityID(crownhold) = %q, want winchester", got)
 	}
 }
 

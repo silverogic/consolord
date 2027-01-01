@@ -65,16 +65,21 @@ func (e *Engine) LoadFromFile(path string) error {
 	}
 	e.Day = snap.Day
 	e.Time = snap.Time
-	e.CityID = snap.CityID
+	e.CityID = migrateLegacyCityID(snap.CityID)
 	e.Zone = snap.Zone
 	e.Screen = ScreenExplore
 	e.Combat = nil
 	if snap.DailyPrices != nil {
-		e.DailyPrices = snap.DailyPrices
+		migrated := make(map[string]map[string]int, len(snap.DailyPrices))
+		for cid, pm := range snap.DailyPrices {
+			migrated[migrateLegacyCityID(cid)] = pm
+		}
+		e.DailyPrices = migrated
 	} else {
 		e.RefreshMarket()
 	}
 	e.Boom = snap.Boom
+	e.Boom.CityID = migrateLegacyCityID(e.Boom.CityID)
 	if snap.Quests != nil {
 		e.Quests = snap.Quests
 	} else {
@@ -82,4 +87,19 @@ func (e *Engine) LoadFromFile(path string) error {
 	}
 	e.LoadCurrentMap()
 	return nil
+}
+
+func migrateLegacyCityID(id string) string {
+	switch id {
+	case "oakhaven":
+		return "alderbury"
+	case "ironcrag":
+		return "eisenberg"
+	case "saltport":
+		return "bruges"
+	case "crownhold":
+		return "winchester"
+	default:
+		return id
+	}
 }

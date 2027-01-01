@@ -80,7 +80,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 
 	isNight := e.Time == game.TimeNight
 	isWilds := e.Zone == game.ZoneWilds
-	isCave := isWilds && (e.CityID == "ironcrag" || e.CityID == "crownhold")
+	isCave := isWilds && (e.CityID == "eisenberg" || e.CityID == "winchester")
 
 	if isCave {
 		fb.FillRect(0, 0, fbW, fbH, ColCaveDark)
@@ -107,11 +107,16 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 	}
 
 	drawDoorstep := func(px, py int) {
-		// Grounded stone threshold & ambient shadow directly under building front entrance
-		fb.FillRect(px-3, py+5, 14, 4, ColShadow)
-		fb.FillRect(px-1, py+6, 10, 3, ColStoneDark)
-		fb.FillRect(px, py+6, 8, 2, ColStoneLight)
-		fb.FillRect(px+1, py+6, 6, 1, ColCobbleHi)
+		// Grounded 5x2 stone courtyard foundation apron + ambient shadow + front threshold step
+		// anchors the rendered 2.5D building physically into the street so it never floats.
+		fb.FillRect(px-14, py-2, 36, 11, ColShadow)
+		fb.FillRect(px-13, py-1, 34, 9, ColStoneDark)
+		fb.FillRect(px-12, py, 32, 7, ColCobbleMid)
+		fb.FillRect(px-12, py, 32, 1, ColCobbleLight)
+		// Prominent front stone doorstep directly below the doorway
+		fb.FillRect(px-2, py+6, 12, 3, ColStoneDark)
+		fb.FillRect(px-1, py+6, 10, 2, ColStoneLight)
+		fb.FillRect(px, py+6, 8, 1, ColCobbleHi)
 	}
 
 	for ty := 0; ty < tm.Height; ty++ {
@@ -128,7 +133,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			// Ground terrain strictly reads BaseTiles so monsters/props never erase grass
 			switch base {
 			case '#':
-				DrawWallTile(fb, px, py, tx, ty, isCave)
+				DrawWallTile(fb, px, py, tx, ty, isCave, tm)
 			case ':':
 				DrawCliffLedgeTile(fb, px, py, tx, ty, isWilds)
 			case '_':
@@ -172,6 +177,10 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 				emitOrDraw("building", "watchtower", tx, ty, px, py, func() { DrawWatchtower(fb, ax, ay, e.CityID, isNight, animFrame) })
 			case 'M':
 				emitOrDraw("building", "market", tx, ty, px, py, func() { DrawMarket(fb, ax, ay, e.CityID) })
+			case 'N':
+				if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
+					entities = append(entities, WorldEntity{Kind: "npc", ID: npc.ID, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
+				}
 			case 'B':
 				emitOrDraw("prop", "quest_board", tx, ty, px, py, func() { DrawQuestBoard(fb, ax, ay) })
 			case '>', '<':

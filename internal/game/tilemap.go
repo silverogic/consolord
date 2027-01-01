@@ -105,33 +105,37 @@ func (e *Engine) LoadCurrentMap() {
 func isSolidTile(ch rune) bool {
 	switch ch {
 	case '#', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
-		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'p':
+		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'p', 'N':
 		return true
 	default:
 		return false
 	}
 }
 
-// isBlockedByBuildingWall prevents the player from walking through the side/back walls of large
-// 2.5D buildings in town while leaving the front doorway tile open for natural entry.
+// isBlockedByBuildingWall enforces a solid 5x3 multi-tile footprint matching the rendered 2.5D
+// building silhouette so the player never clips through building walls or roofs, while leaving
+// ONLY the front center doorway (bx, by) open for natural south-side entry.
 func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
 	if e.Zone != ZoneTown || e.Map == nil {
 		return false
 	}
-	// Never block interactive doorways themselves
 	cur := e.Map.Tiles[ny][nx]
 	if cur == 'T' || cur == 'A' || cur == 'M' || cur == 'B' || cur == '>' {
 		return false
 	}
-	for _, off := range [][2]int{{-1, 0}, {1, 0}, {0, 1}, {-1, 1}, {1, 1}} {
-		bx, by := nx+off[0], ny+off[1]
-		if by < 0 || by >= e.Map.Height || bx < 0 || bx >= len(e.Map.Tiles[by]) {
-			continue
-		}
-		b := e.Map.Tiles[by][bx]
-		if b == 'T' || b == 'A' || b == 'F' || b == 'D' || b == 'H' {
-			// Left/right flanking walls (offY==0) and immediate back wall (offY==1) are solid
-			return true
+	for dy := 0; dy <= 2; dy++ {
+		for dx := -2; dx <= 2; dx++ {
+			if dx == 0 && dy == 0 {
+				continue
+			}
+			bx, by := nx+dx, ny+dy
+			if by < 0 || by >= e.Map.Height || bx < 0 || bx >= len(e.Map.Tiles[by]) {
+				continue
+			}
+			b := e.Map.Tiles[by][bx]
+			if b == 'T' || b == 'A' || b == 'F' || b == 'D' || b == 'H' {
+				return true
+			}
 		}
 	}
 	return false
@@ -293,7 +297,7 @@ func (e *Engine) NearbyFacility() rune {
 			switch e.Zone {
 			case ZoneTown:
 				switch ch {
-				case 'T', 'A', 'M', 'B', '>':
+				case 'T', 'A', 'M', 'B', '>', 'N':
 					return ch
 				}
 			case ZoneTavern:
@@ -330,6 +334,8 @@ func (e *Engine) Interact() {
 		e.Screen = ScreenMarket
 	case 'B':
 		e.Screen = ScreenBoard
+	case 'N':
+		e.StartDialogue()
 	case '>':
 		e.EnterWilds()
 	case '<':

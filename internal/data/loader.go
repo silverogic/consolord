@@ -151,6 +151,26 @@ type QuestDef struct {
 	RewardEXP  int           `yaml:"reward_exp"`
 }
 
+// AvatarSpec defines a MapleStory-style layered paper-doll character appearance.
+type AvatarSpec struct {
+	Skin   string `yaml:"skin" json:"skin"`     // "light", "warm", "tan"
+	Back   string `yaml:"back" json:"back"`     // optional cloak/pack
+	Outfit string `yaml:"outfit" json:"outfit"` // "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"
+	Face   string `yaml:"face" json:"face"`     // "white_beard", "brown_beard", "mustache", "spectacles"
+	Head   string `yaml:"head" json:"head"`     // "straw_hat", "short_brown", "tricorn_hat", "scholar_cap"
+	Weapon string `yaml:"weapon" json:"weapon"` // "wheat_sack", "forge_hammer", "spyglass", "tome"
+}
+
+type NPCDef struct {
+	ID         string          `yaml:"id"`
+	CityID     string          `yaml:"city_id"`
+	PortraitID string          `yaml:"portrait_id"`
+	Name       LocalizedText   `yaml:"name"`
+	Role       LocalizedText   `yaml:"role"`
+	Avatar     AvatarSpec      `yaml:"avatar"`
+	Dialogues  []LocalizedText `yaml:"dialogues"`
+}
+
 // Catalog holds all static game definitions loaded from embedded YAML.
 type Catalog struct {
 	Classes     []ClassDef
@@ -163,6 +183,9 @@ type Catalog struct {
 	MonsterByID map[string]MonsterDef
 	Quests      []QuestDef
 	QuestByID   map[string]QuestDef
+	NPCs        []NPCDef
+	NPCByID     map[string]NPCDef
+	NPCByCity   map[string]NPCDef
 }
 
 // LoadCatalog parses and validates all embedded YAML game data.
@@ -173,6 +196,8 @@ func LoadCatalog() (*Catalog, error) {
 		CityByID:    make(map[string]CityDef),
 		MonsterByID: make(map[string]MonsterDef),
 		QuestByID:   make(map[string]QuestDef),
+		NPCByID:     make(map[string]NPCDef),
+		NPCByCity:   make(map[string]NPCDef),
 	}
 
 	if err := loadYAML("classes.yaml", &cat.Classes); err != nil {
@@ -208,6 +233,14 @@ func LoadCatalog() (*Catalog, error) {
 	}
 	for _, q := range cat.Quests {
 		cat.QuestByID[q.ID] = q
+	}
+
+	if err := loadYAML("npcs.yaml", &cat.NPCs); err != nil {
+		return nil, err
+	}
+	for _, n := range cat.NPCs {
+		cat.NPCByID[n.ID] = n
+		cat.NPCByCity[n.CityID] = n
 	}
 
 	return cat, nil

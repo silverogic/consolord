@@ -207,7 +207,7 @@ func DrawSmithy(fb *Framebuffer, anchorX, anchorY int, isNight bool, animFrame i
 	fb.SetPixel(x0+6, sy-2, ColStoneLight)
 
 	// Sloped dark-slate workshop roof
-	slate := CityRoofRamp("ironcrag")
+	slate := CityRoofRamp("eisenberg")
 	for ry := 0; ry <= 8; ry++ {
 		lx := x0 + max(0, (4-ry)/2)
 		rx := x0 + 27 - max(0, (4-ry)/2)
@@ -265,7 +265,7 @@ func DrawChapel(fb *Framebuffer, anchorX, anchorY int, cityID string, isNight bo
 	fb.FillRect(x0+2, y0+29, 26, 2, ColShadow)
 
 	// Pointed stone bell spire + golden cross
-	spire := CityRoofRamp("ironcrag")
+	spire := CityRoofRamp("eisenberg")
 	fb.FillRect(x0+13, y0-5, 2, 5, ColGoldBright)
 	fb.FillRect(x0+11, y0-3, 6, 1, ColGoldBright)
 	for ry := 0; ry <= 12; ry++ {
@@ -324,7 +324,7 @@ func DrawDockWarehouse(fb *Framebuffer, anchorX, anchorY int, animFrame int) {
 	fb.FillRect(x0+1, y0+21, 26, 2, ColShadow)
 
 	// Blue-slate coastal warehouse roof
-	dockRoof := CityRoofRamp("saltport")
+	dockRoof := CityRoofRamp("bruges")
 	for ry := 0; ry <= 7; ry++ {
 		lx := x0 + max(0, (4-ry)/2)
 		rx := x0 + 21 - max(0, (4-ry)/2)
@@ -441,15 +441,15 @@ func DrawMarket(fb *Framebuffer, anchorX, anchorY int, cityID string) {
 
 	// City-specific displayed wares
 	switch cityID {
-	case "ironcrag":
+	case "eisenberg":
 		fb.FillRect(x0+5, y0+11, 3, 3, ColCaveLight)
 		fb.FillRect(x0+10, y0+11, 4, 3, ColStoneLight)
 		fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)
-	case "saltport":
+	case "bruges":
 		fb.FillRect(x0+5, y0+11, 3, 3, ColWaterLight)
 		fb.FillRect(x0+10, y0+11, 4, 3, ColCream)
 		fb.FillRect(x0+16, y0+11, 3, 3, ColRose)
-	case "crownhold":
+	case "winchester":
 		fb.FillRect(x0+5, y0+11, 3, 3, ColArcane)
 		fb.FillRect(x0+10, y0+11, 4, 3, ColCrimson)
 		fb.FillRect(x0+16, y0+11, 3, 3, ColGoldBright)

@@ -70,25 +70,25 @@ type RoofRamp struct {
 // CityRoofRamp returns the themed roof palette for each medieval city.
 func CityRoofRamp(cityID string) RoofRamp {
 	switch cityID {
-	case "ironcrag": // Mountain slate-blue
+	case "eisenberg": // Mountain slate-blue
 		return RoofRamp{
 			Dark:  color.RGBA{0x32, 0x44, 0x52, 0xFF},
 			Mid:   color.RGBA{0x52, 0x6C, 0x7E, 0xFF},
 			Light: color.RGBA{0x7E, 0x9A, 0xAC, 0xFF},
 		}
-	case "saltport": // Coastal teal-slate (reference right manor roof)
+	case "bruges": // Coastal teal-slate (reference right manor roof)
 		return RoofRamp{
 			Dark:  color.RGBA{0x28, 0x4E, 0x62, 0xFF},
 			Mid:   color.RGBA{0x44, 0x78, 0x8E, 0xFF},
 			Light: color.RGBA{0x72, 0xA8, 0xBC, 0xFF},
 		}
-	case "crownhold": // Royal plum-crimson
+	case "winchester": // Royal plum-crimson
 		return RoofRamp{
 			Dark:  color.RGBA{0x52, 0x24, 0x4A, 0xFF},
 			Mid:   color.RGBA{0x84, 0x3C, 0x72, 0xFF},
 			Light: color.RGBA{0xB6, 0x62, 0x9E, 0xFF},
 		}
-	default: // Oakhaven warm brown-terracotta (reference left inn roof)
+	default: // Alderbury warm brown-terracotta (reference left inn roof)
 		return RoofRamp{
 			Dark:  color.RGBA{0x5E, 0x36, 0x26, 0xFF},
 			Mid:   color.RGBA{0x94, 0x5A, 0x38, 0xFF},

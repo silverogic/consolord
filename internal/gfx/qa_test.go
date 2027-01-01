@@ -8,6 +8,8 @@ import (
 	_ "image/png"
 	"math"
 	"testing"
+
+	"github.com/silverogic/consolord/internal/data"
 )
 
 func TestWalkTransformGroundedAndCycle(t *testing.T) {
@@ -83,6 +85,7 @@ func TestAudioSynthesisIntegrity(t *testing.T) {
 		"skill":        synthSkillSFX(),
 		"hit":          synthHitSFX(),
 		"victory":      synthVictorySFX(),
+		"door":         synthDoorSFX(),
 	}
 
 	for name, pcm := range tracks {
@@ -196,7 +199,105 @@ func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
 	} {
 		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
 	}
-	for _, id := range []string{"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest"} {
+	for _, id := range []string{
+		"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest",
+		"npc_miller", "npc_smith", "npc_captain", "npc_scholar",
+	} {
 		checkSprite(fmt.Sprintf("assets/sprites/portraits/%s.png", id), false)
+	}
+
+	icons := LoadWindowIcons()
+	if len(icons) == 0 {
+		t.Fatalf("expected embedded window icon from LoadWindowIcons()")
+	}
+}
+
+func TestPaperDollAndMotionController(t *testing.T) {
+	var ctrl MotionController = NewHumanoidMotion(0)
+	ctrl.Trigger(MotionWalk, 1, 0)
+	pose := ctrl.Pose(5)
+	if pose.Frame == "idle" {
+		t.Fatalf("expected active walk frame after MotionWalk trigger, got idle")
+	}
+	ctrl.Trigger(MotionTalk, 0, 0)
+	ctrl.Update()
+	talkPose := ctrl.Pose(10)
+	if talkPose.Frame != "idle" {
+		t.Fatalf("expected idle base frame during MotionTalk nod, got %s", talkPose.Frame)
+	}
+
+	var mCtrl MotionController = &MonsterMotion{}
+	mCtrl.Trigger(MotionWalk, -1, 0)
+	mPose := mCtrl.Pose(1)
+	if !mPose.FacingLeft || mPose.Frame != "move" {
+		t.Fatalf("expected MonsterMotion walk left with move frame, got %+v", mPose)
+	}
+
+	// Verify PaperDollComposer RGBA layer composition produces non-empty opaque sprites
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("load catalog: %v", err)
+	}
+	for _, npc := range cat.NPCs {
+		for _, frame := range []string{"idle", "walk1", "walk_mid", "walk2", "attack"} {
+			rgba := ComposePaperDollRGBA(npc.Avatar, frame)
+			opaque := 0
+			for i := 3; i < len(rgba.Pix); i += 4 {
+				if rgba.Pix[i] == 255 {
+					opaque++
+				}
+			}
+			if opaque < 120 {
+				t.Fatalf("paper-doll NPC %s frame %s too sparse: %d opaque pixels", npc.ID, frame, opaque)
+			}
+		}
+	}
+}
+
+func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
+	dirs := []string{"assets/sprites/classes", "assets/sprites/monsters", "assets/sprites/buildings", "assets/sprites/props"}
+	for _, dir := range dirs {
+		entries, err := assetsFS.ReadDir(dir)
+		if err != nil {
+			t.Fatalf("readdir %s: %v", dir, err)
+		}
+		for _, ent := range entries {
+			if ent.IsDir() {
+				continue
+			}
+			p := dir + "/" + ent.Name()
+			raw, err := assetsFS.ReadFile(p)
+			if err != nil {
+				t.Fatalf("read %s: %v", p, err)
+			}
+			img, _, err := image.Decode(bytes.NewReader(raw))
+			if err != nil {
+				t.Fatalf("decode %s: %v", p, err)
+			}
+			b := img.Bounds()
+			semi, harshBlack := 0, 0
+			for y := b.Min.Y; y < b.Max.Y; y++ {
+				for x := b.Min.X; x < b.Max.X; x++ {
+					r, g, bl, a := img.At(x, y).RGBA()
+					a8 := a >> 8
+					if a8 == 0 {
+						continue
+					}
+					if a8 < 250 {
+						semi++
+						continue
+					}
+					if (r>>8) < 26 && (g>>8) < 26 && (bl>>8) < 26 {
+						harshBlack++
+					}
+				}
+			}
+			if semi > 0 {
+				t.Fatalf("%s has %d semi-transparent halo pixels", p, semi)
+			}
+			if harshBlack > 0 {
+				t.Fatalf("%s has %d harsh pure-black pixels (should use warm dark brown #231B17)", p, harshBlack)
+			}
+		}
 	}
 }

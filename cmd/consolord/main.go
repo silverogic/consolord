@@ -37,6 +37,9 @@ func main() {
 	ebiten.SetWindowSize(gfx.ScreenW, gfx.ScreenH)
 	ebiten.SetWindowTitle("Consolord — Medieval Pixel RPG")
 	ebiten.SetWindowResizingMode(ebiten.WindowResizingModeEnabled)
+	if icons := gfx.LoadWindowIcons(); len(icons) > 0 {
+		ebiten.SetWindowIcon(icons)
+	}
 
 	if err := ebiten.RunGame(gfx.NewApp(cat, bundle, assets)); err != nil {
 		fmt.Fprintf(os.Stderr, "error running consolord: %v\n", err)

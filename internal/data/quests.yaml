@@ -1,5 +1,5 @@
 - id: oak_wolf_pelt
-  city_id: oakhaven
+  city_id: alderbury
   title: { ko: "늑대 가죽 납품", en: "Wolf Pelt Delivery" }
   desc: { ko: "가죽 장인에게 늑대 가죽 2장을 납품하세요.", en: "Deliver 2 Wolf Pelts to the local tanner." }
   type: deliver
@@ -9,7 +9,7 @@
   reward_exp: 45
 
 - id: oak_slime_hunt
-  city_id: oakhaven
+  city_id: alderbury
   title: { ko: "숲의 슬라임 소탕", en: "Clear Meadow Slimes" }
   desc: { ko: "속삭이는 숲의 초원 슬라임 3마리를 처치하세요.", en: "Defeat 3 Meadow Slimes in Whispering Woods." }
   type: hunt
@@ -19,7 +19,7 @@
   reward_exp: 50
 
 - id: iron_goblin_hunt
-  city_id: ironcrag
+  city_id: eisenberg
   title: { ko: "갱도 고블린 토벌", en: "Mine Goblin Bounty" }
   desc: { ko: "버려진 갱도의 광산 고블린 2마리를 처치하세요.", en: "Defeat 2 Mine Goblins in Abandoned Mines." }
   type: hunt
@@ -29,7 +29,7 @@
   reward_exp: 80
 
 - id: iron_wheat_supply
-  city_id: ironcrag
+  city_id: eisenberg
   title: { ko: "광산촌 곡물 조달", en: "Grain for the Miners" }
   desc: { ko: "아이젠베르크에 곡물 자루 3개를 조달하세요.", en: "Deliver 3 Sacks of Wheat to Eisenberg." }
   type: deliver
@@ -39,7 +39,7 @@
   reward_exp: 70
 
 - id: salt_pirate_hunt
-  city_id: saltport
+  city_id: bruges
   title: { ko: "해안 해적 소탕", en: "Coast Raider Bounty" }
   desc: { ko: "안개 낀 해안의 해적 2명을 처치하세요.", en: "Defeat 2 Coast Raiders on Misty Coast." }
   type: hunt
@@ -49,7 +49,7 @@
   reward_exp: 105
 
 - id: salt_iron_supply
-  city_id: saltport
+  city_id: bruges
   title: { ko: "조선소 철광석 납품", en: "Iron for the Shipyard" }
   desc: { ko: "브뤼허 조선소에 철광석 2개를 납품하세요.", en: "Deliver 2 Iron Ore to Bruges shipyard." }
   type: deliver
@@ -59,7 +59,7 @@
   reward_exp: 95
 
 - id: crown_crypt_hunt
-  city_id: crownhold
+  city_id: winchester
   title: { ko: "흑기사 토벌령", en: "Dark Knight Decree" }
   desc: { ko: "고대 지하묘지의 타락한 흑기사 1명을 처치하세요.", en: "Defeat 1 Dark Knight in the Ancient Crypts." }
   type: hunt
@@ -69,7 +69,7 @@
   reward_exp: 180
 
 - id: crown_silk_supply
-  city_id: crownhold
+  city_id: winchester
   title: { ko: "왕실 비단 조달", en: "Royal Silk Commission" }
   desc: { ko: "왕도에 동방 비단 2필을 납품하세요.", en: "Deliver 2 Eastern Silk to Winchester." }
   type: deliver

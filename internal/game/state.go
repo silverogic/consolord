@@ -18,8 +18,9 @@ const (
 	ScreenChapel  ScreenMode = "chapel"
 	ScreenMarket  ScreenMode = "market"
 	ScreenBoard   ScreenMode = "board"
-	ScreenCombat  ScreenMode = "combat"
-	ScreenTravel  ScreenMode = "travel"
+	ScreenCombat   ScreenMode = "combat"
+	ScreenTravel   ScreenMode = "travel"
+	ScreenDialogue ScreenMode = "dialogue"
 )
 
 type ZoneType string
@@ -132,10 +133,48 @@ type Engine struct {
 	Boom        MarketBoom
 	Quests      map[string]*QuestProgress
 	Combat      *CombatState
+	ActiveNPCID string
+	DialogueIdx int
 	Logs        []string
 	StepCounter int
 	QuitSignal  bool
 	TitleSignal bool
+}
+
+// CurrentNPC returns the active dialogue NPC definition, if any.
+func (e *Engine) CurrentNPC() (data.NPCDef, bool) {
+	if e.ActiveNPCID == "" {
+		return data.NPCDef{}, false
+	}
+	n, ok := e.Cat.NPCByID[e.ActiveNPCID]
+	return n, ok
+}
+
+// StartDialogue opens the RPG dialogue screen with the current city's town NPC.
+func (e *Engine) StartDialogue() bool {
+	npc, ok := e.Cat.NPCByCity[e.CityID]
+	if !ok || len(npc.Dialogues) == 0 {
+		return false
+	}
+	e.ActiveNPCID = npc.ID
+	e.DialogueIdx = 0
+	e.Screen = ScreenDialogue
+	return true
+}
+
+// AdvanceDialogue moves to the next dialogue line or closes the dialogue box when finished.
+func (e *Engine) AdvanceDialogue() {
+	npc, ok := e.CurrentNPC()
+	if !ok {
+		e.Screen = ScreenExplore
+		return
+	}
+	e.DialogueIdx++
+	if e.DialogueIdx >= len(npc.Dialogues) {
+		e.ActiveNPCID = ""
+		e.DialogueIdx = 0
+		e.Screen = ScreenExplore
+	}
 }
 
 // ClockString returns the formatted 24-hour in-game clock ("HH:MM").
@@ -166,7 +205,7 @@ func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, see
 		Day:        1,
 		DayMinutes: 9 * 60, // 09:00 bright morning/daylight start
 		Time:       TimeNoon,
-		CityID:     "oakhaven",
+		CityID:     "alderbury",
 		Zone:       ZoneTown,
 		Screen:     ScreenExplore,
 		Player: Player{

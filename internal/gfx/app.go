@@ -39,6 +39,15 @@ type combatFX struct {
 	DmgText string
 }
 
+type doorTransition struct {
+	Active   bool
+	Timer    int
+	MaxTime  int
+	Switched bool
+	GlowCol  color.RGBA
+	Action   func()
+}
+
 type worldCacheKey struct {
 	cityID    string
 	zone      game.ZoneType
@@ -69,6 +78,9 @@ type App struct {
 	assets       *Assets
 	sound        *SoundEngine
 	engine       *game.Engine
+	paperdoll    *PaperDollComposer
+	npcMotion    *HumanoidMotion
+	doorFX       doorTransition
 	creating     bool
 	nameBuf      string
 	classCursor  int
@@ -112,14 +124,16 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		}
 	}
 	return &App{
-		cat:      cat,
-		i18n:     bundle,
-		assets:   assets,
-		sound:    snd,
-		creating: true,
-		nameBuf:  "William",
-		monAnims: make(map[[2]int]*monsterAnim),
-		hdLoaded: hd,
+		cat:       cat,
+		i18n:      bundle,
+		assets:    assets,
+		sound:     snd,
+		paperdoll: NewPaperDollComposer(),
+		npcMotion: NewHumanoidMotion(1.7),
+		creating:  true,
+		nameBuf:   "William",
+		monAnims:  make(map[[2]int]*monsterAnim),
+		hdLoaded:  hd,
 	}
 }
 
@@ -158,6 +172,26 @@ func (a *App) Update() error {
 	}
 	if a.moveTimer > 0 {
 		a.moveTimer--
+	}
+	if a.npcMotion != nil {
+		a.npcMotion.Update()
+	}
+	if a.doorFX.Active {
+		a.doorFX.Timer--
+		if !a.doorFX.Switched && a.doorFX.Timer <= a.doorFX.MaxTime/2 {
+			a.doorFX.Switched = true
+			if a.doorFX.Action != nil {
+				a.doorFX.Action()
+			}
+			a.moveTimer = 0
+			a.monRev++
+		}
+		if a.doorFX.Timer <= 0 {
+			a.doorFX.Active = false
+			a.doorFX.Action = nil
+		}
+		a.syncBGM()
+		return nil
 	}
 	for k, ma := range a.monAnims {
 		if ma.Timer > 0 {
@@ -362,19 +396,24 @@ func (a *App) updateGame() error {
 		moved := false
 		// Instant zero-lag walk initiation & seamless continuous stride whenever moveTimer == 0
 		if a.moveTimer == 0 {
+			dxIn, dyIn := 0, 0
 			if ebiten.IsKeyPressed(ebiten.KeyW) || ebiten.IsKeyPressed(ebiten.KeyArrowUp) {
-				a.engine.Move(0, -1)
-				moved = true
+				dyIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyS) || ebiten.IsKeyPressed(ebiten.KeyArrowDown) {
-				a.engine.Move(0, 1)
-				moved = true
+				dyIn = 1
 			} else if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
 				a.facingLeft = true
-				a.engine.Move(-1, 0)
-				moved = true
+				dxIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyD) || ebiten.IsKeyPressed(ebiten.KeyArrowRight) {
 				a.facingLeft = false
-				a.engine.Move(1, 0)
+				dxIn = 1
+			}
+			if dxIn != 0 || dyIn != 0 {
+				nx, ny := prevX+dxIn, prevY+dyIn
+				if a.tryDoorStep(nx, ny) {
+					return nil
+				}
+				a.engine.Move(dxIn, dyIn)
 				moved = true
 			}
 		}
@@ -410,6 +449,22 @@ func (a *App) updateGame() error {
 			}
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+			near := a.engine.NearbyFacility()
+			if near == 'T' && a.engine.Zone == game.ZoneTown {
+				a.startDoorTransition(color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+				return nil
+			}
+			if near == 'A' && a.engine.Zone == game.ZoneTown {
+				a.startDoorTransition(color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+				return nil
+			}
+			if near == '<' && (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) {
+				a.startDoorTransition(color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+				return nil
+			}
+			if near == 'N' {
+				a.npcMotion.Trigger(MotionTalk, 0, 0)
+			}
 			a.engine.Interact()
 			a.moveTimer = 0
 			a.sound.PlaySFX("click")
@@ -429,6 +484,19 @@ func (a *App) updateGame() error {
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyM) {
 			a.engine.Screen = game.ScreenTravel
+			a.sound.PlaySFX("click")
+		}
+
+	case game.ScreenDialogue:
+		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+			a.engine.AdvanceDialogue()
+			a.npcMotion.Trigger(MotionTalk, 0, 0)
+			a.sound.PlaySFX("click")
+		}
+		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
+			a.engine.ActiveNPCID = ""
+			a.engine.DialogueIdx = 0
+			a.engine.Screen = game.ScreenExplore
 			a.sound.PlaySFX("click")
 		}
 
@@ -720,6 +788,9 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	switch e.Screen {
 	case game.ScreenExplore:
 		a.drawExplore(screen, mainX, mainY, mainW, mainH)
+	case game.ScreenDialogue:
+		a.drawExplore(screen, mainX, mainY, mainW, mainH)
+		a.drawDialogue(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenTavern:
 		a.drawTavern(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenChapel:
@@ -884,6 +955,28 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				isBuilding: true,
 				nightFx:    ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
 			})
+		case "npc":
+			npc, ok := e.Cat.NPCByID[ent.ID]
+			if !ok {
+				continue
+			}
+			pose := a.npcMotion.Pose(a.tick)
+			sp := a.paperdoll.Compose(npc.Avatar, pose.Frame)
+			if sp == nil {
+				continue
+			}
+			npcFootX := float64(innerX) + (float64(ent.ScreenX)-camX)*scale
+			npcGroundY := float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2
+			drawList = append(drawList, drawEnt{
+				sp:      sp,
+				targetH: 44,
+				scaleY:  pose.ScaleY,
+				flip:    e.Map.PlayerX < ent.TileX,
+				footX:   npcFootX,
+				groundY: npcGroundY,
+				bob:     pose.Bob * scale,
+				nightFx: false,
+			})
 		case "prop":
 			sp := a.assets.Props[ent.ID]
 			if sp == nil {
@@ -979,6 +1072,53 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		vp.DrawImage(d.sp, sop)
 	}
 
+	// Floating talk bubble above town NPC when player is nearby
+	if e.Zone == game.ZoneTown && e.Screen == game.ScreenExplore {
+		for _, ent := range a.cachedEntities {
+			if ent.Kind != "npc" {
+				continue
+			}
+			dx := ent.TileX - e.Map.PlayerX
+			dy := ent.TileY - e.Map.PlayerY
+			if dx >= -2 && dx <= 2 && dy >= -2 && dy <= 2 {
+				bx := float32(innerX) + float32((float64(ent.ScreenX)-camX)*scale) - 18
+				by := float32(innerY) + float32((float64(ent.ScreenY)-camY)*scale) - 66 - float32(math.Sin(float64(a.tick)*0.12)*2.5)
+				vector.DrawFilledRect(vp, bx, by, 36, 18, colPanelBg, false)
+				vector.StrokeRect(vp, bx, by, 36, 18, 1, colGold, false)
+				a.drawText(vp, "[E]", int(bx)+7, int(by)+2, 13, colGold)
+			}
+		}
+	}
+
+	// 2-Phase Door Opening & Light-Spill Fade Transition Overlay
+	if a.doorFX.Active && a.doorFX.MaxTime > 0 {
+		half := float64(a.doorFX.MaxTime) / 2.0
+		elapsed := float64(a.doorFX.MaxTime - a.doorFX.Timer)
+		var fadeAlpha uint8
+		if elapsed < half {
+			// Phase 1: Twin oak door panels swing open & warm interior light spills outward while fading to black
+			p := elapsed / half
+			cx := float32(innerX) + float32((playerWorldX-camX)*scale)
+			cy := float32(innerY) + float32((playerWorldY-camY)*scale) - 16
+			beamW := float32(18.0 + p*54.0)
+			beamH := float32(36.0 + p*28.0)
+			gc := a.doorFX.GlowCol
+			gc.A = uint8((1.0 - p*0.35) * 185)
+			vector.DrawFilledRect(vp, cx-beamW/2, cy-beamH/2, beamW, beamH, gc, false)
+			// Parting wooden door leaves
+			leafW := float32(14.0 * (1.0 - p*0.65))
+			doorCol := color.RGBA{0x4E, 0x30, 0x1C, uint8((1.0 - p*0.3) * 230)}
+			vector.DrawFilledRect(vp, cx-beamW/2-leafW, cy-20, leafW, 40, doorCol, false)
+			vector.DrawFilledRect(vp, cx+beamW/2, cy-20, leafW, 40, doorCol, false)
+			fadeAlpha = uint8(p * 235)
+		} else {
+			// Phase 2: Smooth fade-in revealing the newly loaded interior or town doorway
+			p := (elapsed - half) / half
+			fadeAlpha = uint8((1.0 - p) * 235)
+		}
+		vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), color.RGBA{0x0C, 0x0A, 0x08, fadeAlpha}, false)
+	}
+
 	near := e.NearbyFacility()
 	msg := city.Desc.Get(lang)
 	col := colMuted
@@ -991,6 +1131,10 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		msg, col = a.i18n.T("prompt.near_market"), colGreen
 	case 'B':
 		msg, col = a.i18n.T("prompt.near_board"), colGreen
+	case 'N':
+		if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
+			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
+		}
 	case 'K':
 		if e.Zone == game.ZoneChapel {
 			msg, col = a.i18n.T("prompt.near_altar"), colGreen
@@ -1013,6 +1157,89 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
+}
+
+func (a *App) startDoorTransition(glow color.RGBA, action func()) {
+	a.doorFX = doorTransition{
+		Active:   true,
+		Timer:    20,
+		MaxTime:  20,
+		Switched: false,
+		GlowCol:  glow,
+		Action:   action,
+	}
+	a.moveTimer = 0
+	a.sound.PlaySFX("door")
+}
+
+func (a *App) tryDoorStep(nx, ny int) bool {
+	if a.engine == nil || a.engine.Map == nil {
+		return false
+	}
+	if ny < 0 || ny >= a.engine.Map.Height || nx < 0 || nx >= len(a.engine.Map.Tiles[ny]) {
+		return false
+	}
+	ch := a.engine.Map.Tiles[ny][nx]
+	if a.engine.Zone == game.ZoneTown {
+		if ch == 'T' {
+			a.startDoorTransition(color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+			return true
+		}
+		if ch == 'A' {
+			a.startDoorTransition(color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+			return true
+		}
+	} else if (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) && ch == '<' {
+		a.startDoorTransition(color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+		return true
+	}
+	return false
+}
+
+// drawDialogue renders a classic 16-bit RPG dialogue box overlaid at the bottom of the explore viewport
+// with the NPC's 2D dot-art portrait, name/role badge, page counter, and wrapped bilingual lines.
+func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
+	npc, ok := a.engine.CurrentNPC()
+	if !ok || len(npc.Dialogues) == 0 {
+		return
+	}
+	lang := a.i18n.Lang()
+	idx := a.engine.DialogueIdx
+	if idx < 0 || idx >= len(npc.Dialogues) {
+		idx = 0
+	}
+
+	boxH := 168
+	bx, by, bw := x+20, y+h-boxH-16, w-40
+	drawBox(screen, bx, by, bw, boxH, color.RGBA{0x18, 0x14, 0x11, 0xF4}, colGold)
+	vector.StrokeRect(screen, float32(bx+3), float32(by+3), float32(bw-6), float32(boxH-6), 1, colBorder, false)
+
+	textX := bx + 20
+	if port := a.assets.Portraits[npc.PortraitID]; port != nil {
+		a.drawPortraitBox(screen, port, bx+18, by+20, 128, 128)
+		textX = bx + 164
+	}
+	textW := (bx + bw) - textX - 24
+
+	// NPC Name & Role header + page counter
+	title := fmt.Sprintf("%s  ·  %s", npc.Name.Get(lang), npc.Role.Get(lang))
+	a.drawTextClipped(screen, title, textX, by+18, textW-70, 18, colGold)
+	pageTxt := fmt.Sprintf("(%d/%d)", idx+1, len(npc.Dialogues))
+	pw := a.measureWidth(pageTxt, 14)
+	a.drawText(screen, pageTxt, bx+bw-22-int(pw), by+20, 14, colMuted)
+
+	// Wrapped dialogue text
+	a.drawTextWrapped(screen, npc.Dialogues[idx].Get(lang), textX, by+52, textW, 16, 24, colCream)
+
+	// Blinking next prompt
+	nextLabel := a.i18n.Pick("[E / Space] 다음 ▶", "[E / Space] Next ▶")
+	if idx == len(npc.Dialogues)-1 {
+		nextLabel = a.i18n.Pick("[E / Space] 대화 마치기 ■", "[E / Space] Finish ■")
+	}
+	if (a.tick/20)%2 == 0 {
+		nw := a.measureWidth(nextLabel, 14)
+		a.drawText(screen, nextLabel, bx+bw-24-int(nw), by+boxH-28, 14, colGreen)
+	}
 }
 
 func hdBuildingHeight(id string) float64 {

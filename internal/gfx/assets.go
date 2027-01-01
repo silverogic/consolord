@@ -11,8 +11,21 @@ import (
 	"github.com/hajimehoshi/ebiten/v2/text/v2"
 )
 
-//go:embed assets/font.otf assets/sprites/*/*.png
+//go:embed assets/font.otf assets/icon.png assets/sprites/*/*.png
 var assetsFS embed.FS
+
+// LoadWindowIcons decodes the embedded app icon for ebiten.SetWindowIcon (runtime window & taskbar).
+func LoadWindowIcons() []image.Image {
+	raw, err := assetsFS.ReadFile("assets/icon.png")
+	if err != nil {
+		return nil
+	}
+	img, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil
+	}
+	return []image.Image{img}
+}
 
 // Assets holds the embedded Korean/English pixel font and multi-frame HD sprites.
 type Assets struct {
@@ -103,7 +116,10 @@ func LoadAssets() (*Assets, error) {
 			a.Props[id] = im
 		}
 	}
-	for _, id := range []string{"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest"} {
+	for _, id := range []string{
+		"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest",
+		"npc_miller", "npc_smith", "npc_captain", "npc_scholar",
+	} {
 		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/portraits/%s.png", id)); im != nil {
 			a.Portraits[id] = im
 		}
