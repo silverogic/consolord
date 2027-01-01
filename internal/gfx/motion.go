@@ -110,16 +110,17 @@ func (WalkClip) Evaluate(progress float64, stepIndex int) RigPose {
 	}
 	swing := math.Sin(progress*math.Pi) * sign
 	bob := math.Sin(progress*math.Pi) * 0.75
+	headOff := PartOffset{DY: -bob * 0.4}
 	return RigPose{
-		Head:     PartOffset{DY: -bob * 0.4},
-		Face:     PartOffset{DY: -bob * 0.4},
+		Head:     headOff,
+		Face:     headOff,
 		Torso:    PartOffset{DY: -bob * 0.35},
 		LeftLeg:  PartOffset{DX: -swing * 2.2, DY: -math.Max(0, swing) * 2.2},
 		RightLeg: PartOffset{DX: swing * 2.2, DY: -math.Max(0, -swing) * 2.2},
-		LeftArm:  PartOffset{DX: swing * 1.8, DY: -bob * 0.25},
-		RightArm: PartOffset{DX: -swing * 1.8, DY: -bob * 0.25},
-		Weapon:   PartOffset{DX: -swing * 1.6, DY: -bob * 0.25},
-		Back:     PartOffset{DX: -1.0 - math.Abs(swing)*0.8, DY: -bob * 0.2},
+		LeftArm:  PartOffset{DX: -swing * 1.4, DY: -bob * 0.25},
+		RightArm: PartOffset{DX: swing * 1.4, DY: -bob * 0.25},
+		Weapon:   PartOffset{DX: swing * 1.2, DY: -bob * 0.25, Angle: swing * 0.08},
+		Back:     PartOffset{DX: -0.8 - math.Abs(swing)*0.6, DY: -bob * 0.2},
 		RootBob:  bob,
 		ScaleY:   1.0,
 	}

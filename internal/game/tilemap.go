@@ -112,9 +112,10 @@ func isSolidTile(ch rune) bool {
 	}
 }
 
-// isBlockedByBuildingWall enforces a solid 5x3 multi-tile footprint matching the rendered 2.5D
+// isBlockedByBuildingWall enforces a solid multi-tile footprint matching the rendered 2.5D
 // building silhouette so the player never clips through building walls or roofs, while leaving
-// ONLY the front center doorway (bx, by) open for natural south-side entry.
+// ONLY the front doorway (bx, by) open for natural south-side entry.
+// Tavern ('T') has its doorway at 32.5% from the left edge, so its footprint spans [-1..+3] around T.
 func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
 	if e.Zone != ZoneTown || e.Map == nil {
 		return false
@@ -124,7 +125,7 @@ func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
 		return false
 	}
 	for dy := 0; dy <= 2; dy++ {
-		for dx := -2; dx <= 2; dx++ {
+		for dx := -3; dx <= 2; dx++ {
 			if dx == 0 && dy == 0 {
 				continue
 			}
@@ -133,7 +134,12 @@ func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
 				continue
 			}
 			b := e.Map.Tiles[by][bx]
-			if b == 'T' || b == 'A' || b == 'F' || b == 'D' || b == 'H' {
+			if b == 'T' {
+				// nx - bx == -dx; tavern extends 1 tile left (dx==1) and 3 tiles right (dx==-3..-1)
+				if dx >= -3 && dx <= 1 {
+					return true
+				}
+			} else if (b == 'A' || b == 'F' || b == 'D' || b == 'H') && dx >= -2 && dx <= 2 {
 				return true
 			}
 		}

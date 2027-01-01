@@ -320,9 +320,15 @@ func TestBuilding5x3CollisionAndUnobstructedDoors(t *testing.T) {
 		for y, row := range eng.Map.Tiles {
 			for x, ch := range row {
 				if ch == 'T' || ch == 'A' {
-					// Flanking walls (x-2..x+2, y) and back roof (x, y-2) must be blocked
-					if !eng.isBlockedByBuildingWall(x-2, y) || !eng.isBlockedByBuildingWall(x+2, y) {
-						t.Fatalf("city %s building %c at (%d,%d) should block flanking 5x3 walls", cid, ch, x, y)
+					// Flanking walls and back roof (x, y-2) must be blocked
+					if ch == 'T' {
+						if !eng.isBlockedByBuildingWall(x-1, y) || !eng.isBlockedByBuildingWall(x+3, y) {
+							t.Fatalf("city %s tavern at (%d,%d) should block asymmetric [-1..+3] walls", cid, x, y)
+						}
+					} else {
+						if !eng.isBlockedByBuildingWall(x-2, y) || !eng.isBlockedByBuildingWall(x+2, y) {
+							t.Fatalf("city %s building %c at (%d,%d) should block flanking 5x3 walls", cid, ch, x, y)
+						}
 					}
 					if y >= 2 && !eng.isBlockedByBuildingWall(x, y-2) {
 						t.Fatalf("city %s building %c at (%d,%d) should block rear roof tile", cid, ch, x, y)

@@ -961,6 +961,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		sp         *ebiten.Image
 		targetH    float64
 		scaleY     float64
+		anchorX    float64 // horizontal sprite anchor fraction (0.5 = center, 0.325 = tavern doorway)
 		flip       bool
 		footX      float64
 		groundY    float64
@@ -983,8 +984,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			}
 			drawList = append(drawList, drawEnt{
 				sp:      pSp,
-				targetH: 46,
+				targetH: 52,
 				scaleY:  pPose.ScaleY,
+				anchorX: 0.5,
 				flip:    pPose.FacingLeft,
 				footX:   float64(innerX) + (pWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
@@ -1008,6 +1010,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				sp:         sp,
 				targetH:    hdBuildingHeight(ent.ID),
 				scaleY:     1.0,
+				anchorX:    hdBuildingAnchorX(ent.ID),
 				footX:      float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY:    float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
 				isBuilding: true,
@@ -1028,8 +1031,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			npcGroundY := float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
-				targetH: 46,
+				targetH: 52,
 				scaleY:  pose.ScaleY,
+				anchorX: 0.5,
 				flip:    e.Map.PlayerX < ent.TileX,
 				footX:   npcFootX,
 				groundY: npcGroundY,
@@ -1045,6 +1049,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				sp:      sp,
 				targetH: hdPropHeight(ent.ID),
 				scaleY:  1.0,
+				anchorX: 0.5,
 				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY: float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
 				nightFx: ent.ID != "campfire" && !strings.HasPrefix(ent.ID, "tavern_") && !strings.HasPrefix(ent.ID, "chapel_"),
@@ -1074,6 +1079,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				sp:      sp,
 				targetH: 36,
 				scaleY:  mPose.ScaleY,
+				anchorX: 0.5,
 				flip:    mPose.FacingLeft,
 				footX:   float64(innerX) + (mWorldFootX-camX)*scale,
 				groundY: float64(innerY) + (mWorldFootY-camY)*scale + 2,
@@ -1090,6 +1096,10 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		if sw <= 0 || sh <= 0 {
 			continue
 		}
+		ax := d.anchorX
+		if ax <= 0 {
+			ax = 0.5
+		}
 		// Strict uniform aspect-ratio scaling (sx == sy) — never squashes or stretches sprites
 		sc := d.targetH / sh
 		sx := sc
@@ -1099,18 +1109,19 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		sop := &ebiten.DrawImageOptions{}
 		sop.Filter = ebiten.FilterNearest
 
-		sop.GeoM.Translate(-sw/2, -sh)
+		sop.GeoM.Translate(-sw*ax, -sh)
 		if d.flip {
 			sop.GeoM.Scale(-sx, sy)
 		} else {
 			sop.GeoM.Scale(sx, sy)
 		}
 
-		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY
+		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY & sprite anchorX
 		if d.isBuilding {
 			aoW := actualW * 0.94
-			vector.DrawFilledRect(vp, float32(d.footX)-aoW/2+4, float32(d.groundY)-5, aoW, 11, color.RGBA{0x09, 0x07, 0x06, 0x48}, false)
-			vector.DrawFilledRect(vp, float32(d.footX)-aoW/2, float32(d.groundY)-3, aoW, 6, color.RGBA{0x09, 0x07, 0x06, 0x86}, false)
+			aoLeft := float32(d.footX) - actualW*float32(ax) + (actualW-aoW)/2
+			vector.DrawFilledRect(vp, aoLeft+4, float32(d.groundY)-5, aoW, 11, color.RGBA{0x09, 0x07, 0x06, 0x48}, false)
+			vector.DrawFilledRect(vp, aoLeft, float32(d.groundY)-3, aoW, 6, color.RGBA{0x09, 0x07, 0x06, 0x86}, false)
 		} else {
 			shW := max(float32(18), actualW*0.64)
 			vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
@@ -1340,6 +1351,17 @@ func hdBuildingHeight(id string) float64 {
 		return 148
 	default: // tavern, smithy, dock_warehouse
 		return 138
+	}
+}
+
+// hdBuildingAnchorX returns the normalized horizontal doorway center (0..1) inside each
+// building sprite so the rendered wooden doorway always sits dead-center on its map trigger tile.
+func hdBuildingAnchorX(id string) float64 {
+	switch id {
+	case "tavern":
+		return 0.325 // tavern.png doorway center is at x=52 of 160px
+	default:
+		return 0.5
 	}
 }
 

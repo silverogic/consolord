@@ -132,10 +132,10 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				op := &ebiten.DrawImageOptions{}
 				op.Filter = ebiten.FilterNearest
 				if off.Angle != 0 {
-					// Rotate gently around right-hand weapon pivot (92, 102)
-					op.GeoM.Translate(-92, -102)
+					// Rotate gently around auto-measured 3-head right-hand weapon pivot (83, 91)
+					op.GeoM.Translate(-83, -91)
 					op.GeoM.Rotate(off.Angle)
-					op.GeoM.Translate(92, 102)
+					op.GeoM.Translate(83, 91)
 				}
 				op.GeoM.Translate(math.Round(off.DX*2), math.Round(off.DY*2))
 				if hasTint {
@@ -145,6 +145,7 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			}
 
 			// Z-Order 0..5: Back -> Body -> Outfit -> Face -> Head/Hair -> Weapon
+			// Lock Face & Head to the exact same PartOffset so face and headgear never drift apart.
 			drawLayer(p.backs[spec.Back], pose.Rig.Back, color.RGBA{}, false)
 			skinTint, hasSkin := skinColorScale(spec.Skin)
 			drawLayer(bodyImg, PartOffset{}, skinTint, hasSkin)
@@ -153,7 +154,7 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			if pose.Rig.Blink && p.faces["blink"] != nil {
 				faceID = "blink"
 			}
-			drawLayer(p.faces[faceID], pose.Rig.Face, color.RGBA{}, false)
+			drawLayer(p.faces[faceID], pose.Rig.Head, color.RGBA{}, false)
 			hairTint, hasHair := hairColorScale(spec.HairColor)
 			drawLayer(p.heads[spec.Head], pose.Rig.Head, hairTint, hasHair)
 			drawLayer(p.weapons[spec.Weapon], pose.Rig.Weapon, color.RGBA{}, false)
