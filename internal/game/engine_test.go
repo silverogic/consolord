@@ -402,4 +402,37 @@ func TestWildsExitReturnsToTownGate(t *testing.T) {
 	}
 }
 
+func TestSixSlotEquipmentAndLiveAvatarSync(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	baseDEF := eng.PlayerDEF()
+	baseCarry := eng.MaxCarry()
+
+	// Starter inventory includes straw_hat_gear, leather_boots_gear, traveler_pack
+	if !eng.EquipFromInventory("straw_hat_gear") {
+		t.Fatalf("expected EquipFromInventory(straw_hat_gear) to succeed")
+	}
+	if eng.Player.HeadID != "straw_hat_gear" || eng.Player.Avatar.Head != "straw_hat" {
+		t.Fatalf("expected head slot & avatar synced to straw_hat, got headID=%q avatar.Head=%q", eng.Player.HeadID, eng.Player.Avatar.Head)
+	}
+	if eng.PlayerDEF() != baseDEF+1 {
+		t.Fatalf("expected DEF +1 from straw_hat_gear, got %d (base %d)", eng.PlayerDEF(), baseDEF)
+	}
+
+	if !eng.EquipFromInventory("traveler_pack") {
+		t.Fatalf("expected EquipFromInventory(traveler_pack) to succeed")
+	}
+	if eng.Player.Avatar.Back != "traveler_pack" || eng.MaxCarry() != baseCarry+6 {
+		t.Fatalf("expected back avatar & +6 carry from traveler_pack, got back=%q carry=%d", eng.Player.Avatar.Back, eng.MaxCarry())
+	}
+
+	// Unequip head restores bare hair and returns item to inventory
+	if !eng.UnequipSlot(SlotHead) {
+		t.Fatalf("expected UnequipSlot(SlotHead) to succeed")
+	}
+	if eng.Player.HeadID != "" || eng.Player.Inventory["straw_hat_gear"] != 1 || eng.Player.Avatar.Head != "short_cut" {
+		t.Fatalf("unexpected state after UnequipSlot(SlotHead): headID=%q inv=%d avatar=%q",
+			eng.Player.HeadID, eng.Player.Inventory["straw_hat_gear"], eng.Player.Avatar.Head)
+	}
+}
+
 

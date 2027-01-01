@@ -19,8 +19,9 @@ const (
 	ScreenMarket  ScreenMode = "market"
 	ScreenBoard   ScreenMode = "board"
 	ScreenCombat   ScreenMode = "combat"
-	ScreenTravel   ScreenMode = "travel"
-	ScreenDialogue ScreenMode = "dialogue"
+	ScreenTravel    ScreenMode = "travel"
+	ScreenDialogue  ScreenMode = "dialogue"
+	ScreenInventory ScreenMode = "inventory"
 )
 
 type ZoneType string
@@ -70,10 +71,14 @@ type Player struct {
 	MaxStamina int            `json:"max_stamina"`
 	Gold       int            `json:"gold"`
 	Stats      data.Stats     `json:"stats"`
-	WeaponID   string         `json:"weapon_id"`
-	ArmorID    string         `json:"armor_id"`
-	BagID      string         `json:"bag_id"`
-	Inventory  map[string]int  `json:"inventory"`
+	WeaponID    string          `json:"weapon_id"`
+	ArmorID     string          `json:"armor_id"`
+	HeadID      string          `json:"head_id"`
+	BackID      string          `json:"back_id"`
+	BootsID     string          `json:"boots_id"`
+	AccessoryID string          `json:"accessory_id"`
+	BagID       string          `json:"bag_id"`
+	Inventory   map[string]int  `json:"inventory"`
 	Avatar     data.AvatarSpec `json:"avatar"`
 	TempATK    int             `json:"temp_atk"`
 	DrankAle   bool            `json:"drank_ale"`
@@ -229,8 +234,11 @@ func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, see
 			WeaponID:   cls.StartWeapon,
 			ArmorID:    cls.StartArmor,
 			Inventory: map[string]int{
-				"rye_bread":      2,
-				"healing_potion": 1,
+				"rye_bread":          2,
+				"healing_potion":     1,
+				"straw_hat_gear":     1,
+				"leather_boots_gear": 1,
+				"traveler_pack":      1,
 			},
 		},
 		DailyPrices: make(map[string]map[string]int),
@@ -261,11 +269,21 @@ func (e *Engine) Log(msg string) {
 	}
 }
 
+func (e *Engine) equippedItemIDs() []string {
+	ids := []string{e.Player.WeaponID, e.Player.ArmorID, e.Player.HeadID, e.Player.BackID, e.Player.BootsID, e.Player.AccessoryID}
+	if e.Player.BagID != "" && e.Player.BagID != e.Player.BackID {
+		ids = append(ids, e.Player.BagID)
+	}
+	return ids
+}
+
 func (e *Engine) MaxCarry() int {
 	cap := e.CurrentClass().BaseCarry
-	if e.Player.BagID != "" {
-		if bag, ok := e.Cat.ItemByID[e.Player.BagID]; ok {
-			cap += bag.Carry
+	for _, id := range e.equippedItemIDs() {
+		if id != "" {
+			if it, ok := e.Cat.ItemByID[id]; ok {
+				cap += it.Carry
+			}
 		}
 	}
 	return cap
@@ -291,8 +309,12 @@ func (e *Engine) PlayerATK() int {
 	} else if e.Player.ClassID == "archer" {
 		base = (e.Player.Stats.AGI + e.Player.Stats.STR) / 2
 	}
-	if w, ok := e.Cat.ItemByID[e.Player.WeaponID]; ok {
-		base += w.ATK
+	for _, id := range e.equippedItemIDs() {
+		if id != "" {
+			if it, ok := e.Cat.ItemByID[id]; ok {
+				base += it.ATK
+			}
+		}
 	}
 	base += e.Player.TempATK
 	if e.Player.Hunger <= 0 {
@@ -303,8 +325,12 @@ func (e *Engine) PlayerATK() int {
 
 func (e *Engine) PlayerDEF() int {
 	def := e.Player.Stats.VIT / 2
-	if a, ok := e.Cat.ItemByID[e.Player.ArmorID]; ok {
-		def += a.DEF
+	for _, id := range e.equippedItemIDs() {
+		if id != "" {
+			if it, ok := e.Cat.ItemByID[id]; ok {
+				def += it.DEF
+			}
+		}
 	}
 	if e.Combat != nil {
 		def += e.Combat.TempDefBuff

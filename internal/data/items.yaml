@@ -184,6 +184,7 @@
   base_price: 25
   weight: 1
   atk: 3
+  avatar_part: merchant_dagger
 
 - id: iron_sword
   aliases: [sword, 철검]
@@ -193,6 +194,7 @@
   base_price: 55
   weight: 1
   atk: 6
+  avatar_part: knight_sword
 
 - id: knight_blade
   aliases: [장검, 기사의검]
@@ -202,6 +204,7 @@
   base_price: 165
   weight: 1
   atk: 12
+  avatar_part: knight_sword
 
 - id: oak_bow
   aliases: [bow, 활, 참나무활]
@@ -211,6 +214,7 @@
   base_price: 50
   weight: 1
   atk: 5
+  avatar_part: archer_bow
 
 - id: hunter_bow
   aliases: [명궁, 장궁]
@@ -220,6 +224,7 @@
   base_price: 155
   weight: 1
   atk: 11
+  avatar_part: archer_bow
 
 - id: apprentice_staff
   aliases: [staff, 지팡이]
@@ -229,6 +234,7 @@
   base_price: 50
   weight: 1
   atk: 5
+  avatar_part: mage_staff
 
 - id: arcane_staff
   aliases: [비전지팡이, 마법지팡이]
@@ -238,6 +244,7 @@
   base_price: 175
   weight: 1
   atk: 13
+  avatar_part: mage_staff
 
 # === Equipment: Armor ===
 - id: cloth_robe
@@ -248,6 +255,7 @@
   base_price: 25
   weight: 1
   def: 2
+  avatar_part: mage_robe
 
 - id: leather_vest
   aliases: [vest, 가죽갑옷]
@@ -257,6 +265,7 @@
   base_price: 45
   weight: 1
   def: 3
+  avatar_part: archer_tunic
 
 - id: chainmail
   aliases: [사슬갑옷]
@@ -266,6 +275,7 @@
   base_price: 95
   weight: 1
   def: 6
+  avatar_part: merchant_coat
 
 - id: plate_armor
   aliases: [판금갑옷]
@@ -275,8 +285,74 @@
   base_price: 210
   weight: 1
   def: 11
+  avatar_part: knight_plate
 
-# === Equipment: Bags ===
+# === Equipment: Headgear (WearableEngine Cap / Hood / FullHelm) ===
+- id: straw_hat_gear
+  aliases: [밀짚모자, straw_hat]
+  name: { ko: "여행자 밀짚모자", en: "Traveler Straw Hat" }
+  desc: { ko: "햇볕을 가려주는 가벼운 밀짚모자 (DEF +1)", en: "Light straw hat (+1 DEF)" }
+  type: head
+  base_price: 18
+  weight: 1
+  def: 1
+  avatar_part: straw_hat
+
+- id: ranger_hood_gear
+  aliases: [후드, 레인저후드]
+  name: { ko: "레인저 후드", en: "Ranger Hood" }
+  desc: { ko: "숲속에서 몸을 숨겨주는 초록 두건 (DEF +2, ATK +1)", en: "Forest ranger hood (+2 DEF, +1 ATK)" }
+  type: head
+  base_price: 42
+  weight: 1
+  def: 2
+  atk: 1
+  avatar_part: ranger_hood
+
+- id: wizard_hat_gear
+  aliases: [마법사모자, wizard_hat]
+  name: { ko: "비전 마법사 모자", en: "Arcane Wizard Hat" }
+  desc: { ko: "마력 감응도를 높이는 푸른 고깔모자 (ATK +3, DEF +1)", en: "Pointed arcane hat (+3 ATK, +1 DEF)" }
+  type: head
+  base_price: 68
+  weight: 1
+  atk: 3
+  def: 1
+  avatar_part: wizard_hat
+
+- id: tricorn_hat_gear
+  aliases: [삼각모, 선장모]
+  name: { ko: "항구 삼각모", en: "Captain's Tricorn" }
+  desc: { ko: "브뤼헤 항구 선장들이 즐겨 쓰는 삼각모 (ATK +2, DEF +2)", en: "Naval captain tricorn (+2 ATK, +2 DEF)" }
+  type: head
+  base_price: 75
+  weight: 1
+  atk: 2
+  def: 2
+  avatar_part: tricorn_hat
+
+- id: iron_helm_gear
+  aliases: [투구, 철투구]
+  name: { ko: "기사단 강철 투구", en: "Knight Iron Helm" }
+  desc: { ko: "머리를 완벽히 보호하는 강철 투구 (DEF +5)", en: "Full steel knight helm (+5 DEF)" }
+  type: head
+  base_price: 95
+  weight: 1
+  def: 5
+  avatar_part: iron_helm
+
+# === Equipment: Back (Capes & Packs) ===
+- id: knight_cape_gear
+  aliases: [망토, 기사망토]
+  name: { ko: "기사단 붉은 망토", en: "Royal Knight Cape" }
+  desc: { ko: "위엄과 방어력을 높여주는 붉은 망토 (DEF +3, 적재 +2)", en: "Crimson royal cape (+3 DEF, +2 Carry)" }
+  type: back
+  base_price: 85
+  weight: 1
+  def: 3
+  carry: 2
+  avatar_part: knight_cape
+
 - id: traveler_pack
   aliases: [pack, 배낭]
   name: { ko: "여행자 배낭", en: "Traveler Pack" }
@@ -285,6 +361,7 @@
   base_price: 75
   weight: 0
   carry: 6
+  avatar_part: traveler_pack
 
 - id: merchant_pack
   aliases: [상인마차, 대형배낭]
@@ -294,3 +371,43 @@
   base_price: 180
   weight: 0
   carry: 14
+  avatar_part: merchant_pack
+
+# === Equipment: Boots & Accessories ===
+- id: leather_boots_gear
+  aliases: [부츠, 가죽부츠]
+  name: { ko: "튼튼한 가죽 부츠", en: "Sturdy Leather Boots" }
+  desc: { ko: "먼 길도 거뜬한 여행자 부츠 (DEF +1)", en: "Durable travel boots (+1 DEF)" }
+  type: boots
+  base_price: 30
+  weight: 1
+  def: 1
+
+- id: steel_greaves_gear
+  aliases: [그리브, 강철부츠]
+  name: { ko: "강철 그리브", en: "Steel Greaves" }
+  desc: { ko: "정강이와 발을 보호하는 강철 장화 (DEF +4)", en: "Armored steel greaves (+4 DEF)" }
+  type: boots
+  base_price: 90
+  weight: 1
+  def: 4
+
+- id: silver_ring_gear
+  aliases: [은반지, 반지]
+  name: { ko: "수호의 은반지", en: "Silver Guard Ring" }
+  desc: { ko: "균형 잡힌 공방 보너스를 주는 은반지 (ATK +2, DEF +2)", en: "Engraved silver ring (+2 ATK, +2 DEF)" }
+  type: accessory
+  base_price: 70
+  weight: 0
+  atk: 2
+  def: 2
+
+- id: royal_signet_gear
+  aliases: [인장, 왕실인장]
+  name: { ko: "왕실 황금 인장", en: "Royal Gold Signet" }
+  desc: { ko: "왕국의 신임을 상징하는 귀한 인장 (ATK +4, DEF +4)", en: "Prestigious royal signet (+4 ATK, +4 DEF)" }
+  type: accessory
+  base_price: 190
+  weight: 0
+  atk: 4
+  def: 4

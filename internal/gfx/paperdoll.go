@@ -96,30 +96,68 @@ func (r *PaperDollRenderer) Render(pose MotionPose) *ebiten.Image {
 	return r.Composer.ComposePose(r.Spec, pose, r.FallbackClassID)
 }
 
-// ComposePose composites 6 HD PNG layers onto a cached 128x160 GPU image using RigPose offsets,
-// or falls back to the original Nano-Banana HD sprite sheet when modular PNG sheets are not yet installed.
+// resolveDirectional looks up `<id><dirSuffix>` first (e.g. "knight_plate_up", "base_idle_down")
+// and gracefully falls back to the canonical side `<id>` asset when a directional variant is absent.
+func resolveDirectional(m map[string]*ebiten.Image, id string, dir FacingDir) *ebiten.Image {
+	if id == "" || m == nil {
+		return nil
+	}
+	if suf := dir.DirSuffix(); suf != "" {
+		if im := m[id+suf]; im != nil {
+			return im
+		}
+	}
+	return m[id]
+}
+
+// subRegion returns a clipped sub-image of img clamped to [0,0,PaperDollW,PaperDollH] for WearableEngine masking.
+func subRegion(img *ebiten.Image, x0, y0, x1, y1 int) *ebiten.Image {
+	if img == nil {
+		return nil
+	}
+	b := img.Bounds()
+	if x0 < b.Min.X {
+		x0 = b.Min.X
+	}
+	if y0 < b.Min.Y {
+		y0 = b.Min.Y
+	}
+	if x1 > b.Max.X {
+		x1 = b.Max.X
+	}
+	if y1 > b.Max.Y {
+		y1 = b.Max.Y
+	}
+	if x1 <= x0 || y1 <= y0 {
+		return nil
+	}
+	return img.SubImage(image.Rect(x0, y0, x1, y1)).(*ebiten.Image)
+}
+
+// ComposePose executes the WearableEngine pipeline: resolves 4-directional HD PNG layers,
+// applies WearMode masking (headless full-helm occlusion, BrowLineY hair clipping under hats,
+// underwear torso masking under outfits, and DirUp back-view Z-order), and caches the 128x160 GPU sprite.
 func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, fallbackClassID string) *ebiten.Image {
 	frame := pose.Frame
 	if frame == "" {
 		frame = "idle"
 	}
+	dir := pose.Facing
 
-	// 1. If modular HD PNG base body & outfit layers are installed, composite all 6 PNG layers on GPU
 	if p.HasModularBody() {
 		bodyKey := "base_" + frame
-		bodyImg := p.bodies[bodyKey]
+		bodyImg := resolveDirectional(p.bodies, bodyKey, dir)
 		if bodyImg == nil {
-			bodyImg = p.bodies["base_idle"]
+			bodyImg = resolveDirectional(p.bodies, "base_idle", dir)
 		}
 		if bodyImg != nil {
 			blink := 0
 			if pose.Rig.Blink {
 				blink = 1
 			}
-			// Quantize RigPose weapon/head deltas to integer pixels for crisp pixel-art GPU caching
-			cacheKey := fmt.Sprintf("png|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d",
-				spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
-				frame, blink, int(math.Round(pose.Rig.Weapon.DX)), int(math.Round(pose.Rig.Head.DY)))
+			cacheKey := fmt.Sprintf("w21|%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d",
+				int(dir), spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
+				frame, blink, int(math.Round(pose.Rig.Weapon.DX)), int(math.Round(pose.Rig.Head.DY*2)))
 			if cached, ok := p.cache[cacheKey]; ok {
 				return cached
 			}
@@ -129,13 +167,15 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				if img == nil {
 					return
 				}
+				b := img.Bounds()
 				op := &ebiten.DrawImageOptions{}
 				op.Filter = ebiten.FilterNearest
+				// Preserve SubImage top-left position when drawing clipped WearableEngine masks
+				op.GeoM.Translate(float64(b.Min.X), float64(b.Min.Y))
 				if off.Angle != 0 {
-					// Rotate gently around auto-measured 3.2-head right-hand weapon pivot (85, 98)
-					op.GeoM.Translate(-85, -98)
+					op.GeoM.Translate(-float64(CanonicalSockets.HandX), -float64(CanonicalSockets.HandY))
 					op.GeoM.Rotate(off.Angle)
-					op.GeoM.Translate(85, 98)
+					op.GeoM.Translate(float64(CanonicalSockets.HandX), float64(CanonicalSockets.HandY))
 				}
 				op.GeoM.Translate(math.Round(off.DX*2), math.Round(off.DY*2))
 				if hasTint {
@@ -144,27 +184,79 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				out.DrawImage(img, op)
 			}
 
-			// Z-Order 0..5: Back -> Body -> Outfit -> Face -> Head/Hair -> Weapon
-			// Lock Face & Head to the exact same PartOffset so face and headgear never drift apart.
-			drawLayer(p.backs[spec.Back], pose.Rig.Back, color.RGBA{}, false)
+			headWear := LookupHeadWearable(spec.Head)
+			outfitWear := LookupOutfitWearable(spec.Outfit)
 			skinTint, hasSkin := skinColorScale(spec.Skin)
-			drawLayer(bodyImg, PartOffset{}, skinTint, hasSkin)
-			drawLayer(p.outfits[spec.Outfit], pose.Rig.Torso, color.RGBA{}, false)
-			faceID := spec.Face
-			if pose.Rig.Blink && p.faces["blink"] != nil {
-				faceID = "blink"
-			}
-			drawLayer(p.faces[faceID], pose.Rig.Head, color.RGBA{}, false)
 			hairTint, hasHair := hairColorScale(spec.HairColor)
-			drawLayer(p.heads[spec.Head], pose.Rig.Head, hairTint, hasHair)
-			drawLayer(p.weapons[spec.Weapon], pose.Rig.Weapon, color.RGBA{}, false)
+
+			backImg := resolveDirectional(p.backs, spec.Back, dir)
+			outfitImg := resolveDirectional(p.outfits, spec.Outfit, dir)
+			headImg := resolveDirectional(p.heads, spec.Head, dir)
+			weaponImg := resolveDirectional(p.weapons, spec.Weapon, dir)
+
+			// 1. Back / Cape layer (behind body in Front/Side views; drawn ON TOP in DirUp back view!)
+			if dir != DirUp {
+				drawLayer(backImg, pose.Rig.Back, color.RGBA{}, false)
+			}
+
+			// 2. Body layer with WearableEngine anatomical masking:
+			//    - HideHeadBase (FullHelm): clip out head above NeckY so ZERO skin peeks behind helmets!
+			//    - HideUnderwear (Outfit): clip out mannequin undershirt torso [NeckY+3 .. HipY-6] so zero double-outlines show!
+			if outfitWear.HideUnderwear && outfitImg != nil {
+				// Draw legs & boots (y >= HipY-8)
+				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HipY-8, PaperDollW, PaperDollH), PartOffset{}, skinTint, hasSkin)
+				// Draw arms/hands outside core torso if needed + head/neck unless FullHelm hides head
+				if !headWear.HideHeadBase {
+					drawLayer(subRegion(bodyImg, 0, 0, PaperDollW, CanonicalSockets.NeckY+5), PartOffset{}, skinTint, hasSkin)
+				}
+				// Preserve hands at sleeve cuffs (lower forearm region) so hands emerge naturally from cuffs
+				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HandY-4, PaperDollW, CanonicalSockets.HandY+12), PartOffset{}, skinTint, hasSkin)
+			} else if headWear.HideHeadBase {
+				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.NeckY, PaperDollW, PaperDollH), PartOffset{}, skinTint, hasSkin)
+			} else {
+				drawLayer(bodyImg, PartOffset{}, skinTint, hasSkin)
+			}
+
+			// 3. Outfit layer (fitted over masked torso)
+			drawLayer(outfitImg, pose.Rig.Torso, color.RGBA{}, false)
+
+			// 4. Face layer (hidden in DirUp back-view; locked strictly to Head PartOffset)
+			if dir != DirUp && !headWear.HideHeadBase {
+				faceID := spec.Face
+				if pose.Rig.Blink && p.faces["blink"] != nil {
+					faceID = "blink"
+				}
+				drawLayer(resolveDirectional(p.faces, faceID, dir), pose.Rig.Head, color.RGBA{}, false)
+			}
+
+			// 5. Headgear & Hair layer with WearableEngine BrowLineY clipping:
+			//    - WearModeCap (hats): draw player's base hair clipped below BrowLineY, then seat hat cleanly on top!
+			//    - WearModeFullHelm / WearModeHood: skip underlying hair completely.
+			if headWear.Mode == WearModeCap {
+				if baseHair := resolveDirectional(p.heads, "short_cut", dir); baseHair != nil {
+					clippedHair := subRegion(baseHair, 0, headWear.ClipHairAbove, PaperDollW, PaperDollH)
+					drawLayer(clippedHair, pose.Rig.Head, hairTint, hasHair)
+				}
+				drawLayer(headImg, PartOffset{DX: pose.Rig.Head.DX, DY: pose.Rig.Head.DY + float64(headWear.OffsetY)/2.0}, color.RGBA{}, false)
+			} else if headWear.Mode == WearModeHair {
+				drawLayer(headImg, pose.Rig.Head, hairTint, hasHair)
+			} else {
+				drawLayer(headImg, pose.Rig.Head, color.RGBA{}, false)
+			}
+
+			// 6. In DirUp (walking north / back view), back cape/pack sits ON TOP of the back!
+			if dir == DirUp {
+				drawLayer(backImg, pose.Rig.Back, color.RGBA{}, false)
+			}
+
+			// 7. Weapon layer
+			drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
 
 			p.cache[cacheKey] = out
 			return out
 		}
 	}
 
-	// 2. Zero-Regression HD Fallback: render original Nano-Banana HD 128x160 pixel art PNGs
 	return p.fallbackHDSprite(spec, frame, fallbackClassID)
 }
 

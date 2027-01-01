@@ -66,30 +66,35 @@ type ClassDef struct {
 type ItemType string
 
 const (
-	ItemFood   ItemType = "food"
-	ItemTrade  ItemType = "trade"
-	ItemLoot   ItemType = "loot"
-	ItemWeapon ItemType = "weapon"
-	ItemArmor  ItemType = "armor"
-	ItemBag    ItemType = "bag"
-	ItemPotion ItemType = "potion"
+	ItemFood      ItemType = "food"
+	ItemTrade     ItemType = "trade"
+	ItemLoot      ItemType = "loot"
+	ItemWeapon    ItemType = "weapon"
+	ItemArmor     ItemType = "armor"
+	ItemHead      ItemType = "head"
+	ItemBack      ItemType = "back"
+	ItemBoots     ItemType = "boots"
+	ItemAccessory ItemType = "accessory"
+	ItemBag       ItemType = "bag"
+	ItemPotion    ItemType = "potion"
 )
 
 type ItemDef struct {
-	ID        string        `yaml:"id"`
-	Aliases   []string      `yaml:"aliases"`
-	Name      LocalizedText `yaml:"name"`
-	Desc      LocalizedText `yaml:"desc"`
-	Type      ItemType      `yaml:"type"`
-	BasePrice int           `yaml:"base_price"`
-	Weight    int           `yaml:"weight"`
-	HP        int           `yaml:"hp"`
-	Hunger    int           `yaml:"hunger"`
-	Stamina   int           `yaml:"stamina"`
-	ATK       int           `yaml:"atk"`
-	DEF       int           `yaml:"def"`
-	Carry     int           `yaml:"carry"`
-	ATKBonus  int           `yaml:"atk_bonus"` // temporary next-fight bonus
+	ID         string        `yaml:"id"`
+	Aliases    []string      `yaml:"aliases"`
+	Name       LocalizedText `yaml:"name"`
+	Desc       LocalizedText `yaml:"desc"`
+	Type       ItemType      `yaml:"type"`
+	BasePrice  int           `yaml:"base_price"`
+	Weight     int           `yaml:"weight"`
+	HP         int           `yaml:"hp"`
+	Hunger     int           `yaml:"hunger"`
+	Stamina    int           `yaml:"stamina"`
+	ATK        int           `yaml:"atk"`
+	DEF        int           `yaml:"def"`
+	Carry      int           `yaml:"carry"`
+	ATKBonus   int           `yaml:"atk_bonus"`   // temporary next-fight bonus
+	AvatarPart string        `yaml:"avatar_part"` // maps equipped item to Paper-Doll visual layer ID
 }
 
 type RouteDef struct {

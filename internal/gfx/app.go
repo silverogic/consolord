@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	ScreenW         = 1280
-	ScreenH         = 720
+	ScreenW         = 1600
+	ScreenH         = 900
 	walkDuration    = 10 // 10 frames (~166ms at 60fps) for smooth grounded walking stride
 	monWalkDuration = 12 // 12 frames (~200ms) for smooth wandering monsters
 )
@@ -97,8 +97,13 @@ type App struct {
 	createErr    string
 	cmdFocused   bool
 	cmdBuf       string
-	marketCursor int
-	hideSide     bool
+	marketCursor  int
+	invCatIdx     int
+	invCursor     int
+	invSlotCursor int
+	invFocusEquip bool
+	invPreviewDir int
+	hideSide      bool
 	monRev       int
 	tick         int
 	animFrame    int
@@ -425,8 +430,22 @@ func (a *App) updateGame() error {
 		}
 	}
 
+	// Global [F11] fullscreen toggle
+	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
+		ebiten.SetFullscreen(!ebiten.IsFullscreen())
+	}
+
 	switch a.engine.Screen {
+	case game.ScreenInventory:
+		a.updateInventory()
+		return nil
 	case game.ScreenExplore:
+		// [I] opens Equipment & Inventory Fitting Room
+		if inpututil.IsKeyJustPressed(ebiten.KeyI) {
+			a.engine.Screen = game.ScreenInventory
+			a.sound.PlaySFX("click")
+			return nil
+		}
 		// Esc returns to Main Title Screen
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
 			a.creating = true
@@ -440,18 +459,20 @@ func (a *App) updateGame() error {
 		prevGold := a.engine.Player.Gold
 		prevCarry := a.engine.UsedCarry()
 		moved := false
-		// Instant zero-lag walk initiation & seamless continuous stride via MotionController interface
+		// Instant zero-lag walk initiation & 4-directional facing via MotionController interface
 		if !a.playerMotion.IsMoving() {
 			dxIn, dyIn := 0, 0
 			if ebiten.IsKeyPressed(ebiten.KeyW) || ebiten.IsKeyPressed(ebiten.KeyArrowUp) {
+				a.playerMotion.SetFacing(DirUp)
 				dyIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyS) || ebiten.IsKeyPressed(ebiten.KeyArrowDown) {
+				a.playerMotion.SetFacing(DirDown)
 				dyIn = 1
 			} else if ebiten.IsKeyPressed(ebiten.KeyA) || ebiten.IsKeyPressed(ebiten.KeyArrowLeft) {
-				a.playerMotion.SetFacingLeft(true)
+				a.playerMotion.SetFacing(DirLeft)
 				dxIn = -1
 			} else if ebiten.IsKeyPressed(ebiten.KeyD) || ebiten.IsKeyPressed(ebiten.KeyArrowRight) {
-				a.playerMotion.SetFacingLeft(false)
+				a.playerMotion.SetFacing(DirRight)
 				dxIn = 1
 			}
 			if dxIn != 0 || dyIn != 0 {
@@ -820,27 +841,28 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		city.Name.Get(lang), zoneLabel)
 	a.drawTextClipped(screen, header, 24, 14, 960, 17, colGold)
 
-	// Right-aligned Audio & Title shortcut badge
+	// Right-aligned Inventory, Fullscreen, Audio & Title shortcut badge
 	sndState := "♪ ON"
 	if a.sound.IsMuted() {
 		sndState = "♪ OFF"
 	}
-	topRight := fmt.Sprintf("[F8] %s  |  [Esc] %s", sndState, a.i18n.Pick("타이틀", "Title"))
+	topRight := fmt.Sprintf("[I] %s  |  [F11] %s  |  [F8] %s  |  [Esc] %s",
+		a.i18n.Pick("장비/가방", "Gear"), a.i18n.Pick("전체화면", "Full"), sndState, a.i18n.Pick("타이틀", "Title"))
 	trW := a.measureWidth(topRight, 14)
 	a.drawText(screen, topRight, ScreenW-24-int(trW), 16, 14, colMuted)
 
 	// Stat Bars Row — 4 gauges (HP, Hunger, Stamina, EXP) + Gold, zero overlap in KO/EN
-	a.drawGauge(screen, 24, 44, 104, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
-	a.drawGauge(screen, 266, 44, 104, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
-	a.drawGauge(screen, 518, 44, 104, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
-	a.drawGauge(screen, 780, 44, 110, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
+	a.drawGauge(screen, 24, 44, 128, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
+	a.drawGauge(screen, 300, 44, 128, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
+	a.drawGauge(screen, 580, 44, 128, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
+	a.drawGauge(screen, 868, 44, 134, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
 	goldTxt := fmt.Sprintf("%s: %dG", a.i18n.T("stat.gold"), e.Player.Gold)
 	gw := a.measureWidth(goldTxt, 16)
 	a.drawText(screen, goldTxt, ScreenW-24-int(gw), 43, 16, colGold)
 
-	// Main Area + Side Panel
-	mainX, mainY, mainH := 10, 78, 572
-	mainW := 910
+	// Main Area + Side Panel (~74% expansive map viewport on 1600x900)
+	mainX, mainY, mainH := 10, 78, ScreenH-148
+	mainW := 1180
 	if a.hideSide && e.Screen == game.ScreenExplore {
 		mainW = ScreenW - 20
 	}
@@ -852,6 +874,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	case game.ScreenDialogue:
 		a.drawExplore(screen, mainX, mainY, mainW, mainH)
 		a.drawDialogue(screen, mainX, mainY, mainW, mainH)
+	case game.ScreenInventory:
+		a.drawInventory(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenTavern:
 		a.drawTavern(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenChapel:
@@ -870,16 +894,22 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		a.drawSidePanel(screen, mainX+mainW+10, mainY, ScreenW-mainW-30, mainH)
 	}
 
-	// Bottom Terminal Prompt Bar
-	drawBox(screen, 10, 656, ScreenW-20, 56, colPromptBg, colBorder)
+	// Bottom Terminal Prompt Bar (dynamically anchored to ScreenH)
+	barY := ScreenH - 64
+	drawBox(screen, 10, barY, ScreenW-20, 56, colPromptBg, colBorder)
 	hintKey := "hint." + string(e.Screen)
 	if a.cmdFocused {
 		hintKey = "hint.command"
 	}
-	a.drawTextClipped(screen, a.i18n.T(hintKey), 24, 662, ScreenW-48, 14, colMuted)
+	hintText := a.i18n.T(hintKey)
+	if e.Screen == game.ScreenInventory {
+		hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
+			"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
+	}
+	a.drawTextClipped(screen, hintText, 24, barY+6, ScreenW-48, 14, colMuted)
 
 	promptPrefix := fmt.Sprintf("%s@%s:~$ ", strings.ToLower(e.Player.Name), e.CityID)
-	a.drawText(screen, promptPrefix, 24, 684, 17, colGreen)
+	a.drawText(screen, promptPrefix, 24, barY+28, 17, colGreen)
 	prefixW := int(a.measureWidth(promptPrefix, 17))
 	cmdText := "(:)"
 	cmdCol := colMuted
@@ -891,7 +921,7 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		cmdText = a.cmdBuf + cursor
 		cmdCol = colCream
 	}
-	a.drawTextClipped(screen, cmdText, 24+prefixW+2, 684, ScreenW-60-prefixW, 17, cmdCol)
+	a.drawTextClipped(screen, cmdText, 24+prefixW+2, barY+28, ScreenW-60-prefixW, 17, cmdCol)
 }
 
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {

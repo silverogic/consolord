@@ -50,13 +50,14 @@ type MotionClip interface {
 
 // MotionPose is the resolved frame, rigged anatomy pose, and spatial transform produced by any MotionController.
 type MotionPose struct {
-	Frame      string // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
+	Frame      string    // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
 	Rig        RigPose
-	OffsetX    float64 // sub-tile horizontal interpolation offset (world px)
-	OffsetY    float64 // sub-tile vertical interpolation offset (world px)
-	Bob        float64 // subtle grounded vertical dip (<= 0.8px)
-	ScaleY     float64 // gentle breathing squash/stretch
-	FacingLeft bool
+	OffsetX    float64   // sub-tile horizontal interpolation offset (world px)
+	OffsetY    float64   // sub-tile vertical interpolation offset (world px)
+	Bob        float64   // subtle grounded vertical dip (<= 0.8px)
+	ScaleY     float64   // strictly 1.0 (zero rubbery stretching)
+	Facing     FacingDir // 4-directional facing (DirRight, DirLeft, DirDown, DirUp)
+	FacingLeft bool      // true when Facing == DirLeft
 }
 
 // MotionController is the shared animation interface implemented by players, layered NPCs, and monsters.
@@ -66,6 +67,8 @@ type MotionController interface {
 	Pose(tick int) MotionPose
 	IsMoving() bool
 	StepCount() int
+	Facing() FacingDir
+	SetFacing(dir FacingDir)
 	FacingLeft() bool
 	SetFacingLeft(left bool)
 }
@@ -224,7 +227,7 @@ type HumanoidMotion struct {
 	MaxTime    int
 	steps      int
 	DX, DY     float64
-	facingLeft bool
+	facing     FacingDir
 	PhaseShift float64
 }
 
@@ -232,14 +235,23 @@ func NewHumanoidMotion(phaseShift float64) *HumanoidMotion {
 	return &HumanoidMotion{
 		Registry:   DefaultMotionRegistry(),
 		State:      MotionIdle,
+		facing:     DirDown,
 		PhaseShift: phaseShift,
 	}
 }
 
-func (m *HumanoidMotion) IsMoving() bool        { return m.State == MotionWalk && m.Timer > 0 }
-func (m *HumanoidMotion) StepCount() int        { return m.steps }
-func (m *HumanoidMotion) FacingLeft() bool      { return m.facingLeft }
-func (m *HumanoidMotion) SetFacingLeft(l bool)  { m.facingLeft = l }
+func (m *HumanoidMotion) IsMoving() bool         { return m.State == MotionWalk && m.Timer > 0 }
+func (m *HumanoidMotion) StepCount() int         { return m.steps }
+func (m *HumanoidMotion) Facing() FacingDir      { return m.facing }
+func (m *HumanoidMotion) SetFacing(d FacingDir)  { m.facing = d }
+func (m *HumanoidMotion) FacingLeft() bool       { return m.facing == DirLeft }
+func (m *HumanoidMotion) SetFacingLeft(l bool) {
+	if l {
+		m.facing = DirLeft
+	} else {
+		m.facing = DirRight
+	}
+}
 
 func (m *HumanoidMotion) Reset() {
 	m.State = MotionIdle
@@ -259,9 +271,13 @@ func (m *HumanoidMotion) Update() {
 
 func (m *HumanoidMotion) Trigger(state MotionState, dx, dy float64) {
 	if dx < 0 {
-		m.facingLeft = true
+		m.facing = DirLeft
 	} else if dx > 0 {
-		m.facingLeft = false
+		m.facing = DirRight
+	} else if dy < 0 {
+		m.facing = DirUp
+	} else if dy > 0 {
+		m.facing = DirDown
 	}
 	m.State = state
 	m.DX, m.DY = dx, dy
@@ -304,7 +320,8 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 			OffsetY:    offY,
 			Bob:        bob,
 			ScaleY:     scY,
-			FacingLeft: m.facingLeft,
+			Facing:     m.facing,
+			FacingLeft: m.facing == DirLeft,
 		}
 	}
 	if m.State != MotionIdle && m.Timer > 0 && m.MaxTime > 0 {
@@ -319,10 +336,11 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 			Rig:        rig,
 			Bob:        rig.RootBob,
 			ScaleY:     rig.ScaleY,
-			FacingLeft: m.facingLeft,
+			Facing:     m.facing,
+			FacingLeft: m.facing == DirLeft,
 		}
 	}
-	// Looping idle breathing & periodic natural eye blink
+	// Looping idle pixel-step breathing & periodic natural eye blink
 	idleClip := m.Registry.Get(MotionIdle)
 	dur := float64(max(1, idleClip.Duration()))
 	prog := math.Mod(float64(tick)+m.PhaseShift*15.0, dur) / dur
@@ -331,7 +349,8 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 		Frame:      "idle",
 		Rig:        rig,
 		ScaleY:     rig.ScaleY,
-		FacingLeft: m.facingLeft,
+		Facing:     m.facing,
+		FacingLeft: m.facing == DirLeft,
 	}
 }
 
@@ -339,14 +358,22 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 type MonsterMotion struct {
 	Timer      int
 	DX, DY     float64
-	facingLeft bool
+	facing     FacingDir
 	PhaseShift float64
 }
 
-func (m *MonsterMotion) IsMoving() bool       { return m.Timer > 0 }
-func (m *MonsterMotion) StepCount() int       { return 0 }
-func (m *MonsterMotion) FacingLeft() bool     { return m.facingLeft }
-func (m *MonsterMotion) SetFacingLeft(l bool) { m.facingLeft = l }
+func (m *MonsterMotion) IsMoving() bool        { return m.Timer > 0 }
+func (m *MonsterMotion) StepCount() int        { return 0 }
+func (m *MonsterMotion) Facing() FacingDir     { return m.facing }
+func (m *MonsterMotion) SetFacing(d FacingDir) { m.facing = d }
+func (m *MonsterMotion) FacingLeft() bool      { return m.facing == DirLeft }
+func (m *MonsterMotion) SetFacingLeft(l bool) {
+	if l {
+		m.facing = DirLeft
+	} else {
+		m.facing = DirRight
+	}
+}
 
 func (m *MonsterMotion) Update() {
 	if m.Timer > 0 {
@@ -356,9 +383,9 @@ func (m *MonsterMotion) Update() {
 
 func (m *MonsterMotion) Trigger(state MotionState, dx, dy float64) {
 	if dx < 0 {
-		m.facingLeft = true
+		m.facing = DirLeft
 	} else if dx > 0 {
-		m.facingLeft = false
+		m.facing = DirRight
 	}
 	if state == MotionWalk {
 		m.DX, m.DY = dx, dy
@@ -379,7 +406,8 @@ func (m *MonsterMotion) Pose(tick int) MotionPose {
 			OffsetX:    -m.DX * rem * float64(ui.TileSize),
 			OffsetY:    -m.DY * rem * float64(ui.TileSize),
 			ScaleY:     1.0,
-			FacingLeft: m.facingLeft,
+			Facing:     m.facing,
+			FacingLeft: m.facing == DirLeft,
 		}
 	}
 	// Classic 16-bit 2-frame monster idle rhythm (zero ScaleY rubber stretching)
@@ -390,6 +418,7 @@ func (m *MonsterMotion) Pose(tick int) MotionPose {
 	return MotionPose{
 		Frame:      idleFrame,
 		ScaleY:     1.0,
-		FacingLeft: m.facingLeft,
+		Facing:     m.facing,
+		FacingLeft: m.facing == DirLeft,
 	}
 }

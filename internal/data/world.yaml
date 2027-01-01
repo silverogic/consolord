@@ -5,7 +5,7 @@
   desc: { ko: "밀밭과 사과 과수원이 펼쳐진 잉글랜드풍 중세 농업 장원", en: "A peaceful medieval farming manor of wheat fields and orchards" }
   specialties: [wheat, cider, timber]
   demands: [iron_ore, spices]
-  gear_stock: [healing_potion, iron_sword, oak_bow, apprentice_staff, leather_vest, traveler_pack]
+  gear_stock: [healing_potion, iron_sword, oak_bow, apprentice_staff, leather_vest, straw_hat_gear, ranger_hood_gear, leather_boots_gear, traveler_pack]
   monsters: [slime, wolf]
   forage_items: [wild_herb, timber]
   routes:
@@ -59,7 +59,7 @@
   desc: { ko: "대장간 연기가 피어오르는 험준한 산악 철광 도시", en: "A rugged mountain iron-mining town echoing with hammer strikes" }
   specialties: [iron_ore, coal]
   demands: [wheat, salt, cider]
-  gear_stock: [healing_potion, iron_sword, chainmail, traveler_pack, knight_blade]
+  gear_stock: [healing_potion, iron_sword, chainmail, iron_helm_gear, steel_greaves_gear, knight_cape_gear, traveler_pack, knight_blade]
   monsters: [goblin, rock_golem]
   forage_items: [iron_ore, coal]
   routes:
@@ -113,7 +113,7 @@
   desc: { ko: "이국 상선과 향신료가 오가는 번화한 플랑드르 무역항", en: "A bustling medieval trade harbor smelling of brine and exotic spices" }
   specialties: [salt, spices, silk]
   demands: [iron_ore, timber, coal]
-  gear_stock: [healing_potion, hunter_bow, chainmail, traveler_pack, merchant_pack]
+  gear_stock: [healing_potion, hunter_bow, chainmail, tricorn_hat_gear, wizard_hat_gear, silver_ring_gear, traveler_pack, merchant_pack]
   monsters: [pirate, sea_serpent]
   forage_items: [salt, wild_herb]
   routes:
@@ -167,7 +167,7 @@
   desc: { ko: "웅장한 대성당과 귀족 시장이 늘어선 왕국의 옛 수도", en: "The grand royal capital of stone cathedrals and noble markets" }
   specialties: [gems]
   demands: [spices, silk, cider]
-  gear_stock: [healing_potion, knight_blade, hunter_bow, arcane_staff, plate_armor, merchant_pack]
+  gear_stock: [healing_potion, knight_blade, hunter_bow, arcane_staff, plate_armor, iron_helm_gear, wizard_hat_gear, knight_cape_gear, royal_signet_gear, merchant_pack]
   monsters: [skeleton, dark_knight]
   forage_items: [wild_herb, gems]
   routes:

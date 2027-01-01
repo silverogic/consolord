@@ -429,3 +429,52 @@ func TestZeroWhiteGrayEdgeFringeOnAllSprites(t *testing.T) {
 		}
 	}
 }
+
+func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
+	helm := LookupHeadWearable("iron_helm")
+	if helm.Mode != WearModeFullHelm || !helm.HideHeadBase || !helm.HideHair {
+		t.Fatalf("iron_helm must use WearModeFullHelm with HideHeadBase & HideHair, got %+v", helm)
+	}
+	hat := LookupHeadWearable("wizard_hat")
+	if hat.Mode != WearModeCap || hat.ClipHairAbove != CanonicalSockets.BrowLineY {
+		t.Fatalf("wizard_hat must use WearModeCap clipping at BrowLineY, got %+v", hat)
+	}
+	plate := LookupOutfitWearable("knight_plate")
+	if !plate.HideUnderwear {
+		t.Fatalf("knight_plate must mask mannequin underwear torso")
+	}
+
+	// Verify 4-directional facing transitions on HumanoidMotion
+	hm := NewHumanoidMotion(0)
+	hm.Trigger(MotionWalk, 0, -1)
+	if hm.Facing() != DirUp {
+		t.Fatalf("walking up should set DirUp, got %v", hm.Facing())
+	}
+	hm.Trigger(MotionWalk, 0, 1)
+	if hm.Facing() != DirDown {
+		t.Fatalf("walking down should set DirDown, got %v", hm.Facing())
+	}
+	hm.Trigger(MotionWalk, -1, 0)
+	if hm.Facing() != DirLeft || !hm.FacingLeft() {
+		t.Fatalf("walking left should set DirLeft, got %v", hm.Facing())
+	}
+	hm.Trigger(MotionWalk, 1, 0)
+	if hm.Facing() != DirRight || hm.FacingLeft() {
+		t.Fatalf("walking right should set DirRight, got %v", hm.Facing())
+	}
+
+	// Verify directional _up / _down / back assets are embedded
+	for _, p := range []string{
+		"assets/sprites/paperdoll/outfit/knight_plate_down.png",
+		"assets/sprites/paperdoll/outfit/knight_plate_up.png",
+		"assets/sprites/paperdoll/head/wizard_hat_up.png",
+		"assets/sprites/paperdoll/back/knight_cape.png",
+		"assets/sprites/paperdoll/back/knight_cape_up.png",
+		"assets/sprites/paperdoll/back/traveler_pack_up.png",
+	} {
+		raw, err := assetsFS.ReadFile(p)
+		if err != nil || len(raw) == 0 {
+			t.Fatalf("missing embedded directional/back wearable asset %s: %v", p, err)
+		}
+	}
+}
