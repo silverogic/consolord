@@ -7,10 +7,96 @@ import (
 	"image"
 	_ "image/png"
 	"math"
+	"strings"
 	"testing"
 
 	"github.com/silverogic/consolord/internal/data"
+	"github.com/silverogic/consolord/internal/game"
 )
+
+func checkParts(t *testing.T, folder string, check func(string, image.Image)) {
+	dir := "assets/sprites/paperdoll/" + folder + "/"
+	files, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("%s: %v", dir, err)
+	}
+	for _, f := range files {
+		if !strings.HasSuffix(f.Name(), ".png") {
+			continue
+		}
+		raw, err := assetsFS.ReadFile(dir + f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		im, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if im.Bounds() != image.Rect(0, 0, 128, 160) {
+			t.Fatal(f.Name(), im.Bounds())
+		}
+		check(strings.TrimSuffix(f.Name(), ".png"), im)
+	}
+}
+
+func TestBackViewHeadgearDomeCentered(t *testing.T) {
+	checkParts(t, "head", func(id string, im image.Image) {
+		if !strings.HasSuffix(id, "_up") && id != "iron_helm" {
+			return
+		}
+		lo, hi := 128, -1
+		for y := 0; y <= 52; y++ {
+			for x := 0; x < 128; x++ {
+				r, g, _, a := im.At(x, y).RGBA()
+				if a < 32768 || strings.HasPrefix(id, "iron_helm") && (y < 28 || r > g*13/10) || id == "tricorn_hat_up" && y < 14 {
+					continue
+				}
+				lo = min(lo, x)
+				hi = max(hi, x)
+			}
+		}
+		if hi < lo || math.Abs(float64(lo+hi)/2-64) > 2 {
+			t.Errorf("%s dome %d..%d", id, lo, hi)
+		}
+	})
+}
+func TestHatsNeverCoverEyes(t *testing.T) {
+	checkParts(t, "head", func(id string, im image.Image) {
+		w := LookupHeadWearable(id)
+		if w.Mode != WearModeCap {
+			return
+		}
+		if w.ClipHairAbove != 32 {
+			t.Errorf("%s clipping", id)
+		}
+		for y := 33 - w.OffsetY; y < 160; y++ {
+			for x := 0; x < 128; x++ {
+				if _, _, _, a := im.At(x, y).RGBA(); a != 0 {
+					t.Errorf("%s at %d,%d", id, x, y)
+					return
+				}
+			}
+		}
+	})
+}
+func TestWeaponGripAlignedToHandSocket(t *testing.T) {
+	if CanonicalSockets.HandX != 85 || CanonicalSockets.HandY != 98 {
+		t.Fatal(CanonicalSockets)
+	}
+	checkParts(t, "weapon", func(id string, im image.Image) {
+		if _, _, _, a := im.At(85, 98).RGBA(); a < 32768 {
+			t.Errorf("%s misses grip", id)
+		}
+	})
+}
+func TestCharacterScreensDefaultToFrontFacing(t *testing.T) {
+	a := App{engine: &game.Engine{}, invPreviewDir: 2}
+	a.openInventory()
+	p := battlePose(MotionPose{Facing: DirUp, FacingLeft: true})
+	if a.invPreviewFacingDir() != DirDown || creationPose().Facing != DirDown || p.Facing != DirRight || p.FacingLeft {
+		t.Fatal("unexpected screen facing")
+	}
+}
 
 func TestWalkTransformGroundedAndCycle(t *testing.T) {
 	// 1. Mid-step should glide horizontally with real alternating walk1/walk2 frames and NO hopping (bob <= 0.85px)
@@ -257,7 +343,7 @@ func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 		"assets/sprites/paperdoll/outfit", "assets/sprites/paperdoll/weapon",
 	}
 	for _, dir := range dirs {
-		entries, err := assetsFS.ReadDir(dir)
+		entries, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
 		if err != nil {
 			t.Fatalf("readdir %s: %v", dir, err)
 		}
@@ -304,11 +390,11 @@ func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 
 func TestAllPaperDollPNGPartsEmbedded(t *testing.T) {
 	expected := map[string][]string{
-		"body":   {"base_idle", "base_walk1", "base_walk_mid", "base_walk2", "base_attack"},
+		"body":   {"base_idle", "base_walk1", "base_walk_mid", "base_walk2", "base_idle_down", "base_walk1_down", "base_walk_mid_down", "base_walk2_down", "base_attack"},
 		"face":   {"calm", "determined", "cheerful", "white_beard", "brown_beard", "spectacles", "mustache"},
 		"head":   {"short_cut", "short_brown", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"},
 		"outfit": {"knight_plate", "archer_tunic", "merchant_coat", "mage_robe", "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"},
-		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome"},
+		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "grip"},
 	}
 	for sub, names := range expected {
 		for _, id := range names {
@@ -376,7 +462,7 @@ func TestZeroWhiteGrayEdgeFringeOnAllSprites(t *testing.T) {
 		"assets/sprites/paperdoll/outfit",
 	}
 	for _, dir := range dirs {
-		entries, err := assetsFS.ReadDir(dir)
+		entries, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
 		if err != nil {
 			t.Fatalf("ReadDir %s: %v", dir, err)
 		}

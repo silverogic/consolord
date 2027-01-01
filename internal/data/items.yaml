@@ -321,9 +321,9 @@
   avatar_part: wizard_hat
 
 - id: tricorn_hat_gear
-  aliases: [삼각모, 선장모]
-  name: { ko: "항구 삼각모", en: "Captain's Tricorn" }
-  desc: { ko: "브뤼헤 항구 선장들이 즐겨 쓰는 삼각모 (ATK +2, DEF +2)", en: "Naval captain tricorn (+2 ATK, +2 DEF)" }
+  aliases: [삼각모, 선장모, 상인 베레모]
+  name: { ko: "깃털 상인 베레모", en: "Feathered Merchant Beret" }
+  desc: { ko: "상인 길드의 깃털 장식 벨벳 베레모 (ATK +2, DEF +2)", en: "Velvet merchant beret (+2 ATK, +2 DEF)" }
   type: head
   base_price: 75
   weight: 1

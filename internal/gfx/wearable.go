@@ -41,7 +41,7 @@ const (
 // and seat every wearable item on exact anatomical anchors.
 type BodySockets struct {
 	TopY      int // top of cranium (22)
-	BrowLineY int // hat brim & hair-clip line (35)
+	BrowLineY int // hat brim & hair-clip line (32)
 	NeckY     int // collar & headless-helm mask cut (61)
 	HipY      int // lower torso underwear mask cut (109)
 	HandX     int // right-hand weapon grip pivot X (85)
@@ -50,7 +50,7 @@ type BodySockets struct {
 
 var CanonicalSockets = BodySockets{
 	TopY:      22,
-	BrowLineY: 36,
+	BrowLineY: 32,
 	NeckY:     61,
 	HipY:      109,
 	HandX:     85,

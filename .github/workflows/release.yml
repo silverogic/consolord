@@ -21,10 +21,12 @@ jobs:
       - name: Install Linux graphics & audio headers
         run: |
           sudo apt-get update
-          sudo apt-get install -y libgl1-mesa-dev xorg-dev libasound2-dev
+          sudo apt-get install -y libgl1-mesa-dev xorg-dev libasound2-dev xvfb xauth
 
       - name: Run unit & QA tests
-        run: go test ./internal/...
+        run: |
+          xvfb-run -a go test ./...
+          go vet ./...
 
       - name: Build Windows (Pure Go cross-compile) & Linux native
         run: |

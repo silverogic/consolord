@@ -190,7 +190,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 			case 'U':
 				emitOrDraw("prop", "fountain", tx, ty, px, py, func() { DrawFountain(fb, ax, ay, animFrame) })
 			case 'L':
-				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawLampPost(fb, ax, ay, isNight) }})
+				emitOrDraw("prop", "lantern", tx, ty, px, py, func() { DrawLampPost(fb, ax, ay, isNight) })
 			case 'O':
 				ops = append(ops, drawOp{sortY: ay + 7, fn: func() { DrawBarrel(fb, ax, ay) }})
 			case 'f':

@@ -121,7 +121,7 @@ func LoadAssets() (*Assets, error) {
 		}
 	}
 	for _, id := range []string{
-		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board",
+		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
 		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
 	} {

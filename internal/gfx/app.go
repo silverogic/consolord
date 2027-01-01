@@ -26,10 +26,10 @@ const (
 )
 
 var (
-	customSkins     = []string{"warm", "light", "tan", "bronze"}
-	customFaces     = []string{"calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"}
-	customHeads     = []string{"", "short_cut", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"}
-	customHairCols  = []string{"brown", "black", "blonde", "silver", "auburn"}
+	customSkins    = []string{"warm", "light", "tan", "bronze"}
+	customFaces    = []string{"calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"}
+	customHeads    = []string{"", "short_cut", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"}
+	customHairCols = []string{"brown", "black", "blonde", "silver", "auburn"}
 )
 
 type combatFX struct {
@@ -77,26 +77,26 @@ var (
 )
 
 type App struct {
-	cat          *data.Catalog
-	i18n         *i18n.Bundle
-	assets       *Assets
-	sound        *SoundEngine
-	engine       *game.Engine
-	paperdoll    *PaperDollComposer
-	playerMotion MotionController
-	npcMotion    MotionController
-	monMotions   map[[2]int]MotionController
-	doorFX       doorTransition
-	creating     bool
-	nameBuf      string
-	classCursor  int
-	skinIdx      int
-	faceIdx      int
-	headIdx      int
-	hairColIdx   int
-	createErr    string
-	cmdFocused   bool
-	cmdBuf       string
+	cat           *data.Catalog
+	i18n          *i18n.Bundle
+	assets        *Assets
+	sound         *SoundEngine
+	engine        *game.Engine
+	paperdoll     *PaperDollComposer
+	playerMotion  MotionController
+	npcMotion     MotionController
+	monMotions    map[[2]int]MotionController
+	doorFX        doorTransition
+	creating      bool
+	nameBuf       string
+	classCursor   int
+	skinIdx       int
+	faceIdx       int
+	headIdx       int
+	hairColIdx    int
+	createErr     string
+	cmdFocused    bool
+	cmdBuf        string
 	marketCursor  int
 	invCatIdx     int
 	invCursor     int
@@ -106,12 +106,12 @@ type App struct {
 	bannerText    string
 	bannerTimer   int
 	hideSide      bool
-	monRev       int
-	tick         int
-	animFrame    int
-	enemyFlash   int
-	playerGlow   int
-	fx           combatFX
+	monRev        int
+	tick          int
+	animFrame     int
+	enemyFlash    int
+	playerGlow    int
+	fx            combatFX
 
 	worldImg       *ebiten.Image
 	worldW         int
@@ -452,7 +452,7 @@ func (a *App) updateGame() error {
 	case game.ScreenExplore:
 		// [I] opens Equipment & Inventory Fitting Room
 		if inpututil.IsKeyJustPressed(ebiten.KeyI) {
-			a.engine.Screen = game.ScreenInventory
+			a.openInventory()
 			a.sound.PlaySFX("click")
 			return nil
 		}
@@ -738,10 +738,16 @@ func (a *App) Draw(screen *ebiten.Image) {
 	a.drawGame(screen)
 }
 
+func creationPose() MotionPose           { return MotionPose{Frame: "idle", ScaleY: 1, Facing: DirDown} }
+func battlePose(p MotionPose) MotionPose { p.Facing = DirRight; p.FacingLeft = false; return p }
+func (a *App) openInventory()            { a.invPreviewDir = 0; a.engine.Screen = game.ScreenInventory }
+
 func (a *App) drawCreation(screen *ebiten.Image) {
 	lang := a.i18n.Lang()
-	drawBox(screen, 28, 24, 830, 672, colPanelBg, colBorder)
-	drawBox(screen, 876, 24, 376, 672, colPanelBg, colBorder)
+	const rightW = ScreenW / 3
+	const rightX = ScreenW - 28 - rightW
+	drawMedievalPanel(screen, 28, 24, rightX-46, ScreenH-48, colPanelBg, true)
+	drawMedievalPanel(screen, rightX, 24, rightW, ScreenH-48, colPanelBg, false)
 
 	a.drawText(screen, "CONSOLORD", 60, 46, 36, colGold)
 	a.drawText(screen, a.i18n.T("app.subtitle"), 60, 94, 18, colMuted)
@@ -759,28 +765,28 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	a.drawText(screen, a.i18n.T("app.class_label"), 60, 218, 17, colGold)
 
 	for i, cls := range a.cat.Classes {
-		y := 252 + i*90
+		y := 264 + i*122
 		bg := colPanelBg
 		border := colBorder
 		if i == a.classCursor {
 			bg = colSelectBg
 			border = colGold
 		}
-		drawBox(screen, 56, y, 774, 80, bg, border)
+		drawBox(screen, 56, y, rightX-102, 110, bg, border)
 		titleCol := colCream
 		if i == a.classCursor {
 			titleCol = colGold
 		}
 		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s   HP:%d  STM:%d  BAG:%d  GOLD:%dG",
 			i+1, cls.Name.Get(lang), cls.BaseHP, cls.BaseStamina, cls.BaseCarry, cls.StartingGold),
-			72, y+8, 742, 17, titleCol)
-		a.drawTextClipped(screen, cls.Desc.Get(lang), 72, y+32, 742, 14, colMuted)
+			72, y+14, rightX-134, 17, titleCol)
+		a.drawTextClipped(screen, cls.Desc.Get(lang), 72, y+46, rightX-134, 14, colMuted)
 		a.drawTextClipped(screen, fmt.Sprintf("★ %s: %s", cls.Skill.Name.Get(lang), cls.Skill.Desc.Get(lang)),
-			72, y+54, 742, 14, colAmber)
+			72, y+76, rightX-134, 14, colAmber)
 	}
 
 	if a.createErr != "" {
-		a.drawTextClipped(screen, a.createErr, 60, 622, 760, 15, colRed)
+		a.drawTextClipped(screen, a.createErr, 60, ScreenH-124, rightX-110, 15, colRed)
 	}
 
 	soundLabel := "♪ ON"
@@ -791,22 +797,22 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	if a.engine != nil {
 		footer = a.i18n.Pick("[F1] 이어하기  |  ", "[F1] Continue  |  ") + footer
 	}
-	a.drawTextClipped(screen, footer, 60, 656, 770, 15, colMuted)
+	a.drawTextClipped(screen, footer, 60, ScreenH-80, rightX-110, 15, colMuted)
 
 	// Right live HD Paper-Doll preview via CharacterRenderer & MotionController interfaces
 	sel := a.cat.Classes[a.classCursor]
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
-	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 50, 26, colGold)
+	a.drawText(screen, sel.Name.Get(lang), rightX+(rightW-int(titleW))/2, 50, 26, colGold)
 	previewSpec := DefaultClassAvatar(sel.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
 	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec, FallbackClassID: sel.ID}
-	previewPose := a.playerMotion.Pose(a.tick)
+	previewPose := creationPose()
 	if sp := previewRend.Render(previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sc := 280.0 / sh
+		sc := 400.0 / sh
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
-		op.GeoM.Translate(876+(376-sw*sc)/2, 102)
+		op.GeoM.Translate(rightX+(rightW-sw*sc)/2, 102)
 		screen.DrawImage(sp, op)
 	}
 	// Live F3-F6 Paper-Doll customization bar
@@ -816,15 +822,15 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	}
 	a.drawTextClipped(screen, fmt.Sprintf("[F3] %s:%s  [F4] %s:%s",
 		a.i18n.Pick("피부", "Skin"), customSkins[a.skinIdx],
-		a.i18n.Pick("표정", "Face"), customFaces[a.faceIdx]), 896, 398, 340, 13, colCyan)
+		a.i18n.Pick("표정", "Face"), customFaces[a.faceIdx]), rightX+40, 518, rightW-80, 13, colCyan)
 	a.drawTextClipped(screen, fmt.Sprintf("[F5] %s:%s  [F6] %s:%s",
 		a.i18n.Pick("머리", "Head"), headLabel,
-		a.i18n.Pick("색상", "Hair"), customHairCols[a.hairColIdx]), 896, 420, 340, 13, colAmber)
+		a.i18n.Pick("색상", "Hair"), customHairCols[a.hairColIdx]), rightX+40, 548, rightW-80, 13, colAmber)
 
-	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), 912, 464, 17, colCream)
-	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), 964, 494, 17, colCream)
-	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), 904, 542, 320, 17, colGold)
-	a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), 904, 572, 320, 15, 22, colMuted)
+	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), rightX+68, 602, 17, colCream)
+	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), rightX+120, 636, 17, colCream)
+	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), rightX+40, 702, rightW-80, 17, colGold)
+	a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), rightX+40, 738, rightW-80, 15, 22, colMuted)
 }
 
 func (a *App) drawGame(screen *ebiten.Image) {
@@ -1021,6 +1027,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		footX      float64
 		groundY    float64
 		bob        float64
+		glow       bool
+		lantern    bool
 		isBuilding bool
 		nightFx    bool
 	}
@@ -1103,6 +1111,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			drawList = append(drawList, drawEnt{
 				sp:      sp,
 				targetH: hdPropHeight(ent.ID),
+				lantern: ent.ID == "lantern",
+				glow:    ent.ID == "campfire" || ent.ID == "fountain" || ent.ID == "lantern" || ent.ID == "tavern_hearth",
 				scaleY:  1.0,
 				anchorX: 0.5,
 				footX:   float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
@@ -1188,8 +1198,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			sop.ColorScale.Scale(0.74, 0.78, 0.92, 1)
 		}
 		vp.DrawImage(d.sp, sop)
+		if d.isBuilding || d.glow {
+			height := .36
+			if d.lantern {
+				height = .76
+			}
+			drawGlow(vp, float32(d.footX), float32(d.groundY-d.targetH*height), a.tick, e.Time == game.TimeNight || e.Time == game.TimeEvening)
+		}
 	}
 
+	if e.Zone == game.ZoneTown || e.Zone == game.ZoneWilds {
+		drawMotes(vp, a.tick, e.Time == game.TimeNight)
+	}
 	// Floating talk bubble above town NPC when player is nearby
 	if e.Zone == game.ZoneTown && e.Screen == game.ScreenExplore {
 		for _, ent := range a.cachedEntities {
@@ -1682,7 +1702,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	heroY := float64(y + 84)
 	var hero *ebiten.Image
 	if pr := a.playerRenderer(); pr != nil {
-		hero = pr.Render(a.playerMotion.Pose(a.tick))
+		hero = pr.Render(battlePose(a.playerMotion.Pose(a.tick)))
 	}
 	if hero != nil {
 		sh := float64(hero.Bounds().Dy())

@@ -157,7 +157,8 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			}
 			cacheKey := fmt.Sprintf("w21|%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d",
 				int(dir), spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
-				frame, blink, int(math.Round(pose.Rig.Weapon.DX)), int(math.Round(pose.Rig.Head.DY*2)))
+				frame, blink, int(math.Round(pose.Rig.Weapon.DX*2)), int(math.Round(pose.Rig.Head.DY*2)))
+			cacheKey += fmt.Sprintf("|%.0f|%.0f", math.Round(pose.Rig.Weapon.DY*2), math.Round(pose.Rig.Weapon.Angle*100))
 			if cached, ok := p.cache[cacheKey]; ok {
 				return cached
 			}
@@ -195,7 +196,9 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			weaponImg := resolveDirectional(p.weapons, spec.Weapon, dir)
 
 			// 1. Back / Cape layer (behind body in Front/Side views; drawn ON TOP in DirUp back view!)
-			if dir != DirUp {
+			if dir == DirUp {
+				drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
+			} else {
 				drawLayer(backImg, pose.Rig.Back, color.RGBA{}, false)
 			}
 
@@ -250,7 +253,10 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			}
 
 			// 7. Weapon layer
-			drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
+			if dir != DirUp && weaponImg != nil {
+				drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
+				drawLayer(p.weapons["grip"], pose.Rig.Weapon, skinTint, hasSkin)
+			}
 
 			p.cache[cacheKey] = out
 			return out
@@ -380,7 +386,7 @@ func DefaultClassAvatar(classID, skin, face, head, hairColor string) data.Avatar
 		spec.Outfit = "merchant_coat"
 		spec.Weapon = "merchant_dagger"
 		if spec.Head == "" {
-			spec.Head = "short_cut"
+			spec.Head = "tricorn_hat"
 		}
 	case "mage":
 		spec.Back = "blue_cloak"
