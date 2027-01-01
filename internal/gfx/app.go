@@ -132,7 +132,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		i18n:         bundle,
 		assets:       assets,
 		sound:        snd,
-		paperdoll:    NewPaperDollComposer(),
+		paperdoll:    NewPaperDollComposer(assets),
 		playerMotion: NewHumanoidMotion(0),
 		npcMotion:    NewHumanoidMotion(1.7),
 		monMotions:   make(map[[2]int]MotionController),
@@ -154,7 +154,11 @@ func (a *App) playerRenderer() CharacterRenderer {
 	if spec.Outfit == "" {
 		spec = DefaultClassAvatar(a.engine.Player.ClassID, spec.Skin, spec.Face, spec.Head, spec.HairColor)
 	}
-	return &PaperDollRenderer{Composer: a.paperdoll, Spec: spec}
+	return &PaperDollRenderer{
+		Composer:        a.paperdoll,
+		Spec:            spec,
+		FallbackClassID: a.engine.Player.ClassID,
+	}
 }
 
 func (a *App) syncBGM() {
@@ -763,7 +767,7 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
 	a.drawText(screen, sel.Name.Get(lang), 876+(376-int(titleW))/2, 50, 26, colGold)
 	previewSpec := DefaultClassAvatar(sel.ID, customSkins[a.skinIdx], customFaces[a.faceIdx], customHeads[a.headIdx], customHairCols[a.hairColIdx])
-	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec}
+	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec, FallbackClassID: sel.ID}
 	previewPose := a.playerMotion.Pose(a.tick)
 	if sp := previewRend.Render(previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())

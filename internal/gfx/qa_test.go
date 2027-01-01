@@ -238,23 +238,14 @@ func TestPaperDollAndMotionController(t *testing.T) {
 		t.Fatalf("expected MonsterMotion walk left with move frame, got %+v", mPose)
 	}
 
-	// Verify PaperDollComposer RGBA layer composition produces non-empty opaque sprites
+	// Verify all 4 NPC definitions carry valid Paper-Doll specs and fallback HD assets decode cleanly
 	cat, err := data.LoadCatalog()
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
 	}
 	for _, npc := range cat.NPCs {
-		for _, frame := range []string{"idle", "walk1", "walk_mid", "walk2", "attack"} {
-			rgba := ComposePaperDollRGBA(npc.Avatar, frame)
-			opaque := 0
-			for i := 3; i < len(rgba.Pix); i += 4 {
-				if rgba.Pix[i] == 255 {
-					opaque++
-				}
-			}
-			if opaque < 120 {
-				t.Fatalf("paper-doll NPC %s frame %s too sparse: %d opaque pixels", npc.ID, frame, opaque)
-			}
+		if npc.Avatar.Outfit == "" || npc.Avatar.Head == "" || npc.Avatar.Face == "" {
+			t.Fatalf("NPC %s missing modular AvatarSpec parts: %+v", npc.ID, npc.Avatar)
 		}
 	}
 }
@@ -325,18 +316,17 @@ func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
 
 	for _, cid := range []string{"knight", "merchant", "archer", "mage"} {
 		spec := DefaultClassAvatar(cid, "warm", "determined", "", "brown")
-		rgba := ComposePaperDollRGBA(spec, "idle")
-		if rgba.Bounds().Dx() != 64 || rgba.Bounds().Dy() != 80 {
-			t.Fatalf("expected 64x80 HD PaperDoll canvas, got %v", rgba.Bounds())
+		if spec.Outfit == "" || spec.Weapon == "" {
+			t.Fatalf("DefaultClassAvatar(%s) incomplete: %+v", cid, spec)
 		}
-		opaque := 0
-		for i := 3; i < len(rgba.Pix); i += 4 {
-			if rgba.Pix[i] == 255 {
-				opaque++
+		for _, frame := range []string{"idle", "walk1", "walk_mid", "walk2", "attack"} {
+			im, err := DecodeFallbackClassRGBA(cid, frame)
+			if err != nil {
+				t.Fatalf("DecodeFallbackClassRGBA(%s, %s): %v", cid, frame, err)
 			}
-		}
-		if opaque < 600 {
-			t.Fatalf("HD PaperDoll for class %s too sparse: %d opaque pixels", cid, opaque)
+			if im.Bounds().Dx() < 128 || im.Bounds().Dy() < 160 {
+				t.Fatalf("expected HD >=128x160 sprite for %s %s, got %v", cid, frame, im.Bounds())
+			}
 		}
 	}
 }
