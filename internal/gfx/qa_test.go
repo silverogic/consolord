@@ -465,12 +465,17 @@ func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
 
 	// Verify directional _up / _down / back assets are embedded
 	for _, p := range []string{
+		"assets/sprites/paperdoll/body/base_idle_up.png",
+		"assets/sprites/paperdoll/body/base_walk1_up.png",
+		"assets/sprites/paperdoll/body/base_walk2_up.png",
 		"assets/sprites/paperdoll/outfit/knight_plate_down.png",
 		"assets/sprites/paperdoll/outfit/knight_plate_up.png",
+		"assets/sprites/paperdoll/head/iron_helm_up.png",
 		"assets/sprites/paperdoll/head/wizard_hat_up.png",
 		"assets/sprites/paperdoll/back/knight_cape.png",
 		"assets/sprites/paperdoll/back/knight_cape_up.png",
 		"assets/sprites/paperdoll/back/traveler_pack_up.png",
+		"assets/sprites/paperdoll/back/merchant_pack_up.png",
 	} {
 		raw, err := assetsFS.ReadFile(p)
 		if err != nil || len(raw) == 0 {
