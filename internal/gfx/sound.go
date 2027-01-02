@@ -22,6 +22,7 @@ const (
 	TrackChapel     BGMTrack = "chapel"     // Serene cathedral pipe-organ chorale
 	TrackWilds      BGMTrack = "wilds"      // Dark Aeolian wilderness exploration
 	TrackCombat     BGMTrack = "combat"     // Driving medieval battle theme
+	TrackSelect     BGMTrack = "select"     // Calm harp-and-flute character selection theme
 )
 
 // SoundEngine synthesizes medieval lute/flute/organ/harpsichord BGM tracks and crisp 16-bit RPG SFX in pure Go.
@@ -50,6 +51,7 @@ func NewSoundEngine() *SoundEngine {
 	s.registerBGM(TrackChapel, synthChapelBGM(), 0.26)
 	s.registerBGM(TrackWilds, synthWildsBGM(), 0.26)
 	s.registerBGM(TrackCombat, synthCombatBGM(), 0.30)
+	s.registerBGM(TrackSelect, synthSelectBGM(), 0.26)
 
 	// Pre-synthesize medieval RPG SFX (including alternating left/right cobblestone & grass footsteps)
 	s.sfxData["step_stone_l"] = synthFootstepSFX(true, false)
@@ -507,6 +509,39 @@ func synthCombatBGM() []byte {
 		}
 		if i%4 == 0 || i%4 == 2 {
 			addDrumThump(buf, t, 0.34)
+		}
+	}
+	return mixToPCM16Stereo(buf)
+}
+
+// Character-select BGM — Gentle D-major harp arpeggio & flute (calm, unhurried)
+func synthSelectBGM() []byte {
+	const step = 0.30
+	melody := []int{
+		69, 0, 66, 69, 71, 0,
+		72, 71, 69, 66, 69, 0,
+		74, 72, 71, 69, 66, 64,
+		62, 0, 66, 69, 0, 0,
+		69, 71, 74, 76, 74, 71,
+		69, 66, 64, 62, 0, 0,
+	}
+	bass := []int{
+		50, 57, 50, 45, 50, 57,
+		48, 55, 48, 45, 43, 50,
+		45, 52, 45, 43, 45, 50,
+		50, 57, 50, 45, 50, 57,
+		53, 57, 50, 48, 45, 43,
+		45, 50, 55, 50, 45, 0,
+	}
+	buf := make([]float64, int(float64(len(melody))*step*sampleRate))
+	for i := range melody {
+		t := float64(i) * step
+		addLuteNote(buf, t, step*2.0, bass[i], 0.26)
+		if melody[i] > 0 {
+			addFluteNote(buf, t, step*1.4, melody[i], 0.20)
+			if i%3 == 0 {
+				addHarpsichordNote(buf, t, step*1.1, melody[i]-12, 0.10)
+			}
 		}
 	}
 	return mixToPCM16Stereo(buf)

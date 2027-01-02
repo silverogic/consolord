@@ -325,6 +325,7 @@ func TestAudioSynthesisIntegrity(t *testing.T) {
 		"bgm_chapel":     synthChapelBGM(),
 		"bgm_wilds":      synthWildsBGM(),
 		"bgm_combat":     synthCombatBGM(),
+		"bgm_select":     synthSelectBGM(),
 		"step_stone_l":   synthFootstepSFX(true, false),
 		"step_stone_r":   synthFootstepSFX(true, true),
 		"step_grass_l":   synthFootstepSFX(false, false),

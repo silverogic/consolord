@@ -1,7 +1,10 @@
 package gfx
 
 import (
+	"image"
 	"testing"
+
+	"github.com/silverogic/consolord/internal/data"
 )
 
 func TestStylingHideHidesHeadgear(t *testing.T) {
@@ -41,6 +44,43 @@ func TestStylingHideHidesHeadgear(t *testing.T) {
 		}
 		if changed < 100 {
 			t.Fatalf("%s hide mode only changed %d head pixels; headgear still visible", classID, changed)
+		}
+	}
+}
+
+func TestCreationClassCardsRenderDistinctHeadgear(t *testing.T) {
+	app := &App{}
+	pose := creationPose()
+	classes := []string{"knight", "archer", "merchant", "mage"}
+	imgs := make(map[string]*image.NRGBA, len(classes))
+	for _, classID := range classes {
+		spec := app.creationCardSpec(classID)
+		if spec.Headgear == "" || spec.Headgear == "none" {
+			t.Fatalf("%s creation card spec lost headgear: %+v", classID, spec)
+		}
+		im, err := RenderAvatarCPU(spec, pose, 1)
+		if err != nil {
+			t.Fatalf("RenderAvatarCPU(%s creation card): %v", classID, err)
+		}
+		imgs[classID] = im
+	}
+
+	// Regression: the class cards used to render a.baseModel for every option,
+	// so all four choices showed the same bald default body.
+	bare, err := RenderAvatarCPU(data.AvatarSpec{BodyType: "balanced"}, pose, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, classID := range classes {
+		if d, _ := diffPixels(imgs[classID], bare, false); d < 200 {
+			t.Fatalf("%s creation card renders as bald base body (%d px differ)", classID, d)
+		}
+	}
+	for i := 0; i < len(classes); i++ {
+		for j := i + 1; j < len(classes); j++ {
+			if d, _ := diffPixels(imgs[classes[i]], imgs[classes[j]], false); d < 200 {
+				t.Fatalf("%s and %s creation cards are visually identical (%d px differ)", classes[i], classes[j], d)
+			}
 		}
 	}
 }

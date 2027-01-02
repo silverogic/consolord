@@ -133,7 +133,7 @@ type App struct {
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 	snd := NewSoundEngine()
-	snd.PlayBGM(TrackTown)
+	snd.PlayBGM(TrackSelect)
 	hd := make(map[string]bool)
 	if assets != nil {
 		for id := range assets.Buildings {
@@ -192,7 +192,7 @@ func (a *App) playerRenderer() CharacterRenderer {
 
 func (a *App) syncBGM() {
 	if a.creating || a.engine == nil {
-		a.sound.PlayBGM(TrackTown)
+		a.sound.PlayBGM(TrackSelect)
 		return
 	}
 	switch {
@@ -976,13 +976,23 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 			border = colGold
 		}
 		drawBox(screen, 56, y, rightX-102, 110, bg, border)
-		cardSp := a.baseModel.Render(creationPose())
-		cardSc := snapPixelScale(70.4, float64(max(1, cardSp.Bounds().Dy())), false)
-		card := newPixelDrawOptions()
-		card.GeoM.Scale(cardSc, cardSc)
-		card.GeoM.Translate(float64(rightX-156), float64(y+16))
-		snapGeoMTranslation(&card.GeoM)
-		screen.DrawImage(cardSp, card)
+		var cardRend CharacterRenderer = &a.baseModel
+		if cls.ID != "base" {
+			cardRend = &PaperDollRenderer{
+				Composer:        a.paperdoll,
+				Spec:            a.creationCardSpec(cls.ID),
+				FallbackClassID: cls.ID,
+			}
+		}
+		cardSp := cardRend.Render(creationPose())
+		if cardSp != nil {
+			cardSc := snapPixelScale(70.4, float64(max(1, cardSp.Bounds().Dy())), false)
+			card := newPixelDrawOptions()
+			card.GeoM.Scale(cardSc, cardSc)
+			card.GeoM.Translate(float64(rightX-156), float64(y+16))
+			snapGeoMTranslation(&card.GeoM)
+			screen.DrawImage(cardSp, card)
+		}
 		titleCol := colCream
 		if i == a.classCursor {
 			titleCol = colGold

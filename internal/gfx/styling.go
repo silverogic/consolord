@@ -51,6 +51,12 @@ func (a *App) createdAvatar(id string) data.AvatarSpec {
 	}
 	return s.Appearance()
 }
+// creationCardSpec returns the AvatarSpec drawn on a character-select class
+// card: the created avatar through the same undress path as the live preview,
+// so each card keeps its class headgear/hair instead of the bald base body.
+func (a *App) creationCardSpec(classID string) data.AvatarSpec {
+	return a.stylist.undress(a.createdAvatar(classID))
+}
 func (s styling) undress(v data.AvatarSpec) data.AvatarSpec {
 	v = withoutHat(v)
 	if s.hide {
