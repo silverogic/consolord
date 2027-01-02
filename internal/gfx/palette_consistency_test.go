@@ -1,6 +1,8 @@
 package gfx
 
 import (
+	"image"
+	"image/color"
 	"os"
 	"strings"
 	"testing"
@@ -54,6 +56,36 @@ func TestNoDuplicateInlineOutlineLiteralsInUnifiedGfxFiles(t *testing.T) {
 		for _, bad := range forbidden {
 			if strings.Contains(src, bad) {
 				t.Errorf("%s still contains forbidden inline outline/black literal %q; reference internal/ui palette instead", name, bad)
+			}
+		}
+	}
+}
+
+// The 03 body has its own silhouette and skin, distinct from the portrait ramp.
+// Compare colors independently of pose geometry and pixel counts.
+func TestBaseCharacterPalette03(t *testing.T) {
+	if edge != (color.NRGBA{0, 0, 0, 255}) || outline != (color.NRGBA{0x31, 0x1f, 0x27, 255}) {
+		t.Fatalf("03 silhouette = %v, shared character ink = %v", edge, outline)
+	}
+	for _, body := range []string{"balanced", "compact", "broad", "tall"} {
+		im := BaseMotionImageForBody(MotionPose{Action: MotionIdle, Facing: DirDown, ScaleY: 1}, body)
+		if im.Bounds() != image.Rect(0, 0, 128, 160) {
+			t.Fatalf("%s bounds = %v, want 128x160", body, im.Bounds())
+		}
+		seen := make(map[color.NRGBA]bool)
+		for y := 0; y < 160; y++ {
+			for x := 0; x < 128; x++ {
+				seen[im.NRGBAAt(x, y)] = true
+			}
+		}
+		for _, want := range []color.NRGBA{
+			{0, 0, 0, 255},
+			{0xb4, 0x5d, 0x3a, 255},
+			{0xf1, 0x9b, 0x62, 255},
+			{0xff, 0xbe, 0x86, 255},
+		} {
+			if !seen[want] {
+				t.Errorf("%s missing opaque color %v", body, want)
 			}
 		}
 	}
