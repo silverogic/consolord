@@ -173,19 +173,27 @@ func TestInteriorPropsTavernLayout(t *testing.T) {
 	props := InteriorProps(tm, game.ZoneTavern)
 
 	want := map[string]int{
-		"tavern_hearth":           1, // F
-		"tavern_bar":              1, // 5-tile K run -> one centered counter
-		"tavern_bed":              1, // 2-tile R run in the side bedroom -> one bed
-		"tavern_table_plain":      5, // t (stools removed, standalone table)
-		"tavern_table":            0, // legacy baked-stool table is no longer emitted
-		"barrel":                  4, // O
-		"planter":                 5, // f
-		"tavern_chair_down_back":  5,
-		"tavern_chair_down_front": 5,
-		"tavern_chair_up_back":    5,
-		"tavern_chair_up_front":   5,
-		"tavern_chair_side_back":  10,
-		"tavern_chair_side_front": 10,
+		"tavern_hearth":               1, // F
+		"tavern_bar":                  0, // retired baked bar prop (clean art kept for legacy fallback only)
+		"tavern_counter_h":            2, // front run segments at (10,3),(11,3)
+		"tavern_counter_corner_left":  1, // front-left corner (9,3) joining the left arm
+		"tavern_counter_corner_right": 1, // front-right corner (12,3) joining the right arm
+		"tavern_counter_arm_left":     1, // left side arm north end (9,2)
+		"tavern_counter_arm_right":    1, // right side arm north end (12,2)
+		"beer_keg":                    1, // draft keg on left countertop
+		"beer_mug":                    3, // single mugs spread across countertop
+		"beer_mugs":                   1, // mug pair on countertop
+		"tavern_bed":                  1, // 2-tile R run in the side bedroom -> one bed
+		"tavern_table_plain":          5, // t (stools removed, standalone table)
+		"tavern_table":                0, // legacy baked-stool table is no longer emitted
+		"barrel":                      4, // O
+		"planter":                     5, // f
+		"tavern_chair_down_back":      5,
+		"tavern_chair_down_front":     5,
+		"tavern_chair_up_back":        5,
+		"tavern_chair_up_front":       5,
+		"tavern_chair_side_back":      10,
+		"tavern_chair_side_front":     10,
 	}
 	for id, n := range want {
 		if got := countProps(props, id); got != n {
@@ -263,9 +271,62 @@ func TestInteriorPropsTavernLayout(t *testing.T) {
 	if hearth.FootX != 3*HDTilePx+16 || hearth.FootY != 1*HDTilePx+30 || hearth.TargetH != 84 {
 		t.Fatalf("unexpected hearth spec: %+v", hearth)
 	}
-	bar, _ := findProp(props, "tavern_bar")
-	if bar.FootX != 400 || bar.FootY != 1*HDTilePx+30 {
-		t.Fatalf("expected bar centered across 5-tile K run at x=400, got %+v", bar)
+	// ㄷ counter: front run at y=3 (x=9..12) with corners at x=9/x=12 and
+	// straight segments between; side arms at row y=2 on x=9/x=12. FootY for
+	// the front run is 3*32+30=126, arms 2*32+30=94.
+	type counterWant struct {
+		id     string
+		tx, ty int
+		footY  float64
+	}
+	for _, w := range []counterWant{
+		{"tavern_counter_corner_left", 9, 3, 126},
+		{"tavern_counter_h", 10, 3, 126},
+		{"tavern_counter_h", 11, 3, 126},
+		{"tavern_counter_corner_right", 12, 3, 126},
+		{"tavern_counter_arm_left", 9, 2, 94},
+		{"tavern_counter_arm_right", 12, 2, 94},
+	} {
+		found := false
+		for _, p := range props {
+			if p.ID == w.id && p.TileX == w.tx && p.TileY == w.ty {
+				found = true
+				if p.FootX != float64(w.tx*HDTilePx+16) || p.FootY != w.footY || p.TargetH != CounterTargetHPx || p.Layer != 0 {
+					t.Fatalf("counter prop %s at (%d,%d) unexpected spec: %+v", w.id, w.tx, w.ty, p)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing counter prop %s at (%d,%d)", w.id, w.tx, w.ty)
+		}
+	}
+	// Beer overlays share the front-run baseline (FootY 126) with Layer +1 so
+	// they Y-sort above the counter and in front of the keeper's lower body.
+	beerWant := []struct {
+		id     string
+		footX  float64
+		layer  int
+		target float64
+	}{
+		{"beer_keg", 304, 1, BeerKegTargetHPx},
+		{"beer_mug", 325, 1, BeerMugTargetHPx},
+		{"beer_mugs", 346, 1, BeerMugsTargetHPx},
+		{"beer_mug", 372, 1, BeerMugTargetHPx},
+		{"beer_mug", 393, 1, BeerMugTargetHPx},
+	}
+	for _, w := range beerWant {
+		found := false
+		for _, p := range props {
+			if p.ID == w.id && p.FootX == w.footX {
+				found = true
+				if p.FootY != 126 || p.Layer != w.layer || p.TargetH != w.target || p.TileY != 3 {
+					t.Fatalf("beer overlay %s unexpected spec: %+v", w.id, p)
+				}
+			}
+		}
+		if !found {
+			t.Fatalf("missing beer overlay %s at FootX %v", w.id, w.footX)
+		}
 	}
 	bed, _ := findProp(props, "tavern_bed")
 	if bed.TileX != 30 || bed.TileY != 5 || bed.FootX != 30*HDTilePx+16 || bed.FootY != 5*HDTilePx+30 {
@@ -426,7 +487,9 @@ func TestInteriorFurniturePresentAtMarkers(t *testing.T) {
 		minChanged int
 	}{
 		{"fireplace F", image.Rect(70, 0, 154, 64), 250},
-		{"bar K", image.Rect(330, 0, 470, 64), 600},
+		{"bar counter U", image.Rect(286, 48, 418, 132), 5000},
+		{"bar keg", image.Rect(288, 60, 322, 98), 150},
+		{"bar mugs", image.Rect(316, 78, 406, 98), 220},
 		{"table t (4,4)", image.Rect(84, 88, 204, 164), 300},
 		{"bed R side room (30,5)", image.Rect(940, 106, 1012, 196), 300},
 		{"barrel O (3,3)", image.Rect(92, 90, 132, 128), 80},
