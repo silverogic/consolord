@@ -172,10 +172,13 @@ func TestRunPreviewProofEndToEnd(t *testing.T) {
 		if !c.Canonical.ResolutionOK {
 			t.Errorf("%s canonical resolution mismatch", c.ID)
 		}
-		if len(c.Stages) != 3 {
-			t.Errorf("%s stages = %d, want 3", c.ID, len(c.Stages))
+		if len(c.Stages) != 5 {
+			t.Fatalf("%s stages = %d, want 5", c.ID, len(c.Stages))
 		}
-		for _, st := range c.Stages {
+		for i, st := range c.Stages {
+			if st.ActualW != []int{58, 128, 192, 256, 320}[i] || st.ActualH != []int{72, 160, 240, 320, 400}[i] {
+				t.Errorf("unexpected stage %d: %+v", i, st)
+			}
 			if !st.ResolutionOK {
 				t.Errorf("%s stage %s resolution mismatch", c.ID, st.Stage)
 			}
@@ -188,7 +191,7 @@ func TestRunPreviewProofEndToEnd(t *testing.T) {
 		t.Fatalf("read qa-report.md: %v", err)
 	}
 	md := string(rawMD)
-	for _, want := range []string{"# Consolord 3-Stage Viewport Preview", "## Summary", "## Combination QA Matrix", "class_knight_down"} {
+	for _, want := range []string{"# Consolord 5-Stage Viewport Preview", "## Summary", "## Combination QA Matrix", "class_knight_down"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("qa-report.md missing %q", want)
 		}
@@ -221,5 +224,21 @@ func TestEmitQAReportsModes(t *testing.T) {
 	}
 	if _, err := os.Stat(customMD); err != nil {
 		t.Fatalf("custom md not created: %v", err)
+	}
+}
+
+func TestDetailFootThreshold(t *testing.T) {
+	for _, h := range []int{240, 320, 400} {
+		m := StageMetrics{ExpectedH: h, ResolutionOK: true, OpaquePixels: 100, FootDriftPx: round2(4 * float64(h-1) / 159)}
+		r := ComboQAResult{Frame: "idle"}
+		checkStageMetrics(&r, &m, false)
+		if len(r.Anomalies) != 0 {
+			t.Fatalf("%d: four canonical pixels should be within tolerance", h)
+		}
+		m.FootDriftPx++
+		checkStageMetrics(&r, &m, false)
+		if len(r.Anomalies) != 1 || r.Anomalies[0].Code != "foot_alignment_drift" || r.Anomalies[0].Severity != "fail" {
+			t.Fatalf("%d: expected drift failure, got %+v", h, r.Anomalies)
+		}
 	}
 }

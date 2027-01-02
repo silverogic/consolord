@@ -1,19 +1,21 @@
-# `cmd/previewproof` — 인게임 3단계 뷰포트 프리뷰 & 조합 QA 자동화
+# `cmd/previewproof` — 인게임 5단계 뷰포트 프리뷰 & 조합 QA 자동화
 
-한 번의 명령으로 캐릭터 조합을 **인게임 3단계 실제 표시 크기**로 Nearest-Neighbor 렌더링하고, 그리드·라벨·발바닥 기준선이 포함된 비교 프리뷰 시트 PNG와 자동 QA 리포트(JSON / Markdown)를 생성합니다.
+한 번의 명령으로 캐릭터 조합을 **인게임 5단계 실제 표시 크기**로 Nearest-Neighbor 렌더링하고, 그리드·라벨·발바닥 기준선이 포함된 비교 프리뷰 시트 PNG와 자동 QA 리포트(JSON / Markdown)를 생성합니다.
 
-## 인게임 3단계 뷰포트 기준
+## 인게임 5단계 뷰포트 기준
 
 | 단계 | 용도 | 출력 크기 | 원본 렌더 스케일 |
 |---|---|---|---|
 | `explore_72` | 탐험 월드 | `58×72` | `scale=2` (`128×160` canonical) |
+| `canonical_160` | 기준 | `128×160` | `scale=2` |
 | `card_inv_240` | 카드 / 인벤토리 | `192×240` | `scale=5` (`320×400` detail) |
+| `detail_320` | 확대 | `256×320` | `scale=5` |
 | `creation_400` | 캐릭터 생성창 | `320×400` | `scale=5` (`320×400` detail) |
 
 ## 사용법
 
 ```powershell
-# 기본 실행 (표준 프리셋, PNG 3종 + JSON/Markdown QA 리포트 생성)
+# 기본 실행 (표준 프리셋, PNG 4종 + JSON/Markdown QA 리포트 생성)
 go run ./cmd/previewproof -out proof/viewport-preview
 
 # JSON 또는 Markdown만 지정 출력
@@ -30,7 +32,14 @@ go run ./cmd/previewproof -out proof/viewport-preview -fail-on-anomaly
 
 ## 생성 산출물
 
-- `viewport_3stage_comparison.png`: 대표 조합별 72px / 240px / 400px 나란히 비교 시트 (체커보드 배경, 그리드, 발바닥 기준선, QA 배지 포함)
+- `viewport_5stage_comparison.png`: 대표 조합별 72px / 160px / 240px / 320px / 400px 나란히 비교 시트 (체커보드 배경, 그리드, 발바닥 기준선, QA 배지 포함)
 - `viewport_4dir_sheet.png`: 4방향(정면/우측/후면/좌측 반전) 240px 비교 시트
 - `viewport_body_matrix.png`: 4체형(balanced/compact/broad/tall) 맨몸 및 장비 착용 240px 비교 시트
+- `viewport_hair_beard_sheet.png`: 헤어와 수염 240px 비교
 - `qa-report.json` / `qa-report.md`: 조합별 해상도 정합, 바운딩 박스, 투명 여백(T/B/L/R), 발바닥 정렬 오차, 이상 조합 탐지(`empty_sprite`, `resolution_mismatch`, `canvas_clipping`, `tiny_silhouette`, `oversized_silhouette`, `foot_alignment_drift`, `foot_alignment_drift_72px`, `center_offset_excessive`, `viewport_scale_inconsistency`) 요약
+
+## 잘림과 발 정렬 재현
+
+`go run ./cmd/previewproof -preset full -out proof/wp2 -fail-on-anomaly`
+
+게임의 `gfx.RenderAvatarCPU`로 렌더링한다. 불투명 픽셀이 경계에 닿으면 잘림 가능성을 경고한다. 발 위치는 장비를 포함한 실루엣의 최하단으로 추정한다. 대기 자세의 128×160 중앙값에서 4px을 초과하면 실패하며 확대 화면에는 (높이−1)/159 비율을 적용한다. 72px에서는 2px을 초과하면 실패한다. 경고만 있으면 종료 코드는 0이다.
