@@ -464,6 +464,72 @@ var stampDefs = []stampDef{
 			"xxxxxxxxxxxxxx",
 		},
 	},
+	// R2 props: market produce crate, dock fish crate, rope coil and tower
+	// brazier beacon.
+	{
+		Name: "produce", Primary: MatOak, Secondary: MatLeaf, Tertiary: MatRose,
+		Lines: []string{
+			"xxxxxxxxxxxxxx",
+			"xccccccccccccx",
+			"xcDbbDbbDbbDcx",
+			"xbDbbDbbDbbDbx",
+			"xcDbbDbbDbbDcx",
+			"xccccccccccccx",
+			"xcbcccbcccbccx",
+			"xccccccccccccx",
+			"xbbccccccccbbx",
+			"xaaaaaaaaaaaax",
+			"xxxxxxxxxxxxxx",
+		},
+	},
+	{
+		Name: "fishcrate", Primary: MatOak, Secondary: MatGlass, Tertiary: MatIron,
+		Lines: []string{
+			"xxxxxxxxxxxxxx",
+			"xccccccccccccx",
+			"xcDaaaaDaaaacx",
+			"xbDaaaaDaaaabx",
+			"xcDaaaaDaaaacx",
+			"xccccccccccccx",
+			"xcbcccbcccbccx",
+			"xccccccccccccx",
+			"xbbccccccccbbx",
+			"xaaaaaaaaaaaax",
+			"xxxxxxxxxxxxxx",
+		},
+	},
+	{
+		Name: "rope_coil", Primary: MatThatch, Secondary: MatOak, Tertiary: MatIron,
+		Lines: []string{
+			"..xxxxxxxxxx..",
+			".xccccccccccx.",
+			"xccbbbbbbbbccx",
+			"xcbbccccccbbcx",
+			"xcbccccccccbcx",
+			"xcbccccccccbcx",
+			"xcbbccccccbbcx",
+			"xccbbbbbbbbccx",
+			".xccccccccccx.",
+			"..xxxxxxxxxx..",
+		},
+	},
+	{
+		Name: "brazier", Primary: MatIron, Secondary: MatClay, Tertiary: MatBrass,
+		Lines: []string{
+			"..............",
+			".....D...D....",
+			"....DCD.DCD...",
+			"...CDDDCDDDC..",
+			".xxccccccccxx.",
+			".xccbbbbbbccx.",
+			"..xccccccccx..",
+			"..xcbcbcbccx..",
+			"...xccccccx...",
+			"....xcxxcx....",
+			"...xcx..xcx...",
+			"...xx....xx...",
+		},
+	},
 }
 
 // stampGlyphToMatTone maps an ASCII stamp glyph to (material, tone).
