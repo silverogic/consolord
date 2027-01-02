@@ -462,14 +462,27 @@ func TestTavernKeeperFacilityWiring(t *testing.T) {
 		t.Fatalf("bruges tavern spec not city-linked: %+v", specBruges)
 	}
 
-	// Non-tavern facilities fall back to legacy static portraits untouched.
+	// P2-3: market/chapel/quests/travel now resolve service NPCs too; an
+	// unknown service still falls back to the legacy static portrait.
+	marketSpec, ok := app.facilityNpcFor("alderbury", "market")
+	if !ok || marketSpec.ID != "merchant_alderbury" || marketSpec.Preset != "merchant" || !marketSpec.HasService("market") {
+		t.Fatalf("P2 market facility NPC missing/mismatched: %+v ok=%v", marketSpec, ok)
+	}
+	if got := NpcPortraitKind(marketSpec, false); got != NpcPortraitModeRendered {
+		t.Errorf("market merchant portrait kind = %q, want rendered", got)
+	}
 	fallback := new(ebiten.Image)
 	app.assets = &Assets{Portraits: map[string]*ebiten.Image{"npc_merchant": fallback}}
-	if got := app.servicePortrait("alderbury", "market", "npc_merchant", 64); got != fallback {
-		t.Error("market service portrait did not fall back to static npc_merchant")
+	if got := app.servicePortrait("alderbury", "unknown_service", "npc_merchant", 64); got != fallback {
+		t.Error("unknown facility service portrait did not fall back to static npc_merchant")
 	}
-	if _, ok := app.facilityNpcFor("alderbury", "market"); ok {
-		t.Error("market facility NPC should not exist in P1")
+	for _, kind := range []string{"chapel", "quests", "travel"} {
+		if s, ok := app.facilityNpcFor("alderbury", kind); !ok || s.CityID != "alderbury" || !s.HasService(kind) {
+			t.Errorf("P2 %s service NPC missing/mismatched: %+v ok=%v", kind, s, ok)
+		}
+	}
+	if chapelWin, ok := app.facilityNpcFor("winchester", "chapel"); !ok || chapelWin.Preset != "bishop" {
+		t.Errorf("winchester chapel should use bishop preset: %+v ok=%v", chapelWin, ok)
 	}
 	// Nil catalog path uses the data-level facility table.
 	appNoCat := &App{}

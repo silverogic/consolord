@@ -201,7 +201,9 @@ type Catalog struct {
 	QuestByID   map[string]QuestDef
 	NPCs        []NPCDef
 	NPCByID     map[string]NPCDef
-	NPCByCity   map[string]NPCDef
+	NPCByCity   map[string]NPCDef // legacy single town NPC per city (backward compatible)
+	RosterNPCs  []NpcSpec         // P2 multi-NPC roster loaded from npc_roster.yaml
+	NPCsByCity  map[string][]NpcSpec
 }
 
 // LoadCatalog parses and validates all embedded YAML game data.
@@ -214,6 +216,7 @@ func LoadCatalog() (*Catalog, error) {
 		QuestByID:   make(map[string]QuestDef),
 		NPCByID:     make(map[string]NPCDef),
 		NPCByCity:   make(map[string]NPCDef),
+		NPCsByCity:  make(map[string][]NpcSpec),
 	}
 
 	if err := loadYAML("classes.yaml", &cat.Classes); err != nil {
@@ -257,6 +260,26 @@ func LoadCatalog() (*Catalog, error) {
 	for _, n := range cat.NPCs {
 		cat.NPCByID[n.ID] = n
 		cat.NPCByCity[n.CityID] = n
+		if n.CityID != "" {
+			cat.NPCsByCity[n.CityID] = append(cat.NPCsByCity[n.CityID], n)
+		}
+	}
+
+	// P2 multi-NPC roster is kept in its own embedded YAML file so the legacy
+	// npcs.yaml contract (exactly 4 legacy town NPCs, one N tile per city) stays
+	// backward compatible. Roster entries extend NPCsByCity / NPCByID and can
+	// declare coordinates, schedules, services and dialogue sets.
+	if err := loadYAML("npc_roster.yaml", &cat.RosterNPCs); err != nil {
+		return nil, err
+	}
+	for _, n := range cat.RosterNPCs {
+		if _, dup := cat.NPCByID[n.ID]; dup {
+			return nil, fmt.Errorf("npc_roster.yaml: duplicate npc id %q", n.ID)
+		}
+		cat.NPCByID[n.ID] = n
+		if n.CityID != "" {
+			cat.NPCsByCity[n.CityID] = append(cat.NPCsByCity[n.CityID], n)
+		}
 	}
 
 	return cat, nil

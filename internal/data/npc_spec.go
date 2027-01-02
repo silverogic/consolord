@@ -145,7 +145,7 @@ type NpcPreset struct {
 
 // NpcVaryField selects one option from a fixed, ordered slice using the seed stream.
 type NpcVaryField struct {
-	Field   string // "body_type", "skin", "hair_style", "hair_color", "beard", "beard_color", "expression", "eyewear"
+	Field   string // "body_type", "skin", "hair_style", "hair_color", "beard", "beard_color", "expression", "eyewear", "outfit", "headgear", "back", "weapon"
 	Options []string
 }
 
@@ -211,6 +211,226 @@ var NpcPresets = []NpcPreset{
 			{Field: "hair_color", Options: []string{"brown", "black", "blonde", "auburn"}},
 			{Field: "beard", Options: []string{"none", "mustache", "sideburns"}},
 			{Field: "expression", Options: []string{"calm", "cheerful"}},
+		},
+	},
+	{
+		// P2-1: blacksmith (Eisenberg specialty, reuses smith_apron + forge_hammer).
+		Name: "blacksmith",
+		Avatar: AvatarSpec{
+			BodyType:   "broad",
+			Skin:       "tan",
+			HairStyle:  "short_spiky",
+			HairColor:  "black",
+			Beard:      "full",
+			BeardColor: "brown",
+			Expression: "determined",
+			Eyewear:    "none",
+			Outfit:     "smith_apron",
+			Headgear:   "none",
+			Weapon:     "forge_hammer",
+		},
+		Vary: []NpcVaryField{
+			{Field: "hair_color", Options: []string{"black", "brown"}},
+			{Field: "beard_color", Options: []string{"brown", "black"}},
+		},
+	},
+	{
+		// P2-1: merchant (market service NPC; merchant_coat + tricorn_hat).
+		Name: "merchant",
+		Avatar: AvatarSpec{
+			BodyType:   "compact",
+			Skin:       "warm",
+			HairStyle:  "slicked_back",
+			HairColor:  "brown",
+			Beard:      "mustache",
+			BeardColor: "brown",
+			Expression: "cheerful",
+			Eyewear:    "none",
+			Outfit:     "merchant_coat",
+			Headgear:   "tricorn_hat",
+			Weapon:     "merchant_dagger",
+		},
+		Vary: []NpcVaryField{
+			{Field: "skin", Options: []string{"warm", "tan"}},
+			{Field: "hair_color", Options: []string{"brown", "black", "auburn"}},
+			{Field: "beard", Options: []string{"mustache", "none"}},
+		},
+	},
+	{
+		// P2-1: priest (chapel service; reuses the ivory bishop_robe without a mitre).
+		// Gap follow-up: dedicated priest_robe / hood asset.
+		Name: "priest",
+		Avatar: AvatarSpec{
+			BodyType:   "balanced",
+			Skin:       "light",
+			HairStyle:  "short",
+			HairColor:  "silver",
+			Beard:      "none",
+			BeardColor: "",
+			Expression: "calm",
+			Eyewear:    "none",
+			Outfit:     "bishop_robe",
+			Headgear:   "none",
+			Weapon:     "none",
+		},
+		Vary: []NpcVaryField{
+			{Field: "hair_style", Options: []string{"short", "slicked_back", "parted"}},
+			{Field: "hair_color", Options: []string{"silver", "brown", "auburn"}},
+			{Field: "beard", Options: []string{"none", "long"}},
+		},
+	},
+	{
+		// P2-1: town guard (guard_uniform + iron_helm + knight_sword).
+		// Gap follow-up: open helm/kettle hat so the face is visible.
+		Name: "town_guard",
+		Avatar: AvatarSpec{
+			BodyType:   "broad",
+			Skin:       "warm",
+			HairStyle:  "short",
+			HairColor:  "brown",
+			Beard:      "none",
+			BeardColor: "",
+			Expression: "determined",
+			Eyewear:    "none",
+			Outfit:     "guard_uniform",
+			Headgear:   "iron_helm",
+			Weapon:     "knight_sword",
+		},
+		Vary: []NpcVaryField{
+			{Field: "skin", Options: []string{"warm", "tan", "light"}},
+			{Field: "beard", Options: []string{"none", "mustache"}},
+			{Field: "beard_color", Options: []string{"brown", "black"}},
+		},
+	},
+	{
+		// P2-1: farmer (Alderbury specialty; miller_tunic + straw_hat + wheat_sack).
+		// Gap follow-up: dedicated farmer_tunic / work trousers.
+		Name: "farmer",
+		Avatar: AvatarSpec{
+			BodyType:   "compact",
+			Skin:       "tan",
+			HairStyle:  "short",
+			HairColor:  "brown",
+			Beard:      "none",
+			BeardColor: "",
+			Expression: "calm",
+			Eyewear:    "none",
+			Outfit:     "miller_tunic",
+			Headgear:   "straw_hat",
+			Weapon:     "wheat_sack",
+		},
+		Vary: []NpcVaryField{
+			{Field: "body_type", Options: []string{"compact", "balanced"}},
+			{Field: "skin", Options: []string{"tan", "bronze"}},
+			{Field: "hair_color", Options: []string{"brown", "blonde"}},
+			{Field: "beard", Options: []string{"none", "mustache"}},
+			{Field: "beard_color", Options: []string{"brown", "blonde"}},
+			{Field: "expression", Options: []string{"calm", "cheerful"}},
+		},
+	},
+	{
+		// P2-1: noble (Winchester / quest board patron; merchant_coat + cloak + hat).
+		// Gap follow-up: noble_garb doublet/tiara.
+		Name: "noble",
+		Avatar: AvatarSpec{
+			BodyType:   "tall",
+			Skin:       "light",
+			HairStyle:  "slicked_back",
+			HairColor:  "blonde",
+			Beard:      "none",
+			BeardColor: "",
+			Expression: "calm",
+			Eyewear:    "none",
+			Outfit:     "merchant_coat",
+			Headgear:   "tricorn_hat",
+			Back:       "blue_cloak",
+			Weapon:     "none",
+		},
+		Vary: []NpcVaryField{
+			{Field: "hair_style", Options: []string{"slicked_back", "parted", "ponytail"}},
+			{Field: "hair_color", Options: []string{"blonde", "auburn", "silver"}},
+			{Field: "beard", Options: []string{"none", "mustache"}},
+			{Field: "beard_color", Options: []string{"match", "silver"}},
+			{Field: "expression", Options: []string{"calm", "determined"}},
+			{Field: "headgear", Options: []string{"tricorn_hat", "scholar_cap"}},
+			{Field: "back", Options: []string{"blue_cloak", "crimson_cloak"}},
+			{Field: "weapon", Options: []string{"none", "tome"}},
+		},
+	},
+	{
+		// P2-1: fisher (Bruges harbor; miller_tunic + straw_hat/ranger_hood + spyglass).
+		// Gap follow-up: fisher_coat, fishing_rod, boots.
+		Name: "fisher",
+		Avatar: AvatarSpec{
+			BodyType:   "balanced",
+			Skin:       "tan",
+			HairStyle:  "short",
+			HairColor:  "brown",
+			Beard:      "full",
+			BeardColor: "brown",
+			Expression: "calm",
+			Eyewear:    "none",
+			Outfit:     "miller_tunic",
+			Headgear:   "straw_hat",
+			Weapon:     "spyglass",
+		},
+		Vary: []NpcVaryField{
+			{Field: "skin", Options: []string{"tan", "bronze"}},
+			{Field: "hair_style", Options: []string{"short", "curly_messy"}},
+			{Field: "hair_color", Options: []string{"brown", "black"}},
+			{Field: "beard", Options: []string{"full", "mustache"}},
+			{Field: "beard_color", Options: []string{"brown", "black", "match"}},
+			{Field: "headgear", Options: []string{"straw_hat", "ranger_hood"}},
+		},
+	},
+	{
+		// P2-1: beggar (gate/outskirts; miller_tunic + ranger_hood/none + walking_cane).
+		// Gap follow-up: ragged_tunic and begging bowl.
+		Name: "beggar",
+		Avatar: AvatarSpec{
+			BodyType:   "compact",
+			Skin:       "warm",
+			HairStyle:  "curly_messy",
+			HairColor:  "brown",
+			Beard:      "long",
+			BeardColor: "brown",
+			Expression: "calm",
+			Eyewear:    "none",
+			Outfit:     "miller_tunic",
+			Headgear:   "ranger_hood",
+			Weapon:     "walking_cane",
+		},
+		Vary: []NpcVaryField{
+			{Field: "body_type", Options: []string{"compact", "tall"}},
+			{Field: "skin", Options: []string{"tan", "warm", "bronze"}},
+			{Field: "hair_style", Options: []string{"curly_messy", "parted", "long_wavy"}},
+			{Field: "hair_color", Options: []string{"brown", "silver"}},
+			{Field: "beard", Options: []string{"long", "full", "sideburns"}},
+			{Field: "beard_color", Options: []string{"match", "silver", "brown"}},
+			{Field: "expression", Options: []string{"calm", "determined"}},
+			{Field: "headgear", Options: []string{"ranger_hood", "none"}},
+		},
+	},
+	{
+		// P2-1 facility support: coachman (travel service NPC; miller_tunic + tricorn).
+		// Gap follow-up: dedicated coachman coat / trainee wheel prop.
+		Name: "coachman",
+		Avatar: AvatarSpec{
+			BodyType:   "balanced",
+			Skin:       "warm",
+			HairStyle:  "short",
+			HairColor:  "brown",
+			Beard:      "mustache",
+			BeardColor: "brown",
+			Expression: "cheerful",
+			Eyewear:    "none",
+			Outfit:     "miller_tunic",
+			Headgear:   "tricorn_hat",
+			Weapon:     "spyglass",
+		},
+		Vary: []NpcVaryField{
+			{Field: "hair_color", Options: []string{"brown", "black", "auburn"}},
+			{Field: "expression", Options: []string{"cheerful", "calm"}},
 		},
 	},
 }
@@ -415,6 +635,13 @@ func deriveFieldValue(seed uint64, field string, opts []string) string {
 	return opts[idx]
 }
 
+// ApplyNpcAvatarOverride returns a copy of dst with non-nil pointer fields from
+// o applied. Used by scheduled avatar overlays (time-of-day / city variants).
+func ApplyNpcAvatarOverride(dst AvatarSpec, o NpcAvatarOverride) AvatarSpec {
+	applyAvatarOverridePtrs(&dst, o)
+	return dst
+}
+
 func applyAvatarOverridePtrs(dst *AvatarSpec, o NpcAvatarOverride) {
 	if o.BodyType != nil {
 		dst.BodyType = *o.BodyType
@@ -585,6 +812,14 @@ func ResolveNpcSpec(spec NpcSpec) (ResolvedNpcSpec, error) {
 				avatar.Expression = val
 			case "eyewear":
 				avatar.Eyewear = val
+			case "outfit":
+				avatar.Outfit = val
+			case "headgear":
+				avatar.Headgear = val
+			case "back":
+				avatar.Back = val
+			case "weapon":
+				avatar.Weapon = val
 			default:
 				return ResolvedNpcSpec{}, fmt.Errorf("npc %q: preset %q declares unknown vary field %q", spec.ID, presetName, vf.Field)
 			}
