@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/hajimehoshi/ebiten/v2"
+	"github.com/silverogic/consolord/internal/data"
 )
 
 func TestNewPixelDrawOptionsEnforcesNearestFilter(t *testing.T) {
@@ -148,5 +149,38 @@ func TestAllGfxDrawCallsUseNearestFilterPolicy(t *testing.T) {
 	}
 	if helperCalls < 14 {
 		t.Fatalf("expected at least 14 newPixelDrawOptions() call sites across internal/gfx, found %d", helperCalls)
+	}
+}
+
+func TestPixelFitBoundsAndCenter(t *testing.T) {
+	if got := snapPixelScale(239, 160, true); got != 1 {
+		t.Fatalf("3:2 exceeds height budget: %v", got)
+	}
+	for _, dims := range [][4]float64{{128, 33, 50, 50}, {33, 128, 50, 50}, {128, 160, 320, 400}} {
+		sw, sh, w, h := dims[0], dims[1], dims[2], dims[3]
+		sc := fitPixelScale(sw, sh, w, h)
+		op := centeredPixelOptions(sw, sh, 0, 0, w, h, sc)
+		x, y := op.GeoM.Apply(0, 0)
+		r, b := op.GeoM.Apply(sw, sh)
+		if op.Filter != ebiten.FilterNearest || x != math.Round(x) || y != math.Round(y) || x < 0 || y < 0 || r > w || b > h || math.Abs(x+r-w) > 1 || math.Abs(y+b-h) > 1 || op.GeoM.Element(0, 0) != op.GeoM.Element(1, 1) {
+			t.Errorf("fit %v: %v", dims, op.GeoM)
+		}
+	}
+}
+
+func TestNativeAvatarDisplaySizes(t *testing.T) {
+	for _, spec := range []data.AvatarSpec{{}, {HairStyle: "short"}} {
+		im, err := RenderAvatarCPU(spec, creationPose(), 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if b := im.Bounds(); b.Dx() != 128 || b.Dy() != 160 {
+			t.Fatalf("native bounds %v", b)
+		}
+		for _, v := range []struct{ target, want float64 }{{72, 72}, {168, 160}, {240, 240}, {400, 320}} {
+			if h := 160 * snapPixelScale(v.target, 160, v.target == 240); h != v.want {
+				t.Errorf("target %v: got height %v", v.target, h)
+			}
+		}
 	}
 }

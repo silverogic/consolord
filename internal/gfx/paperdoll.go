@@ -207,7 +207,8 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 		cpuPose.Facing = drawDir
 		cpuPose.FacingLeft = false
 		cpuPose.Phase = quantPhase
-		if im, err := RenderAvatarCPU(spec, cpuPose, 2); err == nil && im != nil {
+		// Cache native 128x160 pixels. Only the destination draw chooses a display size.
+		if im, err := RenderAvatarCPU(spec, cpuPose, 1); err == nil && im != nil {
 			out := ebiten.NewImageFromImage(im)
 			p.cache[cacheKey] = out
 			return out

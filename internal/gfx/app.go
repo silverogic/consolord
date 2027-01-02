@@ -1664,10 +1664,9 @@ func (a *App) drawPortraitBox(screen *ebiten.Image, img *ebiten.Image, x, y, w, 
 	if sw <= 0 || sh <= 0 {
 		return
 	}
-	op := newPixelDrawOptions()
-	op.GeoM.Scale(float64(w)/sw, float64(h)/sh)
-	op.GeoM.Translate(float64(x), float64(y))
-	snapGeoMTranslation(&op.GeoM)
+	// Portraits fill the limiting axis, even for fractional UI scales.
+	fw, fh := float64(w), float64(h)
+	op := centeredPixelOptions(sw, sh, float64(x), float64(y), fw, fh, math.Min(fw/sw, fh/sh))
 	screen.DrawImage(img, op)
 }
 
