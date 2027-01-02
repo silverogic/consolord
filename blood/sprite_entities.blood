@@ -4,19 +4,33 @@
 // stays untouched.
 namespace consolord.sprite_entities
 
-/// Resolves the appearance of a roster/legacy NPC from the embedded wave-2
-/// avatar tables (falls back to the balanced bald base).
+/// Resolves an NPC through the full procedural preset/seed/override pipeline
+/// (NpcSpec -> ResolveNpcSpec, ported from internal/data/npc_spec.go).
 pub fn npc_avatar_for(spec: consolord.data.NpcSpec) -> consolord.render_char.AvatarSpec {
-    consolord.render_char.npc_avatar(spec.id, spec.preset)
+    consolord.render_char.npc_avatar_resolved(spec)
+}
+
+/// Resolves an NPC appearance including its active schedule avatar overlay
+/// (NpcAvatarAt, internal/data/npc_schedule.go).
+pub fn npc_avatar_for_at(spec: consolord.data.NpcSpec, day_minutes: i64) -> consolord.render_char.AvatarSpec {
+    let base = consolord.render_char.npc_avatar_resolved(spec)
+    consolord.render_char.npc_avatar_at(base, spec, day_minutes)
+}
+
+fn npc_phase_u64(seed: u64, id: str) -> f64 {
+    let mix = seed ^ consolord.motion.fnv1a64_str(id)
+    0.2 + (mix % 1000u64).to_f64() / 1000.0
 }
 
 /// Deterministic idle phase in [0.2, 1.2) for an NPC (npc_render.go).
 pub fn npc_phase_for(spec: consolord.data.NpcSpec) -> f64 {
-    consolord.motion.npc_phase_shift(spec.seed, spec.id)
+    let res = consolord.render_char.resolve_npc_spec(spec)
+    npc_phase_u64(res.seed, spec.id)
 }
 
-/// Draws a roster NPC with its resolved appearance and deterministic idle/talk
-/// animation onto a frame, anchored bottom-centre at (x, y) in foot pixels.
+/// Draws a roster/legacy/facility NPC with its resolved procedural appearance
+/// and deterministic idle/talk/walk animation onto a frame, anchored
+/// bottom-centre at (x, y) in foot pixels. Uses the resolved seed for phase.
 pub fn draw_npc(
     mut f: consolord.render.Frame,
     mut ca: consolord.render_char.CharAssets,
@@ -28,11 +42,80 @@ pub fn draw_npc(
     y: i64,
     target_h: f64,
 ) {
-    let avatar = consolord.render_char.npc_avatar(spec.id, spec.preset)
-    let phase = consolord.motion.npc_phase_shift(spec.seed, spec.id)
+    let res = consolord.render_char.resolve_npc_spec(spec)
+    let phase = npc_phase_u64(res.seed, spec.id)
     let pose = consolord.render_char.pose_for_action(dir, action, tick, phase)
-    let im = consolord.render_char.render_avatar(avatar, pose, mut ca)
+    let im = consolord.render_char.render_avatar(res.avatar, pose, mut ca)
     consolord.render_char.blit_avatar_to_frame(mut f, im, x, y, target_h)
+}
+
+/// Generates a 128x128 (or requested size) CPU bust/full portrait for an NPC
+/// via RenderAvatarCPU(scale 5) crop/scale, parity-checked against Go refs.
+pub fn render_npc_portrait_for(
+    spec: consolord.data.NpcSpec,
+    size: i64,
+    crop: str,
+    mut ca: consolord.render_char.CharAssets,
+) -> consolord.body_pose.Canvas {
+    let av = consolord.render_char.npc_avatar_resolved(spec)
+    consolord.render_char.render_npc_portrait(av, size, crop, 5i64, mut ca)
+}
+
+/// Portrait for a specific in-game minute (day/night schedule overlays applied).
+pub fn render_npc_portrait_at(
+    spec: consolord.data.NpcSpec,
+    day_minutes: i64,
+    size: i64,
+    crop: str,
+    mut ca: consolord.render_char.CharAssets,
+) -> consolord.body_pose.Canvas {
+    let av = npc_avatar_for_at(spec, day_minutes)
+    consolord.render_char.render_npc_portrait(av, size, crop, 5i64, mut ca)
+}
+
+/// Draws a generated NPC portrait onto a Frame with its top-left at (x, y).
+/// Public portrait API name kept for integration compatibility.
+pub fn draw_portrait(
+    mut f: consolord.render.Frame,
+    mut ca: consolord.render_char.CharAssets,
+    spec: consolord.data.NpcSpec,
+    size: i64,
+    crop: str,
+    x: i64,
+    y: i64,
+) {
+    draw_npc_portrait(mut f, mut ca, spec, size, crop, x, y)
+}
+
+/// Draws a generated NPC portrait onto a Frame with its top-left at (x, y).
+pub fn draw_npc_portrait(
+    mut f: consolord.render.Frame,
+    mut ca: consolord.render_char.CharAssets,
+    spec: consolord.data.NpcSpec,
+    size: i64,
+    crop: str,
+    x: i64,
+    y: i64,
+) {
+    let im = render_npc_portrait_for(spec, size, crop, mut ca)
+    if im.w <= 0i64 || im.h <= 0i64 { return }
+    f.blit_scaled(im.pixels, im.w.to_u32(), im.h.to_u32(), x, y, im.w, im.h, false, 255u8, 255u8, 255u8, 255u8)
+}
+
+/// Draws a generated NPC portrait with schedule/time-of-day overlays resolved.
+pub fn draw_npc_portrait_at(
+    mut f: consolord.render.Frame,
+    mut ca: consolord.render_char.CharAssets,
+    spec: consolord.data.NpcSpec,
+    day_minutes: i64,
+    size: i64,
+    crop: str,
+    x: i64,
+    y: i64,
+) {
+    let im = render_npc_portrait_at(spec, day_minutes, size, crop, mut ca)
+    if im.w <= 0i64 || im.h <= 0i64 { return }
+    f.blit_scaled(im.pixels, im.w.to_u32(), im.h.to_u32(), x, y, im.w, im.h, false, 255u8, 255u8, 255u8, 255u8)
 }
 
 /// Sprite key for an NPC portrait (10 embedded 128x128 NPC portraits).

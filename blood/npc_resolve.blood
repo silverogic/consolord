@@ -1,0 +1,470 @@
+﻿// Procedural NPC avatar resolution and CPU bust-portrait generation ported from
+// internal/data/{npc_spec.go,appearance.go,npc_schedule.go} and
+// internal/gfx/{npc_render.go,preview_cpu.go}.
+namespace consolord.render_char
+
+// ---------------------------------------------------------------------------
+// Deterministic hashing / PRNG helpers
+// ---------------------------------------------------------------------------
+
+fn mul_wrap64(a: u64, b: u64) -> u64 {
+    let a0 = a & 0xffffffffu64
+    let a1 = a >> 32u64
+    let b0 = b & 0xffffffffu64
+    let b1 = b >> 32u64
+    let p00 = a0 * b0
+    let p01 = (a0 * b1) & 0xffffffffu64
+    let p10 = (a1 * b0) & 0xffffffffu64
+    let mid = (p01 + p10) & 0xffffffffu64
+    let hi = ((p00 >> 32u64) + mid) & 0xffffffffu64
+    (p00 & 0xffffffffu64) | (hi << 32u64)
+}
+
+fn add_wrap64(a: u64, b: u64) -> u64 {
+    let a0 = a & 0xffffffffu64
+    let a1 = a >> 32u64
+    let b0 = b & 0xffffffffu64
+    let b1 = b >> 32u64
+    let lo = a0 + b0
+    let carry = lo >> 32u64
+    let hi = (a1 + b1 + carry) & 0xffffffffu64
+    (hi << 32u64) | (lo & 0xffffffffu64)
+}
+
+fn splitmix_next(state_in: u64) -> u64 {
+    let state = add_wrap64(state_in, 0x9e3779b97f4a7c15u64)
+    let mut0 = state
+    mut0 = mul_wrap64((mut0 ^ (mut0 >> 30u64)) & 0xffffffffffffffffu64, 0xbf58476d1ce4e5b9u64)
+    mut0 = mul_wrap64((mut0 ^ (mut0 >> 27u64)) & 0xffffffffffffffffu64, 0x94d049bb133111ebu64)
+    (mut0 ^ (mut0 >> 31u64)) & 0xffffffffffffffffu64
+}
+
+fn derive_field_value(seed: u64, field: str, opts: Vec<str>) -> str {
+    if opts.len() == 0u64 { return "".clone() }
+    let key = "npc-v1|vary|${field}"
+    let mix = seed ^ consolord.motion.fnv1a64_str(key)
+    let r = splitmix_next(mix)
+    let idx = r % opts.len()
+    opts[idx].clone()
+}
+
+fn derive_npc_seed(role_key: str, city_id: str, id: str) -> u64 {
+    let s = consolord.motion.fnv1a64_str("npc-v1|${role_key}|${city_id}|${id}")
+    if s == 0u64 { 1u64 } else { s }
+}
+
+// ---------------------------------------------------------------------------
+// Avatar override helpers
+// ---------------------------------------------------------------------------
+
+fn set_avatar_field(mut av: AvatarSpec, field: str, val: str) {
+    if field == "body_type" { av.body_type = val.clone() }
+    else if field == "skin" { av.skin = val.clone() }
+    else if field == "hair_style" { av.hair_style = val.clone() }
+    else if field == "hair_color" { av.hair_color = val.clone() }
+    else if field == "beard" { av.beard = val.clone() }
+    else if field == "beard_color" { av.beard_color = val.clone() }
+    else if field == "expression" { av.expression = val.clone() }
+    else if field == "eyewear" { av.eyewear = val.clone() }
+    else if field == "outfit" { av.outfit = val.clone() }
+    else if field == "headgear" { av.headgear = val.clone() }
+    else if field == "back" { av.back = val.clone() }
+    else if field == "weapon" { av.weapon = val.clone() }
+}
+
+fn copy_nonempty(mut dst: AvatarSpec, src: AvatarSpec) {
+    if src.body_type != "" { dst.body_type = src.body_type.clone() }
+    if src.face_shape != "" { dst.face_shape = src.face_shape.clone() }
+    if src.eyes != "" { dst.eyes = src.eyes.clone() }
+    if src.brows != "" { dst.brows = src.brows.clone() }
+    if src.expression != "" { dst.expression = src.expression.clone() }
+    if src.beard != "" { dst.beard = src.beard.clone() }
+    if src.beard_color != "" { dst.beard_color = src.beard_color.clone() }
+    if src.eyewear != "" { dst.eyewear = src.eyewear.clone() }
+    if src.hair_style != "" { dst.hair_style = src.hair_style.clone() }
+    if src.headgear != "" { dst.headgear = src.headgear.clone() }
+    if src.skin != "" { dst.skin = src.skin.clone() }
+    if src.back != "" { dst.back = src.back.clone() }
+    if src.outfit != "" { dst.outfit = src.outfit.clone() }
+    if src.face != "" { dst.face = src.face.clone() }
+    if src.head != "" { dst.head = src.head.clone() }
+    if src.hair_color != "" { dst.hair_color = src.hair_color.clone() }
+    if src.weapon != "" { dst.weapon = src.weapon.clone() }
+    if src.boots != "" { dst.boots = src.boots.clone() }
+}
+
+// ---------------------------------------------------------------------------
+// SHA-256 (used for ResolvedNpcSpec.Digest parity; pure Blood, no deps)
+// ---------------------------------------------------------------------------
+
+fn rotr32(x: u64, n: u64) -> u64 {
+    ((x >> n) | ((x << (32u64 - n)) & 0xffffffffu64)) & 0xffffffffu64
+}
+
+fn k256() -> Vec<u64> {
+    let k: Vec<u64> = Vec.new()
+    let vals: [u64; 64] = [
+        0x428a2f98u64, 0x71374491u64, 0xb5c0fbcfu64, 0xe9b5dba5u64, 0x3956c25bu64, 0x59f111f1u64, 0x923f82a4u64, 0xab1c5ed5u64,
+        0xd807aa98u64, 0x12835b01u64, 0x243185beu64, 0x550c7dc3u64, 0x72be5d74u64, 0x80deb1feu64, 0x9bdc06a7u64, 0xc19bf174u64,
+        0xe49b69c1u64, 0xefbe4786u64, 0x0fc19dc6u64, 0x240ca1ccu64, 0x2de92c6fu64, 0x4a7484aau64, 0x5cb0a9dcu64, 0x76f988dau64,
+        0x983e5152u64, 0xa831c66du64, 0xb00327c8u64, 0xbf597fc7u64, 0xc6e00bf3u64, 0xd5a79147u64, 0x06ca6351u64, 0x14292967u64,
+        0x27b70a85u64, 0x2e1b2138u64, 0x4d2c6dfcu64, 0x53380d13u64, 0x650a7354u64, 0x766a0abbu64, 0x81c2c92eu64, 0x92722c85u64,
+        0xa2bfe8a1u64, 0xa81a664bu64, 0xc24b8b70u64, 0xc76c51a3u64, 0xd192e819u64, 0xd6990624u64, 0xf40e3585u64, 0x106aa070u64,
+        0x19a4c116u64, 0x1e376c08u64, 0x2748774cu64, 0x34b0bcb5u64, 0x391c0cb3u64, 0x4ed8aa4au64, 0x5b9cca4fu64, 0x682e6ff3u64,
+        0x748f82eeu64, 0x78a5636fu64, 0x84c87814u64, 0x8cc70208u64, 0x90befffau64, 0xa4506cebu64, 0xbef9a3f7u64, 0xc67178f2u64,
+    ]
+    for v in vals { k.push(v) }
+    k
+}
+
+pub fn sha256_hex(s: str) -> str {
+    let msg: Vec<u8> = Vec.new()
+    let n = s.len()
+    let i: u64 = 0u64
+    while i < n {
+        msg.push(s.byte(i))
+        i += 1u64
+    }
+    let bit_len = n * 8u64
+    msg.push(0x80u8)
+    while msg.len() % 64u64 != 56u64 {
+        msg.push(0u8)
+    }
+    let j: u64 = 0u64
+    while j < 8u64 {
+        let shift = (7u64 - j) * 8u64
+        msg.push(((bit_len >> shift) & 0xffu64).to_u8())
+        j += 1u64
+    }
+    let h = Vec.new<u64>()
+    h.push(0x6a09e667u64)
+    h.push(0xbb67ae85u64)
+    h.push(0x3c6ef372u64)
+    h.push(0xa54ff53au64)
+    h.push(0x510e527fu64)
+    h.push(0x9b05688cu64)
+    h.push(0x1f83d9abu64)
+    h.push(0x5be0cd19u64)
+    let k = k256()
+    let off: u64 = 0u64
+    while off < msg.len() {
+        let w = Vec.filled(64u64, 0u64)
+        let t: u64 = 0u64
+        while t < 16u64 {
+            let b0 = msg[off + t * 4u64].to_u64()
+            let b1 = msg[off + t * 4u64 + 1u64].to_u64()
+            let b2 = msg[off + t * 4u64 + 2u64].to_u64()
+            let b3 = msg[off + t * 4u64 + 3u64].to_u64()
+            w[t] = ((b0 << 24u64) | (b1 << 16u64) | (b2 << 8u64) | b3) & 0xffffffffu64
+            t += 1u64
+        }
+        t = 16u64
+        while t < 64u64 {
+            let w15 = w[t - 15u64]
+            let s0 = (rotr32(w15, 7u64) ^ rotr32(w15, 18u64) ^ (w15 >> 3u64)) & 0xffffffffu64
+            let w2 = w[t - 2u64]
+            let s1 = (rotr32(w2, 17u64) ^ rotr32(w2, 19u64) ^ (w2 >> 10u64)) & 0xffffffffu64
+            w[t] = (w[t - 16u64] + s0 + w[t - 7u64] + s1) & 0xffffffffu64
+            t += 1u64
+        }
+        let mut_a = h[0]
+        let mut_b = h[1]
+        let mut_c = h[2]
+        let mut_d = h[3]
+        let mut_e = h[4]
+        let mut_f = h[5]
+        let mut_g = h[6]
+        let mut_hh = h[7]
+        t = 0u64
+        while t < 64u64 {
+            let S1 = (rotr32(mut_e, 6u64) ^ rotr32(mut_e, 11u64) ^ rotr32(mut_e, 25u64)) & 0xffffffffu64
+            let ch = ((mut_e & mut_f) ^ (((0xffffffffu64 ^ mut_e) & 0xffffffffu64) & mut_g)) & 0xffffffffu64
+            let temp1 = (mut_hh + S1 + ch + k[t] + w[t]) & 0xffffffffu64
+            let S0 = (rotr32(mut_a, 2u64) ^ rotr32(mut_a, 13u64) ^ rotr32(mut_a, 22u64)) & 0xffffffffu64
+            let maj = ((mut_a & mut_b) ^ (mut_a & mut_c) ^ (mut_b & mut_c)) & 0xffffffffu64
+            let temp2 = (S0 + maj) & 0xffffffffu64
+            mut_hh = mut_g
+            mut_g = mut_f
+            mut_f = mut_e
+            mut_e = (mut_d + temp1) & 0xffffffffu64
+            mut_d = mut_c
+            mut_c = mut_b
+            mut_b = mut_a
+            mut_a = (temp1 + temp2) & 0xffffffffu64
+            t += 1u64
+        }
+        h[0] = (h[0] + mut_a) & 0xffffffffu64
+        h[1] = (h[1] + mut_b) & 0xffffffffu64
+        h[2] = (h[2] + mut_c) & 0xffffffffu64
+        h[3] = (h[3] + mut_d) & 0xffffffffu64
+        h[4] = (h[4] + mut_e) & 0xffffffffu64
+        h[5] = (h[5] + mut_f) & 0xffffffffu64
+        h[6] = (h[6] + mut_g) & 0xffffffffu64
+        h[7] = (h[7] + mut_hh) & 0xffffffffu64
+        off += 64u64
+    }
+    let out = "".clone()
+    let hi: u64 = 0u64
+    while hi < 8u64 {
+        let v = h[hi]
+        let sh: u64 = 28u64
+        while sh <= 28u64 {
+            let nib = (v >> sh) & 0xfu64
+            out.push(hex_nibble(nib))
+            if sh == 0u64 { break }
+            sh -= 4u64
+        }
+        hi += 1u64
+    }
+    out
+}
+
+fn hex_nibble(n: u64) -> str {
+    if n == 0u64 { return "0".clone() }
+    if n == 1u64 { return "1".clone() }
+    if n == 2u64 { return "2".clone() }
+    if n == 3u64 { return "3".clone() }
+    if n == 4u64 { return "4".clone() }
+    if n == 5u64 { return "5".clone() }
+    if n == 6u64 { return "6".clone() }
+    if n == 7u64 { return "7".clone() }
+    if n == 8u64 { return "8".clone() }
+    if n == 9u64 { return "9".clone() }
+    if n == 10u64 { return "a".clone() }
+    if n == 11u64 { return "b".clone() }
+    if n == 12u64 { return "c".clone() }
+    if n == 13u64 { return "d".clone() }
+    if n == 14u64 { return "e".clone() }
+    "f".clone()
+}
+
+fn sha256_hex16(s: str) -> str {
+    let full = sha256_hex(s)
+    full[0u64..16u64].clone()
+}
+
+// ---------------------------------------------------------------------------
+// NpcSpec resolution
+// ---------------------------------------------------------------------------
+
+pub struct ResolvedNpc {
+    pub avatar: AvatarSpec,
+    pub seed: u64,
+    pub digest: str,
+    pub preset_version: i64,
+}
+
+fn canonical_avatar_string(a: AvatarSpec) -> str {
+    let out = "body_type=${a.body_type}|face_shape=${a.face_shape}|eyes=${a.eyes}|brows=${a.brows}|expression=${a.expression}|beard=${a.beard}|beard_color=${a.beard_color}|eyewear=${a.eyewear}|hair_style=${a.hair_style}|headgear=${a.headgear}|skin=${a.skin}|back=${a.back}|outfit=${a.outfit}|face=${a.face}|head=${a.head}|hair_color=${a.hair_color}|weapon=${a.weapon}"
+    if a.boots != "" {
+        out.push("|boots=${a.boots}")
+    }
+    out
+}
+
+pub fn resolve_npc_spec(spec: consolord.data.NpcSpec) -> ResolvedNpc {
+    let mut0 = spec.role_key.clone()
+    if mut0.is_empty() { mut0 = spec.preset.clone() }
+    if mut0.is_empty() { mut0 = "custom".clone() }
+    let role_key = mut0
+    let seed = if spec.seed != 0i64 { spec.seed.to_u64() } else {
+        derive_npc_seed(role_key, spec.city_id, spec.id)
+    }
+    let avatar = AvatarSpec.blank()
+    let mut0b = spec.preset.clone()
+    if mut0b.is_empty() { mut0b = spec.role_key.clone() }
+    let preset_name = mut0b
+    if !preset_name.is_empty() {
+        let pipe = consolord.npc_presets_data.preset_avatar_pipe(preset_name)
+        if !pipe.is_empty() {
+            match avatar_from_pipe(pipe) {
+                .Some(a) => {
+                    avatar.body_type = a.body_type.clone()
+                    avatar.face_shape = a.face_shape.clone()
+                    avatar.eyes = a.eyes.clone()
+                    avatar.brows = a.brows.clone()
+                    avatar.expression = a.expression.clone()
+                    avatar.beard = a.beard.clone()
+                    avatar.beard_color = a.beard_color.clone()
+                    avatar.eyewear = a.eyewear.clone()
+                    avatar.hair_style = a.hair_style.clone()
+                    avatar.headgear = a.headgear.clone()
+                    avatar.skin = a.skin.clone()
+                    avatar.back = a.back.clone()
+                    avatar.outfit = a.outfit.clone()
+                    avatar.face = a.face.clone()
+                    avatar.head = a.head.clone()
+                    avatar.hair_color = a.hair_color.clone()
+                    avatar.weapon = a.weapon.clone()
+                    avatar.boots = a.boots.clone()
+                },
+                .None => (),
+            }
+        }
+        for vf in consolord.npc_presets_data.preset_vary(preset_name) {
+            let val = derive_field_value(seed, vf.field, vf.options)
+            set_avatar_field(mut avatar, vf.field, val)
+        }
+    }
+    let ex_pipe = consolord.npc_extras_data.explicit_avatar_pipe(spec.id)
+    if !ex_pipe.is_empty() {
+        match avatar_from_pipe(ex_pipe) {
+            .Some(ex) => copy_nonempty(mut avatar, ex),
+            .None => (),
+        }
+    }
+    let norm = avatar.appearance()
+    if norm.skin.is_empty() { norm.skin = "warm".clone() }
+    if norm.hair_color.is_empty() { norm.hair_color = "brown".clone() }
+    if norm.eyewear.is_empty() { norm.eyewear = "none".clone() }
+    if norm.beard_color.is_empty() && norm.beard != "none" { norm.beard_color = "match".clone() }
+    if norm.beard == "none" { norm.beard_color = "".clone() }
+    if norm.weapon.is_empty() { norm.weapon = "none".clone() }
+    let digest = sha256_hex16("${canonical_avatar_string(norm)}|seed=${seed}|version=1")
+    ResolvedNpc { avatar: norm, seed, digest, preset_version: 1i64 }
+}
+
+pub fn npc_avatar_resolved(spec: consolord.data.NpcSpec) -> AvatarSpec {
+    resolve_npc_spec(spec).avatar
+}
+
+pub fn npc_portrait_key(res: ResolvedNpc, size: i64, crop_in: str, scale_in: i64) -> str {
+    let crop = if crop_in.is_empty() { "bust".clone() } else { std.text.lower(crop_in) }
+    let scale = if scale_in <= 0i64 { 5i64 } else { scale_in }
+    let digest = if !res.digest.is_empty() { res.digest.clone() } else { "raw-0000000000000000".clone() }
+    "npcportrait|${digest}|${size}|${crop}|${scale}"
+}
+
+// NpcAvatarAt: apply the active schedule entry's avatar overlay and time:<bucket>
+// variants, then re-normalize. Blood's NpcSpec currently carries the parsed
+// overlay_headgear field (the only override present in the committed YAML).
+pub fn npc_avatar_at(avatar_in: AvatarSpec, spec: consolord.data.NpcSpec, day_minutes: i64) -> AvatarSpec {
+    let avatar = avatar_in.clone()
+    let changed = false
+    let idx = consolord.npc.schedule_index(spec, day_minutes)
+    if idx >= 0i64 {
+        let hg = spec.schedule[idx.to_u64()].overlay_headgear.clone()
+        if !hg.is_empty() {
+            avatar.headgear = hg
+            changed = true
+        }
+    }
+    if changed {
+        if avatar.beard == "none" { avatar.beard_color = "".clone() }
+        return avatar.appearance()
+    }
+    avatar
+}
+
+// ---------------------------------------------------------------------------
+// Generated CPU bust portraits (RenderNpcPortraitRGBA)
+// ---------------------------------------------------------------------------
+
+pub fn render_npc_portrait(avatar: AvatarSpec, size_in: i64, crop_in: str, scale_in: i64, mut ca: CharAssets) -> consolord.body_pose.Canvas {
+    let size = if size_in <= 0i64 { 128i64 } else { size_in }
+    let scale = if scale_in <= 2i64 { 5i64 } else { scale_in }
+    let dst = consolord.body_pose.Canvas.new(size, size)
+    let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, "idle", consolord.char_core.DIR_DOWN)
+    let base = render_avatar(avatar, pose, mut ca)
+    let sw_n = 64i64 * scale
+    let sh_n = 80i64 * scale
+    let src = scale_nearest(base, sw_n, sh_n)
+    let sw = src.w
+    let sh = src.h
+    if sw <= 0i64 || sh <= 0i64 { return dst }
+    let crop = std.text.lower(crop_in)
+    if crop == "full" {
+        let rw = consolord.char_core.round_i(size.to_f64() * sw.to_f64() / sh.to_f64())
+        let fit_w = consolord.char_core.imax(1i64, consolord.char_core.imin(size, rw))
+        let off_x = consolord.char_core.idiv(size - fit_w, 2i64)
+        let y = 0i64
+        while y < size {
+            let sy = consolord.char_core.idiv(y * sh, size)
+            let x = 0i64
+            while x < fit_w {
+                let sx = consolord.char_core.idiv(x * sw, fit_w)
+                dst.set_rgba(off_x + x, y, src.get_rgba(sx, sy))
+                x += 1i64
+            }
+            y += 1i64
+        }
+        return dst
+    }
+    let px_per_unit = sw.to_f64() / 128.0
+    let side = consolord.char_core.round_i(76.0 * px_per_unit)
+    let lim = consolord.char_core.imin(sw, sh)
+    side = consolord.char_core.imax(1i64, consolord.char_core.imin(side, lim))
+    let opaque_top = 0i64
+    let found = false
+    let yy = 0i64
+    while yy < sh && !found {
+        let xx = 0i64
+        while xx < sw {
+            if src.get_rgba(xx, yy).a > 0u8 {
+                opaque_top = yy
+                found = true
+                break
+            }
+            xx += 1i64
+        }
+        yy += 1i64
+    }
+    let top = opaque_top - consolord.char_core.round_i(4.0 * px_per_unit)
+    if top < 0i64 { top = 0i64 }
+    if top + side > sh { top = sh - side }
+    let left = consolord.char_core.idiv(sw - side, 2i64)
+    if left < 0i64 { left = 0i64 }
+    let y = 0i64
+    while y < size {
+        let sy = top + consolord.char_core.idiv(y * side, size)
+        let x = 0i64
+        while x < size {
+            let sx = left + consolord.char_core.idiv(x * side, size)
+            dst.set_rgba(x, y, src.get_rgba(sx, sy))
+            x += 1i64
+        }
+        y += 1i64
+    }
+    dst
+}
+
+pub struct PortraitCache {
+    pub keys: Vec<str>,
+    pub images: Vec<consolord.body_pose.Canvas>,
+}
+
+pub fn portrait_cache_new() -> PortraitCache {
+    PortraitCache { keys: Vec.new(), images: Vec.new() }
+}
+
+pub fn portrait_cache_get(cache: PortraitCache, key: str) -> Option<consolord.body_pose.Canvas> {
+    let i: u64 = 0u64
+    while i < cache.keys.len() {
+        if cache.keys[i] == key { return Option.Some(cache.images[i].clone()) }
+        i += 1u64
+    }
+    Option.None
+}
+
+pub fn portrait_cache_put(mut cache: PortraitCache, key: str, im: consolord.body_pose.Canvas) {
+    if cache.keys.len() >= 64u64 {
+        cache.keys.clear()
+        cache.images.clear()
+    }
+    cache.keys.push(key.clone())
+    cache.images.push(im.clone())
+}
+
+pub fn npc_portrait_cached(mut cache: PortraitCache, spec: consolord.data.NpcSpec, size: i64, crop: str, mut ca: CharAssets) -> (consolord.body_pose.Canvas, str) {
+    let res = resolve_npc_spec(spec)
+    let scale = if spec.id.is_empty() { 5i64 } else { 5i64 }
+    let key = npc_portrait_key(res, size, crop, scale)
+    match portrait_cache_get(cache, key.clone()) {
+        .Some(im) => (im, key),
+        .None => {
+            let im = render_npc_portrait(res.avatar, size, crop, scale, mut ca)
+            portrait_cache_put(mut cache, key.clone(), im.clone())
+            (im, key)
+        },
+    }
+}

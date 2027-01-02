@@ -1,4 +1,4 @@
-// Blood-generated proof strips for the wave-2 character/sprite/motion port.
+﻿// Blood-generated proof strips for the wave-2 character/sprite/motion port.
 // Mirrors the layout of docs/BLOOD_PORT_SPECS/export/motion/*.png
 // (cmd/motionrefs) so cells can be compared side-by-side with the Go oracle.
 namespace consolord.sprite_proof
@@ -100,7 +100,7 @@ fn sheet_border(mut s: Sheet, x0: i64, y0: i64, x1: i64, y1: i64) {
 }
 
 /// Builds a sheet with the same geometry math as cmd/motionrefs buildSheet.
-fn sheet_new(cols: i64, rows: i64, cell_w: i64, cell_h: i64, title: str, lines: Vec<str>, footer: str, row_labels: Vec<str>, col_labels: Vec<str>, cell_bg: (u8, u8, u8)) -> Sheet {
+pub fn sheet_new(cols: i64, rows: i64, cell_w: i64, cell_h: i64, title: str, lines: Vec<str>, footer: str, row_labels: Vec<str>, col_labels: Vec<str>, cell_bg: (u8, u8, u8)) -> Sheet {
     let pad: i64 = 16i64
     let gap: i64 = 8i64
     let line_h: i64 = 13i64
@@ -155,7 +155,7 @@ fn sheet_new(cols: i64, rows: i64, cell_w: i64, cell_h: i64, title: str, lines: 
     s
 }
 
-fn sheet_put_cell(mut s: Sheet, row: i64, col: i64, im: consolord.body_pose.Canvas) {
+pub fn sheet_put_cell(mut s: Sheet, row: i64, col: i64, im: consolord.body_pose.Canvas) {
     let cx = s.grid_x + col * (s.cell_w + s.gap)
     let cy = s.grid_y + row * (s.cell_h + s.gap)
     let src = if im.w == s.cell_w && im.h == s.cell_h { im } else { consolord.render_char.scale_nearest(im, s.cell_w, s.cell_h) }
@@ -210,7 +210,7 @@ fn encode_png(move pixels: Vec<u8>, w: i64, h: i64) -> Vec<u8> fails { std.Malfo
     png
 }
 
-fn write_sheet(dir: str, name: str, mut s: Sheet) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+pub fn write_sheet(dir: str, name: str, mut s: Sheet) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
     let pixels = sheet_finish(mut s)
     let png = encode_png(move pixels, s.w, s.h)?
     std.sys.Fs.write("${dir}/${name}", png)?
@@ -245,7 +245,7 @@ fn dir_label(dir: u32) -> str {
     "WEST"
 }
 
-fn str_vec(items: [str]) -> Vec<str> {
+pub fn str_vec(items: [str]) -> Vec<str> {
     let out: Vec<str> = Vec.new()
     for i in 0..items.len() { out.push(items[i].clone()) }
     out
