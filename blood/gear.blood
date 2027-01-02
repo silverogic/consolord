@@ -1,0 +1,1405 @@
+﻿// Full layered procedural gear renderer ported from internal/gfx/{gear_mask.go,
+// gear_shading.go, gear_material.go, gear_trim.go, gear_generator.go}.
+// Logical 64x80 grid (2x scale -> 128x160 RGBA canvas) matching Go pixel-for-pixel.
+namespace consolord.gear
+
+const GW: i64 = 64i64
+const GH: i64 = 80i64
+const PI: f64 = 3.141592653589793f64
+
+const REG_NONE: u8 = 0u8
+const REG_TORSO: u8 = 1u8
+const REG_COLLAR: u8 = 2u8
+const REG_SLEEVE: u8 = 3u8
+const REG_CUFF: u8 = 4u8
+const REG_SHOULDER: u8 = 5u8
+const REG_GLOVE: u8 = 6u8
+const REG_LEG: u8 = 7u8
+const REG_BOOT: u8 = 8u8
+const REG_SOLE: u8 = 9u8
+const REG_CAPE: u8 = 10u8
+const REG_PACK: u8 = 11u8
+const REG_BIB: u8 = 12u8
+const REG_STRAP: u8 = 13u8
+const REG_BELT: u8 = 14u8
+const REG_HEM: u8 = 15u8
+const REG_STOLE: u8 = 16u8
+
+@derive(Copy)
+pub struct GearCell {
+    pub present: bool,
+    pub ramp: u8,
+    pub reg: u8,
+    pub u: f32,
+    pub t: f32,
+    pub lit: f32,
+    pub seam: bool,
+}
+
+pub fn empty_cell() -> GearCell {
+    GearCell { present: false, ramp: 0u8, reg: 0u8, u: 0.0f32, t: 0.0f32, lit: 0.0f32, seam: false }
+}
+
+pub fn gear_cell(ramp: u8, reg: u8, u: f32, t: f32, lit: f32) -> GearCell {
+    GearCell { present: false, ramp, reg, u, t, lit, seam: false }
+}
+
+pub struct GearCanvas {
+    pub w: i64,
+    pub h: i64,
+    pub scale: i64,
+    pub recipe: consolord.data.RecipeDef,
+    pub dir: u32,
+    pub side: bool,
+    pub cells: Vec<GearCell>,
+}
+
+pub fn new_gear_canvas(scale: i64, r: consolord.data.RecipeDef, dir: u32) -> GearCanvas {
+    let sc = if scale <= 0i64 { 2i64 } else { scale }
+    GearCanvas {
+        w: GW, h: GH, scale: sc, recipe: r.clone(), dir,
+        side: dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT,
+        cells: Vec.filled((GW * GH).to_u64(), empty_cell()),
+    }
+}
+
+pub fn GearCanvas.put(mut g: GearCanvas, x: i64, y: i64, c: GearCell) {
+    if x < 0i64 || y < 0i64 || x >= g.w || y >= g.h { return }
+    let mutc = c
+    mutc.present = true
+    g.cells[(y * g.w + x).to_u64()] = mutc
+}
+
+pub fn recipe_has_bib(r: consolord.data.RecipeDef) -> bool {
+    r.bib || r.trims.bib || r.pattern.kind == "bib"
+}
+pub fn recipe_has_straps(r: consolord.data.RecipeDef) -> bool {
+    r.straps || r.trims.straps || r.pattern.kind == "straps"
+}
+pub fn recipe_has_stole(r: consolord.data.RecipeDef) -> bool {
+    r.stole || r.trims.stole || r.pattern.kind == "stole"
+}
+pub fn recipe_has_lacing(r: consolord.data.RecipeDef) -> bool {
+    r.trims.lacing || r.pattern.kind == "lacing" || r.back_detail == "lacing"
+}
+pub fn recipe_has_accent(r: consolord.data.RecipeDef) -> bool {
+    if r.accent_token.len() > 0u64 { return true }
+    if r.accent_ramp.len() >= 3u64 {
+        return r.accent_ramp[0] != 0i64 || r.accent_ramp[1] != 0i64 || r.accent_ramp[2] != 0i64
+    }
+    false
+}
+
+pub fn GearCanvas.fill_box(mut g: GearCanvas, x0: i64, y0: i64, w: i64, h: i64, ramp: u8, reg: u8) {
+    if w <= 0i64 || h <= 0i64 { return }
+    let j = 0i64
+    while j < h {
+        let t: f64 = if h > 1i64 { j.to_f64() / (h - 1i64).to_f64() } else { 0.5f64 }
+        let i = 0i64
+        while i < w {
+            let u: f64 = if w > 1i64 { (i.to_f64() / (w - 1i64).to_f64()) * 2.0 - 1.0 } else { 0.0f64 }
+            let lit: f64 = -u * 0.45 + (0.20 - t * 0.30)
+            g.put(x0 + i, y0 + j, gear_cell(ramp, reg, u.to_f32(), t.to_f32(), lit.to_f32()))
+            i += 1i64
+        }
+        j += 1i64
+    }
+}
+
+pub fn GearCanvas.fill_disc(mut g: GearCanvas, cx: i64, cy: i64, r: f64, ramp: u8, reg: u8) {
+    let ri = r.ceil().to_i64()
+    let r2 = (r + 0.25) * (r + 0.25)
+    let rr = if r > 0.8f64 { r } else { 0.8f64 }
+    let dy = -ri
+    while dy <= ri {
+        let dx = -ri
+        while dx <= ri {
+            if (dx * dx + dy * dy).to_f64() <= r2 {
+                let u = dx.to_f64() / rr
+                let v = dy.to_f64() / rr
+                let lit = -u * 0.58 - v * 0.45 + 0.20
+                g.put(cx + dx, cy + dy, gear_cell(ramp, reg, u.to_f32(), 0.08f32, lit.to_f32()))
+            }
+            dx += 1i64
+        }
+        dy += 1i64
+    }
+}
+
+pub fn GearCanvas.fill_limb(mut g: GearCanvas, ax: i64, ay: i64, bx: i64, by: i64, r0: f64, r1: f64, ramp: u8, reg: u8) {
+    let dx = (bx - ax).to_f64()
+    let dy = (by - ay).to_f64()
+    let len_raw = consolord.char_core.hypot(dx, dy)
+    let steps_f = (len_raw * 2.0).ceil().to_i64()
+    let steps = if steps_f < 1i64 { 1i64 } else { steps_f }
+    let length = if len_raw > 1.0f64 { len_raw } else { 1.0f64 }
+    let nx = -dy / length
+    let ny = dx / length
+    let i = 0i64
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let cx = consolord.char_core.round_i(ax.to_f64() + dx * t)
+        let cy = consolord.char_core.round_i(ay.to_f64() + dy * t)
+        let r = r0 + (r1 - r0) * t
+        if r < 0.6f64 { r = 0.6f64 }
+        let ri = r.ceil().to_i64()
+        let r2 = (r + 0.25) * (r + 0.25)
+        let oy = -ri
+        while oy <= ri {
+            let ox = -ri
+            while ox <= ri {
+                if (ox * ox + oy * oy).to_f64() <= r2 {
+                    let denom = if r > 1.0f64 { r } else { 1.0f64 }
+                    let u_cross = (ox.to_f64() * nx + oy.to_f64() * ny) / denom
+                    let ux = ox.to_f64() / denom
+                    let uy = oy.to_f64() / denom
+                    let lit = -ux * 0.50 - uy * 0.40 + (0.18 - t * 0.16)
+                    g.put(cx + ox, cy + oy, gear_cell(ramp, reg, u_cross.to_f32(), t.to_f32(), lit.to_f32()))
+                }
+                ox += 1i64
+            }
+            oy += 1i64
+        }
+        i += 1i64
+    }
+}
+
+@derive(Copy)
+pub struct FPair { pub x: f64, pub y: f64 }
+fn fp(x: f64, y: f64) -> FPair { FPair { x, y } }
+
+fn sample_profile7(t: f64, knots: [FPair; 7]) -> f64 {
+    if t <= knots[0].x { return knots[0].y }
+    if t >= knots[6].x { return knots[6].y }
+    let i = 0i64
+    while i < 6i64 {
+        let t0 = knots[i.to_u64()].x
+        let v0 = knots[i.to_u64()].y
+        let t1 = knots[(i + 1i64).to_u64()].x
+        let v1 = knots[(i + 1i64).to_u64()].y
+        if t >= t0 && t <= t1 {
+            let d = t1 - t0
+            let u = (t - t0) / if d > 0.0001f64 { d } else { 0.0001f64 }
+            return v0 + (v1 - v0) * consolord.char_core.smooth_step(u)
+        }
+        i += 1i64
+    }
+    knots[6].y
+}
+
+fn sample_profile5(t: f64, knots: [FPair; 5]) -> f64 {
+    if t <= knots[0].x { return knots[0].y }
+    if t >= knots[4].x { return knots[4].y }
+    let i = 0i64
+    while i < 4i64 {
+        let t0 = knots[i.to_u64()].x
+        let v0 = knots[i.to_u64()].y
+        let t1 = knots[(i + 1i64).to_u64()].x
+        let v1 = knots[(i + 1i64).to_u64()].y
+        if t >= t0 && t <= t1 {
+            let d = t1 - t0
+            let u = (t - t0) / if d > 0.0001f64 { d } else { 0.0001f64 }
+            return v0 + (v1 - v0) * consolord.char_core.smooth_step(u)
+        }
+        i += 1i64
+    }
+    knots[4].y
+}
+
+pub fn GearCanvas.build_torso(mut g: GearCanvas, neck: consolord.body_pose.Pt, hip: consolord.body_pose.Pt, width_scale_in: f64) {
+    let r = g.recipe
+    let dir = g.dir
+    let side = g.side
+    let width_scale = if width_scale_in <= 0.0 { 1.0 } else { width_scale_in }
+    let thick = if r.thickness > 0.6f64 { r.thickness } else { 0.6f64 }
+    let has_accent = recipe_has_accent(r)
+    let bib = recipe_has_bib(r)
+    let straps = recipe_has_straps(r)
+    let has_bib_layout = bib || straps
+    let has_stole = recipe_has_stole(r)
+    let garment_ramp: u8 = 0u8
+    if has_bib_layout && has_accent { garment_ramp = 2u8 }
+    let extra_drop: f64 = 3.0
+    if r.hem == "tunic" { extra_drop = 6.5 }
+    else if r.hem == "coat" { extra_drop = 9.0 }
+    else if r.hem == "robe" { extra_drop = 13.5 }
+    if r.slot == "full_body" && extra_drop < 11.0 { extra_drop = 13.5 }
+    let end_x = hip.x
+    let end_y = hip.y + consolord.char_core.round_i(extra_drop)
+    let dx = (end_x - neck.x).to_f64()
+    let dy = (end_y - neck.y).to_f64()
+    let len_raw = consolord.char_core.hypot(dx, dy)
+    let length = if len_raw > 1.0f64 { len_raw } else { 1.0f64 }
+    let px = dy / length
+    let py = -dx / length
+    let steps = (length * 2.5).ceil().to_i64()
+    let hip_dy = hip.y - neck.y
+    let hip_num = if hip_dy > 1i64 { hip_dy.to_f64() } else { 1.0f64 }
+    let end_dy = (end_y - neck.y).to_f64()
+    let hip_frac = hip_num / if end_dy > 1.0f64 { end_dy } else { 1.0f64 }
+    let front_knots: [FPair; 7] = [
+        fp(0.00, 3.8 + thick * 0.5),
+        fp(0.12, 7.2 + thick * 0.6),
+        fp(0.25, 8.6 + thick * 0.6),
+        fp(0.48, 7.9 + thick * 0.4),
+        fp(hip_frac * 0.78, 7.1 + thick * 0.3),
+        fp(hip_frac, 8.2 + thick * 0.5),
+        fp(1.00, 8.8 + thick * 0.6),
+    ]
+    if r.hem == "robe" || r.slot == "full_body" {
+        front_knots[6] = fp(1.00, 9.6 + thick * 0.6)
+    }
+    let side_front: [FPair; 5] = [
+        fp(0.00, 3.2 + thick * 0.4),
+        fp(0.25, 6.2 + thick * 0.5),
+        fp(hip_frac * 0.78, 4.9 + thick * 0.3),
+        fp(hip_frac, 5.4 + thick * 0.4),
+        fp(1.00, 6.0 + thick * 0.5),
+    ]
+    let side_back: [FPair; 5] = [
+        fp(0.00, 3.2 + thick * 0.4),
+        fp(0.28, 5.8 + thick * 0.5),
+        fp(hip_frac * 0.78, 4.6 + thick * 0.3),
+        fp(hip_frac, 5.8 + thick * 0.4),
+        fp(1.00, 6.2 + thick * 0.5),
+    ]
+    let i = 0i64
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let cx = neck.x.to_f64() + dx * t
+        let cy = neck.y.to_f64() + dy * t
+        let left_w = 0.0f64
+        let right_w = 0.0f64
+        if side {
+            left_w = sample_profile5(t, side_back) * (0.5 + 0.5 * width_scale)
+            right_w = sample_profile5(t, side_front) * (0.5 + 0.5 * width_scale)
+        } else {
+            let hw = sample_profile7(t, front_knots) * width_scale
+            left_w = hw
+            right_w = hw
+        }
+        let span = if left_w + right_w > 1.0f64 { left_w + right_w } else { 1.0f64 }
+        let start = -left_w.ceil().to_i64()
+        let end = right_w.ceil().to_i64()
+        let is_waist_belt = r.belt && (t - hip_frac * 0.84).abs() < 0.045
+        let is_collar = t < 0.09
+        let is_hem = t > 0.93
+        let s = start
+        while s <= end {
+            let sf = s.to_f64()
+            if sf < -left_w || sf > right_w { s += 1i64; continue }
+            if !side && dir == consolord.char_core.DIR_DOWN && r.collar == "vneck" && t < 0.22
+                && consolord.body_pose.abs_i(s) <= consolord.char_core.round_i((0.22 - t) * 14.0) {
+                s += 1i64; continue
+            }
+            if !side && r.slot != "full_body" && r.hem == "coat" && t > hip_frac + 0.12 && consolord.body_pose.abs_i(s) == 0i64 {
+                s += 1i64; continue
+            }
+            let x = consolord.char_core.round_i(cx + px * sf)
+            let y = consolord.char_core.round_i(cy + py * sf)
+            let u = (sf + left_w) / span * 2.0 - 1.0
+            let lit = -u * 0.65 + (0.28 - t * 0.35)
+            if side { lit = -u * 0.52 + (0.22 - t * 0.30) }
+            let cell = gear_cell(garment_ramp, REG_TORSO, u.to_f32(), t.to_f32(), lit.to_f32())
+
+            if !side && dir == consolord.char_core.DIR_DOWN && has_accent && !has_bib_layout && !has_stole
+                && t > 0.14 && consolord.body_pose.abs_i(s) <= 2i64 {
+                cell.ramp = 2u8
+                cell.reg = REG_TORSO
+            }
+
+            let strap_pixel = false
+            if has_bib_layout {
+                let au = u.abs()
+                let in_overalls = false
+                let waist_t = hip_frac * 0.84
+                if side {
+                    if t >= waist_t {
+                        in_overalls = true
+                    } else if bib && t >= 0.22 && u >= 0.10 {
+                        in_overalls = true
+                    } else if straps && t < 0.22 && u >= 0.10 && u <= 0.56 {
+                        in_overalls = true
+                        strap_pixel = true
+                    }
+                } else {
+                    if t >= waist_t {
+                        in_overalls = true
+                    } else if bib && t >= 0.22 && au <= 0.52 {
+                        in_overalls = true
+                    }
+                    if straps && t < 0.22 && au >= 0.34 && au <= 0.52 {
+                        in_overalls = true
+                        strap_pixel = true
+                    }
+                }
+                if in_overalls {
+                    cell.ramp = 0u8
+                    if t < waist_t && t >= 0.22 && strap_pixel {
+                        cell.reg = REG_STRAP
+                    } else if t < 0.22 && strap_pixel {
+                        cell.reg = REG_STRAP
+                    } else if t < waist_t {
+                        cell.reg = REG_BIB
+                    } else {
+                        cell.reg = REG_TORSO
+                    }
+                    if !side && t >= 0.22 && t < waist_t && (au - 0.52).abs() < 0.07 {
+                        cell.seam = true
+                    }
+                    if !side && strap_pixel && ((au - 0.34).abs() < 0.05 || (au - 0.52).abs() < 0.05) {
+                        cell.seam = true
+                    }
+                    if side && bib && t >= 0.22 && t < waist_t && (u - 0.10).abs() < 0.07 {
+                        cell.seam = true
+                    }
+                    if !side && (t - 0.22).abs() < 0.025 && au < 0.34 {
+                        cell.lit = cell.lit - 0.16f32
+                    }
+                }
+            }
+
+            if has_stole && t > 0.07 && t < 0.93 {
+                if side {
+                    if u >= 0.28 && u <= 0.62 {
+                        cell.ramp = 1u8
+                        cell.reg = REG_STOLE
+                        if (u - 0.28).abs() < 0.05 || (u - 0.62).abs() < 0.05 {
+                            cell.seam = true
+                        }
+                    }
+                } else if dir == consolord.char_core.DIR_DOWN || dir == consolord.char_core.DIR_UP {
+                    for cv in [-0.34f64, 0.34f64] {
+                        if (u - cv).abs() <= 0.12 {
+                            cell.ramp = 1u8
+                            cell.reg = REG_STOLE
+                            if ((u - cv).abs() - 0.12).abs() < 0.045 {
+                                cell.seam = true
+                            }
+                        }
+                    }
+                }
+            }
+
+            if is_collar {
+                if has_bib_layout && strap_pixel {
+                    // straps pass over the collar/shoulder line
+                } else if has_bib_layout && garment_ramp == 2u8 {
+                    cell.ramp = garment_ramp
+                    cell.reg = REG_COLLAR
+                    cell.lit = cell.lit + 0.30f32
+                } else {
+                    cell.ramp = 1u8
+                    cell.reg = REG_COLLAR
+                    if r.collar == "high" && t < 0.04 {
+                        cell.lit = cell.lit + 0.20f32
+                    }
+                }
+            } else if is_waist_belt {
+                cell.ramp = 1u8
+                cell.reg = REG_BELT
+                cell.seam = false
+                if r.trims.buckle || r.belt {
+                    if !side && dir == consolord.char_core.DIR_DOWN && consolord.body_pose.abs_i(s) <= 1i64 {
+                        cell.lit = cell.lit + 0.50f32
+                    }
+                }
+            } else if is_hem {
+                if has_bib_layout {
+                    cell.ramp = 0u8
+                    cell.reg = REG_HEM
+                    cell.lit = cell.lit - 0.12f32
+                } else {
+                    cell.ramp = 1u8
+                    cell.reg = REG_HEM
+                }
+            }
+            g.put(x, y, cell)
+            s += 1i64
+        }
+        i += 1i64
+    }
+}
+
+pub fn GearCanvas.build_sleeve(mut g: GearCanvas, a: consolord.body_pose.Pt, e: consolord.body_pose.Pt, h: consolord.body_pose.Pt, run: bool, r_delta: f64) {
+    let r = g.recipe
+    if r.sleeve == "none" { return }
+    let ramp: u8 = 0u8
+    if (recipe_has_bib(r) || recipe_has_straps(r)) && recipe_has_accent(r) { ramp = 2u8 }
+    let thick = if r.thickness > 0.6f64 { r.thickness } else { 0.6f64 }
+    let r0 = consolord.char_core.fmax(2.4f64, 3.1 + r_delta + thick * 0.42)
+    let r1 = consolord.char_core.fmax(2.2f64, 2.8 + r_delta + thick * 0.32)
+    let frac = 0.84f64
+    if r.sleeve == "three_quarter" { frac = 0.68 }
+    else if r.sleeve == "short" { frac = 0.44 }
+    let cuff = consolord.body_pose.pt(
+        a.x + consolord.char_core.round_i((h.x - a.x).to_f64() * frac),
+        a.y + consolord.char_core.round_i((h.y - a.y).to_f64() * frac),
+    )
+    if run && frac > 0.55 {
+        g.fill_limb(a.x, a.y, e.x, e.y, r0, (r0 + r1) / 2.0, ramp, REG_SLEEVE)
+        g.fill_limb(e.x, e.y, cuff.x, cuff.y, (r0 + r1) / 2.0, r1, ramp, REG_SLEEVE)
+    } else {
+        g.fill_limb(a.x, a.y, cuff.x, cuff.y, r0, r1, ramp, REG_SLEEVE)
+    }
+    if r.pauldrons {
+        let pr = r0 + 0.9
+        g.fill_disc(a.x, a.y, pr, 0u8, REG_SHOULDER)
+    }
+}
+
+pub fn GearCanvas.build_gloves(mut g: GearCanvas, a: consolord.body_pose.Pt, h: consolord.body_pose.Pt, r_delta: f64) {
+    let r = g.recipe
+    let thick = if r.thickness > 0.5f64 { r.thickness } else { 0.5f64 }
+    let wrist = consolord.body_pose.pt(
+        a.x + consolord.char_core.round_i((h.x - a.x).to_f64() * 0.78),
+        a.y + consolord.char_core.round_i((h.y - a.y).to_f64() * 0.78),
+    )
+    let rg = consolord.char_core.fmax(2.1f64, 2.7 + r_delta + thick * 0.35)
+    g.fill_limb(wrist.x, wrist.y, h.x, h.y, rg, rg, 0u8, REG_GLOVE)
+}
+
+pub fn GearCanvas.build_bottom(mut g: GearCanvas, a: consolord.body_pose.Pt, k: consolord.body_pose.Pt, f: consolord.body_pose.Pt, r_delta: f64) {
+    let r = g.recipe
+    let _ = f
+    let thick = if r.thickness > 0.6f64 { r.thickness } else { 0.6f64 }
+    let r_top = consolord.char_core.fmax(2.4f64, 3.3 + r_delta + thick * 0.45)
+    let r_mid = consolord.char_core.fmax(2.3f64, 3.1 + r_delta + thick * 0.35)
+    let mid_x = consolord.char_core.idiv(k.x + f.x, 2i64)
+    let mid_y = consolord.char_core.idiv(k.y + f.y, 2i64)
+    g.fill_limb(a.x, a.y, k.x, k.y, r_top, r_mid, 0u8, REG_LEG)
+    g.fill_limb(k.x, k.y, mid_x, mid_y, r_mid, r_mid - 0.1, 0u8, REG_LEG)
+}
+
+pub fn GearCanvas.clip_max_y(mut g: GearCanvas, max_y: i64) {
+    let y = max_y + 1i64
+    while y < g.h {
+        let x = 0i64
+        while x < g.w {
+            g.cells[(y * g.w + x).to_u64()] = empty_cell()
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn GearCanvas.build_shoes(mut g: GearCanvas, k: consolord.body_pose.Pt, f: consolord.body_pose.Pt, r_delta: f64) {
+    let r = g.recipe
+    let thick = if r.thickness > 0.6f64 { r.thickness } else { 0.6f64 }
+    let cuff = consolord.body_pose.pt(
+        consolord.char_core.idiv(k.x + f.x * 2i64, 3i64),
+        consolord.char_core.idiv(k.y + f.y * 2i64, 3i64),
+    )
+    let r_boot = consolord.char_core.fmax(2.3f64, 3.1 + r_delta + thick * 0.40)
+    let toe = if g.side { consolord.body_pose.pt(2i64, 0i64) } else { consolord.body_pose.pt(0i64, 1i64) }
+    g.fill_limb(cuff.x, cuff.y, f.x, f.y, r_boot, r_boot, 0u8, REG_BOOT)
+    g.fill_limb(f.x, f.y, f.x + toe.x, f.y + toe.y, r_boot, r_boot - 0.1, 0u8, REG_BOOT)
+    let sole_row: i64 = 77i64
+    let rbi = consolord.char_core.trunc_i64(r_boot)
+    let y_sole = f.y + rbi - 1i64
+    if y_sole > sole_row { y_sole = sole_row }
+    g.clip_max_y(sole_row)
+    let x = f.x - rbi + 1i64
+    while x <= f.x + rbi - 1i64 {
+        g.put(x, y_sole, gear_cell(0u8, REG_SOLE, 0.0f32, 1.0f32, -0.5f32))
+        x += 1i64
+    }
+}
+
+pub fn GearCanvas.build_cape(mut g: GearCanvas, neck: consolord.body_pose.Pt, hip: consolord.body_pose.Pt, width_scale_in: f64) {
+    let r = g.recipe
+    let dir = g.dir
+    let side = g.side
+    let width_scale = if width_scale_in <= 0.0 { 1.0 } else { width_scale_in }
+    if r.id == "pack" {
+        if dir == consolord.char_core.DIR_DOWN {
+            let top_y = neck.y + 2i64
+            let bot_y = hip.y - 2i64
+            let hw = consolord.char_core.round_i(9.5 * width_scale)
+            g.fill_box(neck.x - hw, top_y, 3i64, bot_y - top_y, 0u8, REG_PACK)
+            g.fill_box(neck.x + hw - 2i64, top_y, 3i64, bot_y - top_y, 0u8, REG_PACK)
+            return
+        }
+        let pack_top = neck.y + 2i64
+        let pack_bot = hip.y + 1i64
+        if side {
+            let pw = consolord.char_core.round_i(6.0 * (0.5 + 0.5 * width_scale))
+            g.fill_box(neck.x - pw - 4i64, pack_top, pw + 3i64, pack_bot - pack_top, 0u8, REG_PACK)
+            g.fill_box(neck.x - pw - 3i64, pack_top + 1i64, pw + 1i64, pack_bot - pack_top - 2i64, 0u8, REG_PACK)
+            return
+        }
+        let hw = consolord.char_core.round_i(7.5 * width_scale)
+        g.fill_box(neck.x - hw, pack_top, hw * 2i64 + 1i64, pack_bot - pack_top, 0u8, REG_PACK)
+        return
+    }
+    let top_y = neck.y + 1i64
+    let drop = 12i64
+    if r.hem == "robe" { drop = 17i64 }
+    else if r.hem == "coat" { drop = 15i64 }
+    else if r.hem == "tunic" { drop = 11i64 }
+    let bot_y = hip.y + drop
+    let rows = if bot_y - top_y > 1i64 { bot_y - top_y } else { 1i64 }
+    let y = top_y
+    while y <= bot_y {
+        let t = (y - top_y).to_f64() / rows.to_f64()
+        if side {
+            let back_off = consolord.char_core.round_i(5.5 + 4.0 * t)
+            let front_off = consolord.char_core.round_i(-1.0 + 1.5 * t)
+            if dir == consolord.char_core.DIR_UP {
+                back_off = consolord.char_core.round_i(8.5 * width_scale)
+            }
+            let span = if back_off - front_off > 1i64 { back_off - front_off } else { 1i64 }
+            let x = neck.x - back_off
+            while x <= neck.x - front_off {
+                let u = (x - (neck.x - back_off)).to_f64() / span.to_f64() * 2.0 - 1.0
+                let lit = -u * 0.45 + (0.20 - t * 0.30)
+                g.put(x, y, gear_cell(0u8, REG_CAPE, u.to_f32(), t.to_f32(), lit.to_f32()))
+                x += 1i64
+            }
+            y += 1i64
+            continue
+        }
+        let hw = (7.5 + 3.0 * t) * width_scale
+        if dir == consolord.char_core.DIR_DOWN {
+            hw = (8.8 + 2.6 * t) * width_scale
+        }
+        let start = -hw.ceil().to_i64()
+        let end = hw.ceil().to_i64()
+        let denom = if hw > 1.0f64 { hw } else { 1.0f64 }
+        let s = start
+        while s <= end {
+            let sf = s.to_f64()
+            if sf >= -hw && sf <= hw {
+                let u = sf / denom
+                let lit = -u * 0.45 + (0.20 - t * 0.30)
+                g.put(neck.x + s, y, gear_cell(0u8, REG_CAPE, u.to_f32(), t.to_f32(), lit.to_f32()))
+            }
+            s += 1i64
+        }
+        y += 1i64
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Style / shading / material
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct GearMat {
+    pub kind: u8,
+    pub weave: u8,
+    pub grain: f64,
+    pub sheen: f64,
+    pub links: i64,
+}
+
+pub struct GearStyle {
+    pub recipe: consolord.data.RecipeDef,
+    pub dir: u32,
+    pub side: bool,
+    pub seed: u64,
+    pub primary: GearRamp,
+    pub trim: GearRamp,
+    pub accent: GearRamp,
+    pub has_accent: bool,
+    pub pattern_rmp: GearRamp,
+    pub has_pattern: bool,
+}
+
+pub fn new_gear_style(r: consolord.data.RecipeDef, dir: u32, side: bool) -> GearStyle {
+    let material_kind = r.material.kind.clone()
+    if material_kind == "" || material_kind == "none" { material_kind = "".clone() }
+    let primary = ramp_for_recipe(r.primary_token, r.primary_ramp, kind_id(material_kind))
+    let trim = ramp_for_recipe(r.trim_token, r.trim_ramp, K_NONE)
+    let accent = primary
+    let has_accent = false
+    if recipe_has_accent(r) {
+        let kind = r.accent_material.kind.clone()
+        if kind == "" { kind = "cloth".clone() }
+        accent = ramp_for_recipe(r.accent_token, r.accent_ramp, kind_id(kind))
+        has_accent = true
+    }
+    let pattern_rmp = trim
+    let has_pattern = false
+    if r.pattern.token.len() > 0u64 {
+        match ramp_from_token(r.pattern.token) {
+            .Some(pr) => { pattern_rmp = pr; has_pattern = true },
+            .None => (),
+        }
+    }
+    GearStyle {
+        recipe: r.clone(), dir, side, seed: recipe_seed(r.id, r.wear.seed),
+        primary, trim, accent, has_accent, pattern_rmp, has_pattern,
+    }
+}
+
+pub fn ramp_for_role(s: GearStyle, role: u8) -> GearRamp {
+    if role == 1u8 { return s.trim }
+    if role == 2u8 { return s.accent }
+    s.primary
+}
+
+pub fn style_accent_or_primary(s: GearStyle) -> GearRamp {
+    if s.has_accent { return s.accent }
+    s.primary
+}
+
+pub fn material_for_role(s: GearStyle, role: u8) -> GearMat {
+    if role == 1u8 {
+        return GearMat { kind: s.trim.kind, weave: 0u8, grain: 0.0, sheen: 0.0, links: 0i64 }
+    }
+    if role == 2u8 {
+        let am = s.recipe.accent_material
+        if am.kind != "" && am.kind != "none" {
+            return GearMat { kind: kind_id(am.kind), weave: weave_id(am.weave), grain: am.grain, sheen: am.sheen, links: am.links }
+        }
+        return GearMat { kind: K_CLOTH, weave: 0u8, grain: 0.0, sheen: 0.0, links: 0i64 }
+    }
+    let m = s.recipe.material
+    let kind = kind_id(m.kind)
+    if m.kind == "" || m.kind == "none" {
+        kind = s.primary.kind
+    }
+    let weave = weave_id(m.weave)
+    if kind_clothish(kind) && m.weave == "" { weave = 0u8 }
+    if s.recipe.pattern.kind == "chainmail" { kind = K_CHAIN }
+    GearMat { kind, weave, grain: m.grain, sheen: m.sheen, links: m.links }
+}
+
+pub fn effective_kind(s: GearStyle, role: u8, ramp: GearRamp) -> u8 {
+    if role == 1u8 {
+        if ramp.kind != K_NONE { return ramp.kind }
+        return K_CLOTH
+    }
+    let mat = material_for_role(s, role)
+    if mat.kind != K_NONE { return mat.kind }
+    ramp.kind
+}
+
+pub fn fold_field(s: GearStyle, cell: GearCell) -> f64 {
+    let f = s.recipe.folds
+    if f.kind == "" || f.kind == "none" { return 0.0 }
+    let count = if f.count <= 0i64 { 2i64 } else { f.count }
+    let strength = if f.strength <= 0.0 { 0.35 } else { f.strength }
+    let phase = (s.seed % 997u64).to_f64() / 997.0 * PI * 2.0
+    let u = cell.u.to_f64()
+    let t = cell.t.to_f64()
+    if s.dir == consolord.char_core.DIR_UP {
+        u = -u
+        phase += 1.15
+    } else if s.dir == consolord.char_core.DIR_DOWN {
+        phase += 0.35
+    } else {
+        phase += 0.65
+    }
+    if f.kind == "pleat" {
+        let v = ((u * count.to_f64() + t * 0.40) * PI + phase).sin()
+        if v < 0.0 { v *= 1.25 }
+        return v * strength * 0.62
+    }
+    if f.kind == "horizontal_creases" {
+        let v = ((t * count.to_f64() * 2.0 + u * 0.45) * PI + phase).sin()
+        return v * strength * 0.55
+    }
+    let v = ((u * count.to_f64() + t * 0.60) * PI * 1.25 + phase).sin()
+    if v > 0.0 { v *= 1.10 }
+    v * strength * 0.58
+}
+
+pub fn ao_field(cell: GearCell) -> f64 {
+    let u = cell.u.to_f64()
+    let t = cell.t.to_f64()
+    let reg = cell.reg
+    if reg == REG_TORSO {
+        let ao: f64 = 0.0
+        if t > 0.02 && t < 0.14 { ao += 0.20 }
+        if t > 0.88 { ao += 0.22 }
+        if u.abs() > 0.80 { ao += 0.15 }
+        if t > 0.60 && t < 0.70 { ao += 0.09 }
+        return ao
+    }
+    if reg == REG_BIB || reg == REG_STRAP || reg == REG_STOLE { return 0.0 }
+    if reg == REG_CAPE {
+        let ao: f64 = 0.0
+        if t < 0.13 { ao += 0.26 }
+        if u.abs() > 0.78 { ao += 0.18 }
+        if t > 0.90 { ao += 0.20 }
+        return ao
+    }
+    if reg == REG_LEG {
+        let ao: f64 = 0.0
+        if t < 0.09 { ao += 0.20 }
+        if t > 0.88 { ao += 0.18 }
+        if u.abs() > 0.50 { ao += 0.12 }
+        return ao
+    }
+    if reg == REG_SLEEVE {
+        let ao: f64 = 0.0
+        if t < 0.10 { ao += 0.18 }
+        if t > 0.86 { ao += 0.16 }
+        if u.abs() > 0.55 { ao += 0.10 }
+        return ao
+    }
+    if reg == REG_GLOVE {
+        if t > 0.80 { return 0.18 }
+        return 0.0
+    }
+    if reg == REG_BOOT {
+        if t > 0.82 { return 0.16 }
+        return 0.0
+    }
+    if reg == REG_SOLE { return 0.62 }
+    if reg == REG_PACK {
+        if t < 0.12 || t > 0.88 { return 0.22 }
+        if u.abs() > 0.75 { return 0.16 }
+    }
+    if reg == REG_CUFF || reg == REG_COLLAR || reg == REG_BELT || reg == REG_HEM { return 0.05 }
+    0.0
+}
+
+pub fn texture_delta(s: GearStyle, x: i64, y: i64, cell: GearCell, ramp: GearRamp, role: u8) -> f64 {
+    let _ = cell
+    let mat = material_for_role(s, role)
+    let kind = effective_kind(s, role, ramp)
+    let seed = (s.seed ^ ((((role.to_u64()) + 1u64) * 0x9e3779b1u64) & 0xffffffffu64)) & 0xffffffffu64
+    if kind_clothish(kind) {
+        if mat.weave == 1u8 {
+            if ((x + y * 2i64) & 3i64) < 2i64 { return 0.13 }
+            return -0.09
+        }
+        if mat.weave == 2u8 {
+            let xx = x
+            if ((y / 2i64) & 1i64) == 1i64 { xx = 64i64 - x }
+            if ((xx + y) & 3i64) < 2i64 { return 0.12 }
+            return -0.08
+        }
+        if mat.weave == 3u8 {
+            if (x + y) % 4i64 == 0i64 || (x - y + 128i64) % 4i64 == 0i64 { return -0.26 }
+            return 0.04
+        }
+        if ((x + y) & 1i64) == 0i64 { return 0.075 }
+        return -0.075
+    }
+    if kind == K_LEATHER {
+        let grain = mat.grain
+        if grain <= 0.0 { grain = 0.45 }
+        let h = gear_hash(seed, x, y)
+        let pct = (h % 100u64).to_i64()
+        let thresh = consolord.char_core.trunc_i64(20.0 + 30.0 * grain)
+        if pct < thresh { return -0.18 }
+        if pct > 92i64 { return 0.15 }
+        return 0.0
+    }
+    if kind == K_CHAIN {
+        let pitch = mat.links
+        if pitch < 2i64 { pitch = 2i64 }
+        let row = consolord.char_core.idiv(y, pitch)
+        let offset = 0i64
+        if (row & 1i64) == 1i64 { offset = pitch / 2i64 }
+        let hx = (((x + offset) % pitch) + pitch) % pitch
+        let hy = y % pitch
+        if hx == 0i64 && hy == 0i64 { return 0.46 }
+        if hx == 0i64 || hy == 0i64 { return -0.20 }
+        if hx == pitch / 2i64 && hy == pitch / 2i64 { return 0.14 }
+        return -0.05
+    }
+    if kind == K_STEEL || kind == K_IRON {
+        let sheen = mat.sheen
+        if sheen <= 0.0 {
+            if kind == K_STEEL { sheen = 0.68 } else { sheen = 0.42 }
+        }
+        let band = (((x + y * 2i64) % 7i64) + 7i64) % 7i64
+        if band == 0i64 && sheen > 0.30 { return 0.24 + 0.40 * sheen }
+        if band == 1i64 { return 0.22 }
+        if band == 2i64 { return 0.10 }
+        if band == 4i64 { return -0.11 }
+        return 0.0
+    }
+    if kind == K_BRASS || kind == K_GOLD {
+        let band = (((x - y + 128i64) % 6i64) + 6i64) % 6i64
+        if band == 0i64 { return 0.52 }
+        if band == 1i64 { return 0.18 }
+        if band == 4i64 { return -0.11 }
+        return 0.03
+    }
+    if kind == K_WOOD {
+        if (y & 1i64) == 0i64 { return 0.09 }
+        return -0.07
+    }
+    0.0
+}
+
+pub fn wear_delta(s: GearStyle, x: i64, y: i64, cell: GearCell) -> f64 {
+    let w = s.recipe.wear
+    if w.kind == "stained" {
+        let amt = w.amount
+        if amt <= 0.0 { amt = 0.3 }
+        let h = gear_hash((s.seed ^ 0x7a11u64) & 0xffffffffu64, consolord.char_core.idiv(x, 3i64), consolord.char_core.idiv(y, 3i64))
+        if (h % 100u64).to_f64() / 100.0 < amt * 0.45 { return -0.30 }
+        return 0.0
+    }
+    if w.kind == "patched" {
+        let h = gear_hash((s.seed ^ 0x9d17u64) & 0xffffffffu64, consolord.char_core.idiv(x, 4i64), consolord.char_core.idiv(y, 4i64))
+        if h % 5u64 == 0u64 { return 0.16 }
+        return 0.0
+    }
+    if w.kind == "frayed" {
+        if cell.t.to_f64() > 0.90 {
+            let h = gear_hash((s.seed ^ 0x11f3u64) & 0xffffffffu64, x, y)
+            if (h & 1u64) == 0u64 { return -0.28 }
+        }
+        return 0.0
+    }
+    0.0
+}
+
+pub fn shade_cell(s: GearStyle, x: i64, y: i64, cell: GearCell) -> consolord.char_core.Col {
+    let ramp = ramp_for_role(s, cell.ramp)
+    let kind = effective_kind(s, cell.ramp, ramp)
+    let is_cloth = kind_clothish(kind)
+    let metal = ramp_is_metal(ramp)
+    let lit = cell.lit.to_f64()
+    if s.dir == consolord.char_core.DIR_UP {
+        lit -= 0.12
+        lit += cell.u.to_f64() * 0.12
+    } else if s.dir == consolord.char_core.DIR_DOWN {
+        lit -= cell.u.to_f64() * 0.05
+    } else if s.side {
+        lit += 0.07
+    }
+    if s.recipe.wear.kind == "faded" {
+        lit = lit * 0.75 + 0.04
+    }
+    if cell.ramp == 0u8 || cell.ramp == 2u8 {
+        if is_cloth || kind == K_LEATHER {
+            let reg = cell.reg
+            if reg == REG_TORSO || reg == REG_CAPE || reg == REG_LEG || reg == REG_SLEEVE || reg == REG_BIB || reg == REG_PACK {
+                lit += fold_field(s, cell)
+            }
+        }
+    }
+    lit -= ao_field(cell)
+    let texture_kind = kind
+    if cell.ramp == 1u8 {
+        texture_kind = ramp.kind
+        if texture_kind == K_NONE { texture_kind = K_CLOTH }
+    }
+    if kind_clothish(texture_kind) || texture_kind == K_LEATHER || texture_kind == K_CHAIN
+        || texture_kind == K_STEEL || texture_kind == K_IRON || texture_kind == K_BRASS
+        || texture_kind == K_GOLD || texture_kind == K_WOOD {
+        lit += texture_delta(s, x, y, cell, ramp, cell.ramp)
+    }
+    lit += wear_delta(s, x, y, cell)
+    let use_spec = metal || ramp.has_spec
+    ramp_tone(ramp, lit, use_spec)
+}
+
+// ---------------------------------------------------------------------------
+// Trim passes
+// ---------------------------------------------------------------------------
+
+pub fn apply_mask_trims(mut g: GearCanvas) {
+    let r = g.recipe
+    let y = 0i64
+    while y < g.h {
+        let x = 0i64
+        while x < g.w {
+            let idx = (y * g.w + x).to_u64()
+            if g.cells[idx].present {
+                let c = g.cells[idx]
+                if c.reg == REG_SLEEVE {
+                    if c.t.to_f64() > 0.86 {
+                        c.ramp = 1u8
+                        c.reg = REG_CUFF
+                    }
+                } else if c.reg == REG_GLOVE {
+                    if c.t.to_f64() < 0.17 {
+                        c.ramp = 1u8
+                        c.reg = REG_CUFF
+                    }
+                } else if c.reg == REG_BOOT {
+                    if c.t.to_f64() < 0.20 {
+                        c.ramp = 1u8
+                        c.reg = REG_CUFF
+                    }
+                } else if c.reg == REG_LEG {
+                    if c.t.to_f64() > 0.94 && (r.trims.hem || r.trims.cuffs) {
+                        c.ramp = 1u8
+                        c.reg = REG_HEM
+                    }
+                } else if c.reg == REG_CAPE {
+                    if c.t.to_f64() < 0.055 && c.u.abs().to_f64() < 0.5 {
+                        c.ramp = 1u8
+                        c.reg = REG_COLLAR
+                    } else if c.t.to_f64() > 0.955 {
+                        c.ramp = 1u8
+                        c.reg = REG_HEM
+                    }
+                }
+                g.cells[idx] = c
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn in_band(t: f64, bands: Vec<f64>, tol: f64) -> bool {
+    for b in bands {
+        if (t - b).abs() <= tol { return true }
+    }
+    false
+}
+
+pub fn paint_ramp(mut colors: Vec<consolord.char_core.Col>, w: i64, x: i64, y: i64, ramp: GearRamp, tone: i64) {
+    if x < 0i64 || y < 0i64 || x >= w { return }
+    let i = y * w + x
+    if i < 0i64 || i >= colors.len().to_i64() { return }
+    let col = if tone == 0i64 { ramp.deep }
+        else if tone == 1i64 { ramp.shadow }
+        else if tone == 2i64 { ramp.mid }
+        else if tone == 3i64 { ramp.highlight }
+        else if ramp.has_spec { ramp.specular }
+        else { ramp.highlight }
+    colors[i.to_u64()] = col
+}
+
+pub fn paint_color(mut colors: Vec<consolord.char_core.Col>, w: i64, x: i64, y: i64, c: consolord.char_core.Col) {
+    if x < 0i64 || y < 0i64 || x >= w { return }
+    let i = y * w + x
+    if i >= 0i64 && i < colors.len().to_i64() { colors[i.to_u64()] = c }
+}
+
+pub fn paint_ramp_shaded(s: GearStyle, mut colors: Vec<consolord.char_core.Col>, w: i64, x: i64, y: i64, ramp: GearRamp, cell: GearCell) {
+    let lit = cell.lit.to_f64() - ao_field(cell)
+    let col = ramp_tone(ramp, lit, ramp_is_metal(ramp))
+    paint_color(mut colors, w, x, y, col)
+}
+
+pub fn emblem_at(kind: str, u: f64, t: f64) -> bool {
+    let t0 = 0.33
+    let du = u
+    let dt = t - t0
+    if kind == "cross" {
+        return (du.abs() < 0.065 && dt.abs() < 0.13) || (dt.abs() < 0.038 && du.abs() < 0.19)
+    }
+    if kind == "lion" {
+        return du.abs() * 1.35 + dt.abs() * 1.0 < 0.21 && du.abs() * 0.8 + dt.abs() > 0.06
+    }
+    if kind == "anchor" {
+        let h = consolord.char_core.hypot(du, dt + 0.14) - 0.07
+        return (du.abs() < 0.055 && dt.abs() < 0.13)
+            || ((dt - 0.12).abs() < 0.038 && du.abs() < 0.17)
+            || (h.abs() < 0.035)
+    }
+    if kind == "sheaf" {
+        if dt.abs() > 0.14 || du.abs() > 0.24 { return false }
+        return du.abs() < 0.045 || (du - dt * 0.8).abs() < 0.045 || (du + dt * 0.8).abs() < 0.045
+    }
+    if kind == "star" {
+        let r = consolord.char_core.hypot(du, dt)
+        if r > 0.16 || r < 0.035 { return false }
+        let ang = dt.atan2(du)
+        return r > 0.09 || (ang * 2.5).cos().abs() > 0.55
+    }
+    if kind == "book" {
+        if du.abs() > 0.17 || dt.abs() > 0.12 { return false }
+        if du.abs() < 0.035 { return true }
+        return (du.abs() - 0.15).abs() < 0.03 || (dt.abs() - 0.11).abs() < 0.03
+    }
+    false
+}
+
+pub fn apply_detail_trims(g: GearCanvas, style: GearStyle, mut colors: Vec<consolord.char_core.Col>, has: Vec<u8>) {
+    let r = g.recipe
+    let trims = r.trims
+    let pattern = r.pattern
+    let dir = g.dir
+    let side = g.side
+    let rivets = trims.rivets || pattern.kind == "rivets"
+    let lacing = recipe_has_lacing(r)
+    let buttons = trims.buttons
+    let pockets = trims.pockets
+    let pattern_ramp = if style.has_pattern { style.pattern_rmp } else { style.trim }
+    let shape_ramp = style.trim
+    let y = 0i64
+    while y < g.h {
+        let x = 0i64
+        while x < g.w {
+            let idx = (y * g.w + x).to_u64()
+            if has[idx] == 0u8 { x += 1i64; continue }
+            let cell = g.cells[idx]
+            let u = cell.u.to_f64()
+            let t = cell.t.to_f64()
+            let au = u.abs()
+
+            if pattern.kind == "stripe" {
+                let repeat = if pattern.repeat <= 0i64 { 4i64 } else { pattern.repeat }
+                let phase = (u + 1.0) * 0.5 * repeat.to_f64()
+                if (phase.floor().to_i64() % 2i64) == 0i64 {
+                    paint_ramp_shaded(style, mut colors, g.w, x, y, pattern_ramp, cell)
+                }
+            } else if pattern.kind == "checker" {
+                let scale = if pattern.scale <= 0i64 { 2i64 } else { pattern.scale }
+                if ((consolord.char_core.idiv(x, scale) + consolord.char_core.idiv(y, scale)) % 2i64) == 0i64 {
+                    paint_ramp_shaded(style, mut colors, g.w, x, y, pattern_ramp, cell)
+                }
+            } else if pattern.kind == "trim_bands" {
+                let bands = pattern.bands.clone()
+                if bands.len() == 0u64 {
+                    bands = Vec.new<f64>()
+                    bands.push(0.18)
+                    bands.push(0.86)
+                }
+                let w = if pattern.width <= 0i64 { 2i64 } else { pattern.width }
+                let tol = 0.012 * (w + 1i64).to_f64()
+                if in_band(t, bands.clone(), tol) {
+                    paint_ramp_shaded(style, mut colors, g.w, x, y, pattern_ramp, cell)
+                }
+            } else if pattern.kind == "embroidery" {
+                let near_edge = t < 0.17 || t > 0.83
+                let border = au > 0.62 && t > 0.18 && t < 0.82
+                if (near_edge || border) && x % 3i64 == 0i64 && y % 3i64 == 0i64 {
+                    paint_ramp(mut colors, g.w, x, y, pattern_ramp, 4i64)
+                }
+            }
+
+            if cell.reg == REG_STOLE && dir == consolord.char_core.DIR_DOWN && !side {
+                for cv in [-0.34f64, 0.34f64] {
+                    if (u - cv).abs() < 0.12 {
+                        if (t - 0.29).abs() < 0.028 && (u - cv).abs() <= 0.085 {
+                            paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                        }
+                        if (u - cv).abs() < 0.035 && t > 0.235 && t < 0.345 {
+                            paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                        }
+                    }
+                }
+            }
+
+            if cell.reg == REG_BELT && !side && dir == consolord.char_core.DIR_DOWN && au < 0.16 {
+                paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+            }
+
+            if buttons && !side && dir == consolord.char_core.DIR_DOWN && (cell.reg == REG_TORSO || cell.reg == REG_BIB) {
+                let row = (t - 0.14) / 0.16
+                if row >= 0.0 && row < 4.2 {
+                    let frac = row - row.floor()
+                    if (frac - 0.5).abs() < 0.11 {
+                        if au < 0.10 {
+                            paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                        }
+                    }
+                }
+            }
+
+            if cell.reg == REG_BIB && !side && dir == consolord.char_core.DIR_DOWN {
+                if (t - 0.44).abs() < 0.024 && au > 0.14 && au < 0.36 {
+                    paint_ramp(mut colors, g.w, x, y, style.primary, 1i64)
+                }
+            }
+            if (cell.reg == REG_BIB || cell.reg == REG_STRAP) && !side && dir == consolord.char_core.DIR_DOWN {
+                if ((t - 0.23).abs() < 0.035 && (au - 0.43).abs() < 0.08)
+                    || ((t - 0.17).abs() < 0.035 && (au - 0.43).abs() < 0.08) {
+                    paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                }
+            }
+
+            if pockets && !side && dir == consolord.char_core.DIR_DOWN && cell.reg == REG_TORSO {
+                if (t - 0.60).abs() < 0.022 && au > 0.30 && au < 0.60 {
+                    paint_ramp(mut colors, g.w, x, y, style.primary, 1i64)
+                }
+                if (t - 0.63).abs() < 0.018 && au > 0.32 && au < 0.58 {
+                    paint_ramp(mut colors, g.w, x, y, style.primary, 3i64)
+                }
+            }
+
+            if rivets {
+                let bands = pattern.bands.clone()
+                if pattern.kind != "rivets" && bands.len() == 0u64 {
+                    bands = Vec.new<f64>()
+                    bands.push(0.18)
+                    bands.push(0.62)
+                } else if bands.len() == 0u64 {
+                    bands = Vec.new<f64>()
+                    bands.push(0.18)
+                    bands.push(0.62)
+                }
+                if cell.reg == REG_TORSO && in_band(t, bands.clone(), 0.026) && au < 0.86 && x % 3i64 == 0i64 {
+                    paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                }
+                if cell.reg == REG_SHOULDER && (x + y) % 3i64 == 0i64 {
+                    paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                }
+                if cell.reg == REG_HEM && x % 4i64 == 0i64 {
+                    paint_ramp(mut colors, g.w, x, y, style.trim, 4i64)
+                }
+            }
+
+            if lacing && dir == consolord.char_core.DIR_UP && !side
+                && (cell.reg == REG_TORSO || cell.reg == REG_BIB || cell.reg == REG_CAPE)
+                && t > 0.14 && t < 0.82 && au < 0.42 {
+                let span = (t - 0.14) / 0.085
+                let frac = span - span.floor()
+                let spread = (frac - 0.5) * 0.42
+                if (u - spread).abs() < 0.065 || (u + spread).abs() < 0.065 {
+                    paint_ramp(mut colors, g.w, x, y, style.trim, 3i64)
+                }
+            }
+
+            if dir == consolord.char_core.DIR_UP && !side {
+                if r.back_detail == "tabard" {
+                    if (cell.reg == REG_TORSO || cell.reg == REG_BIB) && t > 0.16 && t < 0.86 && au < 0.34 {
+                        if cell.ramp != 1u8 {
+                            paint_ramp_shaded(style, mut colors, g.w, x, y, style_accent_or_primary(style), cell)
+                        }
+                    }
+                } else if r.back_detail == "split" {
+                    if cell.reg == REG_TORSO && t > 0.55 && t < 0.92 && au < 0.10 {
+                        paint_ramp(mut colors, g.w, x, y, style.primary, 0i64)
+                    }
+                }
+            }
+
+            if r.emblem != "" && r.emblem != "none" && !side
+                && (dir == consolord.char_core.DIR_DOWN || dir == consolord.char_core.DIR_UP)
+                && cell.reg == REG_TORSO && cell.ramp != 1u8
+                && t > 0.16 && t < 0.54 && au < 0.44 {
+                if emblem_at(r.emblem, u, t) {
+                    paint_ramp_shaded(style, mut colors, g.w, x, y, shape_ramp, cell)
+                }
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn apply_edge_highlights(style: GearStyle, mut colors: Vec<consolord.char_core.Col>, has: Vec<u8>, cells: Vec<GearCell>) {
+    let w = GW
+    let y = 1i64
+    while y < GH {
+        let x = 1i64
+        while x < GW {
+            let idx = (y * w + x).to_u64()
+            if has[idx] != 0u8 {
+                let cell = cells[idx]
+                let skip = cell.seam || cell.reg == REG_SOLE
+                if !skip && has[((y - 1i64) * w + x).to_u64()] != 0u8 && has[(y * w + x - 1i64).to_u64()] != 0u8 {
+                    let diag = has[((y - 1i64) * w + x - 1i64).to_u64()] == 0u8
+                    let top_edge = (if y >= 2i64 { has[((y - 2i64) * w + x).to_u64()] == 0u8 } else { true }) || diag
+                    let left_edge = (if x >= 2i64 { has[(y * w + x - 2i64).to_u64()] == 0u8 } else { true }) || diag
+                    if top_edge || left_edge {
+                        let ramp = ramp_for_role(style, cell.ramp)
+                        let c = colors[idx]
+                        colors[idx] = next_tone(ramp, c, ramp_is_metal(ramp))
+                    }
+                }
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn apply_outline(mut colors: Vec<consolord.char_core.Col>, has: Vec<u8>) {
+    let ink = ink_col()
+    let y = 0i64
+    while y < GH {
+        let x = 0i64
+        while x < GW {
+            let idx = (y * GW + x).to_u64()
+            if has[idx] != 0u8 {
+                let boundary = false
+                if x == 0i64 || y == 0i64 || x == GW - 1i64 || y == GH - 1i64 {
+                    boundary = true
+                } else {
+                    if has[((y - 1i64) * GW + x).to_u64()] == 0u8 { boundary = true }
+                    else if has[((y + 1i64) * GW + x).to_u64()] == 0u8 { boundary = true }
+                    else if has[(y * GW + x - 1i64).to_u64()] == 0u8 { boundary = true }
+                    else if has[(y * GW + x + 1i64).to_u64()] == 0u8 { boundary = true }
+                }
+                if boundary { colors[idx] = ink }
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn GearCanvas.render(mut g: GearCanvas) -> consolord.body_pose.Canvas {
+    let style = new_gear_style(g.recipe.clone(), g.dir, g.side)
+    apply_mask_trims(mut g)
+    let total = (g.w * g.h).to_u64()
+    let colors: Vec<consolord.char_core.Col> = Vec.filled(total, consolord.char_core.col_transparent())
+    let has: Vec<u8> = Vec.filled(total, 0u8)
+    let y = 0i64
+    while y < g.h {
+        let x = 0i64
+        while x < g.w {
+            let idx = (y * g.w + x).to_u64()
+            let cell = g.cells[idx]
+            if cell.present {
+                has[idx] = 1u8
+                if cell.seam {
+                    let ramp = ramp_for_role(style, cell.ramp)
+                    colors[idx] = ramp.deep
+                } else {
+                    colors[idx] = shade_cell(style, x, y, cell)
+                }
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+    apply_detail_trims(g, style, mut colors, has.clone())
+    apply_edge_highlights(style, mut colors, has.clone(), g.cells.clone())
+    apply_outline(mut colors, has)
+    let out = consolord.body_pose.Canvas.new(g.w * g.scale, g.h * g.scale)
+    let yy = 0i64
+    while yy < g.h {
+        let xx = 0i64
+        while xx < g.w {
+            let idx = (yy * g.w + xx).to_u64()
+            if has[idx] != 0u8 {
+                let c = colors[idx]
+                if c.a == 0u8 { c.a = 255u8 }
+                let sy = 0i64
+                while sy < g.scale {
+                    let sx = 0i64
+                    while sx < g.scale {
+                        out.set_rgba(xx * g.scale + sx, yy * g.scale + sy, c)
+                        sx += 1i64
+                    }
+                    sy += 1i64
+                }
+            }
+            xx += 1i64
+        }
+        yy += 1i64
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Layer entry (RenderGearLayerCPU)
+// ---------------------------------------------------------------------------
+
+pub fn blit_gear_pixels(mut dst: consolord.body_pose.Canvas, src: consolord.body_pose.Canvas) {
+    let w = consolord.char_core.imin(dst.w, src.w)
+    let h = consolord.char_core.imin(dst.h, src.h)
+    let y = 0i64
+    while y < h {
+        let x = 0i64
+        while x < w {
+            let i = (y * w + x) * 4i64
+            if src.pixels[i.to_u64() + 3u64] != 0u8 {
+                dst.set_rgba(x, y, consolord.char_core.Col {
+                    r: src.pixels[i.to_u64()], g: src.pixels[i.to_u64() + 1u64],
+                    b: src.pixels[i.to_u64() + 2u64], a: src.pixels[i.to_u64() + 3u64],
+                })
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+pub fn draw_gear_cape(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, neck: consolord.body_pose.Pt, hip: consolord.body_pose.Pt, width_scale: f64) {
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_cape(neck, hip, width_scale)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn draw_gear_bottom(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, a: consolord.body_pose.Pt, k: consolord.body_pose.Pt, f: consolord.body_pose.Pt, r_delta: f64) {
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_bottom(a, k, f, r_delta)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn draw_gear_shoes(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, k: consolord.body_pose.Pt, f: consolord.body_pose.Pt, r_delta: f64) {
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_shoes(k, f, r_delta)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn draw_gear_sleeve(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, a: consolord.body_pose.Pt, e: consolord.body_pose.Pt, h: consolord.body_pose.Pt, run: bool, r_delta: f64) {
+    if r.sleeve == "none" { return }
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_sleeve(a, e, h, run, r_delta)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn draw_gear_gloves(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, a: consolord.body_pose.Pt, h: consolord.body_pose.Pt, r_delta: f64) {
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_gloves(a, h, r_delta)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn draw_gear_torso(mut dst: consolord.body_pose.Canvas, scale: i64, r: consolord.data.RecipeDef, dir: u32, neck: consolord.body_pose.Pt, hip: consolord.body_pose.Pt, width_scale: f64) {
+    let gc = new_gear_canvas(scale, r, dir)
+    gc.build_torso(neck, hip, width_scale)
+    let layer = gc.render()
+    blit_gear_pixels(mut dst, layer)
+}
+
+pub fn render_gear_layer(recipe: consolord.data.RecipeDef, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
+    let b = consolord.body_pose.solve_body_for_pose(pose, spec)
+    let dir = pose.facing
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let scale = consolord.char_core.imax(1i64, spec.canvas_width / 64i64)
+    let c = consolord.body_pose.Canvas.new(spec.canvas_width, spec.canvas_height)
+    let neck_j = consolord.body_pose.j_blend(b.chest, b.head, 0.35)
+    let neck_pt = consolord.body_pose.project(b, neck_j, dir)
+    let hip_pt = consolord.body_pose.project(b, b.hip, dir)
+    if recipe.slot == "cape" {
+        draw_gear_cape(mut c, scale, recipe, dir, neck_pt, hip_pt, spec.torso_width_scale)
+    } else if recipe.slot == "bottom" {
+        for i in 0..2u64 {
+            let a = consolord.body_pose.project(b, b.pelvis[i], dir)
+            let k0 = consolord.body_pose.project(b, b.knee[i], dir)
+            let f0 = consolord.body_pose.project(b, b.ankle[i], dir)
+            let kn = consolord.body_pose.knee_nudge(pose, i.to_i64(), side)
+            let sn = consolord.body_pose.step_nudge(pose, i.to_i64(), side)
+            let k = consolord.body_pose.p_add(k0, kn)
+            let f = consolord.body_pose.p_add(f0, sn)
+            draw_gear_bottom(mut c, scale, recipe, dir, a, k, f, spec.limb_radius_delta)
+        }
+    } else if recipe.slot == "shoes" {
+        for i in 0..2u64 {
+            let k0 = consolord.body_pose.project(b, b.knee[i], dir)
+            let f0 = consolord.body_pose.project(b, b.ankle[i], dir)
+            let kn = consolord.body_pose.knee_nudge(pose, i.to_i64(), side)
+            let sn = consolord.body_pose.step_nudge(pose, i.to_i64(), side)
+            let k = consolord.body_pose.p_add(k0, kn)
+            let f = consolord.body_pose.p_add(f0, sn)
+            draw_gear_shoes(mut c, scale, recipe, dir, k, f, spec.limb_radius_delta)
+        }
+    } else if recipe.slot == "gloves" {
+        for i in 0..2u64 {
+            let a = consolord.body_pose.project(b, b.shoulder[i], dir)
+            let h0 = consolord.body_pose.project(b, b.fist[i], dir)
+            let n = consolord.body_pose.arm_nudge(pose, i.to_i64(), side)
+            let h = consolord.body_pose.p_add(h0, n)
+            draw_gear_gloves(mut c, scale, recipe, dir, a, h, spec.limb_radius_delta)
+        }
+    } else if recipe.slot == "top" || recipe.slot == "full_body" {
+        draw_gear_torso(mut c, scale, recipe, dir, neck_pt, hip_pt, spec.torso_width_scale)
+        for i in 0..2u64 {
+            let a = consolord.body_pose.project(b, b.shoulder[i], dir)
+            let e0 = consolord.body_pose.project(b, b.elbow[i], dir)
+            let h0 = consolord.body_pose.project(b, b.fist[i], dir)
+            let n = consolord.body_pose.arm_nudge(pose, i.to_i64(), side)
+            let h = consolord.body_pose.p_add(h0, n)
+            let e = consolord.body_pose.p_add(e0, consolord.body_pose.pt(consolord.char_core.idiv(n.x, 3i64), consolord.char_core.idiv(n.y, 3i64)))
+            draw_gear_sleeve(mut c, scale, recipe, dir, a, e, h, pose.action == consolord.char_core.ACT_RUN, spec.limb_radius_delta)
+        }
+    }
+    c.drop_orphans()
+    c
+}

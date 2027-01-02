@@ -1,0 +1,1 @@
+parity_selfcheck passed=3734 failed=0

@@ -389,29 +389,11 @@ fn draw_cell_table(mut layer: consolord.body_pose.Canvas, packed: str, cx: i64, 
 }
 
 fn render_hair_layer_canvas(style_id: str, hair_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec, clip_for_hat: bool) -> consolord.body_pose.Canvas {
-    let layer = consolord.body_pose.Canvas.new(128i64, 160i64)
-    if style_id == "" || style_id == "bald" { return layer }
-    let style = canonical_hair(style_id)
-    let ramp = hair_tone_ramp(if hair_color == "" { "brown" } else { hair_color })
-    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
-    let dir_code = dir_code_for(pose.facing)
-    let packed = consolord.hair_art.hair_cells(style, dir_code, clip_for_hat)
-    draw_cell_table(mut layer, packed, hc.x / 2i64, hc.y / 2i64, ramp)
-    layer
+    consolord.hair_port.render_hair_layer(style_id, hair_color, pose, spec, clip_for_hat)
 }
 
 fn render_beard_layer_canvas(beard_id: str, beard_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
-    let layer = consolord.body_pose.Canvas.new(128i64, 160i64)
-    if beard_id == "" || beard_id == "none" || pose.facing == consolord.char_core.DIR_UP { return layer }
-    let col = if beard_color == "" || beard_color == "match" {
-        if beard_id == "white_beard" { "silver".clone() } else { "brown".clone() }
-    } else { beard_color.clone() }
-    let ramp = hair_tone_ramp(col)
-    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
-    let style = canonical_beard(beard_id)
-    let packed = consolord.hair_art.beard_cells(style, dir_code_for(pose.facing))
-    draw_cell_table(mut layer, packed, hc.x / 2i64, hc.y / 2i64, ramp)
-    layer
+    consolord.hair_port.render_beard_layer(beard_id, beard_color, pose, spec)
 }
 
 fn dir_code_for(dir: u32) -> u32 {
@@ -483,6 +465,10 @@ fn render_face_layer_canvas(face_id: str, eyewear: str, hair_color: str, pose: c
         }
     }
     out
+}
+
+pub fn render_face_layer_for_proof(face_id: str, eyewear: str, hair_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
+    render_face_layer_canvas(face_id, eyewear, hair_color, pose, spec)
 }
 
 fn draw_spectacle_lens(mut out: consolord.body_pose.Canvas, lx: i64, ly: i64, rim: consolord.char_core.Col, glint: consolord.char_core.Col) {
@@ -1135,10 +1121,6 @@ fn compose_paper_doll(spec: AvatarSpec, pose: consolord.char_core.MotionPose, mu
         weap_dy += consolord.char_core.round_i(10.0 * pose.sit)
         if side { weap_dx += consolord.char_core.round_i(4.0 * pose.sit) }
     }
-    let look = outfit_look(spec.outfit)
-    let has_outfit = !outfit_is_empty(spec.outfit)
-    let b = consolord.body_pose.solve_body_for_pose(pose, char_spec)
-
     // 1. Back-view static weapon goes behind the body.
     if dir == consolord.char_core.DIR_UP && pose.action != consolord.char_core.ACT_ATTACK {
         if weapon_idx is .Some(widx) {
@@ -1147,21 +1129,17 @@ fn compose_paper_doll(spec: AvatarSpec, pose: consolord.char_core.MotionPose, mu
             blit_layer_1to1(mut out, sp_copy, weap_dx + fit.weapon_x, weap_dy + fit.weapon_y, 255u8, 255u8, 255u8, false)
         }
     }
-    // 2. Non-back cape / pack sits behind the body.
-    if dir != consolord.char_core.DIR_UP && spec.back != "" && spec.back != "none" {
-        draw_back_item(mut out, spec.back, b, dir, char_spec, look)
-    }
-    // 3. Base body raster (optionally head-clipped for full helms + skin tint).
-    let body_img = consolord.body_pose.base_frame_for_spec(pose, char_spec, ca.atlas)
-    let clip_min_y = if hide_head_base { sockets.neck_y } else { 0i64 }
-    blit_canvas_over(mut out, body_img, clip_min_y, skin_r, skin_g, skin_b, has_skin)
-    // 4. Back-view cape / pack draws over the body.
-    if dir == consolord.char_core.DIR_UP && spec.back != "" && spec.back != "none" {
-        draw_back_item(mut out, spec.back, b, dir, char_spec, look)
-    }
-    // 5. Class outfit approximation overlays torso/arms/legs.
-    if has_outfit {
-        draw_outfit_clothes(mut out, look, b, dir, char_spec, pose)
+    // 2-5. Gear-recipe character composition when any slot resolves (Go
+    // RenderEquippedBodyCPU hybrid path); otherwise bare base body with full
+    // helm head clipping (Go baseFrameForSpec path).
+    let gear_set = consolord.gear.resolve_equipped(spec.back, spec.outfit, spec.boots, spec.head, spec.headgear, spec.weapon)
+    if consolord.gear.equipped_has_any(gear_set) {
+        let equipped = consolord.gear.render_equipped_body(spec.back, spec.outfit, spec.boots, spec.head, spec.headgear, spec.weapon, pose, char_spec, hide_head_base, ca.atlas)
+        blit_canvas_over(mut out, equipped, 0i64, 255u8, 255u8, 255u8, false)
+    } else {
+        let body_img = consolord.body_pose.base_frame_for_spec(pose, char_spec, ca.atlas)
+        let clip_min_y = if hide_head_base { sockets.neck_y } else { 0i64 }
+        blit_canvas_over(mut out, body_img, clip_min_y, skin_r, skin_g, skin_b, has_skin)
     }
     // 6. Face layer (expressions, brows, mouth, spectacles).
     if dir != consolord.char_core.DIR_UP && !hide_head_base {

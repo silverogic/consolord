@@ -1,0 +1,1604 @@
+﻿// Direct procedural port of internal/gfx/hair_beard_art.go (all hair styles,
+// beards, hat clipping/fringe and outer-outline raster rules).
+namespace consolord.hair_port
+
+const T_INK: u8 = 0u8
+const T_SHADOW: u8 = 1u8
+const T_MID: u8 = 2u8
+const T_HI: u8 = 3u8
+const ART_N: i64 = 128i64
+const ART_OFF: i64 = 64i64
+
+pub struct LogicalArt {
+    pub cells: Vec<i8>,
+}
+
+pub fn new_logical_art() -> LogicalArt {
+    LogicalArt { cells: Vec.filled((ART_N * ART_N).to_u64(), -1i8) }
+}
+
+fn art_idx(ox: i64, oy: i64) -> i64 {
+    let ix = ox + ART_OFF
+    let iy = oy + ART_OFF
+    if ix < 0i64 || iy < 0i64 || ix >= ART_N || iy >= ART_N { return -1i64 }
+    iy * ART_N + ix
+}
+
+pub fn art_put(mut a: LogicalArt, ox: i64, oy: i64, tone: u8) {
+    let idx = art_idx(ox, oy)
+    if idx < 0i64 { return }
+    let t = if tone > 3u8 { 3u8 } else { tone }
+    a.cells[idx.to_u64()] = t.to_i8()
+}
+
+pub fn art_put_if_empty(mut a: LogicalArt, ox: i64, oy: i64, tone: u8) {
+    if !art_has(a, ox, oy) { art_put(mut a, ox, oy, tone) }
+}
+
+pub fn art_erase(mut a: LogicalArt, ox: i64, oy: i64) {
+    let idx = art_idx(ox, oy)
+    if idx >= 0i64 { a.cells[idx.to_u64()] = -1i8 }
+}
+
+pub fn art_has(a: LogicalArt, ox: i64, oy: i64) -> bool {
+    let idx = art_idx(ox, oy)
+    if idx < 0i64 { return false }
+    a.cells[idx.to_u64()] >= 0i8
+}
+
+pub fn art_tone(a: LogicalArt, ox: i64, oy: i64) -> u8 {
+    let idx = art_idx(ox, oy)
+    if idx < 0i64 { return 0u8 }
+    let v = a.cells[idx.to_u64()]
+    if v < 0i8 { 0u8 } else { v.to_u8() }
+}
+
+// Clip kinds (replace Go closures in a.clip / drawOuterOutline block).
+const CLIP_HAIR_SIDE: u32 = 1u32
+const CLIP_HAIR_FRONT: u32 = 2u32
+const CLIP_HAT: u32 = 3u32
+const CLIP_BEARD_SIDE: u32 = 4u32
+const CLIP_BEARD_FRONT: u32 = 5u32
+const BLOCK_NONE: u32 = 0u32
+const BLOCK_HAT: u32 = 1u32
+const BLOCK_HAIR_SIDE: u32 = 2u32
+const BLOCK_HAIR_FRONT: u32 = 3u32
+const BLOCK_BEARD_SIDE: u32 = 4u32
+const BLOCK_BEARD_FRONT: u32 = 5u32
+
+fn clip_remove(kind: u32, ox: i64, oy: i64) -> bool {
+    if kind == CLIP_HAIR_SIDE { return ox >= 3i64 && oy >= 1i64 }
+    if kind == CLIP_HAIR_FRONT { return consolord.body_pose.abs_i(ox) <= 9i64 && oy >= 1i64 }
+    if kind == CLIP_HAT { return oy < -1i64 }
+    if kind == CLIP_BEARD_SIDE { return oy <= 3i64 && ox >= 3i64 }
+    if kind == CLIP_BEARD_FRONT { return oy <= 3i64 && consolord.body_pose.abs_i(ox) <= 9i64 }
+    false
+}
+
+fn block_skip(kind: u32, ox: i64, oy: i64) -> bool {
+    if kind == BLOCK_NONE { return false }
+    if kind == BLOCK_HAT { return oy < -1i64 }
+    if kind == BLOCK_HAIR_SIDE { return ox >= 3i64 && oy >= 1i64 }
+    if kind == BLOCK_HAIR_FRONT { return consolord.body_pose.abs_i(ox) <= 9i64 && oy >= 1i64 }
+    if kind == BLOCK_BEARD_SIDE {
+        if ox >= 4i64 && oy <= 6i64 { return true }
+        if ox >= 4i64 && ox <= 6i64 && oy >= 8i64 && oy <= 9i64 { return true }
+        return false
+    }
+    if kind == BLOCK_BEARD_FRONT {
+        if consolord.body_pose.abs_i(ox) <= 7i64 && oy <= 6i64 { return true }
+        if consolord.body_pose.abs_i(ox) <= 2i64 && oy >= 8i64 && oy <= 9i64 { return true }
+        return false
+    }
+    false
+}
+
+pub fn art_clip(mut a: LogicalArt, kind: u32) {
+    let iy = 0i64
+    while iy < ART_N {
+        let ix = 0i64
+        while ix < ART_N {
+            let idx = iy * ART_N + ix
+            if a.cells[idx.to_u64()] >= 0i8 {
+                let ox = ix - ART_OFF
+                let oy = iy - ART_OFF
+                if clip_remove(kind, ox, oy) {
+                    a.cells[idx.to_u64()] = -1i8
+                }
+            }
+            ix += 1i64
+        }
+        iy += 1i64
+    }
+}
+
+fn plot_cell(mut out: consolord.body_pose.Canvas, cx: i64, cy: i64, ox: i64, oy: i64, col: consolord.char_core.Col) {
+    let lx = cx + ox
+    let ly = cy + oy
+    let lw = out.w / 2i64
+    let lh = out.h / 2i64
+    if lx < 0i64 || ly < 0i64 || lx >= lw || ly >= lh { return }
+    out.set_logical(lx, ly, col)
+}
+
+pub fn art_draw_flat(a: LogicalArt, mut out: consolord.body_pose.Canvas, cx: i64, cy: i64, ramp: [consolord.char_core.Col; 4]) {
+    let iy = 0i64
+    while iy < ART_N {
+        let ix = 0i64
+        while ix < ART_N {
+            let v = a.cells[(iy * ART_N + ix).to_u64()]
+            if v >= 0i8 {
+                plot_cell(mut out, cx, cy, ix - ART_OFF, iy - ART_OFF, ramp[v.to_u64()])
+            }
+            ix += 1i64
+        }
+        iy += 1i64
+    }
+}
+
+pub fn art_draw_outer_outline(a: LogicalArt, mut out: consolord.body_pose.Canvas, cx: i64, cy: i64, ramp: [consolord.char_core.Col; 4], block_kind: u32) {
+    let iy = 0i64
+    while iy < ART_N {
+        let ix = 0i64
+        while ix < ART_N {
+            let v = a.cells[(iy * ART_N + ix).to_u64()]
+            if v >= 0i8 {
+                plot_cell(mut out, cx, cy, ix - ART_OFF, iy - ART_OFF, ramp[v.to_u64()])
+            }
+            ix += 1i64
+        }
+        iy += 1i64
+    }
+    let ink = Vec.filled((ART_N * ART_N).to_u64(), 0u8)
+    let ny = 0i64
+    while ny < ART_N {
+        let nx = 0i64
+        while nx < ART_N {
+            if a.cells[(ny * ART_N + nx).to_u64()] >= 0i8 {
+                let ox = nx - ART_OFF
+                let oy = ny - ART_OFF
+                // 4-neighbours: right, left, down, up.
+                for d in 0..4u64 {
+                    let nox = ox
+                    let noy = oy
+                    if d == 0u64 { nox = ox + 1i64 }
+                    else if d == 1u64 { nox = ox - 1i64 }
+                    else if d == 2u64 { noy = oy + 1i64 }
+                    else { noy = oy - 1i64 }
+                    if art_has(a, nox, noy) { continue }
+                    if block_skip(block_kind, nox, noy) { continue }
+                    let nidx = art_idx(nox, noy)
+                    if nidx >= 0i64 { ink[nidx.to_u64()] = 1u8 }
+                }
+            }
+            nx += 1i64
+        }
+        ny += 1i64
+    }
+    let ky = 0i64
+    while ky < ART_N {
+        let kx = 0i64
+        while kx < ART_N {
+            if ink[(ky * ART_N + kx).to_u64()] != 0u8 {
+                plot_cell(mut out, cx, cy, kx - ART_OFF, ky - ART_OFF, ramp[0])
+            }
+            kx += 1i64
+        }
+        ky += 1i64
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shading + drawing primitives
+// ---------------------------------------------------------------------------
+
+pub fn hair_shade(ox: i64, oy: i64) -> u8 {
+    let u = (ox.to_f64() + 0.5) / 13.5
+    let v = (oy.to_f64() + 2.5) / 14.5
+    let lit = -0.52 * u - 0.62 * v
+    if lit > 0.26 { return T_HI }
+    if lit < -0.28 { return T_SHADOW }
+    T_MID
+}
+
+pub fn beard_shade(ox: i64, oy: i64) -> u8 {
+    let u = (ox.to_f64() + 0.5) / 10.5
+    let v = (oy.to_f64() - 4.0) / 20.0
+    let lit = -0.46 * u - 0.55 * v
+    if lit > 0.24 { return T_HI }
+    if lit < -0.18 { return T_SHADOW }
+    T_MID
+}
+
+fn fill_full(mut a: LogicalArt, oy: i64, hw: i64) {
+    let ox = -hw
+    while ox <= hw {
+        art_put(mut a, ox, oy, hair_shade(ox, oy))
+        ox += 1i64
+    }
+}
+
+fn fill_span(mut a: LogicalArt, oy: i64, x0: i64, x1: i64) {
+    let ox = x0
+    while ox <= x1 {
+        art_put(mut a, ox, oy, hair_shade(ox, oy))
+        ox += 1i64
+    }
+}
+
+fn fill_sides(mut a: LogicalArt, oy: i64, lo: i64, hi: i64) {
+    let ox = lo
+    while ox <= hi {
+        art_put(mut a, ox, oy, hair_shade(ox, oy))
+        art_put(mut a, -ox, oy, hair_shade(-ox, oy))
+        ox += 1i64
+    }
+}
+
+fn add_spike(mut a: LogicalArt, xb: i64, yb: i64, xt: i64, yt: i64, hw: f64) {
+    let steps = yb - yt
+    if steps < 1i64 { steps = 1i64 }
+    let i = 0i64
+    while i <= steps {
+        let f = i.to_f64() / steps.to_f64()
+        let yc = yt.to_f64() + f * (yb - yt).to_f64()
+        let xc = xt.to_f64() + f * (xb - xt).to_f64()
+        let w = hw * (0.22 + 0.78 * f)
+        let oy = consolord.char_core.round_i(yc)
+        let ox = (xc - w).floor().to_i64()
+        let end = (xc + w).ceil().to_i64()
+        while ox <= end {
+            if (ox.to_f64() - xc).abs() <= w + 0.2 {
+                art_put(mut a, ox, oy, hair_shade(ox, oy))
+            }
+            ox += 1i64
+        }
+        i += 1i64
+    }
+}
+
+fn add_down_lock(mut a: LogicalArt, xc: i64, y_top: i64, y_tip: i64, hw_top: f64) {
+    let steps = y_tip - y_top
+    if steps < 1i64 { steps = 1i64 }
+    let i = 0i64
+    while i <= steps {
+        let f = i.to_f64() / steps.to_f64()
+        let yc = y_top.to_f64() + f * (y_tip - y_top).to_f64()
+        let xci = xc.to_f64() + (f * 3.141592653589793 * 1.4 + xc.to_f64() * 0.5).sin() * 0.7
+        let w = hw_top * (1.0 - 0.72 * f)
+        let oy = consolord.char_core.round_i(yc)
+        let ox = (xci - w).floor().to_i64()
+        let end = (xci + w).ceil().to_i64()
+        while ox <= end {
+            if (ox.to_f64() - xci).abs() <= w + 0.25 {
+                art_put(mut a, ox, oy, hair_shade(ox, oy))
+            }
+            ox += 1i64
+        }
+        i += 1i64
+    }
+}
+
+fn paint_curl(mut a: LogicalArt, cx0: i64, cy0: i64, r: f64) {
+    let ri = r.ceil().to_i64()
+    let r2 = r * r
+    let dy = -ri
+    while dy <= ri {
+        let dx = -ri
+        while dx <= ri {
+            if (dx * dx + dy * dy).to_f64() <= r2 + 0.3 {
+                let ox = cx0 + dx
+                let oy = cy0 + dy
+                art_put(mut a, ox, oy, hair_shade(ox, oy))
+            }
+            dx += 1i64
+        }
+        dy += 1i64
+    }
+}
+
+fn curve_tone(mut a: LogicalArt, tone: u8, pts: [(i64, i64)]) {
+    if pts.len() < 2u64 { return }
+    let pi = 0u64
+    while pi + 1u64 < pts.len() {
+        let x0 = pts[pi].0
+        let y0 = pts[pi].1
+        let x1 = pts[pi + 1u64].0
+        let y1 = pts[pi + 1u64].1
+        let steps = consolord.body_pose.abs_i(x1 - x0) + consolord.body_pose.abs_i(y1 - y0)
+        if steps == 0i64 {
+            if art_has(a, x0, y0) { art_put(mut a, x0, y0, tone) }
+        } else {
+            let s = 0i64
+            while s <= steps {
+                let f = s.to_f64() / steps.to_f64()
+                let ox = consolord.char_core.round_i(x0.to_f64() + f * (x1 - x0).to_f64())
+                let oy = consolord.char_core.round_i(y0.to_f64() + f * (y1 - y0).to_f64())
+                if art_has(a, ox, oy) { art_put(mut a, ox, oy, tone) }
+                s += 1i64
+            }
+        }
+        pi += 1u64
+    }
+}
+
+fn curve_tone_shift(mut a: LogicalArt, tone: u8, dx: i64, dy: i64, pts: [(i64, i64)]) {
+    if pts.len() < 2u64 { return }
+    let pi = 0u64
+    while pi + 1u64 < pts.len() {
+        let x0 = pts[pi].0 + dx
+        let y0 = pts[pi].1 + dy
+        let x1 = pts[pi + 1u64].0 + dx
+        let y1 = pts[pi + 1u64].1 + dy
+        let steps = consolord.body_pose.abs_i(x1 - x0) + consolord.body_pose.abs_i(y1 - y0)
+        if steps == 0i64 {
+            if art_has(a, x0, y0) { art_put(mut a, x0, y0, tone) }
+        } else {
+            let s = 0i64
+            while s <= steps {
+                let f = s.to_f64() / steps.to_f64()
+                let ox = consolord.char_core.round_i(x0.to_f64() + f * (x1 - x0).to_f64())
+                let oy = consolord.char_core.round_i(y0.to_f64() + f * (y1 - y0).to_f64())
+                if art_has(a, ox, oy) { art_put(mut a, ox, oy, tone) }
+                s += 1i64
+            }
+        }
+        pi += 1u64
+    }
+}
+
+fn band_tone(mut a: LogicalArt, tone: u8, dx: i64, dy: i64, pts: [(i64, i64)]) {
+    curve_tone_shift(mut a, tone, dx, dy, pts)
+}
+
+fn curve_tone_mid(mut a: LogicalArt, tone: u8, pts: [(i64, i64)]) {
+    if pts.len() < 2u64 { return }
+    let pi = 0u64
+    while pi + 1u64 < pts.len() {
+        let x0 = pts[pi].0
+        let y0 = pts[pi].1
+        let x1 = pts[pi + 1u64].0
+        let y1 = pts[pi + 1u64].1
+        let steps = consolord.body_pose.abs_i(x1 - x0) + consolord.body_pose.abs_i(y1 - y0)
+        if steps == 0i64 {
+            if art_has(a, x0, y0) && art_tone(a, x0, y0) == T_MID { art_put(mut a, x0, y0, tone) }
+        } else {
+            let s = 0i64
+            while s <= steps {
+                let f = s.to_f64() / steps.to_f64()
+                let ox = consolord.char_core.round_i(x0.to_f64() + f * (x1 - x0).to_f64())
+                let oy = consolord.char_core.round_i(y0.to_f64() + f * (y1 - y0).to_f64())
+                if art_has(a, ox, oy) && art_tone(a, ox, oy) == T_MID { art_put(mut a, ox, oy, tone) }
+                s += 1i64
+            }
+        }
+        pi += 1u64
+    }
+}
+
+fn curl_accent(mut a: LogicalArt, cx0: i64, cy0: i64, do_hi: bool, do_shadow: bool) {
+    if do_hi {
+        curve_tone(mut a, T_HI, [(cx0 - 2i64, cy0), (cx0 - 2i64, cy0 - 1i64), (cx0 - 1i64, cy0 - 2i64)])
+        if art_has(a, cx0 - 1i64, cy0 - 1i64) { art_put(mut a, cx0 - 1i64, cy0 - 1i64, T_HI) }
+    }
+    if do_shadow {
+        curve_tone(mut a, T_SHADOW, [(cx0 + 2i64, cy0), (cx0 + 2i64, cy0 + 1i64), (cx0 + 1i64, cy0 + 2i64)])
+        if art_has(a, cx0 + 1i64, cy0 + 1i64) { art_put(mut a, cx0 + 1i64, cy0 + 1i64, T_SHADOW) }
+    }
+}
+
+fn paint_wave_streak(mut a: LogicalArt, x0: i64, y0: i64, x1: i64, y1: i64, amp: f64, freq: f64, phase: f64, tone: u8) {
+    let steps = consolord.body_pose.abs_i(y1 - y0)
+    let st = if steps == 0i64 { 1i64 } else { steps }
+    let i = 0i64
+    while i <= st {
+        let f = i.to_f64() / st.to_f64()
+        let yc = y0.to_f64() + f * (y1 - y0).to_f64()
+        let xc = x0.to_f64() + f * (x1 - x0).to_f64() + ((yc - y0.to_f64()) * freq + phase).sin() * amp
+        let ox = consolord.char_core.round_i(xc)
+        let oy = consolord.char_core.round_i(yc)
+        if art_has(a, ox, oy) { art_put(mut a, ox, oy, tone) }
+        i += 1i64
+    }
+}
+
+fn paint_rows(mut a: LogicalArt, rows: [(i64, i64)]) {
+    for r in rows {
+        fill_full(mut a, r.0, r.1)
+    }
+}
+
+fn paint_lr_rows(mut a: LogicalArt, rows: [(i64, i64, i64)]) {
+    for r in rows {
+        fill_span(mut a, r.0, r.1, r.2)
+    }
+}
+
+fn front_sideburns(mut a: LogicalArt, top: i64, bottom: i64, inner: i64, outer: i64) {
+    let oy = top
+    while oy <= bottom {
+        let hi = outer
+        if oy == bottom { hi = inner }
+        else if oy == bottom - 1i64 && outer - inner > 0i64 { hi = outer - 1i64 }
+        for s in [-1i64, 1i64] {
+            let ox = inner
+            while ox <= hi {
+                art_put(mut a, s * ox, oy, hair_shade(s * ox, oy))
+                ox += 1i64
+            }
+        }
+        oy += 1i64
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Hair builders
+// ---------------------------------------------------------------------------
+
+fn build_hair_short_spiky(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12), (-3, 12),
+            (-2, 12), (-1, 12), (0, 12), (1, 11), (2, 11), (3, 10),
+            (4, 10), (5, 9), (6, 8), (7, 7), (8, 5),
+        ])
+        let spikes: [(f64, f64, f64, f64, f64)] = [(-9.0, -9.0, -12.0, -13.0, 1.5), (-5.0, -11.0, -7.0, -16.0, 1.7),
+                  (0.0, -12.0, 0.0, -17.0, 1.9), (4.0, -11.0, 6.0, -16.0, 1.8),
+                  (8.0, -9.0, 11.0, -13.0, 1.5)]
+        for s in spikes {
+            add_spike(mut a, consolord.char_core.trunc_i64(s.0), consolord.char_core.trunc_i64(s.1), consolord.char_core.trunc_i64(s.2), consolord.char_core.trunc_i64(s.3), s.4)
+        }
+        add_down_lock(mut a, -5, 6, 11, 1.5)
+        add_down_lock(mut a, 0, 7, 11, 1.5)
+        add_down_lock(mut a, 5, 6, 10, 1.4)
+        curve_tone(mut a, T_SHADOW, [(-7, -10), (-8, -4), (-8, 3), (-6, 7)])
+        curve_tone(mut a, T_SHADOW, [(-1, -12), (-1, -5), (-1, 2), (-1, 7)])
+        curve_tone(mut a, T_SHADOW, [(5, -10), (6, -4), (5, 2), (5, 6)])
+        band_tone(mut a, T_HI, 0, 1, [(-8, -7), (-6, -10), (-3, -11), (-1, -12)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -7), (-6, -10), (-3, -11)])
+        curve_tone(mut a, T_HI, [(1, -13), (2, -12)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 6), (-10, -11, 8),
+            (-9, -12, 9), (-8, -13, 9), (-7, -13, 9), (-6, -13, 8),
+            (-5, -13, 7), (-4, -13, 7), (-3, -13, 8), (-2, -12, 8),
+            (-1, -12, 7), (0, -12, 5), (1, -11, 3), (2, -11, 1),
+            (3, -11, 1), (4, -11, 1), (5, -11, 0), (6, -10, -1),
+            (7, -10, -2), (8, -9, -3), (9, -8, -5),
+        ])
+        let spikes: [(f64, f64, f64, f64, f64)] = [(-8.0, -9.0, -12.0, -13.0, 1.5), (-4.0, -11.0, -7.0, -16.0, 1.7),
+                  (0.0, -12.0, -1.0, -16.0, 1.8), (4.0, -11.0, 5.0, -15.0, 1.8),
+                  (7.0, -9.0, 10.0, -13.0, 1.5)]
+        for s in spikes {
+            add_spike(mut a, consolord.char_core.trunc_i64(s.0), consolord.char_core.trunc_i64(s.1), consolord.char_core.trunc_i64(s.2), consolord.char_core.trunc_i64(s.3), s.4)
+        }
+        add_down_lock(mut a, -8, 7, 11, 1.4)
+        add_down_lock(mut a, -4, 7, 10, 1.3)
+        let oy = 2i64
+        while oy <= 4i64 {
+            art_put(mut a, 0, oy, hair_shade(0, oy))
+            art_put(mut a, 1, oy, hair_shade(1, oy))
+            oy += 1i64
+        }
+        curve_tone(mut a, T_SHADOW, [(5, -8), (2, -5), (-2, -2)])
+        curve_tone(mut a, T_SHADOW, [(-1, -10), (-4, -5), (-4, 2), (-3, 7)])
+        curve_tone(mut a, T_SHADOW, [(-8, -9), (-9, -3), (-8, 4)])
+        band_tone(mut a, T_HI, 0, 1, [(5, -8), (0, -10), (-5, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(3, -12), (0, -11), (-4, -10)])
+        curve_tone(mut a, T_HI, [(4, -4), (6, -5), (7, -7)])
+    } else {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12),
+            (-3, 12), (-2, 12),
+        ])
+        let spikes: [(f64, f64, f64, f64, f64)] = [(-9.0, -10.0, -11.0, -14.0, 1.5), (-5.0, -11.0, -6.0, -16.0, 1.7),
+                  (0.0, -12.0, 0.0, -17.0, 1.9), (4.0, -11.0, 5.0, -15.0, 1.8),
+                  (8.0, -9.0, 11.0, -13.0, 1.5)]
+        for s in spikes {
+            add_spike(mut a, consolord.char_core.trunc_i64(s.0), consolord.char_core.trunc_i64(s.1), consolord.char_core.trunc_i64(s.2), consolord.char_core.trunc_i64(s.3), s.4)
+        }
+        let fringe: [(i64, i64, i64, i64)] = [(-10, -8, -1, -1), (-6, -4, -1, 0), (-1, 1, -1, 0), (4, 6, -1, 0), (8, 10, -1, -1)]
+        for l in fringe {
+            let ox = l.0
+            while ox <= l.1 {
+                let oy = l.2
+                while oy <= l.3 {
+                    art_put(mut a, ox, oy, hair_shade(ox, oy))
+                    oy += 1i64
+                }
+                ox += 1i64
+            }
+        }
+        front_sideburns(mut a, -1, 4, 11, 12)
+        curve_tone(mut a, T_SHADOW, [(-8, -9), (-9, -6), (-8, -3)])
+        curve_tone(mut a, T_SHADOW, [(-3, -11), (-2, -7), (-3, -3)])
+        curve_tone(mut a, T_SHADOW, [(3, -11), (4, -7), (5, -3)])
+        curve_tone(mut a, T_SHADOW, [(8, -9), (9, -6), (9, -3)])
+        curve_tone(mut a, T_SHADOW, [(-10, -3), (-4, -4), (4, -4), (10, -3)])
+        band_tone(mut a, T_HI, 0, 1, [(-7, -6), (-5, -9), (-3, -12)])
+        band_tone(mut a, T_HI, 1, 0, [(-9, -6), (-7, -9), (-4, -11)])
+        curve_tone(mut a, T_HI, [(0, -14), (0, -12)])
+    }
+}
+
+fn build_hair_short(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12), (-3, 12),
+            (-2, 12), (-1, 12), (0, 12), (1, 11), (2, 11), (3, 10),
+            (4, 10), (5, 9), (6, 8), (7, 6), (8, 4), (9, 2),
+        ])
+        curve_tone(mut a, T_SHADOW, [(-6, -10), (-6, -4), (-7, 2), (-5, 7)])
+        curve_tone(mut a, T_SHADOW, [(0, -12), (0, -5), (0, 2), (0, 8)])
+        curve_tone(mut a, T_SHADOW, [(6, -10), (6, -4), (5, 2), (4, 6)])
+        band_tone(mut a, T_HI, 0, 1, [(-8, -7), (-6, -10), (-3, -11), (-1, -12)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -7), (-6, -10), (-3, -11)])
+        curve_tone(mut a, T_HI, [(2, -12), (3, -11)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 6), (-10, -11, 7),
+            (-9, -12, 8), (-8, -13, 8), (-7, -13, 8), (-6, -13, 7),
+            (-5, -13, 6), (-4, -13, 7), (-3, -12, 6), (-2, -12, 6),
+            (-1, -12, 4), (0, -11, 2), (1, -11, 2), (2, -10, 1),
+            (3, -10, 1), (4, -10, 1), (5, -10, 0), (6, -9, -1),
+            (7, -9, -2), (8, -8, -4), (9, -6, -5),
+        ])
+        curve_tone(mut a, T_SHADOW, [(6, -4), (0, -7), (-9, -6)])
+        curve_tone(mut a, T_SHADOW, [(5, -1), (-2, -4), (-10, -2)])
+        band_tone(mut a, T_HI, 0, -1, [(6, -4), (0, -7), (-9, -6)])
+        band_tone(mut a, T_HI, 1, 0, [(3, -10), (-1, -11), (-4, -10)])
+        curve_tone(mut a, T_HI, [(5, 0), (2, -2), (-2, -3)])
+    } else {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12),
+            (-3, 12), (-2, 10),
+        ])
+        fill_span(mut a, -1, -9, -6)
+        fill_span(mut a, -1, -4, 10)
+        fill_span(mut a, 0, 0, 2)
+        fill_span(mut a, 0, 5, 7)
+        fill_span(mut a, 0, 9, 10)
+        front_sideburns(mut a, -1, 4, 11, 12)
+        curve_tone(mut a, T_SHADOW, [(-3, -11), (-4, -7), (-5, -2)])
+        curve_tone(mut a, T_HI, [(-2, -10), (-3, -6), (-3, -2)])
+        band_tone(mut a, T_HI, 0, 1, [(-2, -9), (2, -7), (7, -4)])
+        band_tone(mut a, T_HI, 1, 0, [(-1, -10), (3, -8), (8, -5)])
+        curve_tone(mut a, T_HI, [(-1, -6), (3, -4), (8, -2)])
+        curve_tone(mut a, T_SHADOW, [(0, -5), (4, -3), (9, -1)])
+        curve_tone(mut a, T_SHADOW, [(-1, -7), (4, -5), (9, -3)])
+        curve_tone(mut a, T_SHADOW, [(-8, -8), (-9, -5), (-9, -2)])
+        curve_tone(mut a, T_SHADOW, [(-9, -3), (-5, -3), (-2, -4)])
+    }
+}
+
+fn build_hair_long_wavy(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12), (-3, 12),
+            (-2, 12), (-1, 12), (0, 12), (1, 12), (2, 13), (3, 13),
+            (4, 13), (5, 12), (6, 13), (7, 13), (8, 13), (9, 14),
+            (10, 13), (11, 13), (12, 13), (13, 14), (14, 13), (15, 13),
+            (16, 13), (17, 12), (18, 12),
+        ])
+        let locks: [(f64, f64, f64, f64)] = [(-10.0, 17.0, 21.0, 2.2), (-5.0, 17.0, 23.0, 2.3), (0.0, 17.0, 22.0, 2.4),
+                  (5.0, 17.0, 24.0, 2.3), (10.0, 17.0, 21.0, 2.2)]
+        for l in locks {
+            add_down_lock(mut a, consolord.char_core.trunc_i64(l.0), consolord.char_core.trunc_i64(l.1), consolord.char_core.trunc_i64(l.2), l.3)
+        }
+        for off in [0i64, 1i64] {
+            paint_wave_streak(mut a, -8 + off, -9, -9 + off, 18, 1.0, 0.42, 0.4, T_HI)
+            paint_wave_streak(mut a, -5 + off, -8, -5 + off, 19, 1.0, 0.42, 2.2, T_SHADOW)
+            paint_wave_streak(mut a, 0 + off, -11, 0 + off, 19, 1.1, 0.40, 0.8, T_HI)
+            paint_wave_streak(mut a, 4 + off, -8, 5 + off, 20, 1.0, 0.42, 2.8, T_SHADOW)
+            paint_wave_streak(mut a, 8 + off, -8, 8 + off, 18, 0.9, 0.42, 1.6, T_SHADOW)
+        }
+        paint_wave_streak(mut a, 6, -6, 7, 19, 0.9, 0.42, 0.2, T_SHADOW)
+        band_tone(mut a, T_HI, 0, 1, [(-7, -8), (-5, -10), (-2, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -7), (-6, -9), (-3, -10)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 6), (-10, -11, 7),
+            (-9, -12, 8), (-8, -13, 8), (-7, -13, 7), (-6, -13, 7),
+            (-5, -13, 6), (-4, -13, 5), (-3, -12, 6), (-2, -12, 4),
+            (-1, -12, 3), (0, -12, 3), (1, -11, 2), (2, -11, 1),
+            (3, -11, 1), (4, -11, 1), (5, -12, -1), (6, -12, -1),
+            (7, -12, -2), (8, -14, -1), (9, -13, -2), (10, -13, -1),
+            (11, -14, -2), (12, -13, -2), (13, -13, -1), (14, -14, -2),
+            (15, -13, -3), (16, -13, -3), (17, -12, -4), (18, -12, -4),
+        ])
+        add_down_lock(mut a, -10, 17, 22, 2.2)
+        add_down_lock(mut a, -6, 17, 23, 2.3)
+        add_down_lock(mut a, -2, 17, 20, 2.0)
+        let oy = 5i64
+        while oy <= 16i64 {
+            let wave = consolord.char_core.round_i((oy.to_f64() * 0.55).sin() * 0.6)
+            let x0 = 0i64 + wave
+            let x1 = 2i64 + wave
+            if oy >= 14i64 { x1 = 1i64 + wave }
+            if oy == 16i64 { x0 = 1i64 + wave; x1 = 1i64 + wave }
+            let ox = x0
+            while ox <= x1 {
+                if ox >= 0i64 { art_put(mut a, ox, oy, hair_shade(ox, oy)) }
+                ox += 1i64
+            }
+            oy += 1i64
+        }
+        paint_wave_streak(mut a, -8, -7, -9, 17, 1.0, 0.42, 0.5, T_HI)
+        paint_wave_streak(mut a, -7, -7, -8, 17, 1.0, 0.42, 0.5, T_HI)
+        paint_wave_streak(mut a, -5, -6, -6, 18, 0.9, 0.42, 2.1, T_SHADOW)
+        paint_wave_streak(mut a, -4, -6, -5, 18, 0.9, 0.42, 2.1, T_SHADOW)
+        paint_wave_streak(mut a, -1, -8, -1, 17, 0.9, 0.42, 3.2, T_SHADOW)
+        paint_wave_streak(mut a, 1, 6, 1, 15, 0.6, 0.55, 0.9, T_HI)
+        paint_wave_streak(mut a, 2, 6, 2, 15, 0.6, 0.55, 0.9, T_HI)
+        band_tone(mut a, T_HI, 0, 1, [(4, -6), (1, -9), (-4, -10)])
+        curve_tone(mut a, T_SHADOW, [(5, -5), (2, -7), (-2, -8)])
+    } else {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 12),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12),
+            (-3, 12), (-2, 12),
+        ])
+        fill_span(mut a, -1, -9, -7)
+        fill_span(mut a, -1, -4, -1)
+        fill_span(mut a, -1, 3, 6)
+        fill_span(mut a, 0, -8, -7)
+        fill_span(mut a, 0, -2, 0)
+        fill_span(mut a, 0, 4, 5)
+        front_sideburns(mut a, -1, 4, 11, 12)
+        for s in [-1i64, 1i64] {
+            let phase: f64 = if s > 0i64 { 1.4 } else { 0.2 }
+            let last = 20i64
+            if s > 0i64 { last = 21i64 }
+            let oy = -2i64
+            while oy <= last {
+                let inner = 9i64
+                let outer = 13i64
+                if oy == -2i64 { inner = 11i64; outer = 13i64 }
+                else if oy == -1i64 { inner = 10i64; outer = 13i64 }
+                else if oy <= 7i64 {
+                    outer = 13i64 + consolord.char_core.round_i((oy.to_f64() * 0.62 + phase).sin() * 0.8)
+                } else if oy <= last - 2i64 {
+                    let wv = (oy.to_f64() * 0.55 + phase).sin()
+                    outer = 13i64 + consolord.char_core.round_i(wv * 0.8)
+                    inner = 10i64 + consolord.char_core.round_i(wv * 0.5)
+                    if inner < 9i64 { inner = 9i64 }
+                    if outer <= inner + 1i64 { outer = inner + 2i64 }
+                } else {
+                    let k = last - oy
+                    inner = 11i64 + (2i64 - k)
+                    outer = 13i64 - (2i64 - k)
+                    if outer < inner { outer = inner }
+                }
+                let ox = inner
+                while ox <= outer {
+                    let x = s * ox
+                    art_put(mut a, x, oy, hair_shade(x, oy))
+                    ox += 1i64
+                }
+                oy += 1i64
+            }
+            if s < 0i64 {
+                paint_wave_streak(mut a, -11, 0, -11, 18, 0.8, 0.55, phase, T_HI)
+                paint_wave_streak(mut a, -10, 0, -10, 18, 0.8, 0.55, phase, T_HI)
+                paint_wave_streak(mut a, -12, 4, -12, 17, 0.7, 0.55, phase + 1.6, T_SHADOW)
+                paint_wave_streak(mut a, -11, 4, -11, 17, 0.7, 0.55, phase + 1.6, T_SHADOW)
+            } else {
+                paint_wave_streak(mut a, 11, 0, 11, 18, 0.8, 0.55, phase, T_HI)
+                paint_wave_streak(mut a, 12, 4, 12, 17, 0.7, 0.55, phase + 1.6, T_SHADOW)
+                paint_wave_streak(mut a, 11, 4, 11, 17, 0.7, 0.55, phase + 1.6, T_SHADOW)
+            }
+        }
+        curve_tone(mut a, T_SHADOW, [(-1, -11), (-1, -7), (0, -3)])
+        band_tone(mut a, T_HI, 0, 1, [(-7, -8), (-5, -10), (-3, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(3, -10), (5, -9), (7, -6)])
+    }
+}
+
+fn build_hair_curly_messy(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 11),
+            (-8, 11), (-7, 11), (-6, 11), (-5, 11), (-4, 11), (-3, 11),
+            (-2, 11), (-1, 11), (0, 11), (1, 11), (2, 10), (3, 10),
+            (4, 9), (5, 9), (6, 8), (7, 7), (8, 5),
+        ])
+        let curls: [(f64, f64, f64)] = [(-9.0, -10.0, 2.6), (-4.0, -12.0, 2.8), (1.0, -13.0, 2.8), (6.0, -12.0, 2.7), (10.0, -10.0, 2.5),
+                  (-13.0, -5.0, 2.5), (13.0, -5.0, 2.5), (-14.0, 0.0, 2.3), (14.0, 0.0, 2.3),
+                  (-14.0, 4.0, 2.3), (14.0, 4.0, 2.3),
+                  (-10.0, 7.0, 2.2), (-6.0, 9.0, 2.3), (-1.0, 10.0, 2.4), (4.0, 10.0, 2.3), (9.0, 8.0, 2.2)]
+        for c in curls {
+            paint_curl(mut a, consolord.char_core.trunc_i64(c.0), consolord.char_core.trunc_i64(c.1), c.2)
+        }
+        curl_accent(mut a, -9, -10, true, false)
+        curl_accent(mut a, -4, -12, true, false)
+        curl_accent(mut a, 1, -13, true, false)
+        curl_accent(mut a, 6, -12, false, true)
+        curl_accent(mut a, 10, -10, false, true)
+        curl_accent(mut a, -13, -5, true, false)
+        curl_accent(mut a, 13, -5, false, true)
+        curl_accent(mut a, -14, 0, false, true)
+        curl_accent(mut a, 14, 0, false, true)
+        curl_accent(mut a, -14, 4, false, true)
+        curl_accent(mut a, -10, 7, true, false)
+        curl_accent(mut a, -6, 9, false, true)
+        curl_accent(mut a, -1, 10, false, true)
+        curl_accent(mut a, 4, 10, false, true)
+        curl_accent(mut a, 9, 8, false, true)
+        curve_tone(mut a, T_SHADOW, [(-7, -4), (-6, -2), (-8, 1)])
+        curve_tone(mut a, T_SHADOW, [(1, -6), (2, -3), (0, 0)])
+        curve_tone(mut a, T_SHADOW, [(8, -3), (8, 0), (6, 2)])
+        curve_tone(mut a, T_HI, [(-8, -7), (-6, -9), (-4, -10)])
+        curve_tone(mut a, T_HI, [(-1, -11), (1, -11)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 6), (-10, -11, 7),
+            (-9, -12, 8), (-8, -13, 8), (-7, -13, 7), (-6, -13, 7),
+            (-5, -13, 6), (-4, -13, 5), (-3, -12, 4), (-2, -12, 4),
+            (-1, -12, 3), (0, -11, 2), (1, -11, 1), (2, -11, 1),
+            (3, -11, 1), (4, -11, 1), (5, -11, 0), (6, -10, -1),
+            (7, -10, -2), (8, -9, -3), (9, -8, -5),
+        ])
+        let curls: [(f64, f64, f64)] = [(-9.0, -10.0, 2.6), (-5.0, -12.0, 2.7), (0.0, -13.0, 2.7), (4.0, -11.0, 2.5),
+                  (-13.0, -6.0, 2.5), (-14.0, -1.0, 2.4), (-14.0, 4.0, 2.3),
+                  (-11.0, 8.0, 2.2), (-7.0, 9.0, 2.2), (-3.0, 8.0, 2.1),
+                  (6.0, -2.0, 1.9), (9.0, -2.0, 1.7), (3.0, -1.0, 1.7), (1.0, 3.0, 1.8)]
+        for c in curls {
+            paint_curl(mut a, consolord.char_core.trunc_i64(c.0), consolord.char_core.trunc_i64(c.1), c.2)
+        }
+        curl_accent(mut a, -9, -10, true, false)
+        curl_accent(mut a, -5, -12, true, false)
+        curl_accent(mut a, 0, -13, true, false)
+        curl_accent(mut a, 4, -11, false, true)
+        curl_accent(mut a, -13, -6, true, false)
+        curl_accent(mut a, -14, -1, false, true)
+        curl_accent(mut a, -14, 4, false, true)
+        curl_accent(mut a, -11, 8, false, true)
+        curl_accent(mut a, -7, 9, false, true)
+        curl_accent(mut a, 6, -2, true, false)
+        curl_accent(mut a, 9, -2, false, true)
+        curve_tone(mut a, T_SHADOW, [(-8, -5), (-7, -2), (-9, 1)])
+        curve_tone(mut a, T_SHADOW, [(-2, -6), (-1, -3), (-3, 0)])
+        curve_tone(mut a, T_SHADOW, [(-11, -2), (-10, 1), (-11, 3)])
+        curve_tone(mut a, T_SHADOW, [(3, -5), (4, -2), (2, -1)])
+        curve_tone(mut a, T_HI, [(-8, -8), (-6, -10), (-4, -11)])
+        curve_tone(mut a, T_HI, [(1, -12), (2, -11)])
+        curve_tone(mut a, T_HI, [(4, -4), (6, -3)])
+    } else {
+        paint_rows(mut a, [
+            (-13, 5), (-12, 8), (-11, 10), (-10, 11), (-9, 11),
+            (-8, 11), (-7, 11), (-6, 11), (-5, 11), (-4, 11), (-3, 11),
+            (-2, 11),
+        ])
+        let oy = -1i64
+        while oy <= 2i64 {
+            fill_sides(mut a, oy, 10, 12)
+            oy += 1i64
+        }
+        let curls: [(f64, f64, f64)] = [(-9.0, -10.0, 2.6), (-4.0, -12.0, 2.8), (1.0, -13.0, 2.8), (6.0, -12.0, 2.7), (10.0, -10.0, 2.5),
+                  (-13.0, -5.0, 2.5), (13.0, -5.0, 2.5), (-14.0, 0.0, 2.3), (14.0, 0.0, 2.3),
+                  (-12.0, 3.0, 2.0), (12.0, 3.0, 2.0),
+                  (-8.0, -1.0, 1.9), (-3.0, -1.0, 2.0), (2.0, -1.0, 2.0), (7.0, -1.0, 2.0),
+                  (-11.0, 5.0, 1.7), (11.0, 5.0, 1.7)]
+        for c in curls {
+            paint_curl(mut a, consolord.char_core.trunc_i64(c.0), consolord.char_core.trunc_i64(c.1), c.2)
+        }
+        curl_accent(mut a, -9, -10, true, false)
+        curl_accent(mut a, -4, -12, true, false)
+        curl_accent(mut a, 1, -13, true, false)
+        curl_accent(mut a, 6, -12, false, true)
+        curl_accent(mut a, 10, -10, false, true)
+        curl_accent(mut a, -13, -5, true, false)
+        curl_accent(mut a, 13, -5, false, true)
+        curl_accent(mut a, -14, 0, false, true)
+        curl_accent(mut a, 14, 0, false, true)
+        curl_accent(mut a, -8, -1, true, false)
+        curl_accent(mut a, -3, -1, false, true)
+        curl_accent(mut a, 2, -1, false, true)
+        curl_accent(mut a, 7, -1, false, true)
+        curl_accent(mut a, -11, 5, false, true)
+        curl_accent(mut a, 11, 5, false, true)
+        curve_tone(mut a, T_SHADOW, [(-7, -5), (-6, -2), (-7, 1)])
+        curve_tone(mut a, T_SHADOW, [(1, -6), (2, -3), (1, 0)])
+        curve_tone(mut a, T_SHADOW, [(8, -4), (8, -1), (7, 1)])
+        curve_tone(mut a, T_SHADOW, [(-11, -3), (-10, 0), (-8, 1)])
+        curve_tone(mut a, T_SHADOW, [(-4, 2), (-3, 4), (-5, 6)])
+        curve_tone(mut a, T_SHADOW, [(4, 2), (6, 3), (5, 5)])
+        curve_tone(mut a, T_HI, [(-8, -7), (-6, -9), (-4, -10)])
+        curve_tone(mut a, T_HI, [(-1, -11), (1, -11)])
+        curve_tone(mut a, T_HI, [(3, -10), (5, -9)])
+        curve_tone(mut a, T_HI, [(-11, 2), (-10, 3)])
+    }
+}
+
+fn build_hair_slicked_back(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 4), (-12, 7), (-11, 9), (-10, 10), (-9, 11),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12), (-3, 12),
+            (-2, 12), (-1, 12), (0, 12), (1, 11), (2, 11), (3, 10),
+            (4, 10), (5, 9), (6, 8), (7, 6), (8, 4), (9, 2),
+        ])
+        let pairs: [(i64, i64, i64, i64)] = [(-8, -8, -8, 6), (-4, -11, -4, 7), (0, -12, 0, 8), (4, -11, 4, 7), (8, -8, 7, 5)]
+        for pair in pairs {
+            curve_tone(mut a, T_SHADOW, [(pair.0, pair.1), (pair.2, pair.3)])
+            band_tone(mut a, T_HI, -1, 0, [(pair.0, pair.1 + 1), (pair.2, pair.3 - 2)])
+        }
+        band_tone(mut a, T_HI, 0, 1, [(-7, -7), (-6, -10), (-3, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(-7, -7), (-6, -10), (-3, -11)])
+        curve_tone(mut a, T_HI, [(2, -10), (3, -11)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 5), (-10, -11, 6),
+            (-9, -12, 7), (-8, -12, 7), (-7, -13, 7), (-6, -13, 6),
+            (-5, -13, 5), (-4, -13, 4), (-3, -12, 3), (-2, -12, 2),
+            (-1, -12, 2), (0, -12, 2), (1, -11, 2), (2, -11, 1),
+            (3, -11, 1), (4, -11, 0), (5, -11, -1), (6, -11, -1),
+            (7, -11, -1), (8, -10, -2), (9, -8, -5),
+        ])
+        curve_tone(mut a, T_SHADOW, [(6, -5), (0, -8), (-8, -7), (-11, -5)])
+        curve_tone_shift(mut a, T_HI, 0, -1, [(6, -5), (0, -8), (-8, -7), (-11, -5)])
+        curve_tone(mut a, T_SHADOW, [(5, -2), (-2, -5), (-9, -3), (-11, 0)])
+        curve_tone_shift(mut a, T_HI, 0, -1, [(5, -2), (-2, -5), (-9, -3), (-11, 0)])
+        curve_tone(mut a, T_SHADOW, [(2, 1), (-4, -1), (-9, 1), (-10, 3)])
+        curve_tone_shift(mut a, T_HI, 0, -1, [(2, 1), (-4, -1), (-9, 1), (-10, 3)])
+        curve_tone(mut a, T_SHADOW, [(0, 3), (-6, 2), (-9, 4)])
+        curve_tone_shift(mut a, T_HI, 0, -1, [(0, 3), (-6, 2), (-9, 4)])
+        band_tone(mut a, T_HI, 0, 1, [(6, -6), (0, -9), (-7, -8)])
+        curve_tone(mut a, T_HI, [(4, -4), (-1, -6), (-8, -4)])
+        curve_tone(mut a, T_HI, [(0, -11), (-3, -10)])
+    } else {
+        paint_rows(mut a, [
+            (-13, 4), (-12, 7), (-11, 9), (-10, 10), (-9, 11),
+            (-8, 11), (-7, 12), (-6, 12), (-5, 12),
+        ])
+        fill_span(mut a, -4, -10, 10)
+        fill_span(mut a, -3, -8, 8)
+        fill_span(mut a, -2, -4, 4)
+        front_sideburns(mut a, -3, 3, 11, 12)
+        curve_tone(mut a, T_SHADOW, [(-8, -4), (-7, -7), (-5, -10)])
+        curve_tone(mut a, T_SHADOW, [(-3, -3), (-2, -7), (-1, -11)])
+        curve_tone(mut a, T_SHADOW, [(2, -3), (1, -7), (1, -11)])
+        curve_tone(mut a, T_SHADOW, [(6, -4), (4, -7), (3, -10)])
+        curve_tone(mut a, T_SHADOW, [(9, -5), (6, -8), (4, -9)])
+        band_tone(mut a, T_HI, 0, 1, [(-8, -7), (-6, -9), (-3, -10), (0, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -7), (-6, -9), (-3, -10)])
+        curve_tone(mut a, T_HI, [(-6, -5), (-6, -4)])
+        curve_tone(mut a, T_HI, [(2, -11), (3, -10)])
+    }
+}
+
+fn build_hair_parted(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_lr_rows(mut a, [
+            (-13, -5, 5), (-12, -8, 8), (-11, -10, 10), (-10, -11, 12),
+            (-9, -12, 13), (-8, -12, 13), (-7, -12, 13), (-6, -12, 13),
+            (-5, -12, 13), (-4, -12, 13), (-3, -12, 13), (-2, -12, 13),
+            (-1, -12, 13), (0, -12, 13), (1, -11, 12), (2, -11, 12),
+            (3, -10, 11), (4, -10, 11), (5, -9, 10), (6, -8, 9),
+            (7, -6, 7), (8, -4, 4), (9, -2, 2),
+        ])
+        curve_tone(mut a, T_SHADOW, [(-3, -12), (-4, -7), (-5, -2), (-4, 5)])
+        curve_tone(mut a, T_HI, [(-2, -11), (-3, -6), (-4, -1)])
+        curve_tone(mut a, T_SHADOW, [(-1, -8), (5, -6), (10, -2)])
+        curve_tone(mut a, T_SHADOW, [(-1, -4), (4, -2), (8, 2)])
+        band_tone(mut a, T_HI, 0, -1, [(-1, -8), (5, -6), (10, -2)])
+        band_tone(mut a, T_HI, 0, 1, [(0, -10), (7, -8), (11, -5)])
+        curve_tone(mut a, T_HI, [(1, -5), (6, -3)])
+        curve_tone(mut a, T_SHADOW, [(-9, -9), (-9, -3), (-8, 3)])
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 6), (-10, -11, 7),
+            (-9, -12, 8), (-8, -13, 8), (-7, -13, 8), (-6, -13, 7),
+            (-5, -13, 6), (-4, -13, 6), (-3, -13, 7), (-2, -12, 8),
+            (-1, -12, 5), (0, -11, 3), (1, -11, 2), (2, -11, 1),
+            (3, -11, 1), (4, -11, 1), (5, -10, 0), (6, -10, -1),
+            (7, -9, -2), (8, -8, -4), (9, -6, -5),
+        ])
+        curve_tone(mut a, T_SHADOW, [(-5, -10), (-6, -6), (-6, -3)])
+        curve_tone(mut a, T_SHADOW, [(-8, -6), (-2, -8), (4, -7)])
+        curve_tone(mut a, T_SHADOW, [(-7, -2), (-1, -4), (5, -3)])
+        band_tone(mut a, T_HI, 0, -1, [(-8, -6), (-2, -8), (4, -7)])
+        band_tone(mut a, T_HI, 0, -1, [(-7, -2), (-1, -4), (5, -3)])
+        curve_tone(mut a, T_HI, [(-1, -10), (2, -11)])
+    } else {
+        paint_lr_rows(mut a, [
+            (-13, -5, 5), (-12, -8, 8), (-11, -10, 10), (-10, -11, 12),
+            (-9, -12, 13), (-8, -12, 13), (-7, -12, 13), (-6, -12, 13),
+            (-5, -12, 13), (-4, -12, 13), (-3, -12, 13), (-2, -12, 13),
+        ])
+        fill_span(mut a, -1, -10, -6)
+        fill_span(mut a, -1, -4, 12)
+        fill_span(mut a, 0, 1, 3)
+        fill_span(mut a, 0, 6, 8)
+        fill_span(mut a, 0, 11, 12)
+        front_sideburns(mut a, -1, 4, 11, 12)
+        curve_tone(mut a, T_SHADOW, [(-3, -12), (-4, -7), (-5, -2)])
+        curve_tone(mut a, T_HI, [(-2, -11), (-3, -6), (-3, -2)])
+        band_tone(mut a, T_HI, 0, 1, [(-1, -10), (4, -8), (10, -5)])
+        band_tone(mut a, T_HI, 0, 1, [(0, -6), (5, -4), (10, -2)])
+        curve_tone(mut a, T_SHADOW, [(0, -8), (5, -6), (11, -3)])
+        curve_tone(mut a, T_SHADOW, [(1, -4), (6, -2), (9, 0)])
+        curve_tone(mut a, T_SHADOW, [(-8, -9), (-9, -5), (-9, -2)])
+        curve_tone(mut a, T_SHADOW, [(-9, -3), (-6, -3)])
+    }
+}
+
+fn build_hair_ponytail(mut a: LogicalArt, facing: u32) {
+    if facing == consolord.char_core.DIR_UP {
+        paint_rows(mut a, [
+            (-13, 4), (-12, 7), (-11, 9), (-10, 10), (-9, 11),
+            (-8, 12), (-7, 12), (-6, 12), (-5, 12), (-4, 12), (-3, 12),
+            (-2, 12), (-1, 12), (0, 12), (1, 11), (2, 11), (3, 10),
+            (4, 9), (5, 8), (6, 6), (7, 4),
+        ])
+        curve_tone(mut a, T_SHADOW, [(-9, -9), (-5, -6), (-3, -3)])
+        curve_tone(mut a, T_SHADOW, [(-5, -11), (-2, -7), (-1, -3)])
+        curve_tone(mut a, T_SHADOW, [(0, -12), (0, -8), (0, -3)])
+        curve_tone(mut a, T_SHADOW, [(5, -11), (2, -7), (1, -3)])
+        curve_tone(mut a, T_SHADOW, [(9, -9), (5, -6), (3, -3)])
+        band_tone(mut a, T_HI, 0, 1, [(-8, -8), (-6, -10), (-3, -11)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -8), (-6, -10), (-3, -11)])
+        curve_tone(mut a, T_HI, [(-6, -5), (-4, -7)])
+        let tail: [(i64, i64)] = [(-1, 4), (0, 5), (1, 6), (2, 7), (3, 7), (4, 7), (5, 6),
+                   (6, 6), (7, 7), (8, 6), (9, 6), (10, 5), (11, 5), (12, 4),
+                   (13, 4), (14, 3), (15, 3), (16, 3), (17, 2), (18, 1)]
+        for tr in tail {
+            let oy = tr.0
+            let hw = tr.1
+            let wave = consolord.char_core.round_i((oy.to_f64() * 0.5 + 0.4).sin() * 1.1)
+            if oy <= 2i64 { wave = 0i64 }
+            let ox = -hw + wave
+            while ox <= hw + wave {
+                art_put(mut a, ox, oy, hair_shade(ox, oy))
+                ox += 1i64
+            }
+        }
+        let ox = -3i64
+        while ox <= 3i64 {
+            art_put(mut a, ox, -3, T_SHADOW)
+            art_put(mut a, ox, -2, T_HI)
+            ox += 1i64
+        }
+        art_put(mut a, -3, -3, T_INK)
+        art_put(mut a, 3, -3, T_INK)
+        art_put(mut a, -3, -2, T_INK)
+        art_put(mut a, 3, -2, T_INK)
+        paint_wave_streak(mut a, -2, 0, -2, 17, 1.0, 0.5, 0.4, T_HI)
+        paint_wave_streak(mut a, -1, 0, -1, 17, 1.0, 0.5, 0.4, T_HI)
+        paint_wave_streak(mut a, 2, 1, 2, 18, 1.0, 0.5, 2.0, T_SHADOW)
+        paint_wave_streak(mut a, 3, 1, 3, 17, 1.0, 0.5, 2.0, T_SHADOW)
+        paint_wave_streak(mut a, 0, 4, 1, 16, 0.9, 0.5, 3.3, T_SHADOW)
+    } else if facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT {
+        paint_lr_rows(mut a, [
+            (-13, -5, 2), (-12, -8, 4), (-11, -10, 5), (-10, -11, 6),
+            (-9, -12, 7), (-8, -12, 7), (-7, -13, 7), (-6, -13, 6),
+            (-5, -13, 5), (-4, -13, 4), (-3, -12, 3), (-2, -12, 2),
+            (-1, -12, 2), (0, -12, 2), (1, -11, 2), (2, -11, 1),
+            (3, -11, 1), (4, -11, 1), (5, -11, -1), (6, -11, -2),
+            (7, -10, -3), (8, -9, -5),
+        ])
+        curve_tone(mut a, T_SHADOW, [(5, -6), (0, -8), (-7, -7), (-11, -4)])
+        curve_tone(mut a, T_SHADOW, [(5, -3), (-2, -5), (-8, -3), (-11, -1)])
+        curve_tone(mut a, T_SHADOW, [(2, 0), (-4, -1), (-9, 0)])
+        band_tone(mut a, T_HI, 0, 1, [(5, -7), (0, -9), (-6, -8)])
+        band_tone(mut a, T_HI, 0, 1, [(4, -4), (-1, -6), (-7, -5)])
+        let ox = -14i64
+        while ox <= -11i64 {
+            art_put(mut a, ox, -1, T_SHADOW)
+            art_put(mut a, ox, 0, T_HI)
+            ox += 1i64
+        }
+        art_put(mut a, -14, -1, T_INK)
+        art_put(mut a, -11, -1, T_INK)
+        art_put(mut a, -14, 0, T_INK)
+        art_put(mut a, -11, 0, T_INK)
+        let tail: [(i64, i64, i64)] = [(1, -15, -11), (2, -15, -11), (3, -15, -11),
+                   (4, -14, -10), (5, -13, -9), (6, -13, -9),
+                   (7, -14, -9), (8, -14, -9), (9, -13, -9),
+                   (10, -13, -8), (11, -12, -8), (12, -12, -8),
+                   (13, -12, -8), (14, -11, -8), (15, -11, -8),
+                   (16, -11, -9), (17, -10, -9), (18, -10, -9)]
+        for tr in tail {
+            fill_span(mut a, tr.0, tr.1, tr.2)
+        }
+        paint_wave_streak(mut a, -13, 2, -11, 16, 0.9, 0.42, 0.7, T_HI)
+        paint_wave_streak(mut a, -11, 3, -9, 16, 0.9, 0.42, 2.2, T_SHADOW)
+    } else {
+        paint_rows(mut a, [
+            (-13, 4), (-12, 7), (-11, 9), (-10, 10), (-9, 11),
+            (-8, 11), (-7, 12), (-6, 12), (-5, 12),
+        ])
+        fill_span(mut a, -4, -10, 10)
+        fill_span(mut a, -3, -8, 8)
+        fill_span(mut a, -2, -4, 4)
+        front_sideburns(mut a, -3, 3, 11, 12)
+        curve_tone(mut a, T_SHADOW, [(-9, -5), (-7, -8), (-4, -11)])
+        curve_tone(mut a, T_SHADOW, [(-5, -4), (-3, -8), (-2, -11)])
+        curve_tone(mut a, T_SHADOW, [(0, -3), (0, -8), (0, -12)])
+        curve_tone(mut a, T_SHADOW, [(5, -4), (3, -8), (2, -11)])
+        curve_tone(mut a, T_SHADOW, [(9, -5), (6, -8), (4, -11)])
+        band_tone(mut a, T_HI, 0, 1, [(-8, -6), (-6, -9), (-3, -10)])
+        band_tone(mut a, T_HI, 1, 0, [(-8, -6), (-6, -9), (-3, -10)])
+        curve_tone(mut a, T_HI, [(-2, -9), (-1, -10)])
+        let tail: [(i64, i64, i64)] = [(2, 12, 14), (3, 12, 15), (4, 13, 16), (5, 13, 16),
+                   (6, 12, 15), (7, 12, 15), (8, 13, 16), (9, 13, 16),
+                   (10, 14, 16), (11, 13, 16), (12, 13, 15), (13, 13, 15),
+                   (14, 14, 15), (15, 13, 15), (16, 13, 14), (17, 13, 14),
+                   (18, 13, 13)]
+        for tr in tail {
+            fill_span(mut a, tr.0, tr.1, tr.2)
+        }
+        let ox = 12i64
+        while ox <= 15i64 {
+            art_put(mut a, ox, 2, T_SHADOW)
+            art_put(mut a, ox, 3, T_HI)
+            ox += 1i64
+        }
+        art_put(mut a, 12, 2, T_INK)
+        art_put(mut a, 15, 2, T_INK)
+        art_put(mut a, 12, 3, T_INK)
+        art_put(mut a, 15, 3, T_INK)
+        paint_wave_streak(mut a, 13, 4, 13, 16, 0.8, 0.5, 0.4, T_HI)
+        paint_wave_streak(mut a, 15, 4, 15, 17, 0.8, 0.5, 2.0, T_SHADOW)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Beard builders
+// ---------------------------------------------------------------------------
+
+fn put_beard(mut a: LogicalArt, ox: i64, oy: i64) {
+    art_put(mut a, ox, oy, beard_shade(ox, oy))
+}
+
+fn fill_beard_span(mut a: LogicalArt, oy: i64, x0: i64, x1: i64) {
+    let ox = x0
+    while ox <= x1 {
+        put_beard(mut a, ox, oy)
+        ox += 1i64
+    }
+}
+
+fn fill_beard_sides(mut a: LogicalArt, oy: i64, lo: i64, hi: i64) {
+    fill_beard_span(mut a, oy, lo, hi)
+    fill_beard_span(mut a, oy, -hi, -lo)
+}
+
+fn front_mustache(mut a: LogicalArt) {
+    fill_beard_span(mut a, 7, -5, 5)
+    fill_beard_sides(mut a, 8, 3, 7)
+    fill_beard_sides(mut a, 9, 6, 7)
+    art_put(mut a, -5, 7, T_MID)
+    let ox = -4i64
+    while ox <= -1i64 { art_put(mut a, ox, 7, T_HI); ox += 1i64 }
+    art_put(mut a, 0, 7, T_MID)
+    ox = 1i64
+    while ox <= 3i64 { art_put(mut a, ox, 7, T_MID); ox += 1i64 }
+    ox = 4i64
+    while ox <= 5i64 { art_put(mut a, ox, 7, T_SHADOW); ox += 1i64 }
+    ox = -7i64
+    while ox <= -3i64 { art_put(mut a, ox, 8, T_MID); ox += 1i64 }
+    ox = 3i64
+    while ox <= 5i64 { art_put(mut a, ox, 8, T_MID); ox += 1i64 }
+    art_put(mut a, 6, 8, T_SHADOW)
+    art_put(mut a, 7, 8, T_SHADOW)
+    for x in [-7i64, -6i64] { art_put(mut a, x, 9, T_SHADOW) }
+    for x in [6i64, 7i64] { art_put(mut a, x, 9, T_SHADOW) }
+}
+
+fn front_mustache_full(mut a: LogicalArt) {
+    fill_beard_span(mut a, 7, -6, 6)
+    fill_beard_span(mut a, 8, -5, -3)
+    fill_beard_span(mut a, 8, 3, 5)
+    let ox = -6i64
+    while ox <= -1i64 { art_put(mut a, ox, 7, T_HI); ox += 1i64 }
+    ox = 0i64
+    while ox <= 2i64 { art_put(mut a, ox, 7, T_MID); ox += 1i64 }
+    ox = 3i64
+    while ox <= 6i64 { art_put(mut a, ox, 7, T_SHADOW); ox += 1i64 }
+    for s in [-1i64, 1i64] {
+        let x = 3i64
+        while x <= 5i64 {
+            let tone = T_MID
+            if s * x > 0i64 { tone = T_SHADOW }
+            art_put(mut a, s * x, 8, tone)
+            x += 1i64
+        }
+    }
+}
+
+fn side_mustache(mut a: LogicalArt) {
+    fill_beard_span(mut a, 7, 4, 8)
+    fill_beard_span(mut a, 8, 4, 9)
+    fill_beard_span(mut a, 9, 8, 10)
+    let ox = 4i64
+    while ox <= 5i64 { art_put(mut a, ox, 7, T_HI); ox += 1i64 }
+    ox = 6i64
+    while ox <= 8i64 { art_put(mut a, ox, 7, T_MID); ox += 1i64 }
+    ox = 4i64
+    while ox <= 6i64 { art_put(mut a, ox, 8, T_MID); ox += 1i64 }
+    ox = 7i64
+    while ox <= 9i64 { art_put(mut a, ox, 8, T_SHADOW); ox += 1i64 }
+    art_put(mut a, 8, 9, T_MID)
+    art_put(mut a, 9, 9, T_SHADOW)
+    art_put(mut a, 10, 9, T_SHADOW)
+}
+
+fn front_jaw_short(mut a: LogicalArt) {
+    fill_beard_sides(mut a, 5, 10, 10)
+    fill_beard_sides(mut a, 6, 9, 10)
+    fill_beard_span(mut a, 7, -5, 5)
+    fill_beard_sides(mut a, 7, 9, 10)
+    fill_beard_sides(mut a, 8, 3, 10)
+    fill_beard_sides(mut a, 9, 3, 10)
+    fill_beard_span(mut a, 10, -9, 9)
+    fill_beard_span(mut a, 11, -8, 8)
+    fill_beard_span(mut a, 12, -6, 6)
+    fill_beard_span(mut a, 13, -4, 4)
+    front_beard_accents(mut a, 13, false)
+}
+
+fn front_jaw_full(mut a: LogicalArt) {
+    fill_beard_sides(mut a, 4, 9, 10)
+    fill_beard_sides(mut a, 5, 8, 11)
+    fill_beard_sides(mut a, 6, 8, 11)
+    fill_beard_span(mut a, 7, -11, 11)
+    fill_beard_sides(mut a, 8, 3, 11)
+    fill_beard_sides(mut a, 9, 3, 11)
+    fill_beard_span(mut a, 10, -10, 10)
+    fill_beard_span(mut a, 11, -9, 9)
+    fill_beard_span(mut a, 12, -9, 9)
+    fill_beard_span(mut a, 13, -8, 8)
+    fill_beard_span(mut a, 14, -7, 7)
+    fill_beard_span(mut a, 15, -6, 6)
+    fill_beard_span(mut a, 16, -4, 4)
+    front_beard_accents(mut a, 16, true)
+}
+
+fn front_beard_accents(mut a: LogicalArt, bottom: i64, dense: bool) {
+    if art_has(a, -5, 7) { art_put(mut a, -5, 7, T_MID) }
+    let ox = -4i64
+    while ox <= -1i64 {
+        if art_has(a, ox, 7) { art_put(mut a, ox, 7, T_HI) }
+        ox += 1i64
+    }
+    if art_has(a, 0, 7) { art_put(mut a, 0, 7, T_MID) }
+    if art_has(a, 1, 7) { art_put(mut a, 1, 7, T_MID) }
+    ox = 2i64
+    while ox <= 5i64 {
+        if art_has(a, ox, 7) { art_put(mut a, ox, 7, T_SHADOW) }
+        ox += 1i64
+    }
+    curve_tone(mut a, T_MID, [(-6, 9), (-5, 12), (-4, bottom - 1)])
+    if dense {
+        curve_tone(mut a, T_HI, [(-8, 4), (-8, 7)])
+        curve_tone(mut a, T_MID, [(-1, 11), (-1, bottom - 1)])
+    } else {
+        curve_tone(mut a, T_MID, [(-1, 11), (-1, 13)])
+    }
+    curve_tone(mut a, T_SHADOW, [(1, 10), (1, bottom - 1)])
+    curve_tone(mut a, T_SHADOW, [(4, 9), (3, bottom - 2)])
+    curve_tone(mut a, T_SHADOW, [(7, 8), (6, 11)])
+    if dense {
+        curve_tone(mut a, T_SHADOW, [(-3, 9), (-4, 12)])
+    }
+    let x = 6i64
+    while x <= 10i64 {
+        let oy = 8i64
+        let ymax = consolord.char_core.imin(bottom - 3i64, 12i64)
+        while oy <= ymax {
+            if art_has(a, x, oy) && art_tone(a, x, oy) != T_HI {
+                art_put(mut a, x, oy, T_SHADOW)
+            }
+            oy += 1i64
+        }
+        x += 1i64
+    }
+    if art_has(a, 0, bottom - 1) { art_put(mut a, 0, bottom - 1, T_SHADOW) }
+    if art_has(a, 1, bottom - 1) { art_put(mut a, 1, bottom - 1, T_SHADOW) }
+    curve_tone(mut a, T_MID, [(-8, 5), (-8, 8)])
+}
+
+fn front_jaw_long(mut a: LogicalArt, wizard: bool) {
+    if wizard {
+        fill_beard_sides(mut a, 4, 9, 11)
+        fill_beard_sides(mut a, 5, 8, 11)
+        fill_beard_sides(mut a, 6, 8, 11)
+        fill_beard_span(mut a, 7, -11, 11)
+        fill_beard_sides(mut a, 8, 3, 11)
+        fill_beard_sides(mut a, 9, 3, 11)
+        fill_beard_span(mut a, 10, -10, 10)
+        fill_beard_span(mut a, 11, -10, 10)
+        let i = 0i64
+        while i < 16i64 {
+            let hws = [9i64, 9, 8, 8, 8, 7, 7, 7, 6, 6, 6, 5, 5, 4, 3, 2]
+            let offs = [0i64, 1, 1, 0, -1, -1, 0, 0, 1, 1, 0, -1, -1, 0, 1, 0]
+            let oy = 12i64 + i
+            fill_beard_span(mut a, oy, offs[i.to_u64()] - hws[i.to_u64()], offs[i.to_u64()] + hws[i.to_u64()])
+            i += 1i64
+        }
+        art_put(mut a, -5, 7, T_MID)
+        let ox = -4i64
+        while ox <= -1i64 { art_put(mut a, ox, 7, T_HI); ox += 1i64 }
+        art_put(mut a, 0, 7, T_MID)
+        art_put(mut a, 1, 7, T_MID)
+        ox = 2i64
+        while ox <= 5i64 { art_put(mut a, ox, 7, T_SHADOW); ox += 1i64 }
+        curve_tone(mut a, T_HI, [(-7, 8), (-7, 14), (-5, 21), (-3, 25)])
+        curve_tone(mut a, T_MID, [(-3, 11), (-3, 18), (-2, 24)])
+        curve_tone(mut a, T_MID, [(-8, 5), (-8, 7)])
+        curve_tone(mut a, T_SHADOW, [(0, 10), (1, 15), (-1, 20), (0, 25)])
+        curve_tone(mut a, T_SHADOW, [(4, 9), (5, 14), (3, 19), (3, 23)])
+        curve_tone(mut a, T_SHADOW, [(7, 7), (7, 12), (6, 16)])
+        curve_tone(mut a, T_SHADOW, [(-4, 8), (-4, 12), (-3, 17), (-4, 21)])
+        let x = -4i64
+        while x <= 4i64 {
+            let oy = 25i64
+            while oy <= 27i64 {
+                if art_has(a, x, oy) && art_tone(a, x, oy) != T_HI {
+                    art_put(mut a, x, oy, T_SHADOW)
+                }
+                oy += 1i64
+            }
+            x += 1i64
+        }
+        return
+    }
+    fill_beard_sides(mut a, 4, 9, 10)
+    fill_beard_sides(mut a, 5, 8, 11)
+    fill_beard_sides(mut a, 6, 8, 11)
+    fill_beard_span(mut a, 7, -11, 11)
+    fill_beard_sides(mut a, 8, 3, 10)
+    fill_beard_sides(mut a, 9, 3, 10)
+    fill_beard_span(mut a, 10, -9, 9)
+    fill_beard_span(mut a, 11, -9, 9)
+    let i = 0i64
+    while i < 10i64 {
+        let hws = [8i64, 8, 7, 7, 6, 5, 4, 3, 2, 1]
+        let offs = [0i64, 0, 1, 1, 1, 0, -1, -1, 0, 0]
+        let oy = 12i64 + i
+        fill_beard_span(mut a, oy, offs[i.to_u64()] - hws[i.to_u64()], offs[i.to_u64()] + hws[i.to_u64()])
+        i += 1i64
+    }
+    art_put(mut a, -5, 7, T_MID)
+    let ox = -4i64
+    while ox <= -1i64 { art_put(mut a, ox, 7, T_HI); ox += 1i64 }
+    art_put(mut a, 0, 7, T_MID)
+    art_put(mut a, 1, 7, T_MID)
+    ox = 2i64
+    while ox <= 5i64 { art_put(mut a, ox, 7, T_SHADOW); ox += 1i64 }
+    curve_tone(mut a, T_HI, [(-7, 8), (-6, 12), (-5, 18), (-3, 20)])
+    curve_tone(mut a, T_MID, [(-3, 10), (-2, 15), (-1, 19)])
+    curve_tone(mut a, T_SHADOW, [(0, 10), (0, 15), (0, 20)])
+    curve_tone(mut a, T_SHADOW, [(4, 9), (3, 14), (2, 19)])
+    curve_tone(mut a, T_SHADOW, [(7, 7), (6, 11)])
+    let x = -2i64
+    while x <= 2i64 {
+        let oy = 19i64
+        while oy <= 21i64 {
+            if art_has(a, x, oy) && art_tone(a, x, oy) != T_HI {
+                art_put(mut a, x, oy, T_SHADOW)
+            }
+            oy += 1i64
+        }
+        x += 1i64
+    }
+}
+
+fn side_beard_accents(mut a: LogicalArt, hi_bottom: i64, bottom: i64, dense: bool) {
+    let _ = hi_bottom
+    curve_tone(mut a, T_HI, [(1, 8), (1, 10)])
+    curve_tone(mut a, T_MID, [(2, 11), (2, bottom - 2)])
+    curve_tone(mut a, T_MID, [(4, 10), (4, bottom - 1)])
+    if dense {
+        curve_tone(mut a, T_HI, [(7, 7), (8, 7)])
+        curve_tone(mut a, T_HI, [(2, 7), (3, 7)])
+    }
+    curve_tone(mut a, T_SHADOW, [(3, 11), (3, bottom - 1)])
+    curve_tone(mut a, T_SHADOW, [(6, 10), (5, bottom)])
+    if dense {
+        curve_tone(mut a, T_SHADOW, [(0, 10), (1, 12)])
+    }
+    let x = 6i64
+    while x <= 10i64 {
+        let ymax = consolord.char_core.imin(bottom, 13i64)
+        let oy = 11i64
+        while oy <= ymax {
+            if art_has(a, x, oy) && art_tone(a, x, oy) != T_HI && x >= 7i64 {
+                art_put(mut a, x, oy, T_SHADOW)
+            }
+            oy += 1i64
+        }
+        x += 1i64
+    }
+    if art_has(a, 0, bottom) { art_put(mut a, 0, bottom, T_SHADOW) }
+    if art_has(a, 1, bottom) { art_put(mut a, 1, bottom, T_SHADOW) }
+}
+
+fn side_flowing_accents(mut a: LogicalArt, bottom: i64, wizard: bool) {
+    if wizard {
+        paint_wave_streak(mut a, 2, 12, 3, bottom - 3, 0.6, 0.42, 0.4, T_HI)
+    } else {
+        curve_tone(mut a, T_HI, [(2, 11), (2, 15), (3, bottom - 1)])
+    }
+    if wizard {
+        curve_tone(mut a, T_MID, [(7, 7), (8, 7)])
+    }
+    curve_tone(mut a, T_SHADOW, [(4, 12), (4, 18), (6, bottom - 4)])
+    curve_tone(mut a, T_SHADOW, [(7, 10), (7, 15)])
+    let x = 5i64
+    while x <= 10i64 {
+        let oy = bottom - 2i64
+        while oy <= bottom {
+            if art_has(a, x, oy) && art_tone(a, x, oy) != T_HI {
+                art_put(mut a, x, oy, T_SHADOW)
+            }
+            oy += 1i64
+        }
+        x += 1i64
+    }
+}
+
+fn build_beard_sideburns(mut a: LogicalArt, side: bool) {
+    if side {
+        let rows: [(i64, i64)] = [(1, 1), (1, 1), (0, 1), (0, 1), (0, 1), (1, 1)]
+        let i = 0i64
+        while i < 6i64 {
+            let r = rows[i.to_u64()]
+            let oy = 1i64 + i
+            let ox = r.0
+            while ox <= r.1 {
+                let tone = T_MID
+                if oy <= 3i64 && ox == r.0 { tone = T_HI }
+                if ox == r.1 { tone = T_SHADOW }
+                art_put(mut a, ox, oy, tone)
+                ox += 1i64
+            }
+            i += 1i64
+        }
+        return
+    }
+    for s in [-1i64, 1i64] {
+        let rows: [(i64, i64, i64)] = [(-2, 11, 12), (-1, 11, 12), (0, 10, 11), (1, 10, 11),
+                    (2, 10, 11), (3, 10, 11), (4, 10, 10), (5, 10, 10), (6, 10, 10)]
+        for row in rows {
+            let oy = row.0
+            let inner = row.1
+            let outer = row.2
+            let ox = inner
+            while ox <= outer {
+                let tone = beard_shade(s * ox, oy)
+                if s < 0i64 && ox == inner && oy <= 2i64 { tone = T_HI }
+                if s > 0i64 && ox == outer { tone = T_SHADOW }
+                art_put(mut a, s * ox, oy, tone)
+                ox += 1i64
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Entry points (renderHairArt / renderBeardArt)
+// ---------------------------------------------------------------------------
+
+pub fn render_hair_art(style_id: str, mut out: consolord.body_pose.Canvas, ramp: [consolord.char_core.Col; 4], cx: i64, cy: i64, facing: u32, clip_for_hat: bool) {
+    let a = new_logical_art()
+    if style_id == "short_spiky" { build_hair_short_spiky(mut a, facing) }
+    else if style_id == "short" { build_hair_short(mut a, facing) }
+    else if style_id == "long_wavy" { build_hair_long_wavy(mut a, facing) }
+    else if style_id == "curly_messy" { build_hair_curly_messy(mut a, facing) }
+    else if style_id == "slicked_back" { build_hair_slicked_back(mut a, facing) }
+    else if style_id == "parted" { build_hair_parted(mut a, facing) }
+    else if style_id == "ponytail" { build_hair_ponytail(mut a, facing) }
+    else { build_hair_short(mut a, facing) }
+    let side = facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT
+    let rear = facing == consolord.char_core.DIR_UP
+    if !rear {
+        if side { art_clip(mut a, CLIP_HAIR_SIDE) }
+        else { art_clip(mut a, CLIP_HAIR_FRONT) }
+    }
+    if clip_for_hat {
+        art_clip(mut a, CLIP_HAT)
+        add_hat_fringe(mut a, style_id, facing)
+    }
+    if clip_for_hat && !rear {
+        art_draw_flat(a, mut out, cx, cy, ramp)
+    } else {
+        let block = BLOCK_NONE
+        if clip_for_hat { block = BLOCK_HAT }
+        else if side { block = BLOCK_HAIR_SIDE }
+        else if !rear { block = BLOCK_HAIR_FRONT }
+        art_draw_outer_outline(a, mut out, cx, cy, ramp, block)
+    }
+}
+
+fn add_hat_fringe(mut a: LogicalArt, style_id: str, facing: u32) {
+    if facing == consolord.char_core.DIR_UP { return }
+    let side = facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT
+    if side {
+        let ox = 1i64
+        while ox <= 10i64 {
+            art_put(mut a, ox, -1, hair_shade(ox, -1))
+            art_put(mut a, ox, 0, hair_shade(ox, 0))
+            ox += 1i64
+        }
+        if style_id == "short_spiky" {
+            for ox in [5i64, 8i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "short" {
+            for ox in [4i64, 7i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "long_wavy" {
+            for ox in [3i64, 7i64, 9i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "curly_messy" {
+            for ox in [4i64, 6i64, 9i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "parted" {
+            for ox in [5i64, 8i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "ponytail" {
+            for ox in [8i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        } else if style_id == "slicked_back" {
+            for ox in [4i64] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+        }
+        let oy = -1i64
+        while oy <= 4i64 {
+            art_put(mut a, 0, oy, hair_shade(0, oy))
+            art_put(mut a, 1, oy, hair_shade(1, oy))
+            oy += 1i64
+        }
+        return
+    }
+    let ox = -10i64
+    while ox <= 10i64 {
+        if !(style_id == "parted" && ox == -4i64) {
+            art_put(mut a, ox, -1, hair_shade(ox, -1))
+            art_put(mut a, ox, 0, hair_shade(ox, 0))
+        }
+        ox += 1i64
+    }
+    if style_id == "parted" {
+        art_put(mut a, -4, -1, T_SHADOW)
+        art_put(mut a, -3, 0, T_HI)
+    }
+    if style_id == "short_spiky" {
+        for ox in [-9i64, -6, -2, 2, 6, 9] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    } else if style_id == "short" {
+        for ox in [-9i64, -5, 0, 4, 8] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    } else if style_id == "long_wavy" {
+        for ox in [-10i64, -6, -1, 4, 9] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    } else if style_id == "curly_messy" {
+        for ox in [-9i64, -5, -1, 3, 7, 10] {
+            let tone = if ox % 2i64 == 0i64 { T_HI } else { T_SHADOW }
+            art_put(mut a, ox, 1, tone)
+        }
+    } else if style_id == "parted" {
+        for ox in [1i64, 4, 7, 10, -7, -10] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    } else if style_id == "ponytail" {
+        for ox in [-10i64, 10] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    } else if style_id == "slicked_back" {
+        for ox in [-7i64, -4] { art_put(mut a, ox, 1, hair_shade(ox, 1)) }
+    }
+    for s in [-1i64, 1i64] {
+        let oy = -1i64
+        while oy <= 2i64 {
+            art_put(mut a, s * 11i64, oy, hair_shade(s * 11i64, oy))
+            art_put(mut a, s * 12i64, oy, hair_shade(s * 12i64, oy))
+            oy += 1i64
+        }
+    }
+}
+
+pub fn render_beard_art(beard_id: str, mut out: consolord.body_pose.Canvas, ramp: [consolord.char_core.Col; 4], cx: i64, cy: i64, facing: u32) {
+    let a = new_logical_art()
+    let side = facing == consolord.char_core.DIR_RIGHT || facing == consolord.char_core.DIR_LEFT
+    if beard_id == "mustache" {
+        if side { side_mustache(mut a) } else { front_mustache(mut a) }
+    } else if beard_id == "sideburns" {
+        build_beard_sideburns(mut a, side)
+    } else if beard_id == "white_beard" {
+        build_beard_flowing(mut a, side, true)
+    } else if beard_id == "long" {
+        build_beard_flowing(mut a, side, false)
+    } else if beard_id == "full" {
+        build_beard_full(mut a, side)
+    } else if beard_id == "short" || beard_id == "brown_beard" || beard_id == "short_beard" {
+        build_beard_short(mut a, side)
+    } else {
+        build_beard_short(mut a, side)
+    }
+    if side { art_clip(mut a, CLIP_BEARD_SIDE) } else { art_clip(mut a, CLIP_BEARD_FRONT) }
+    let block = if side { BLOCK_BEARD_SIDE } else { BLOCK_BEARD_FRONT }
+    art_draw_outer_outline(a, mut out, cx, cy, ramp, block)
+}
+
+fn build_beard_short(mut a: LogicalArt, side: bool) {
+    if side {
+        side_mustache(mut a)
+        let oy = 4i64
+        while oy <= 6i64 {
+            fill_beard_span(mut a, oy, 0, oy - 3i64)
+            oy += 1i64
+        }
+        fill_beard_span(mut a, 7, 0, 8)
+        fill_beard_span(mut a, 8, 0, 8)
+        fill_beard_span(mut a, 9, 0, 4)
+        fill_beard_span(mut a, 9, 7, 9)
+        fill_beard_span(mut a, 10, 0, 9)
+        fill_beard_span(mut a, 11, 0, 9)
+        fill_beard_span(mut a, 12, 1, 8)
+        fill_beard_span(mut a, 13, 2, 6)
+        side_beard_accents(mut a, 12, 13, false)
+        return
+    }
+    front_mustache(mut a)
+    front_jaw_short(mut a)
+}
+
+fn build_beard_full(mut a: LogicalArt, side: bool) {
+    if side {
+        side_mustache(mut a)
+        let oy = 3i64
+        while oy <= 6i64 {
+            let maxr = oy - 2i64
+            if maxr > 3i64 { maxr = 3i64 }
+            fill_beard_span(mut a, oy, 0, maxr)
+            oy += 1i64
+        }
+        fill_beard_span(mut a, 7, 0, 9)
+        fill_beard_span(mut a, 8, 0, 9)
+        fill_beard_span(mut a, 9, 0, 4)
+        fill_beard_span(mut a, 9, 7, 10)
+        fill_beard_span(mut a, 10, 0, 10)
+        fill_beard_span(mut a, 11, 0, 10)
+        fill_beard_span(mut a, 12, 0, 9)
+        fill_beard_span(mut a, 13, 1, 8)
+        fill_beard_span(mut a, 14, 2, 7)
+        fill_beard_span(mut a, 15, 3, 6)
+        fill_beard_span(mut a, 16, 4, 5)
+        side_beard_accents(mut a, 14, 16, true)
+        return
+    }
+    front_mustache_full(mut a)
+    front_jaw_full(mut a)
+}
+
+fn build_beard_flowing(mut a: LogicalArt, side: bool, wizard: bool) {
+    if side {
+        side_mustache(mut a)
+        let oy = 3i64
+        while oy <= 6i64 {
+            let maxr = oy - 2i64
+            if maxr > 3i64 { maxr = 3i64 }
+            fill_beard_span(mut a, oy, 0, maxr)
+            oy += 1i64
+        }
+        fill_beard_span(mut a, 7, 0, 9)
+        fill_beard_span(mut a, 8, 0, 9)
+        fill_beard_span(mut a, 9, 0, 4)
+        fill_beard_span(mut a, 9, 7, 10)
+        fill_beard_span(mut a, 10, 0, 10)
+        fill_beard_span(mut a, 11, 0, 10)
+        fill_beard_span(mut a, 12, 0, 9)
+        if wizard {
+            let rows: [(i64, i64, i64)] = [(13, 1, 8), (14, 2, 9), (15, 2, 9), (16, 2, 9), (17, 3, 9),
+                      (18, 3, 8), (19, 3, 9), (20, 4, 8), (21, 4, 8), (22, 4, 8),
+                      (23, 4, 7), (24, 5, 7), (25, 5, 7), (26, 5, 6), (27, 5, 6)]
+            for r in rows {
+                fill_beard_span(mut a, r.0, r.1, r.2)
+            }
+            side_flowing_accents(mut a, 27, true)
+            return
+        }
+        let rows: [(i64, i64, i64)] = [(13, 1, 8), (14, 2, 8), (15, 2, 8), (16, 2, 7), (17, 3, 7),
+                  (18, 3, 6), (19, 3, 6), (20, 4, 5)]
+        for r in rows {
+            fill_beard_span(mut a, r.0, r.1, r.2)
+        }
+        side_flowing_accents(mut a, 20, false)
+        return
+    }
+    front_mustache_full(mut a)
+    front_jaw_long(mut a, wizard)
+}

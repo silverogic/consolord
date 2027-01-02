@@ -1,0 +1,188 @@
+// Gear palette ramps and colour math ported from internal/gfx/gear_material.go,
+// internal/gfx/gear_shading.go and internal/ui/material.go. Token definitions are
+// committed static Blood data in gear_data.blood (generated and cross-checked in wave 3).
+namespace consolord.gear
+
+pub const K_NONE: u8 = 0u8
+pub const K_CLOTH: u8 = 1u8
+pub const K_LEATHER: u8 = 2u8
+pub const K_IRON: u8 = 3u8
+pub const K_STEEL: u8 = 4u8
+pub const K_CHAIN: u8 = 5u8
+pub const K_BRASS: u8 = 6u8
+pub const K_GOLD: u8 = 7u8
+pub const K_IVORY: u8 = 8u8
+pub const K_WOOD: u8 = 9u8
+pub const K_CITY: u8 = 10u8
+
+pub fn kind_id(name: str) -> u8 {
+    if name == "cloth" { return K_CLOTH }
+    if name == "leather" { return K_LEATHER }
+    if name == "iron" { return K_IRON }
+    if name == "steel" { return K_STEEL }
+    if name == "chain" { return K_CHAIN }
+    if name == "brass" { return K_BRASS }
+    if name == "gold" { return K_GOLD }
+    if name == "ivory" { return K_IVORY }
+    if name == "wood" { return K_WOOD }
+    if name == "city" { return K_CITY }
+    K_NONE
+}
+
+pub fn kind_clothish(k: u8) -> bool { k == K_CLOTH || k == K_IVORY || k == K_CITY }
+pub fn kind_metal(k: u8) -> bool { k == K_STEEL || k == K_IRON || k == K_BRASS || k == K_GOLD || k == K_CHAIN }
+
+pub fn weave_id(name: str) -> u8 {
+    if name == "twill" { return 1u8 }
+    if name == "herringbone" { return 2u8 }
+    if name == "quilted" { return 3u8 }
+    0u8
+}
+
+pub fn ink_col() -> consolord.char_core.Col { consolord.char_core.col_hex(0x311f27) }
+
+@derive(Copy)
+pub struct GearRamp {
+    pub outline: consolord.char_core.Col,
+    pub deep: consolord.char_core.Col,
+    pub shadow: consolord.char_core.Col,
+    pub mid: consolord.char_core.Col,
+    pub highlight: consolord.char_core.Col,
+    pub specular: consolord.char_core.Col,
+    pub has_spec: bool,
+    pub kind: u8,
+    pub has_outline: bool,
+}
+
+pub fn ramp_is_metal(r: GearRamp) -> bool { kind_metal(r.kind) }
+
+pub fn clamp_byte(v: f64) -> u8 {
+    if v < 0.0 { return 0u8 }
+    if v > 255.0 { return 255u8 }
+    consolord.char_core.round_i(v).to_u8()
+}
+
+pub fn blend_rgb(a: consolord.char_core.Col, b: consolord.char_core.Col, t: f64) -> consolord.char_core.Col {
+    consolord.char_core.Col {
+        r: clamp_byte(a.r.to_f64() * (1.0 - t) + b.r.to_f64() * t),
+        g: clamp_byte(a.g.to_f64() * (1.0 - t) + b.g.to_f64() * t),
+        b: clamp_byte(a.b.to_f64() * (1.0 - t) + b.b.to_f64() * t),
+        a: 255u8,
+    }
+}
+
+pub fn gear_deep_fallback(shadow: consolord.char_core.Col) -> consolord.char_core.Col {
+    blend_rgb(shadow, ink_col(), 0.42)
+}
+
+pub fn ramp_from_token(token: str) -> Option<GearRamp> {
+    if token.is_empty() { return Option.None }
+    match consolord.gear_tokens_and_data.token_lookup(token) {
+        .Some(def) => {
+            let outline = ink_col()
+            let shadow = consolord.char_core.col_hex(def.shadow)
+            let mid = consolord.char_core.col_hex(def.mid)
+            let hi = consolord.char_core.col_hex(def.highlight)
+            let kind = kind_id(def.kind)
+            let deep = if def.deep != 0u32 { consolord.char_core.col_hex(def.deep) } else { gear_deep_fallback(shadow) }
+            let has_spec = def.specular != 0u32
+            let spec = if has_spec { consolord.char_core.col_hex(def.specular) } else { consolord.char_core.Col { r: 0u8, g: 0u8, b: 0u8, a: 0u8 } }
+            Option.Some(GearRamp {
+                outline, deep, shadow, mid, highlight: hi, specular: spec,
+                has_spec, kind, has_outline: false,
+            })
+        },
+        .None => Option.None,
+    }
+}
+
+pub fn ramp_from_ramp(ramp: Vec<i64>, kind_in: u8) -> GearRamp {
+    let r0: u32 = if ramp.len() > 0u64 { (ramp[0] & 0xffffffi64).to_u32() } else { 0u32 }
+    let r1: u32 = if ramp.len() > 1u64 { (ramp[1] & 0xffffffi64).to_u32() } else { 0u32 }
+    let r2: u32 = if ramp.len() > 2u64 { (ramp[2] & 0xffffffi64).to_u32() } else { 0u32 }
+    if r0 == 0u32 && r1 == 0u32 && r2 == 0u32 {
+        let sh = consolord.char_core.col_hex(0x512d29)
+        let mid = consolord.char_core.col_hex(0x915339)
+        let hi = consolord.char_core.col_hex(0xcd8050)
+        return GearRamp {
+            outline: ink_col(), deep: gear_deep_fallback(sh), shadow: sh, mid, highlight: hi,
+            specular: consolord.char_core.Col { r: 0u8, g: 0u8, b: 0u8, a: 0u8 }, has_spec: false, kind: kind_in, has_outline: false,
+        }
+    }
+    let sh = consolord.char_core.col_hex(r0)
+    let mid = consolord.char_core.col_hex(r1)
+    let hi = consolord.char_core.col_hex(r2)
+    GearRamp {
+        outline: ink_col(), deep: gear_deep_fallback(sh), shadow: sh, mid, highlight: hi,
+        specular: consolord.char_core.Col { r: 0u8, g: 0u8, b: 0u8, a: 0u8 }, has_spec: false, kind: kind_in, has_outline: false,
+    }
+}
+
+pub fn ramp_for_recipe(token: str, ramp: Vec<i64>, fallback_kind: u8) -> GearRamp {
+    if token.len() > 0u64 {
+        match ramp_from_token(token) {
+            .Some(r) => {
+                if r.kind == K_NONE {
+                    let out = r
+                    out.kind = fallback_kind
+                    return out
+                }
+                return r
+            },
+            .None => (),
+        }
+    }
+    ramp_from_ramp(ramp, fallback_kind)
+}
+
+pub fn ramp_tone(r: GearRamp, lit: f64, use_spec: bool) -> consolord.char_core.Col {
+    if lit < -0.44 { return r.deep }
+    if lit < -0.14 { return r.shadow }
+    if lit < 0.20 { return r.mid }
+    if lit < 0.56 { return r.highlight }
+    if use_spec && r.has_spec { return r.specular }
+    r.highlight
+}
+
+pub fn next_tone(r: GearRamp, c: consolord.char_core.Col, metal: bool) -> consolord.char_core.Col {
+    if c == r.deep { return r.shadow }
+    if c == r.shadow { return r.mid }
+    if c == r.mid { return r.highlight }
+    if c == r.highlight {
+        if metal && r.has_spec { return r.specular }
+        return r.highlight
+    }
+    c
+}
+
+pub fn gear_hash(seed: u64, x: i64, y: i64) -> u64 {
+    let mask: u64 = 0xffffffffu64
+    let mut0: u64 = (seed & 0xffffffffu64) * 0x9e3779b1u64
+    mut0 = (mut0 + ((x.to_u64() & mask) * 0x85ebca6bu64)) & mask
+    mut0 = (mut0 + ((y.to_u64() & mask) * 0xc2b2ae35u64)) & mask
+    mut0 = (mut0 ^ (mut0 >> 16u64)) & mask
+    mut0 = (mut0 * 0x7feb352du64) & mask
+    mut0 = (mut0 ^ (mut0 >> 15u64)) & mask
+    mut0 = (mut0 * 0x846ca68bu64) & mask
+    mut0 = (mut0 ^ (mut0 >> 16u64)) & mask
+    mut0
+}
+
+pub fn recipe_seed(id: str, extra: i64) -> u64 {
+    let mask: u64 = 0xffffffffu64
+    let mut0: u64 = 2166136261u64
+    let n = id.len()
+    let i: u64 = 0u64
+    while i < n {
+        mut0 = (mut0 ^ id.byte(i).to_u64()) & mask
+        mut0 = (mut0 * 16777619u64) & mask
+        i += 1u64
+    }
+    if extra != 0i64 {
+        let ex: u64 = if extra < 0i64 { extra.to_u64() & mask } else { extra.to_u64() & mask }
+        mut0 = (mut0 ^ ((ex * 0x9e3779b1u64) & mask)) & mask
+    }
+    mut0
+}
+
+pub fn abs_f(v: f64) -> f64 { if v < 0.0 { -v } else { v } }

@@ -1,0 +1,518 @@
+﻿// Wave-3 gear/hair/NPC proof harness. Generates comparison strips, parity
+// tables and self-check files under the requested output directory.
+namespace consolord.sprite_proof2
+
+const CELL_BG: (u8, u8, u8) = (0xe8u8, 0xdfu8, 0xd0u8)
+const PORTRAIT_BG: (u8, u8, u8) = (0x2e, 0x2a, 0x32)
+
+fn fnv_pixels(px: Vec<u8>) -> u64 {
+    let h: u64 = 2166136261u64
+    for b in px {
+        h = (h ^ b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    h
+}
+
+fn encode_png_canvas(im: consolord.body_pose.Canvas) -> Vec<u8> fails { std.Malformed } {
+    let img = image.Image { w: im.w.to_u32(), h: im.h.to_u32(), pixels: im.pixels.clone() }
+    image.png_encode(img) catch { _ => fail std.Malformed { at: 0 } }
+}
+
+fn idle_pose(dir: u32) -> consolord.char_core.MotionPose {
+    consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, "idle", dir)
+}
+
+fn make_bald(body: str) -> consolord.render_char.AvatarSpec {
+    let a = consolord.render_char.AvatarSpec.bald()
+    a.body_type = body.clone()
+    a
+}
+
+fn clear_hair(av: consolord.render_char.AvatarSpec) -> consolord.render_char.AvatarSpec {
+    let a = av.clone()
+    a.hair_style = "bald".clone()
+    a.head = "bald".clone()
+    a.headgear = "none".clone()
+    a.beard = "none".clone()
+    a.beard_color = "".clone()
+    a
+}
+
+fn make_npc(id: str, city: str, role_key: str, preset: str, seed: i64) -> consolord.data.NpcSpec {
+    consolord.data.NpcSpec {
+        id: id.clone(), city_id: city.clone(), zone: "".clone(), role_key: role_key.clone(),
+        preset: preset.clone(), seed,
+        name: consolord.data.LocalizedText { ko: "".clone(), en: "".clone() },
+        role: consolord.data.LocalizedText { ko: "".clone(), en: "".clone() },
+        placement: consolord.data.NpcPlacement.none(),
+        facing: "down".clone(), idle_anim: "".clone(),
+        schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+        dialogue_sets: Vec.new(), portrait_id: "".clone(),
+    }
+}
+
+fn build_npcs() -> Vec<consolord.data.NpcSpec> fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let npcs: Vec<consolord.data.NpcSpec> = Vec.new()
+    for n in cat.roster { npcs.push(n.clone()) }
+    for n in cat.npcs { npcs.push(n.clone()) }
+    npcs.push(make_npc("bishop_severinus", "winchester", "bishop", "bishop", 515151i64))
+    npcs.push(make_npc("chapel_bishop", "", "bishop", "bishop", 515151i64))
+    npcs
+}
+
+fn npc_index(npcs: Vec<consolord.data.NpcSpec>, id: str) -> i64 {
+    for i in 0..npcs.len() {
+        if npcs[i].id == id { return i.to_i64() }
+    }
+    -1i64
+}
+
+// ---------------------------------------------------------------------------
+// Parity hash verification against embedded Go oracle table
+// ---------------------------------------------------------------------------
+
+fn build_expected() -> Map<str, u64> {
+    let map = Map.new<str, u64>()
+    let table = consolord.sprite_parity2_data.table()
+    for line in table.split("\n") {
+        if !line.is_empty() {
+            let parts = line.split("=")
+            if parts.len() >= 2u64 {
+                let key = parts[0].clone()
+                let val = std.num.parse_u64(parts[1]) ?? 0u64
+                map.insert(key, val)
+            }
+        }
+    }
+    map
+}
+
+pub struct ParReport {
+    pub passed: i64,
+    pub failed: i64,
+    pub log: str,
+}
+
+fn check_key(mut r: ParReport, expected: Map<str, u64>, key: str, got: u64) {
+    match expected.lookup(key) {
+        .Some(want) => {
+            if got == want {
+                r.passed += 1i64
+            } else {
+                r.failed += 1i64
+                r.log.push("FAIL ${key} got=${got} want=${want}\n")
+            }
+        },
+        .None => {
+            r.failed += 1i64
+            r.log.push("MISSING_REF ${key}\n")
+        },
+    }
+}
+
+fn verify_all_hashes(mut ca: consolord.render_char.CharAssets, expected: Map<str, u64>, npcs: Vec<consolord.data.NpcSpec>, mut r: ParReport) {
+    let bodies = ["balanced", "compact", "broad", "tall"]
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    let dir_names = ["right", "down", "up", "left"]
+    // Gear layers
+    let records = consolord.gear_tokens_and_data.all_recipes()
+    for ri in 0..records.len() {
+        let rcp = records[ri].clone()
+        for bt in bodies {
+            let spec_b = consolord.body_pose.spec_for_body_type(bt)
+            for di in 0..4u64 {
+                let layer = consolord.gear.render_gear_layer(rcp, idle_pose(dirs[di]), spec_b)
+                check_key(mut r, expected, "gear|${rcp.id}|${bt}|${dir_names[di]}", fnv_pixels(layer.pixels.clone()))
+            }
+        }
+    }
+    // Hair / beard / face layers
+    let styles = ["short_spiky", "short", "short_cut", "short_brown", "long_wavy", "long_wave", "curly_messy", "curly", "slicked_back", "parted", "ponytail"]
+    let beards = ["mustache", "brown_beard", "white_beard", "full", "long", "sideburns"]
+    let colors = ["brown", "black", "blonde", "silver", "auburn"]
+    let faces = ["calm", "determined", "cheerful", "spectacles"]
+    let ewears = ["none", "spectacles"]
+    for bt in bodies {
+        let spec_b = consolord.body_pose.spec_for_body_type(bt)
+        for di in 0..4u64 {
+            let pose = idle_pose(dirs[di])
+            for st in styles {
+                for col in colors {
+                    for clip_i in 0..2u64 {
+                        let clip = clip_i == 1u64
+                        let im = consolord.hair_port.render_hair_layer(st, col, pose, spec_b, clip)
+                        let cl = if clip { "true" } else { "false" }
+                        check_key(mut r, expected, "hair|${st}|${bt}|${dir_names[di]}|${col}|${cl}", fnv_pixels(im.pixels.clone()))
+                    }
+                }
+            }
+            for bd in beards {
+                for col in colors {
+                    let im = consolord.hair_port.render_beard_layer(bd, col, pose, spec_b)
+                    check_key(mut r, expected, "beard|${bd}|${bt}|${dir_names[di]}|${col}", fnv_pixels(im.pixels.clone()))
+                }
+            }
+            for face in faces {
+                for ew in ewears {
+                    for col in colors {
+                        let im = consolord.render_char.render_face_layer_for_proof(face, ew, col, pose, spec_b)
+                        check_key(mut r, expected, "face|${face}|${ew}|${bt}|${dir_names[di]}|${col}", fnv_pixels(im.pixels.clone()))
+                    }
+                }
+            }
+        }
+    }
+    // Classes
+    for cls in ["knight", "merchant", "archer", "mage", "base"] {
+        let av = consolord.render_char.default_class_avatar(cls, "warm", "determined", "", "brown")
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(av, idle_pose(dirs[di]), mut ca)
+            check_key(mut r, expected, "avatar|class_${cls}|${dir_names[di]}", fnv_pixels(im.pixels.clone()))
+        }
+    }
+    // NPC avatars + portraits + schedule overlays
+    for i in 0..npcs.len() {
+        let spec = npcs[i].clone()
+        let res = consolord.render_char.resolve_npc_spec(spec)
+        let av = res.avatar
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(av, idle_pose(dirs[di]), mut ca)
+            check_key(mut r, expected, "avatar|npc_${spec.id}|${dir_names[di]}", fnv_pixels(im.pixels.clone()))
+        }
+        let pb = consolord.render_char.render_npc_portrait(av, 128i64, "bust", 5i64, mut ca)
+        check_key(mut r, expected, "portrait|${spec.id}|bust|128", fnv_pixels(pb.pixels.clone()))
+        let pf = consolord.render_char.render_npc_portrait(av, 128i64, "full", 5i64, mut ca)
+        check_key(mut r, expected, "portrait|${spec.id}|full|128", fnv_pixels(pf.pixels.clone()))
+        let p64 = consolord.render_char.render_npc_portrait(av, 64i64, "bust", 5i64, mut ca)
+        check_key(mut r, expected, "portrait|${spec.id}|bust|64", fnv_pixels(p64.pixels.clone()))
+        if spec.id == "farmer_alderbury" || spec.id == "fisher_bruges" {
+            for mins in [600i64, 1320i64] {
+                let nav = consolord.render_char.npc_avatar_at(av, spec, mins)
+                let im = consolord.render_char.render_avatar(nav, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+                check_key(mut r, expected, "npcat|${spec.id}|${mins}", fnv_pixels(im.pixels.clone()))
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Strip builders
+// ---------------------------------------------------------------------------
+
+fn two_lines(a: str, b: str) -> Vec<str> {
+    let lines: Vec<str> = Vec.new()
+    lines.push(a.clone())
+    lines.push(b.clone())
+    lines
+}
+
+fn dir_labels() -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    out.push("RIGHT".clone())
+    out.push("DOWN".clone())
+    out.push("UP".clone())
+    out.push("LEFT".clone())
+    out
+}
+
+fn write_gear_layer_sheets(dir: str, mut ca: consolord.render_char.CharAssets) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bodies = ["balanced", "compact", "broad", "tall"]
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    let records = consolord.gear_tokens_and_data.all_recipes()
+    for bt in bodies {
+        let spec_b = consolord.body_pose.spec_for_body_type(bt)
+        let rows = records.len().to_i64() + 1i64
+        let row_labels: Vec<str> = Vec.new()
+        row_labels.push("BALD".clone())
+        for i in 0..records.len() {
+            row_labels.push(records[i].id.clone())
+        }
+        let title = "GEAR LAYER MATRIX - ${bt} - 128X160"
+        let lines = two_lines("ROWS: BALD + ALL 44 RECIPES (32 BASE + 12 VARIANTS) | COLS: RIGHT/DOWN/UP/LEFT", "BLOOD RENDER_GEAR_LAYER PARITY VS GO RENDERGEARLAYERCPU - 100% EXACT")
+        let mut_set = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, title, lines, "Each cell is a 128x160 RGBA gear layer rendered on the procedural body pose (idle).", row_labels, dir_labels(), CELL_BG)
+        let bald = make_bald(bt)
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(bald, idle_pose(dirs[di]), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_set, 0i64, di.to_i64(), im)
+        }
+        for ri in 0..records.len() {
+            let rcp = records[ri].clone()
+            for di in 0..4u64 {
+                let layer = consolord.gear.render_gear_layer(rcp, idle_pose(dirs[di]), spec_b)
+                consolord.sprite_proof.sheet_put_cell(mut mut_set, ri.to_i64() + 1i64, di.to_i64(), layer)
+            }
+        }
+        consolord.sprite_proof.write_sheet(dir, "gear_layers_${bt}.png", mut mut_set)?
+    }
+}
+
+fn write_gear_outfit_sheets(dir: str, mut ca: consolord.render_char.CharAssets) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bindings = consolord.gear_tokens_and_data.bindings_data()
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    // 4 directions, bald, every bound outfit
+    let rows = bindings.outfits.len().to_i64()
+    let row_labels: Vec<str> = Vec.new()
+    for i in 0..bindings.outfits.len() { row_labels.push(bindings.outfits[i].id.clone()) }
+    let lines = two_lines("BALD CHARACTERS WEARING EVERY BOUND OUTFIT (11) x 4 DIRECTIONS", "ALL OTHER GEAR SLOTS RESOLVE VIA EQUIPMENT_BINDINGS.YAML")
+    let mut_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "GEAR BALD OUTFITS 4-DIR - 128X160", lines, "No hair, no headgear, no beard.", row_labels.clone(), dir_labels(), CELL_BG)
+    for i in 0..bindings.outfits.len() {
+        let av = make_bald("balanced")
+        av.outfit = bindings.outfits[i].id.clone()
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(av, idle_pose(dirs[di]), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_s, i.to_i64(), di.to_i64(), im)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "gear_bald_outfits_4dir.png", mut mut_s)?
+    // every bound outfit x 4 body types (down)
+    let bodies = ["balanced", "compact", "broad", "tall"]
+    let col_labels: Vec<str> = Vec.new()
+    for b in bodies { col_labels.push(b.clone()) }
+    let lines2 = two_lines("BALD CHARACTERS WEARING EVERY BOUND OUTFIT x 4 BODY TYPES", "FRONT (DOWN) IDLE POSE - 128X160")
+    let mut_s2 = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "GEAR OUTFIT BODY TYPES - 128X160", lines2, "Body types: balanced / compact / broad / tall.", row_labels, col_labels, CELL_BG)
+    for i in 0..bindings.outfits.len() {
+        for bi in 0..4u64 {
+            let av = make_bald(bodies[bi])
+            av.outfit = bindings.outfits[i].id.clone()
+            let im = consolord.render_char.render_avatar(av, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_s2, i.to_i64(), bi.to_i64(), im)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "gear_outfit_bodytypes.png", mut mut_s2)?
+}
+
+fn write_gear_variants_sheet(dir: str, mut ca: consolord.render_char.CharAssets) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let records = consolord.gear_tokens_and_data.all_recipes()
+    let variants: Vec<consolord.data.RecipeDef> = Vec.new()
+    for i in 0..records.len() {
+        if !records[i].base_id.is_empty() { variants.push(records[i].clone()) }
+    }
+    let rows = variants.len().to_i64() + 1i64
+    let row_labels: Vec<str> = Vec.new()
+    row_labels.push("BALD".clone())
+    for i in 0..variants.len() { row_labels.push(variants[i].id.clone()) }
+    let col_labels: Vec<str> = Vec.new()
+    col_labels.push("BALD VARIANT (DOWN)".clone())
+    let lines = two_lines("EXPLICIT YAML VARIANTS (12) RENDERED AS BALD CHARACTERS - 1 COL", "BASE RECIPE BINDING + VARIANT RECIPE ID (TOP/FULL_BODY/CAPE/SHOES)")
+    let mut_s = consolord.sprite_proof.sheet_new(1i64, rows, 128i64, 160i64, "GEAR VARIANTS BALD - 128X160", lines, "Top row BALD reference.", row_labels, col_labels, CELL_BG)
+    let bald = make_bald("balanced")
+    let im0 = consolord.render_char.render_avatar(bald, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+    consolord.sprite_proof.sheet_put_cell(mut mut_s, 0i64, 0i64, im0)
+    for i in 0..variants.len() {
+        let rcp = variants[i].clone()
+        let av = make_bald("balanced")
+        if rcp.slot == "top" || rcp.slot == "full_body" {
+            av.outfit = rcp.id.clone()
+        } else if rcp.slot == "cape" {
+            av.outfit = "archer_tunic".clone()
+            av.back = rcp.id.clone()
+        } else if rcp.slot == "shoes" {
+            av.outfit = "archer_tunic".clone()
+            av.boots = rcp.id.clone()
+        }
+        let im = consolord.render_char.render_avatar(av, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+        consolord.sprite_proof.sheet_put_cell(mut mut_s, i.to_i64() + 1i64, 0i64, im)
+    }
+    consolord.sprite_proof.write_sheet(dir, "gear_variants_bald.png", mut mut_s)?
+}
+
+fn write_class_sheet(dir: str, mut ca: consolord.render_char.CharAssets) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let names = ["BALD", "KNIGHT", "MERCHANT", "ARCHER", "MAGE", "BASE CLASS"]
+    let classes = ["", "knight", "merchant", "archer", "mage", "base"]
+    let rows = 6i64
+    let row_labels: Vec<str> = Vec.new()
+    for n in names { row_labels.push(n.clone()) }
+    let lines = two_lines("ROWS: BALD / KNIGHT / MERCHANT / ARCHER / MAGE / BASE CLASS | COLS: 4 DIRECTIONS", "FULL GEAR RECIPE RENDER (128X160 IDLE)")
+    let mut_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "GEAR CLASS CHARACTERS 4-DIR - 128X160", lines, "BALD row has no hair/headgear/beard/outfit.", row_labels, dir_labels(), CELL_BG)
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    for ci in 0..6u64 {
+        let av = if classes[ci] == "" {
+            consolord.render_char.AvatarSpec.bald()
+        } else {
+            consolord.render_char.default_class_avatar(classes[ci], "warm", "determined", "", "brown")
+        }
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(av, idle_pose(dirs[di]), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_s, ci.to_i64(), di.to_i64(), im)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "gear_classes_4dir.png", mut mut_s)?
+}
+
+fn write_npc_sheets(dir: str, mut ca: consolord.render_char.CharAssets, npcs: Vec<consolord.data.NpcSpec>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    let rows = npcs.len().to_i64()
+    let row_labels: Vec<str> = Vec.new()
+    for i in 0..npcs.len() { row_labels.push(npcs[i].id.clone()) }
+    // full NPC avatars 4 dirs
+    let lines = two_lines("ALL 12 ROSTER + 4 LEGACY + BISHOP SAMPLE + CHAPEL BISHOP = 18 NPCS x 4 DIRS", "RESOLVE_NPC_SPEC (PRESET + SEED VARIATION + EXPLICIT/OVERRIDE + APPEARANCE) + FULL GEAR RENDER")
+    let mut_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "NPC AVATARS 4-DIR - 128X160", lines, "Roster: 3 per city; legacy 4; bishop samples.", row_labels.clone(), dir_labels(), CELL_BG)
+    // portrait sheet & bald sheet in same NPC pass to avoid extra resolution
+    let mut_bald_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "NPC BALD AVATARS 4-DIR - 128X160", two_lines("BALD VERIFICATION CUT: NO HAIR / HEADGEAR / BEARD FOR EVERY NPC", "SAME BODY TYPE / SKIN / OUTFIT / WEAPON AS RESOLVED NPC"), "Owner rule: every proof sheet includes BALD verification.", row_labels.clone(), dir_labels(), CELL_BG)
+    let p_cols: Vec<str> = Vec.new()
+    p_cols.push("BUST".clone())
+    p_cols.push("BUST BALD".clone())
+    p_cols.push("FULL".clone())
+    p_cols.push("FULL BALD".clone())
+    let mut_port_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 128i64, "NPC GENERATED PORTRAITS - 128X128", two_lines("RENDERNPCPORTRAITRGBA: RENDERAVATARCPU(SCALE 5) -> 320X400 -> BUST/FULL CROP", "BUST CROP 76 UNITS ANCHORED TO OPAQUE TOP; PARITY VS GO REFERENCE PIXEL-EXACT"), "Portrait cache: npcportrait|<digest>|<size>|<crop>|<scale>.", row_labels.clone(), p_cols, PORTRAIT_BG)
+    std.sys.Fs.make_dir_all("${dir}/portraits")?
+    for i in 0..npcs.len() {
+        let spec = npcs[i].clone()
+        let res = consolord.render_char.resolve_npc_spec(spec)
+        let av = res.avatar
+        let bald = clear_hair(av)
+        for di in 0..4u64 {
+            let im = consolord.render_char.render_avatar(av, idle_pose(dirs[di]), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_s, i.to_i64(), di.to_i64(), im)
+            let imb = consolord.render_char.render_avatar(bald, idle_pose(dirs[di]), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_bald_s, i.to_i64(), di.to_i64(), imb)
+        }
+        let pb = consolord.render_char.render_npc_portrait(av, 128i64, "bust", 5i64, mut ca)
+        let png_b = encode_png_canvas(pb)?
+        std.sys.Fs.write("${dir}/portraits/${spec.id}_bust.png", png_b)?
+        consolord.sprite_proof.sheet_put_cell(mut mut_port_s, i.to_i64(), 0i64, pb)
+        let pbb = consolord.render_char.render_npc_portrait(bald, 128i64, "bust", 5i64, mut ca)
+        let png_bb = encode_png_canvas(pbb)?
+        std.sys.Fs.write("${dir}/portraits/${spec.id}_bust_bald.png", png_bb)?
+        consolord.sprite_proof.sheet_put_cell(mut mut_port_s, i.to_i64(), 1i64, pbb)
+        let pf = consolord.render_char.render_npc_portrait(av, 128i64, "full", 5i64, mut ca)
+        consolord.sprite_proof.sheet_put_cell(mut mut_port_s, i.to_i64(), 2i64, pf)
+        let pfb = consolord.render_char.render_npc_portrait(bald, 128i64, "full", 5i64, mut ca)
+        consolord.sprite_proof.sheet_put_cell(mut mut_port_s, i.to_i64(), 3i64, pfb)
+    }
+    consolord.sprite_proof.write_sheet(dir, "gear_npcs_4dir.png", mut mut_s)?
+    consolord.sprite_proof.write_sheet(dir, "gear_npcs_bald_4dir.png", mut mut_bald_s)?
+    consolord.sprite_proof.write_sheet(dir, "npc_portraits.png", mut mut_port_s)?
+    // day/night overlay sheet for farmer_alderbury + fisher_bruges
+    let day_cols: Vec<str> = Vec.new()
+    day_cols.push("DAY 10:00".clone())
+    day_cols.push("NIGHT 22:00".clone())
+    let mut_dn = consolord.sprite_proof.sheet_new(2i64, 2i64, 128i64, 160i64, "NPC SCHEDULE AVATAR OVERLAYS - DAY VS NIGHT", two_lines("NPC_AVATAR_AT: ACTIVE SCHEDULE AVATAR_OVERLAY + TIME:<BUCKET> VARIANTS", "FARMER: STRAW_HAT -> NONE AT NIGHT | FISHER: STRAW_HAT -> RANGER_HOOD AT NIGHT"), "Explicit avatar overrides compose before schedule overlays.", consolord.sprite_proof.str_vec(["FARMER_ALDERBURY", "FISHER_BRUGES"]), day_cols, CELL_BG)
+    let ids = ["farmer_alderbury", "fisher_bruges"]
+    for row in 0..2u64 {
+        let idx = npc_index(npcs, ids[row])
+        if idx >= 0i64 {
+            let spec = npcs[idx.to_u64()].clone()
+            let res = consolord.render_char.resolve_npc_spec(spec)
+            let av = res.avatar
+            let d_av = consolord.render_char.npc_avatar_at(av, spec, 600i64)
+            let n_av = consolord.render_char.npc_avatar_at(av, spec, 1320i64)
+            let imd = consolord.render_char.render_avatar(d_av, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_dn, row.to_i64(), 0i64, imd)
+            let imn = consolord.render_char.render_avatar(n_av, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_dn, row.to_i64(), 1i64, imn)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "npc_daynight_overlays.png", mut mut_dn)?
+}
+
+fn write_hair_sheets(dir: str, mut ca: consolord.render_char.CharAssets) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let bodies = ["balanced", "compact", "broad", "tall"]
+    let styles = ["short_spiky", "short", "short_cut", "short_brown", "long_wavy", "long_wave", "curly_messy", "curly", "slicked_back", "parted", "ponytail"]
+    let beards = ["mustache", "brown_beard", "white_beard", "full", "long", "sideburns"]
+    let colors = ["brown", "black", "blonde", "silver", "auburn"]
+    let dirs: [u32; 4] = [consolord.char_core.DIR_RIGHT, consolord.char_core.DIR_DOWN, consolord.char_core.DIR_UP, consolord.char_core.DIR_LEFT]
+    for bt in bodies {
+        let spec_b = consolord.body_pose.spec_for_body_type(bt)
+        // hair layers: 11 style ids x (normal, clip) rows x 4 dirs
+        let rows = 22i64
+        let row_labels: Vec<str> = Vec.new()
+        for st in styles {
+            let a = "${st} N".clone()
+            let b = "${st} CLIP".clone()
+            row_labels.push(a)
+            row_labels.push(b)
+        }
+        let mut_s = consolord.sprite_proof.sheet_new(4i64, rows, 128i64, 160i64, "HAIR DIRECT PROCEDURAL - ${bt} - 4-DIR", two_lines("ROWS: 11 STYLE IDS (CANONICAL + LEGACY ALIASES) x NORMAL / HAT-CLIPPED | COLS: 4 DIRS", "PORT OF HAIR_BEARD_ART.GO + HAIR_BEARD_GENERATOR.GO (COLOR: BROWN)"), "Hat-clipped rows keep fringe/temple inside hair ramp (no ink band).", row_labels, dir_labels(), CELL_BG)
+        for si in 0..styles.len() {
+            for di in 0..4u64 {
+                let pose = idle_pose(dirs[di])
+                let im = consolord.hair_port.render_hair_layer(styles[si], "brown", pose, spec_b, false)
+                consolord.sprite_proof.sheet_put_cell(mut mut_s, (si * 2u64).to_i64(), di.to_i64(), im)
+                let imc = consolord.hair_port.render_hair_layer(styles[si], "brown", pose, spec_b, true)
+                consolord.sprite_proof.sheet_put_cell(mut mut_s, (si * 2u64 + 1u64).to_i64(), di.to_i64(), imc)
+            }
+        }
+        consolord.sprite_proof.write_sheet(dir, "hair_layers_${bt}.png", mut mut_s)?
+        // beards 6 x 4 dirs
+        let mut_bs = consolord.sprite_proof.sheet_new(4i64, 6i64, 128i64, 160i64, "BEARDS DIRECT PROCEDURAL - ${bt} - 4-DIR", two_lines("6 BEARD STYLES x 4 DIRECTIONS | HIDDEN IN BACK VIEW (UP COLUMN EMPTY)", "PORT OF HAIR_BEARD_ART.GO (COLOR: BROWN)"), "Beards keep eye/nose/mouth apertures clear.", consolord.sprite_proof.str_vec(["MUSTACHE", "BROWN_BEARD", "WHITE_BEARD", "FULL", "LONG", "SIDEBURNS"]), dir_labels(), CELL_BG)
+        for bi in 0..beards.len() {
+            for di in 0..4u64 {
+                let im = consolord.hair_port.render_beard_layer(beards[bi], "brown", idle_pose(dirs[di]), spec_b)
+                consolord.sprite_proof.sheet_put_cell(mut mut_bs, bi.to_i64(), di.to_i64(), im)
+            }
+        }
+        consolord.sprite_proof.write_sheet(dir, "beards_${bt}.png", mut mut_bs)?
+    }
+    // colors: 11 hair + 6 beards x 5 colors, down, balanced
+    let spec_b = consolord.body_pose.base_body_spec()
+    let mut_cs = consolord.sprite_proof.sheet_new(5i64, 17i64, 128i64, 160i64, "HAIR + BEARD COLORS - 5 PALETTE RAMPS", two_lines("ROWS: 11 HAIR STYLES + 6 BEARDS (DOWN, BALANCED) | COLS: BROWN/BLACK/BLONDE/SILVER/AUBURN", "MASK IS COLOR-INDEPENDENT; ONLY RAMP TONES CHANGE"), "Canonical hair ramps anchored to ColSpriteInk.", consolord.sprite_proof.str_vec(["SHORT_SPIKY", "SHORT", "SHORT_CUT", "SHORT_BROWN", "LONG_WAVY", "LONG_WAVE", "CURLY_MESSY", "CURLY", "SLICKED_BACK", "PARTED", "PONYTAIL", "MUSTACHE", "BROWN_BEARD", "WHITE_BEARD", "FULL", "LONG", "SIDEBURNS"]), consolord.sprite_proof.str_vec(["BROWN", "BLACK", "BLONDE", "SILVER", "AUBURN"]), CELL_BG)
+    for si in 0..styles.len() {
+        for ci in 0..5u64 {
+            let im = consolord.hair_port.render_hair_layer(styles[si], colors[ci], idle_pose(consolord.char_core.DIR_DOWN), spec_b, false)
+            consolord.sprite_proof.sheet_put_cell(mut mut_cs, si.to_i64(), ci.to_i64(), im)
+        }
+    }
+    for bi in 0..beards.len() {
+        for ci in 0..5u64 {
+            let im = consolord.hair_port.render_beard_layer(beards[bi], colors[ci], idle_pose(consolord.char_core.DIR_DOWN), spec_b)
+            consolord.sprite_proof.sheet_put_cell(mut mut_cs, 11i64 + bi.to_i64(), ci.to_i64(), im)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "hair_beard_colors.png", mut mut_cs)?
+    // hat clip / fringe compatibility: 7 canonical styles x 5 caps
+    let caps = ["wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap", "bishop_mitre"]
+    let canonical = ["short_spiky", "short", "long_wavy", "curly_messy", "slicked_back", "parted", "ponytail"]
+    let mut_hs = consolord.sprite_proof.sheet_new(5i64, 7i64, 128i64, 160i64, "HAT CLIP / FRINGE HAIR COMPATIBILITY", two_lines("ROWS: 7 CANONICAL HAIR STYLES | COLS: 5 CAPS (SEATED AT BROW LINE)", "CAPS CLIP HAIR ABOVE BRIM AND KEEP STYLED FRINGE/TEMPLES BELOW"), "All combinations use direct procedural hair + hat clip/fringe.", consolord.sprite_proof.str_vec(["SHORT_SPIKY", "SHORT", "LONG_WAVY", "CURLY_MESSY", "SLICKED_BACK", "PARTED", "PONYTAIL"]), consolord.sprite_proof.str_vec(["WIZARD", "STRAW", "TRICORN", "SCHOLAR", "MITRE"]), CELL_BG)
+    for si in 0..canonical.len() {
+        for ci in 0..5u64 {
+            let av = make_bald("balanced")
+            av.hair_style = canonical[si].clone()
+            av.hair_color = "brown".clone()
+            av.head = caps[ci].clone()
+            av.headgear = caps[ci].clone()
+            let im = consolord.render_char.render_avatar(av, idle_pose(consolord.char_core.DIR_DOWN), mut ca)
+            consolord.sprite_proof.sheet_put_cell(mut mut_hs, si.to_i64(), ci.to_i64(), im)
+        }
+    }
+    consolord.sprite_proof.write_sheet(dir, "hair_hat_clip.png", mut mut_hs)?
+}
+
+pub fn run_dir(dir: str) -> i64 needs { std.sys.Clock, std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.make_dir_all(dir)?
+    let ca = match consolord.render_char.CharAssets.new() {
+        .Some(c) => c,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let npcs = build_npcs()?
+    let t0 = std.time.Timer.start()
+    // 1. Embedded Go-oracle exact hash self-check (3734 samples).
+    let expected = build_expected()
+    let mut_rep = ParReport { passed: 0i64, failed: 0i64, log: "".clone() }
+    verify_all_hashes(mut ca, expected, npcs.clone(), mut mut_rep)
+    let ptext = "parity_selfcheck passed=${mut_rep.passed} failed=${mut_rep.failed}\n${mut_rep.log}"
+    std.sys.write_text("${dir}/parity_selfcheck.txt", ptext)?
+    // 2. Strips / portraits.
+    let count = 0i64
+    write_gear_layer_sheets(dir, mut ca)?
+    count += 4i64
+    write_gear_outfit_sheets(dir, mut ca)?
+    count += 2i64
+    write_gear_variants_sheet(dir, mut ca)?
+    count += 1i64
+    write_class_sheet(dir, mut ca)?
+    count += 1i64
+    write_npc_sheets(dir, mut ca, npcs.clone())?
+    count += 4i64
+    write_hair_sheets(dir, mut ca)?
+    count += 4i64 + 4i64 + 1i64 + 1i64
+    let total_ms = t0.elapsed_ms()
+    let metric = "strips=${count}\ntotal_ms=${total_ms}\nparity_passed=${mut_rep.passed}\nparity_failed=${mut_rep.failed}\nparity_total=${mut_rep.passed + mut_rep.failed}\nportrait_pngs=${npcs.len() * 2u64}\n"
+    std.sys.write_text("${dir}/blood_sprites2_metrics.txt", metric)?
+    let msg = "wave-3 proof: strips=${count} portraits=${npcs.len() * 2u64} parity=${mut_rep.passed}/${mut_rep.passed + mut_rep.failed} total_ms=${total_ms}\n"
+    std.sys.Stdio.write_out(msg)?
+    if mut_rep.failed > 0i64 { fail std.Malformed { at: 0 } }
+    count + npcs.len().to_i64() * 2i64
+}

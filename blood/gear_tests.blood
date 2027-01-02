@@ -1,0 +1,323 @@
+// Wave-3 tests: layered gear recipe pipeline, direct procedural hair/beard port,
+// NPC preset/seed resolution and CPU portrait generation.
+namespace consolord.gear_tests
+
+fn fnv(px: Vec<u8>) -> u64 {
+    let h: u64 = 2166136261u64
+    for b in px {
+        h = (h ^ b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    h
+}
+
+fn idle_pose(dir: u32) -> consolord.char_core.MotionPose {
+    consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, "idle", dir)
+}
+
+fn find_recipe(id: str) -> consolord.data.RecipeDef {
+    match consolord.gear_tokens_and_data.recipe_by_id(id) {
+        .Some(r) => r,
+        .None => {
+            assert false
+            let empty = consolord.gear_tokens_and_data.all_recipes()
+            empty[0].clone()
+        },
+    }
+}
+
+fn sched_entry(from: str, to: str, hg: str) -> consolord.data.NpcScheduleEntry {
+    consolord.data.NpcScheduleEntry {
+        from: from.clone(), to: to.clone(), has_placement: false,
+        placement: consolord.data.NpcPlacement.none(),
+        dialogue_set: "".clone(), idle_anim: "".clone(), overlay_headgear: hg.clone(),
+    }
+}
+
+fn make_npc(id: str, city: str, role_key: str, preset: str, seed: i64) -> consolord.data.NpcSpec {
+    consolord.data.NpcSpec {
+        id: id.clone(), city_id: city.clone(), zone: "".clone(), role_key: role_key.clone(),
+        preset: preset.clone(), seed,
+        name: consolord.data.LocalizedText { ko: "".clone(), en: "".clone() },
+        role: consolord.data.LocalizedText { ko: "".clone(), en: "".clone() },
+        placement: consolord.data.NpcPlacement.none(), facing: "".clone(), idle_anim: "".clone(),
+        schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+        dialogue_sets: Vec.new(), portrait_id: "".clone(),
+    }
+}
+
+test "gear recipes load all base recipes and variants with exact layer hashes" {
+    let all = consolord.gear_tokens_and_data.all_recipes()
+    assert all.len() == 44u64
+    assert consolord.gear_tokens_and_data.token_count() == 48u64
+    assert find_recipe("knight_plate_gold").base_id == "knight_plate"
+    assert find_recipe("guard_uniform_winchester").variant_id == "winchester"
+    assert find_recipe("pack_traveler").slot == "cape"
+    let lb = consolord.gear_tokens_and_data.bindings_data()
+    assert lb.outfits.len() == 11u64
+    assert consolord.gear.lookup_outfit_slot("mage_robe") == "full_body"
+    assert consolord.gear.lookup_outfit_slot("guard_uniform_alderbury") == "full_body"
+    assert consolord.gear.lookup_outfit_slot("knight_plate") == "top"
+    // Layer hashes match Go RenderGearLayerCPU (including edge-highlight cases).
+    let balanced = consolord.body_pose.base_body_spec()
+    let compact = consolord.body_pose.compact_body_spec()
+    let tall = consolord.body_pose.tall_body_spec()
+    let kp = consolord.gear.render_gear_layer(find_recipe("knight_plate"), idle_pose(consolord.char_core.DIR_DOWN), balanced)
+    assert fnv(kp.pixels.clone()) == 1649793661u64
+    let kp_tall_up = consolord.gear.render_gear_layer(find_recipe("knight_plate"), idle_pose(consolord.char_core.DIR_UP), tall)
+    assert fnv(kp_tall_up.pixels.clone()) == 3492994853u64
+    let scholar = consolord.gear.render_gear_layer(find_recipe("scholar_robe"), idle_pose(consolord.char_core.DIR_DOWN), compact)
+    assert fnv(scholar.pixels.clone()) == 4166811069u64
+    let guard = consolord.gear.render_gear_layer(find_recipe("guard_uniform_winchester"), idle_pose(consolord.char_core.DIR_UP), compact)
+    assert fnv(guard.pixels.clone()) == 1345769429u64
+    // Loadout resolution: outfit companions + alias + explicit boots override.
+    let eq = consolord.gear.resolve_equipped("knight_cape", "knight_plate", "", "", "", "knight_sword")
+    assert eq.cape.is_some() && eq.bottom.is_some() && eq.shoes.is_some() && eq.gloves.is_some() && eq.full_body.is_none()
+    let eq_robe = consolord.gear.resolve_equipped("", "mage_robe", "commoner_boots", "", "", "")
+    assert eq_robe.full_body.is_some()
+    match eq_robe.shoes {
+        .Some(s) => assert s.id == "commoner_boots",
+        .None => assert false,
+    }
+}
+
+fn key_of(ox: i64, oy: i64) -> i64 { (ox + 128i64) * 256i64 + (oy + 128i64) }
+fn key_ox(k: i64) -> i64 { consolord.char_core.idiv(k, 256i64) - 128i64 }
+fn key_oy(k: i64) -> i64 { (k - consolord.char_core.idiv(k, 256i64) * 256i64) - 128i64 }
+
+fn hair_mask(im: consolord.body_pose.Canvas, cx: i64, cy: i64) -> Set<i64> {
+    let m = Set.new<i64>()
+    let ly = 0i64
+    while ly < 80i64 {
+        let lx = 0i64
+        while lx < 64i64 {
+            if im.get_rgba(lx * 2i64, ly * 2i64).a != 0u8 {
+                let _ = m.insert(key_of(lx - cx, ly - cy))
+            }
+            lx += 1i64
+        }
+        ly += 1i64
+    }
+    m
+}
+
+fn mask_count(m: Set<i64>) -> i64 { m.len().to_i64() }
+
+fn mask_diff(a: Set<i64>, b: Set<i64>) -> i64 {
+    let d = 0i64
+    for k in a.items_view() {
+        if !b.contains(k) { d += 1i64 }
+    }
+    for k in b.items_view() {
+        if !a.contains(k) { d += 1i64 }
+    }
+    d
+}
+
+fn beard_max_oy(name: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> i64 {
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    let layer = consolord.hair_port.render_beard_layer(name, "", pose, spec)
+    let m = hair_mask(layer, hc.x / 2i64, hc.y / 2i64)
+    let best = -99i64
+    for k in m.items_view() {
+        let oy = key_oy(k)
+        if oy > best { best = oy }
+    }
+    best
+}
+
+fn mask_components(m: Set<i64>) -> i64 {
+    let seen = Set.new<i64>()
+    let comps = 0i64
+    for start in m.items_view() {
+        if seen.contains(start) { continue }
+        comps += 1i64
+        let stack: Vec<i64> = Vec.new()
+        stack.push(start)
+        let _ = seen.insert(start)
+        while stack.len() > 0u64 {
+            let cur = stack[stack.len() - 1u64]
+            let _ = stack.pop() ?? 0i64
+            for d in [1i64, -1i64, 256i64, -256i64] {
+                let n = cur + d
+                if m.contains(n) && !seen.contains(n) {
+                    let _ = seen.insert(n)
+                    stack.push(n)
+                }
+            }
+        }
+    }
+    comps
+}
+
+test "direct procedural hair and beard port matches Go hashes and quality rules" {
+    let spec = consolord.body_pose.base_body_spec()
+    let down = idle_pose(consolord.char_core.DIR_DOWN)
+    let right = idle_pose(consolord.char_core.DIR_RIGHT)
+    let up = idle_pose(consolord.char_core.DIR_UP)
+    let im = consolord.hair_port.render_hair_layer("short_spiky", "brown", down, spec, false)
+    assert fnv(im.pixels.clone()) == 3375087221u64
+    let compact = consolord.body_pose.compact_body_spec()
+    let clip = consolord.hair_port.render_hair_layer("short", "black", right, compact, true)
+    assert fnv(clip.pixels.clone()) == 2810134773u64
+    let tall = consolord.body_pose.tall_body_spec()
+    let bd = consolord.hair_port.render_beard_layer("full", "auburn", down, tall)
+    assert fnv(bd.pixels.clone()) == 4011328437u64
+
+    // Quality rules (hair_beard_quality_test.go): crown coverage, bounds,
+    // connected silhouette, no pinholes, direction distinctness and clip band.
+    // Sampled over representative styles/directions to keep the VM test fast;
+    // the proof harness checks every combination byte-exactly.
+    let hc = consolord.body_pose.head_center_for_pose(down, spec)
+    let cx = hc.x / 2i64
+    let cy = hc.y / 2i64
+    let canonical = ["short_spiky", "long_wavy", "ponytail"]
+    for st in canonical {
+        let layer = consolord.hair_port.render_hair_layer(st, "brown", down, spec, false)
+        let m = hair_mask(layer, cx, cy)
+        let oy = -10i64
+        while oy <= -6i64 {
+            let ox = -4i64
+            while ox <= 4i64 {
+                assert m.contains(key_of(ox, oy))
+                ox += 1i64
+            }
+            oy += 1i64
+        }
+        assert mask_components(m) == 1i64
+        let min_oy = 999i64
+        let max_oy = -999i64
+        let min_ox = 999i64
+        let max_ox = -999i64
+        for k in m.items_view() {
+            let ox = key_ox(k)
+            let oy = key_oy(k)
+            if oy < min_oy { min_oy = oy }
+            if oy > max_oy { max_oy = oy }
+            if ox < min_ox { min_ox = ox }
+            if ox > max_ox { max_ox = ox }
+        }
+        assert min_oy >= -18i64 && min_oy <= -13i64
+        assert max_oy >= 3i64 && max_oy <= 26i64
+        assert min_ox >= -18i64 && max_ox <= 18i64
+    }
+    {
+        let st = "short_spiky"
+        let md = hair_mask(consolord.hair_port.render_hair_layer(st, "brown", down, spec, false), cx, cy)
+        let mr = hair_mask(consolord.hair_port.render_hair_layer(st, "brown", right, spec, false), cx, cy)
+        let mu = hair_mask(consolord.hair_port.render_hair_layer(st, "brown", up, spec, false), cx, cy)
+        let ml = hair_mask(consolord.hair_port.render_hair_layer(st, "brown", idle_pose(consolord.char_core.DIR_LEFT), spec, false), cx, cy)
+        assert mask_diff(md, mr) >= 16i64
+        assert mask_diff(md, mu) >= 16i64
+        assert mask_diff(mr, mu) >= 16i64
+        assert mask_diff(mr, ml) == 0i64
+        let clipped = consolord.hair_port.render_hair_layer(st, "brown", down, spec, true)
+        assert mask_count(hair_mask(clipped, cx, cy)) > 20i64
+        let oy = -1i64
+        while oy <= 1i64 {
+            let ox = -10i64
+            while ox <= 10i64 {
+                let c = clipped.get_rgba((cx + ox) * 2i64, (cy + oy) * 2i64)
+                if c.a != 0u8 { assert c != consolord.char_core.col_hex(0x311f27) }
+                ox += 1i64
+            }
+            oy += 1i64
+        }
+    }
+    // Beard layers: lengths increase short < full < long < white_beard.
+    let s_len = beard_max_oy("brown_beard", down, spec)
+    let f_len = beard_max_oy("full", down, spec)
+    let l_len = beard_max_oy("long", down, spec)
+    let w_len = beard_max_oy("white_beard", down, spec)
+    assert w_len > l_len && l_len > f_len && f_len > s_len
+    let back = consolord.hair_port.render_beard_layer("full", "brown", up, spec)
+    assert mask_count(hair_mask(back, cx, cy)) == 0i64
+}
+
+test "npc preset seed resolution overlays and portrait keys match Go" {
+    let keeper = make_npc("tavern_keeper_alderbury", "alderbury", "tavern_keeper", "tavern_keeper", 424242i64)
+    let rk = consolord.render_char.resolve_npc_spec(keeper)
+    assert rk.avatar.body_type == "broad" && rk.avatar.beard == "full"
+    assert rk.avatar.beard_color == "brown" && rk.avatar.hair_style == "short"
+    assert rk.avatar.outfit == "tavern_overalls" && rk.avatar.expression == "cheerful"
+    assert rk.seed == 424242u64
+    assert rk.preset_version == 1i64
+    assert consolord.render_char.sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    let farmer = make_npc("farmer_alderbury", "alderbury", "farmer", "farmer", 0i64)
+    farmer.schedule.push(sched_entry("06:00", "18:00", ""))
+    farmer.schedule.push(sched_entry("18:00", "06:00", "none"))
+    let rf = consolord.render_char.resolve_npc_spec(farmer)
+    assert rf.avatar.body_type == "balanced"
+    assert rf.avatar.hair_color == "blonde" && rf.avatar.skin == "bronze"
+    assert rf.avatar.headgear == "straw_hat" && rf.avatar.beard == "none"
+    assert rf.avatar.beard_color == ""
+    assert rf.avatar.weapon == "wheat_sack"
+    assert rf.seed != 0u64
+    let rf2 = consolord.render_char.resolve_npc_spec(farmer)
+    assert rf2.seed == rf.seed && rf2.digest == rf.digest
+    let fisher = make_npc("fisher_bruges", "bruges", "fisher", "fisher", 0i64)
+    fisher.schedule.push(sched_entry("06:00", "18:00", ""))
+    fisher.schedule.push(sched_entry("18:00", "06:00", "ranger_hood"))
+    let rfi = consolord.render_char.resolve_npc_spec(fisher)
+    assert rfi.avatar.headgear == "straw_hat" && rfi.avatar.hair_style == "curly_messy"
+    assert rfi.avatar.beard == "mustache" && rfi.avatar.beard_color == "black"
+    // NpcAvatarAt: night sets headgear via schedule overlay.
+    let fday = consolord.render_char.npc_avatar_at(rf.avatar, farmer, 600i64)
+    let fnight = consolord.render_char.npc_avatar_at(rf.avatar, farmer, 1320i64)
+    assert fday.headgear == "straw_hat" && fnight.headgear == "none"
+    let fide = consolord.render_char.npc_avatar_at(rfi.avatar, fisher, 600i64)
+    let finight = consolord.render_char.npc_avatar_at(rfi.avatar, fisher, 1320i64)
+    assert fide.headgear == "straw_hat" && finight.headgear == "ranger_hood"
+    let miller = make_npc("miller_thomas", "alderbury", "", "", 0i64)
+    let rm = consolord.render_char.resolve_npc_spec(miller)
+    assert rm.avatar.body_type == "compact" && rm.avatar.face == "white_beard"
+    assert rm.avatar.beard == "long" && rm.avatar.beard_color == "silver"
+    assert rm.avatar.hair_style == "bald" && rm.avatar.weapon == "walking_cane"
+    assert rm.avatar.outfit == "miller_tunic" && rm.avatar.face_shape == "round"
+    let bishop = make_npc("bishop_winchester", "winchester", "bishop", "bishop", 515151i64)
+    let rb = consolord.render_char.resolve_npc_spec(bishop)
+    assert rb.avatar.body_type == "tall" && rb.avatar.outfit == "bishop_robe"
+    assert rb.avatar.headgear == "bishop_mitre" && rb.avatar.beard == "long"
+    assert rb.avatar.beard_color == "silver" && rb.seed == 515151u64
+
+    // Portrait keys are deterministic and vary by digest/size/crop/scale.
+    let key1 = consolord.render_char.npc_portrait_key(rk, 128i64, "bust", 5i64)
+    let key2 = consolord.render_char.npc_portrait_key(rk, 64i64, "bust", 5i64)
+    let key3 = consolord.render_char.npc_portrait_key(rk, 128i64, "full", 5i64)
+    let key4 = consolord.render_char.npc_portrait_key(rk, 128i64, "bust", 4i64)
+    assert key1 != key2 && key1 != key3 && key1 != key4
+    assert key1 == consolord.render_char.npc_portrait_key(rk, 128i64, "bust", 5i64)
+
+}
+
+test "npc portrait cache and key mechanics" {
+    // Portrait pixel parity for the full NPC matrix is verified byte-exactly by
+    // the release proof harness (`--proof-sprites2`) via embedded Go hashes;
+    // here we exercise cache key/insert/lookup logic without heavy VM raster.
+    let keeper = make_npc("tavern_keeper_alderbury", "alderbury", "tavern_keeper", "tavern_keeper", 424242i64)
+    let rk = consolord.render_char.resolve_npc_spec(keeper)
+    let k1 = consolord.render_char.npc_portrait_key(rk, 128i64, "bust", 5i64)
+    let k2 = consolord.render_char.npc_portrait_key(rk, 64i64, "bust", 5i64)
+    let k3 = consolord.render_char.npc_portrait_key(rk, 128i64, "full", 5i64)
+    let k4 = consolord.render_char.npc_portrait_key(rk, 128i64, "bust", 4i64)
+    assert k1 != k2 && k1 != k3 && k1 != k4
+    let cache = consolord.render_char.portrait_cache_new()
+    let tile = consolord.body_pose.Canvas.new(2i64, 2i64)
+    assert consolord.render_char.portrait_cache_get(cache, k1.clone()).is_none()
+    consolord.render_char.portrait_cache_put(mut cache, k1.clone(), tile)
+    assert cache.keys.len() == 1u64
+    let got = consolord.render_char.portrait_cache_get(cache, k1.clone())
+    assert got.is_some()
+    assert consolord.render_char.portrait_cache_get(cache, k2.clone()).is_none()
+    // Cache clears at capacity (64).
+    let i = 0i64
+    while i < 70i64 {
+        let key = "k${i}"
+        consolord.render_char.portrait_cache_put(mut cache, key, consolord.body_pose.Canvas.new(1i64, 1i64))
+        i += 1i64
+    }
+    assert cache.keys.len() <= 64u64
+    // sha256 vector
+    assert consolord.render_char.sha256_hex("abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    let _ = consolord.sprite_entities.npc_avatar_for(keeper)
+}

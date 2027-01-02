@@ -1,0 +1,53 @@
+﻿// Port of internal/gfx/hair_beard_generator.go layer generation helpers.
+namespace consolord.hair_port
+
+pub fn hair_ramp(color_name: str) -> [consolord.char_core.Col; 4] {
+    let name = if color_name.is_empty() { "brown" } else { color_name }
+    let o = consolord.char_core.col_hex(0x311f27)
+    if name == "black" {
+        return [o, consolord.char_core.col_hex(0x342938), consolord.char_core.col_hex(0x493940), consolord.char_core.col_hex(0x715860)]
+    }
+    if name == "silver" {
+        return [o, consolord.char_core.col_hex(0x817987), consolord.char_core.col_hex(0xd1c9c1), consolord.char_core.col_hex(0xfff4df)]
+    }
+    if name == "blonde" {
+        return [o, consolord.char_core.col_hex(0xa46127), consolord.char_core.col_hex(0xeaa141), consolord.char_core.col_hex(0xffdf80)]
+    }
+    if name == "auburn" {
+        return [o, consolord.char_core.col_hex(0x70262a), consolord.char_core.col_hex(0xb34728), consolord.char_core.col_hex(0xe98043)]
+    }
+    [o, consolord.char_core.col_hex(0x622e21), consolord.char_core.col_hex(0x9b4f2e), consolord.char_core.col_hex(0xd4854f)]
+}
+
+pub fn canonical_hair_style(id: str) -> str {
+    if id == "short" || id == "short_cut" || id == "short_brown" { return "short".clone() }
+    if id == "long_wave" { return "long_wavy".clone() }
+    if id == "curly" { return "curly_messy".clone() }
+    id.clone()
+}
+
+pub fn render_hair_layer(style_id: str, hair_color_in: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec, clip_for_hat: bool) -> consolord.body_pose.Canvas {
+    let out = consolord.body_pose.Canvas.new(spec.canvas_width, spec.canvas_height)
+    if style_id.is_empty() || style_id == "bald" { return out }
+    let hair_color = hair_color_in.clone()
+    if style_id == "short_brown" && hair_color.is_empty() { hair_color = "brown".clone() }
+    let style = canonical_hair_style(style_id)
+    let ramp = hair_ramp(hair_color)
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    render_hair_art(style, mut out, ramp, hc.x / 2i64, hc.y / 2i64, pose.facing, clip_for_hat)
+    out
+}
+
+pub fn render_beard_layer(beard_id: str, beard_color_in: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
+    let out = consolord.body_pose.Canvas.new(spec.canvas_width, spec.canvas_height)
+    if beard_id.is_empty() || beard_id == "none" || pose.facing == consolord.char_core.DIR_UP { return out }
+    let beard_color = beard_color_in.clone()
+    if beard_color.is_empty() || beard_color == "match" {
+        if beard_id == "white_beard" { beard_color = "silver".clone() }
+        else { beard_color = "brown".clone() }
+    }
+    let ramp = hair_ramp(beard_color)
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    render_beard_art(beard_id, mut out, ramp, hc.x / 2i64, hc.y / 2i64, pose.facing)
+    out
+}

@@ -1,0 +1,2028 @@
+// GENERATED static Blood data from internal/data/{equipment_recipes.yaml,equipment_bindings.yaml,gear_tokens.go}.
+// Committed static Blood data so the Blood build/runtime/test never needs Go or YAML parsing.
+// Cross-checked against the Go oracle during wave 3; generator tooling is not part of this tree.
+namespace consolord.gear_tokens_and_data
+
+pub struct TokenDef {
+    pub name: str,
+    pub kind: str,
+    pub shadow: u32,
+    pub mid: u32,
+    pub highlight: u32,
+    pub specular: u32,
+    pub deep: u32,
+}
+
+pub fn token_count() -> u64 { 48u64 }
+
+pub fn token_names() -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    out.push("cloth_linen_beige".clone())
+    out.push("cloth_linen_beige_dark".clone())
+    out.push("cloth_linen".clone())
+    out.push("cloth_ivory".clone())
+    out.push("ivory".clone())
+    out.push("cloth_bone".clone())
+    out.push("cloth_cream".clone())
+    out.push("cloth_crimson".clone())
+    out.push("cloth_merchant".clone())
+    out.push("cloth_forest".clone())
+    out.push("cloth_green".clone())
+    out.push("cloth_earth".clone())
+    out.push("cloth_brown".clone())
+    out.push("cloth_charcoal".clone())
+    out.push("cloth_taupe".clone())
+    out.push("cloth_miller".clone())
+    out.push("cloth_wool".clone())
+    out.push("cloth_mage".clone())
+    out.push("cloth_mage_glove".clone())
+    out.push("cloth_mage_boot".clone())
+    out.push("cloth_blue".clone())
+    out.push("cloth_royal_blue".clone())
+    out.push("cloth_arcane".clone())
+    out.push("cloth_captain".clone())
+    out.push("leather".clone())
+    out.push("leather_dark".clone())
+    out.push("leather_overalls".clone())
+    out.push("leather_deep".clone())
+    out.push("leather_boot".clone())
+    out.push("leather_glove".clone())
+    out.push("leather_brown".clone())
+    out.push("leather_pack".clone())
+    out.push("leather_smith".clone())
+    out.push("leather_commoner".clone())
+    out.push("steel_plate".clone())
+    out.push("steel".clone())
+    out.push("steel_plate_dark".clone())
+    out.push("steel_gauntlet".clone())
+    out.push("steel_boot".clone())
+    out.push("iron".clone())
+    out.push("chain".clone())
+    out.push("brass".clone())
+    out.push("gold".clone())
+    out.push("wood".clone())
+    out.push("city_alderbury".clone())
+    out.push("city_eisenberg".clone())
+    out.push("city_bruges".clone())
+    out.push("city_winchester".clone())
+    out
+}
+
+pub fn token_lookup(name: str) -> Option<TokenDef> {
+    if name == "cloth_linen_beige" {
+        return Option.Some(TokenDef { name: "cloth_linen_beige".clone(), kind: "cloth".clone(), shadow: 0x8A745Cu32, mid: 0xC2A980u32, highlight: 0xEAD7B2u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_linen_beige_dark" {
+        return Option.Some(TokenDef { name: "cloth_linen_beige_dark".clone(), kind: "cloth".clone(), shadow: 0x7E6A54u32, mid: 0xB8A17Bu32, highlight: 0xDECBA5u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_linen" {
+        return Option.Some(TokenDef { name: "cloth_linen".clone(), kind: "cloth".clone(), shadow: 0x8A745Cu32, mid: 0xC2A980u32, highlight: 0xEAD7B2u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_ivory" {
+        return Option.Some(TokenDef { name: "cloth_ivory".clone(), kind: "ivory".clone(), shadow: 0xB7B1A4u32, mid: 0xE6E1D6u32, highlight: 0xFAF7F0u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "ivory" {
+        return Option.Some(TokenDef { name: "ivory".clone(), kind: "ivory".clone(), shadow: 0xB7B1A4u32, mid: 0xE6E1D6u32, highlight: 0xFAF7F0u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_bone" {
+        return Option.Some(TokenDef { name: "cloth_bone".clone(), kind: "cloth".clone(), shadow: 0x8F877Au32, mid: 0xC7BFB0u32, highlight: 0xEDE6D8u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_cream" {
+        return Option.Some(TokenDef { name: "cloth_cream".clone(), kind: "cloth".clone(), shadow: 0xC9C0AEu32, mid: 0xF1E9D6u32, highlight: 0xFFFDF5u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_crimson" {
+        return Option.Some(TokenDef { name: "cloth_crimson".clone(), kind: "cloth".clone(), shadow: 0x5A1C22u32, mid: 0x9B2D30u32, highlight: 0xD14E4Au32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_merchant" {
+        return Option.Some(TokenDef { name: "cloth_merchant".clone(), kind: "cloth".clone(), shadow: 0x5C2228u32, mid: 0x94363Cu32, highlight: 0xC45958u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_forest" {
+        return Option.Some(TokenDef { name: "cloth_forest".clone(), kind: "cloth".clone(), shadow: 0x234227u32, mid: 0x3E6E3Cu32, highlight: 0x6BA05Bu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_green" {
+        return Option.Some(TokenDef { name: "cloth_green".clone(), kind: "cloth".clone(), shadow: 0x1D3822u32, mid: 0x325E35u32, highlight: 0x578A52u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_earth" {
+        return Option.Some(TokenDef { name: "cloth_earth".clone(), kind: "cloth".clone(), shadow: 0x382820u32, mid: 0x5E4434u32, highlight: 0x8A684Eu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_brown" {
+        return Option.Some(TokenDef { name: "cloth_brown".clone(), kind: "cloth".clone(), shadow: 0x4A2B26u32, mid: 0x7A473Cu32, highlight: 0xAC6E5Cu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_charcoal" {
+        return Option.Some(TokenDef { name: "cloth_charcoal".clone(), kind: "cloth".clone(), shadow: 0x2F2932u32, mid: 0x504754u32, highlight: 0x7A7080u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_taupe" {
+        return Option.Some(TokenDef { name: "cloth_taupe".clone(), kind: "cloth".clone(), shadow: 0x3E2E26u32, mid: 0x6B5242u32, highlight: 0x9C7C62u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_miller" {
+        return Option.Some(TokenDef { name: "cloth_miller".clone(), kind: "cloth".clone(), shadow: 0x6E604Bu32, mid: 0xA89578u32, highlight: 0xD9C7A8u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_wool" {
+        return Option.Some(TokenDef { name: "cloth_wool".clone(), kind: "cloth".clone(), shadow: 0x5A534Au32, mid: 0x8A8172u32, highlight: 0xBCB29Eu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_mage" {
+        return Option.Some(TokenDef { name: "cloth_mage".clone(), kind: "cloth".clone(), shadow: 0x202D56u32, mid: 0x354F8Cu32, highlight: 0x5D82C4u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_mage_glove" {
+        return Option.Some(TokenDef { name: "cloth_mage_glove".clone(), kind: "cloth".clone(), shadow: 0x202D56u32, mid: 0x3E5CA0u32, highlight: 0x6F94D4u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_mage_boot" {
+        return Option.Some(TokenDef { name: "cloth_mage_boot".clone(), kind: "cloth".clone(), shadow: 0x26243Au32, mid: 0x444066u32, highlight: 0x6F6B99u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_blue" {
+        return Option.Some(TokenDef { name: "cloth_blue".clone(), kind: "cloth".clone(), shadow: 0x18254Au32, mid: 0x2B4482u32, highlight: 0x4C70B8u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_royal_blue" {
+        return Option.Some(TokenDef { name: "cloth_royal_blue".clone(), kind: "cloth".clone(), shadow: 0x1F3560u32, mid: 0x355C96u32, highlight: 0x5E88C4u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_arcane" {
+        return Option.Some(TokenDef { name: "cloth_arcane".clone(), kind: "cloth".clone(), shadow: 0x1A2140u32, mid: 0x2A386Bu32, highlight: 0x4761A3u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "cloth_captain" {
+        return Option.Some(TokenDef { name: "cloth_captain".clone(), kind: "cloth".clone(), shadow: 0x22334Au32, mid: 0x3A557Au32, highlight: 0x6283ADu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather" {
+        return Option.Some(TokenDef { name: "leather".clone(), kind: "leather".clone(), shadow: 0x512D29u32, mid: 0x8E5132u32, highlight: 0xC9824Du32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_dark" {
+        return Option.Some(TokenDef { name: "leather_dark".clone(), kind: "leather".clone(), shadow: 0x3B261Cu32, mid: 0x65412Eu32, highlight: 0x946444u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_overalls" {
+        return Option.Some(TokenDef { name: "leather_overalls".clone(), kind: "leather".clone(), shadow: 0x3A2A1Eu32, mid: 0x5C4028u32, highlight: 0x9A7340u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_deep" {
+        return Option.Some(TokenDef { name: "leather_deep".clone(), kind: "leather".clone(), shadow: 0x2A1912u32, mid: 0x452A1Cu32, highlight: 0x6B4630u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_boot" {
+        return Option.Some(TokenDef { name: "leather_boot".clone(), kind: "leather".clone(), shadow: 0x512D29u32, mid: 0x915339u32, highlight: 0xCD8050u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_glove" {
+        return Option.Some(TokenDef { name: "leather_glove".clone(), kind: "leather".clone(), shadow: 0x583327u32, mid: 0x9D5B32u32, highlight: 0xE29950u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_brown" {
+        return Option.Some(TokenDef { name: "leather_brown".clone(), kind: "leather".clone(), shadow: 0x452A22u32, mid: 0x784835u32, highlight: 0xAD7050u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_pack" {
+        return Option.Some(TokenDef { name: "leather_pack".clone(), kind: "leather".clone(), shadow: 0x512D29u32, mid: 0x8C5234u32, highlight: 0xC4814Eu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_smith" {
+        return Option.Some(TokenDef { name: "leather_smith".clone(), kind: "leather".clone(), shadow: 0x44322Au32, mid: 0x6E5042u32, highlight: 0x9C7560u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "leather_commoner" {
+        return Option.Some(TokenDef { name: "leather_commoner".clone(), kind: "leather".clone(), shadow: 0x3A251Bu32, mid: 0x5E3D28u32, highlight: 0x8C5C3Cu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "steel_plate" {
+        return Option.Some(TokenDef { name: "steel_plate".clone(), kind: "steel".clone(), shadow: 0x3C394Eu32, mid: 0x6F7694u32, highlight: 0xC6D2E2u32, specular: 0xF2F7FFu32, deep: 0x000000u32 })
+    }
+    if name == "steel" {
+        return Option.Some(TokenDef { name: "steel".clone(), kind: "steel".clone(), shadow: 0x3C394Eu32, mid: 0x6F7694u32, highlight: 0xC6D2E2u32, specular: 0xF2F7FFu32, deep: 0x000000u32 })
+    }
+    if name == "steel_plate_dark" {
+        return Option.Some(TokenDef { name: "steel_plate_dark".clone(), kind: "steel".clone(), shadow: 0x2C2B3Bu32, mid: 0x4E536Bu32, highlight: 0x8891ADu32, specular: 0xDCE6F4u32, deep: 0x000000u32 })
+    }
+    if name == "steel_gauntlet" {
+        return Option.Some(TokenDef { name: "steel_gauntlet".clone(), kind: "steel".clone(), shadow: 0x414058u32, mid: 0x858AA3u32, highlight: 0xDAE5EDu32, specular: 0xF6FAFFu32, deep: 0x000000u32 })
+    }
+    if name == "steel_boot" {
+        return Option.Some(TokenDef { name: "steel_boot".clone(), kind: "steel".clone(), shadow: 0x3C394Eu32, mid: 0x646783u32, highlight: 0xB9C1D1u32, specular: 0xE8EEF8u32, deep: 0x000000u32 })
+    }
+    if name == "iron" {
+        return Option.Some(TokenDef { name: "iron".clone(), kind: "iron".clone(), shadow: 0x3A3A42u32, mid: 0x676A76u32, highlight: 0xA7ADBAu32, specular: 0xDCE0E8u32, deep: 0x000000u32 })
+    }
+    if name == "chain" {
+        return Option.Some(TokenDef { name: "chain".clone(), kind: "chain".clone(), shadow: 0x33323Cu32, mid: 0x5E6270u32, highlight: 0x9AA0AEu32, specular: 0xD8DEE8u32, deep: 0x000000u32 })
+    }
+    if name == "brass" {
+        return Option.Some(TokenDef { name: "brass".clone(), kind: "brass".clone(), shadow: 0x8A5C24u32, mid: 0xD4A042u32, highlight: 0xFFE38Au32, specular: 0xFFF6C8u32, deep: 0x000000u32 })
+    }
+    if name == "gold" {
+        return Option.Some(TokenDef { name: "gold".clone(), kind: "brass".clone(), shadow: 0x8A5C24u32, mid: 0xD4A042u32, highlight: 0xFFE38Au32, specular: 0xFFF6C8u32, deep: 0x000000u32 })
+    }
+    if name == "wood" {
+        return Option.Some(TokenDef { name: "wood".clone(), kind: "wood".clone(), shadow: 0x3A2418u32, mid: 0x6E452Au32, highlight: 0xA87446u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "city_alderbury" {
+        return Option.Some(TokenDef { name: "city_alderbury".clone(), kind: "city".clone(), shadow: 0x5E3626u32, mid: 0x945A38u32, highlight: 0xC88854u32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "city_eisenberg" {
+        return Option.Some(TokenDef { name: "city_eisenberg".clone(), kind: "city".clone(), shadow: 0x324452u32, mid: 0x526C7Eu32, highlight: 0x7E9AACu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "city_bruges" {
+        return Option.Some(TokenDef { name: "city_bruges".clone(), kind: "city".clone(), shadow: 0x284E62u32, mid: 0x44788Eu32, highlight: 0x72A8BCu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    if name == "city_winchester" {
+        return Option.Some(TokenDef { name: "city_winchester".clone(), kind: "city".clone(), shadow: 0x52244Au32, mid: 0x843C72u32, highlight: 0xB6629Eu32, specular: 0x000000u32, deep: 0x000000u32 })
+    }
+    Option.None
+}
+
+fn recipe_0() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3946830i64)
+    pramp.push(7304852i64)
+    pramp.push(13030114i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2045280i64)
+    aramp.push(3497110i64)
+    aramp.push(6195396i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.62)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate".clone(), slot: "top".clone(), version: 2i64, thickness: 1.4,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_plate".clone(), trim_token: "brass".clone(), accent_token: "cloth_royal_blue".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.85, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "lion".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_1() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(9067556i64)
+    pramp.push(13934658i64)
+    pramp.push(16769930i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2045280i64)
+    aramp.push(3497110i64)
+    aramp.push(6195396i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.62)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    tags.push("class".clone())
+    tags.push("tier".clone())
+    tags.push("gold".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("tier".clone())
+    vtags.push("gold".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate_gold".clone(), slot: "top".clone(), version: 2i64, thickness: 1.4,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "gold".clone(), trim_token: "gold".clone(), accent_token: "cloth_royal_blue".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.85, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "lion".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "knight_plate".clone(), variant_id: "gold".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_2() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3816002i64)
+    pramp.push(6777462i64)
+    pramp.push(10988986i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3816002i64)
+    tramp.push(6777462i64)
+    tramp.push(10988986i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2045280i64)
+    aramp.push(3497110i64)
+    aramp.push(6195396i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.62)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    tags.push("class".clone())
+    tags.push("tier".clone())
+    tags.push("iron".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("tier".clone())
+    vtags.push("iron".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate_iron".clone(), slot: "top".clone(), version: 2i64, thickness: 1.4,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "iron".clone(), trim_token: "iron".clone(), accent_token: "cloth_royal_blue".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.85, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "lion".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "knight_plate".clone(), variant_id: "iron".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_3() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3946830i64)
+    pramp.push(7304852i64)
+    pramp.push(13030114i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2045280i64)
+    aramp.push(3497110i64)
+    aramp.push(6195396i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.62)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    tags.push("class".clone())
+    tags.push("wear".clone())
+    tags.push("field".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("wear".clone())
+    vtags.push("field".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate_worn".clone(), slot: "top".clone(), version: 2i64, thickness: 1.4,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_plate".clone(), trim_token: "brass".clone(), accent_token: "cloth_royal_blue".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.85, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "frayed".clone(), amount: 0.55, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "lion".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "knight_plate".clone(), variant_id: "worn".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_4() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3946830i64)
+    pramp.push(7304852i64)
+    pramp.push(13030114i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2045280i64)
+    aramp.push(3497110i64)
+    aramp.push(6195396i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.62)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    tags.push("class".clone())
+    tags.push("emblem".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("emblem".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate_heraldic".clone(), slot: "top".clone(), version: 2i64, thickness: 1.4,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_plate".clone(), trim_token: "brass".clone(), accent_token: "cloth_royal_blue".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.85, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "star".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "knight_plate".clone(), variant_id: "heraldic".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_5() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2894651i64)
+    pramp.push(5133163i64)
+    pramp.push(8950189i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_plate_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.2,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_plate_dark".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.72, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_6() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4276312i64)
+    pramp.push(8751779i64)
+    pramp.push(14345709i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.24)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_gauntlets".clone(), slot: "gloves".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_gauntlet".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.82, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_7() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3946830i64)
+    pramp.push(6580099i64)
+    pramp.push(12173777i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("armor".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "knight_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 1.1,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "steel_boot".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "steel".clone(), weave: "".clone(), grain: 0.0, sheen: 0.7, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "rivets".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: true, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_8() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(5905442i64)
+    pramp.push(10169648i64)
+    pramp.push(13717066i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("knight".clone())
+    tags.push("cape".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "crimson_cloak".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "coat".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_crimson".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "embroidery".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 3i64, strength: 0.52, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: false, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "lion".clone(), back_detail: "cape".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_9() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2310695i64)
+    pramp.push(4091452i64)
+    pramp.push(7053403i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(5319977i64)
+    tramp.push(9326898i64)
+    tramp.push(13206093i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(3876380i64)
+    aramp.push(6635822i64)
+    aramp.push(9724996i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.86)
+    let tags: Vec<str> = Vec.new()
+    tags.push("archer".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "archer_tunic".clone(), slot: "top".clone(), version: 2i64, thickness: 1.1,
+        collar: "vneck".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_forest".clone(), trim_token: "leather".clone(), accent_token: "leather_dark".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.4, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.38, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.2, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: true },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_10() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3680288i64)
+    pramp.push(6177844i64)
+    pramp.push(9070670i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(5319977i64)
+    tramp.push(9326898i64)
+    tramp.push(13206093i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("archer".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "archer_tunic_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_earth".clone(), trim_token: "leather".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "horizontal_creases".clone(), count: 2i64, strength: 0.3, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.2, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_11() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(5780263i64)
+    pramp.push(10312498i64)
+    pramp.push(14850384i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3876380i64)
+    tramp.push(6635822i64)
+    tramp.push(9724996i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("archer".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "archer_gloves".clone(), slot: "gloves".clone(), version: 2i64, thickness: 0.9,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_glove".clone(), trim_token: "leather_dark".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.55, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "".clone(), token: "".clone(), scale: 0i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_12() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(5319977i64)
+    pramp.push(9524025i64)
+    pramp.push(13467728i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3876380i64)
+    tramp.push(6635822i64)
+    tramp.push(9724996i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("archer".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "archer_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_boot".clone(), trim_token: "leather_dark".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.55, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "".clone(), token: "".clone(), scale: 0i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_13() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(1914914i64)
+    pramp.push(3300917i64)
+    pramp.push(5737042i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(5319977i64)
+    tramp.push(9326898i64)
+    tramp.push(13206093i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("archer".clone())
+    tags.push("cape".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "green_cloak".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "tunic".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_green".clone(), trim_token: "leather".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "embroidery".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 3i64, strength: 0.48, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.25, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: false, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "cape".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_14() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(6038056i64)
+    pramp.push(9713212i64)
+    pramp.push(12867928i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(4075046i64)
+    aramp.push(7033410i64)
+    aramp.push(10255458i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.2)
+    bands.push(0.72)
+    let tags: Vec<str> = Vec.new()
+    tags.push("merchant".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "merchant_coat".clone(), slot: "top".clone(), version: 2i64, thickness: 1.2,
+        collar: "round".clone(), sleeve: "full".clone(), hem: "coat".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_merchant".clone(), trim_token: "brass".clone(), accent_token: "cloth_taupe".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "herringbone".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.34, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: false, stole: false, pockets: true },
+        emblem: "".clone(), back_detail: "split".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_15() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3090738i64)
+    pramp.push(5261140i64)
+    pramp.push(8024192i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("merchant".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "merchant_coat_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_charcoal".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "stripe".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 4i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "horizontal_creases".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_16() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(5780263i64)
+    pramp.push(10312498i64)
+    pramp.push(14850384i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("merchant".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "merchant_gloves".clone(), slot: "gloves".clone(), version: 2i64, thickness: 0.9,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_glove".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.5, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "".clone(), token: "".clone(), scale: 0i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_17() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4532770i64)
+    pramp.push(7882805i64)
+    pramp.push(11366480i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    let tags: Vec<str> = Vec.new()
+    tags.push("merchant".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "merchant_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_brown".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.5, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_18() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(5319977i64)
+    pramp.push(9196084i64)
+    pramp.push(12878158i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("pack".clone())
+    tags.push("merchant".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "pack".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.2,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_pack".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.65, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "checker".clone(), token: "leather_dark".clone(), scale: 2i64, bands, repeat: 3i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.25, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: false, hem: false, belt: false, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: true, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_19() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3810587i64)
+    pramp.push(6176040i64)
+    pramp.push(9198652i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3876380i64)
+    tramp.push(6635822i64)
+    tramp.push(9724996i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("pack".clone())
+    tags.push("merchant".clone())
+    tags.push("class".clone())
+    tags.push("bag".clone())
+    tags.push("traveler".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("bag".clone())
+    vtags.push("traveler".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "pack_traveler".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.2,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_commoner".clone(), trim_token: "leather_dark".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.65, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "checker".clone(), token: "leather_dark".clone(), scale: 2i64, bands, repeat: 3i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.25, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: false, hem: false, belt: false, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: true, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "pack".clone(), variant_id: "traveler".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_20() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4469290i64)
+    pramp.push(7229506i64)
+    pramp.push(10253664i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("pack".clone())
+    tags.push("merchant".clone())
+    tags.push("class".clone())
+    tags.push("bag".clone())
+    tags.push("merchant".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("bag".clone())
+    vtags.push("merchant".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "pack_merchant".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.2,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_smith".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.65, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "checker".clone(), token: "leather_dark".clone(), scale: 2i64, bands, repeat: 3i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.25, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: false, hem: false, belt: false, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: true, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "pack".clone(), variant_id: "merchant".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_21() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2108758i64)
+    pramp.push(3493772i64)
+    pramp.push(6128324i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(1712448i64)
+    aramp.push(2766955i64)
+    aramp.push(4678051i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("mage".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "mage_robe".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "robe".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_mage".clone(), trim_token: "brass".clone(), accent_token: "cloth_arcane".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "embroidery".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "pleat".clone(), count: 3i64, strength: 0.45, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "star".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_22() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2108758i64)
+    pramp.push(4086944i64)
+    pramp.push(7312596i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("mage".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "mage_gloves".clone(), slot: "gloves".clone(), version: 2i64, thickness: 0.8,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_mage_glove".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "embroidery".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_23() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2499642i64)
+    pramp.push(4472934i64)
+    pramp.push(7302041i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    let tags: Vec<str> = Vec.new()
+    tags.push("mage".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "mage_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 0.9,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_mage_boot".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_24() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(1582410i64)
+    pramp.push(2835586i64)
+    pramp.push(5009592i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("mage".clone())
+    tags.push("cape".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "blue_cloak".clone(), slot: "cape".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "robe".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_blue".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "embroidery".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 3i64, strength: 0.5, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: false, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "star".clone(), back_detail: "cape".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_25() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4860710i64)
+    pramp.push(8013628i64)
+    pramp.push(11300444i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(13222062i64)
+    aramp.push(15854038i64)
+    aramp.push(16776693i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.88)
+    let tags: Vec<str> = Vec.new()
+    tags.push("scholar".clone())
+    tags.push("npc".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "scholar_robe".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "round".clone(), sleeve: "full".clone(), hem: "robe".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_brown".clone(), trim_token: "brass".clone(), accent_token: "cloth_cream".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "quilted".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "pleat".clone(), count: 2i64, strength: 0.36, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.2, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "book".clone(), back_detail: "split".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_26() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(7233611i64)
+    pramp.push(11048312i64)
+    pramp.push(14272424i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(5319977i64)
+    tramp.push(9326898i64)
+    tramp.push(13206093i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.84)
+    let tags: Vec<str> = Vec.new()
+    tags.push("miller".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "miller_tunic".clone(), slot: "top".clone(), version: 2i64, thickness: 1.1,
+        collar: "round".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_miller".clone(), trim_token: "leather".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.36, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.3, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: false, straps: false, stole: false, pockets: true },
+        emblem: "sheaf".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_27() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(7233611i64)
+    pramp.push(11048312i64)
+    pramp.push(14272424i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(5319977i64)
+    tramp.push(9326898i64)
+    tramp.push(13206093i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("miller".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "miller_tunic_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_miller".clone(), trim_token: "leather".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "horizontal_creases".clone(), count: 2i64, strength: 0.3, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.25, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_28() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4469290i64)
+    pramp.push(7229506i64)
+    pramp.push(10253664i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3946830i64)
+    tramp.push(6580099i64)
+    tramp.push(12173777i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(13222062i64)
+    aramp.push(15854038i64)
+    aramp.push(16776693i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.2)
+    bands.push(0.8)
+    let tags: Vec<str> = Vec.new()
+    tags.push("smith".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "smith_apron".clone(), slot: "top".clone(), version: 2i64, thickness: 1.3,
+        collar: "round".clone(), sleeve: "short".clone(), hem: "coat".clone(),
+        belt: true, pauldrons: false, bib: true, straps: true, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_smith".clone(), trim_token: "steel_boot".clone(), accent_token: "cloth_cream".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.6, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "lacing".clone(), token: "leather_deep".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.45, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: true, straps: true, stole: false, pockets: true },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_29() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(4469290i64)
+    pramp.push(7229506i64)
+    pramp.push(10253664i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3946830i64)
+    tramp.push(6580099i64)
+    tramp.push(12173777i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("smith".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "smith_apron_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_smith".clone(), trim_token: "steel_boot".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.55, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "steel_boot".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "horizontal_creases".clone(), count: 2i64, strength: 0.25, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.45, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_30() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(2241354i64)
+    pramp.push(3822970i64)
+    pramp.push(6456237i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(5905442i64)
+    aramp.push(10169648i64)
+    aramp.push(13717066i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.86)
+    let tags: Vec<str> = Vec.new()
+    tags.push("captain".clone())
+    tags.push("npc".clone())
+    tags.push("class".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "captain_coat".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.3,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "coat".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_captain".clone(), trim_token: "brass".clone(), accent_token: "cloth_crimson".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "twill".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.34, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: true, lacing: true, bib: false, straps: false, stole: false, pockets: true },
+        emblem: "anchor".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_31() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(9073756i64)
+    pramp.push(12757376i64)
+    pramp.push(15390642i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3811870i64)
+    tramp.push(6045736i64)
+    tramp.push(10122048i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(13222062i64)
+    aramp.push(15854038i64)
+    aramp.push(16776693i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.78)
+    let tags: Vec<str> = Vec.new()
+    tags.push("tavern".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "tavern_overalls".clone(), slot: "top".clone(), version: 2i64, thickness: 1.15,
+        collar: "round".clone(), sleeve: "short".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: false, bib: true, straps: true, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_linen_beige".clone(), trim_token: "leather_overalls".clone(), accent_token: "cloth_cream".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather_overalls".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.4, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.32, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: true, straps: true, stole: false, pockets: true },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_32() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(7233611i64)
+    pramp.push(11048312i64)
+    pramp.push(14272424i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3811870i64)
+    tramp.push(6045736i64)
+    tramp.push(10122048i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(13222062i64)
+    aramp.push(15854038i64)
+    aramp.push(16776693i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.78)
+    let tags: Vec<str> = Vec.new()
+    tags.push("tavern".clone())
+    tags.push("npc".clone())
+    tags.push("wear".clone())
+    tags.push("worn".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("wear".clone())
+    vtags.push("worn".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "tavern_overalls_worn".clone(), slot: "top".clone(), version: 2i64, thickness: 1.15,
+        collar: "round".clone(), sleeve: "short".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: false, bib: true, straps: true, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_miller".clone(), trim_token: "leather_overalls".clone(), accent_token: "cloth_cream".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather_overalls".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.4, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "frayed".clone(), amount: 0.5, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: true, straps: true, stole: false, pockets: true },
+        emblem: "".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "tavern_overalls".clone(), variant_id: "worn".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_33() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(9073756i64)
+    pramp.push(12757376i64)
+    pramp.push(15390642i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3811870i64)
+    tramp.push(6045736i64)
+    tramp.push(10122048i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(12038564i64)
+    aramp.push(15131094i64)
+    aramp.push(16447472i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.78)
+    let tags: Vec<str> = Vec.new()
+    tags.push("tavern".clone())
+    tags.push("npc".clone())
+    tags.push("emblem".clone())
+    tags.push("event".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("emblem".clone())
+    vtags.push("event".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "tavern_overalls_festivity".clone(), slot: "top".clone(), version: 2i64, thickness: 1.15,
+        collar: "round".clone(), sleeve: "short".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: false, bib: true, straps: true, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_linen_beige".clone(), trim_token: "leather_overalls".clone(), accent_token: "cloth_ivory".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather_overalls".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.4, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.32, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: true, lacing: true, bib: true, straps: true, stole: false, pockets: true },
+        emblem: "sheaf".clone(), back_detail: "lacing".clone(), variants,
+        tags, base_id: "tavern_overalls".clone(), variant_id: "festivity".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_34() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(8284756i64)
+    pramp.push(12099963i64)
+    pramp.push(14601125i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3811870i64)
+    tramp.push(6045736i64)
+    tramp.push(10122048i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.94)
+    let tags: Vec<str> = Vec.new()
+    tags.push("tavern".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "tavern_overalls_bottom".clone(), slot: "bottom".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "waist".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_linen_beige_dark".clone(), trim_token: "leather_overalls".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "leather_overalls".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "horizontal_creases".clone(), count: 2i64, strength: 0.3, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.28, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: true, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_35() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3810587i64)
+    pramp.push(6176040i64)
+    pramp.push(9198652i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(2758930i64)
+    tramp.push(4532764i64)
+    tramp.push(7030320i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("common".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "commoner_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "leather_commoner".clone(), trim_token: "leather_deep".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "leather".clone(), weave: "".clone(), grain: 0.5, sheen: 0.0, links: 0i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "".clone(), token: "".clone(), scale: 0i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "stained".clone(), amount: 0.2, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_36() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(12038564i64)
+    pramp.push(15131094i64)
+    pramp.push(16447472i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(5905442i64)
+    aramp.push(10169648i64)
+    aramp.push(13717066i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    bands.push(0.94)
+    let tags: Vec<str> = Vec.new()
+    tags.push("bishop".clone())
+    tags.push("npc".clone())
+    tags.push("clerical".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "bishop_robe".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.25,
+        collar: "high".clone(), sleeve: "full".clone(), hem: "robe".clone(),
+        belt: true, pauldrons: false, bib: false, straps: false, stole: true,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_ivory".clone(), trim_token: "brass".clone(), accent_token: "cloth_crimson".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "stole".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "pleat".clone(), count: 3i64, strength: 0.42, anchor: "shoulders".clone() },
+        wear: consolord.data.WearSpec { kind: "none".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: true, pockets: false },
+        emblem: "cross".clone(), back_detail: "split".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_37() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(9406330i64)
+    pramp.push(13090736i64)
+    pramp.push(15591128i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.16)
+    let tags: Vec<str> = Vec.new()
+    tags.push("bishop".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "bishop_boots".clone(), slot: "shoes".clone(), version: 2i64, thickness: 1.0,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_bone".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "brass".clone(), scale: 2i64, bands, repeat: 0i64, width: 1i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_38() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(12038564i64)
+    pramp.push(15131094i64)
+    pramp.push(16447472i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(0i64)
+    aramp.push(0i64)
+    aramp.push(0i64)
+    let bands: Vec<f64> = Vec.new()
+    let tags: Vec<str> = Vec.new()
+    tags.push("bishop".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "bishop_gloves".clone(), slot: "gloves".clone(), version: 2i64, thickness: 0.8,
+        collar: "".clone(), sleeve: "".clone(), hem: "".clone(),
+        belt: false, pauldrons: false, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "cloth_ivory".clone(), trim_token: "brass".clone(), accent_token: "".clone(),
+        material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        accent_material: consolord.data.MaterialSpec { kind: "".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "".clone(), token: "".clone(), scale: 0i64, bands, repeat: 0i64, width: 0i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "none".clone(), count: 0i64, strength: 0.0, anchor: "".clone() },
+        wear: consolord.data.WearSpec { kind: "".clone(), amount: 0.0, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: false, cuffs: true, hem: false, belt: false, buckle: false, rivets: false, buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "".clone(), back_detail: "seam".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_39() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3355196i64)
+    pramp.push(6185584i64)
+    pramp.push(10133678i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3876380i64)
+    tramp.push(6635822i64)
+    tramp.push(9724996i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(5383242i64)
+    aramp.push(8666226i64)
+    aramp.push(11952798i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("guard".clone())
+    tags.push("npc".clone())
+    let vtags: Vec<str> = Vec.new()
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "guard_uniform".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "chain".clone(), trim_token: "leather_dark".clone(), accent_token: "city_winchester".clone(),
+        material: consolord.data.MaterialSpec { kind: "chain".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 2i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "city_winchester".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "".clone(), variant_id: "".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_40() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3355196i64)
+    pramp.push(6185584i64)
+    pramp.push(10133678i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(6174246i64)
+    aramp.push(9722424i64)
+    aramp.push(13142100i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("guard".clone())
+    tags.push("npc".clone())
+    tags.push("region".clone())
+    tags.push("city".clone())
+    tags.push("alderbury".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("region".clone())
+    vtags.push("city".clone())
+    vtags.push("alderbury".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "guard_uniform_alderbury".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "chain".clone(), trim_token: "brass".clone(), accent_token: "city_alderbury".clone(),
+        material: consolord.data.MaterialSpec { kind: "chain".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 2i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "city_winchester".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "guard_uniform".clone(), variant_id: "alderbury".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_41() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3355196i64)
+    pramp.push(6185584i64)
+    pramp.push(10133678i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(3816002i64)
+    tramp.push(6777462i64)
+    tramp.push(10988986i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(3294290i64)
+    aramp.push(5401726i64)
+    aramp.push(8297132i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("guard".clone())
+    tags.push("npc".clone())
+    tags.push("region".clone())
+    tags.push("city".clone())
+    tags.push("eisenberg".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("region".clone())
+    vtags.push("city".clone())
+    vtags.push("eisenberg".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "guard_uniform_eisenberg".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "chain".clone(), trim_token: "iron".clone(), accent_token: "city_eisenberg".clone(),
+        material: consolord.data.MaterialSpec { kind: "chain".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 2i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "city_winchester".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "guard_uniform".clone(), variant_id: "eisenberg".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_42() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3355196i64)
+    pramp.push(6185584i64)
+    pramp.push(10133678i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(2641506i64)
+    aramp.push(4487310i64)
+    aramp.push(7514300i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("guard".clone())
+    tags.push("npc".clone())
+    tags.push("region".clone())
+    tags.push("city".clone())
+    tags.push("bruges".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("region".clone())
+    vtags.push("city".clone())
+    vtags.push("bruges".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "guard_uniform_bruges".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "chain".clone(), trim_token: "brass".clone(), accent_token: "city_bruges".clone(),
+        material: consolord.data.MaterialSpec { kind: "chain".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 2i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "city_winchester".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "guard_uniform".clone(), variant_id: "bruges".clone(), variant_tags: vtags,
+    }
+}
+
+fn recipe_43() -> consolord.data.RecipeDef {
+    let pramp: Vec<i64> = Vec.new()
+    pramp.push(3355196i64)
+    pramp.push(6185584i64)
+    pramp.push(10133678i64)
+    let tramp: Vec<i64> = Vec.new()
+    tramp.push(9067556i64)
+    tramp.push(13934658i64)
+    tramp.push(16769930i64)
+    let aramp: Vec<i64> = Vec.new()
+    aramp.push(5383242i64)
+    aramp.push(8666226i64)
+    aramp.push(11952798i64)
+    let bands: Vec<f64> = Vec.new()
+    bands.push(0.18)
+    bands.push(0.9)
+    let tags: Vec<str> = Vec.new()
+    tags.push("guard".clone())
+    tags.push("npc".clone())
+    tags.push("region".clone())
+    tags.push("city".clone())
+    tags.push("winchester".clone())
+    let vtags: Vec<str> = Vec.new()
+    vtags.push("region".clone())
+    vtags.push("city".clone())
+    vtags.push("winchester".clone())
+    let variants: Vec<consolord.data.RecipeVariant> = Vec.new()
+    consolord.data.RecipeDef {
+        id: "guard_uniform_winchester".clone(), slot: "full_body".clone(), version: 2i64, thickness: 1.2,
+        collar: "high".clone(), sleeve: "three_quarter".clone(), hem: "tunic".clone(),
+        belt: true, pauldrons: true, bib: false, straps: false, stole: false,
+        primary_ramp: pramp, trim_ramp: tramp, accent_ramp: aramp,
+        primary_token: "chain".clone(), trim_token: "gold".clone(), accent_token: "city_winchester".clone(),
+        material: consolord.data.MaterialSpec { kind: "chain".clone(), weave: "".clone(), grain: 0.0, sheen: 0.0, links: 2i64, weathering: true },
+        accent_material: consolord.data.MaterialSpec { kind: "cloth".clone(), weave: "plain".clone(), grain: 0.0, sheen: 0.0, links: 0i64, weathering: false },
+        pattern: consolord.data.PatternSpec { kind: "trim_bands".clone(), token: "city_winchester".clone(), scale: 2i64, bands, repeat: 0i64, width: 2i64, offset: 0.0 },
+        folds: consolord.data.FoldSpec { kind: "drape".clone(), count: 2i64, strength: 0.28, anchor: "waist".clone() },
+        wear: consolord.data.WearSpec { kind: "faded".clone(), amount: 0.15, seed: 0i64 },
+        trims: consolord.data.TrimSpec { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, buttons: false, lacing: true, bib: false, straps: false, stole: false, pockets: false },
+        emblem: "sheaf".clone(), back_detail: "tabard".clone(), variants,
+        tags, base_id: "guard_uniform".clone(), variant_id: "winchester".clone(), variant_tags: vtags,
+    }
+}
+
+pub fn recipe_count() -> u64 { 44u64 }
+
+pub fn all_recipes() -> Vec<consolord.data.RecipeDef> {
+    let out: Vec<consolord.data.RecipeDef> = Vec.new()
+    out.push(recipe_0())
+    out.push(recipe_1())
+    out.push(recipe_2())
+    out.push(recipe_3())
+    out.push(recipe_4())
+    out.push(recipe_5())
+    out.push(recipe_6())
+    out.push(recipe_7())
+    out.push(recipe_8())
+    out.push(recipe_9())
+    out.push(recipe_10())
+    out.push(recipe_11())
+    out.push(recipe_12())
+    out.push(recipe_13())
+    out.push(recipe_14())
+    out.push(recipe_15())
+    out.push(recipe_16())
+    out.push(recipe_17())
+    out.push(recipe_18())
+    out.push(recipe_19())
+    out.push(recipe_20())
+    out.push(recipe_21())
+    out.push(recipe_22())
+    out.push(recipe_23())
+    out.push(recipe_24())
+    out.push(recipe_25())
+    out.push(recipe_26())
+    out.push(recipe_27())
+    out.push(recipe_28())
+    out.push(recipe_29())
+    out.push(recipe_30())
+    out.push(recipe_31())
+    out.push(recipe_32())
+    out.push(recipe_33())
+    out.push(recipe_34())
+    out.push(recipe_35())
+    out.push(recipe_36())
+    out.push(recipe_37())
+    out.push(recipe_38())
+    out.push(recipe_39())
+    out.push(recipe_40())
+    out.push(recipe_41())
+    out.push(recipe_42())
+    out.push(recipe_43())
+    out
+}
+
+pub fn recipe_by_id(id: str) -> Option<consolord.data.RecipeDef> {
+    if id == "knight_plate" { return Option.Some(recipe_0()) }
+    if id == "knight_plate_gold" { return Option.Some(recipe_1()) }
+    if id == "knight_plate_iron" { return Option.Some(recipe_2()) }
+    if id == "knight_plate_worn" { return Option.Some(recipe_3()) }
+    if id == "knight_plate_heraldic" { return Option.Some(recipe_4()) }
+    if id == "knight_plate_bottom" { return Option.Some(recipe_5()) }
+    if id == "knight_gauntlets" { return Option.Some(recipe_6()) }
+    if id == "knight_boots" { return Option.Some(recipe_7()) }
+    if id == "crimson_cloak" { return Option.Some(recipe_8()) }
+    if id == "archer_tunic" { return Option.Some(recipe_9()) }
+    if id == "archer_tunic_bottom" { return Option.Some(recipe_10()) }
+    if id == "archer_gloves" { return Option.Some(recipe_11()) }
+    if id == "archer_boots" { return Option.Some(recipe_12()) }
+    if id == "green_cloak" { return Option.Some(recipe_13()) }
+    if id == "merchant_coat" { return Option.Some(recipe_14()) }
+    if id == "merchant_coat_bottom" { return Option.Some(recipe_15()) }
+    if id == "merchant_gloves" { return Option.Some(recipe_16()) }
+    if id == "merchant_boots" { return Option.Some(recipe_17()) }
+    if id == "pack" { return Option.Some(recipe_18()) }
+    if id == "pack_traveler" { return Option.Some(recipe_19()) }
+    if id == "pack_merchant" { return Option.Some(recipe_20()) }
+    if id == "mage_robe" { return Option.Some(recipe_21()) }
+    if id == "mage_gloves" { return Option.Some(recipe_22()) }
+    if id == "mage_boots" { return Option.Some(recipe_23()) }
+    if id == "blue_cloak" { return Option.Some(recipe_24()) }
+    if id == "scholar_robe" { return Option.Some(recipe_25()) }
+    if id == "miller_tunic" { return Option.Some(recipe_26()) }
+    if id == "miller_tunic_bottom" { return Option.Some(recipe_27()) }
+    if id == "smith_apron" { return Option.Some(recipe_28()) }
+    if id == "smith_apron_bottom" { return Option.Some(recipe_29()) }
+    if id == "captain_coat" { return Option.Some(recipe_30()) }
+    if id == "tavern_overalls" { return Option.Some(recipe_31()) }
+    if id == "tavern_overalls_worn" { return Option.Some(recipe_32()) }
+    if id == "tavern_overalls_festivity" { return Option.Some(recipe_33()) }
+    if id == "tavern_overalls_bottom" { return Option.Some(recipe_34()) }
+    if id == "commoner_boots" { return Option.Some(recipe_35()) }
+    if id == "bishop_robe" { return Option.Some(recipe_36()) }
+    if id == "bishop_boots" { return Option.Some(recipe_37()) }
+    if id == "bishop_gloves" { return Option.Some(recipe_38()) }
+    if id == "guard_uniform" { return Option.Some(recipe_39()) }
+    if id == "guard_uniform_alderbury" { return Option.Some(recipe_40()) }
+    if id == "guard_uniform_eisenberg" { return Option.Some(recipe_41()) }
+    if id == "guard_uniform_bruges" { return Option.Some(recipe_42()) }
+    if id == "guard_uniform_winchester" { return Option.Some(recipe_43()) }
+    Option.None
+}
+
+pub fn bindings_data() -> consolord.data.GearBindings {
+    let outfits: Vec<consolord.data.OutfitBinding> = Vec.new()
+    outfits.push(consolord.data.OutfitBinding { id: "knight_plate".clone(), slot: "top".clone(), bottom: "knight_plate_bottom".clone(), gloves: "knight_gauntlets".clone(), shoes: "knight_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "archer_tunic".clone(), slot: "top".clone(), bottom: "archer_tunic_bottom".clone(), gloves: "archer_gloves".clone(), shoes: "archer_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "merchant_coat".clone(), slot: "top".clone(), bottom: "merchant_coat_bottom".clone(), gloves: "merchant_gloves".clone(), shoes: "merchant_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "mage_robe".clone(), slot: "full_body".clone(), bottom: "".clone(), gloves: "mage_gloves".clone(), shoes: "mage_boots".clone(), wearable: "robe".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "scholar_robe".clone(), slot: "full_body".clone(), bottom: "".clone(), gloves: "mage_gloves".clone(), shoes: "mage_boots".clone(), wearable: "robe".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "miller_tunic".clone(), slot: "top".clone(), bottom: "miller_tunic_bottom".clone(), gloves: "archer_gloves".clone(), shoes: "commoner_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "smith_apron".clone(), slot: "top".clone(), bottom: "smith_apron_bottom".clone(), gloves: "archer_gloves".clone(), shoes: "commoner_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "captain_coat".clone(), slot: "full_body".clone(), bottom: "".clone(), gloves: "merchant_gloves".clone(), shoes: "merchant_boots".clone(), wearable: "robe".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "tavern_overalls".clone(), slot: "top".clone(), bottom: "tavern_overalls_bottom".clone(), gloves: "".clone(), shoes: "commoner_boots".clone(), wearable: "tunic".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "bishop_robe".clone(), slot: "full_body".clone(), bottom: "".clone(), gloves: "bishop_gloves".clone(), shoes: "bishop_boots".clone(), wearable: "robe".clone() })
+    outfits.push(consolord.data.OutfitBinding { id: "guard_uniform".clone(), slot: "full_body".clone(), bottom: "".clone(), gloves: "archer_gloves".clone(), shoes: "commoner_boots".clone(), wearable: "tunic".clone() })
+    let back_aliases: Vec<consolord.data.AliasEntry> = Vec.new()
+    back_aliases.push(consolord.data.AliasEntry { key: "knight_cape".clone(), value: "crimson_cloak".clone() })
+    back_aliases.push(consolord.data.AliasEntry { key: "traveler_pack".clone(), value: "pack_traveler".clone() })
+    back_aliases.push(consolord.data.AliasEntry { key: "merchant_pack".clone(), value: "pack_merchant".clone() })
+    let weapon_aliases: Vec<consolord.data.AliasEntry> = Vec.new()
+    weapon_aliases.push(consolord.data.AliasEntry { key: "walking_cane".clone(), value: "walking_cane".clone() })
+    consolord.data.GearBindings { outfits, back_aliases, weapon_aliases }
+}
+

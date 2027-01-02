@@ -1,0 +1,23 @@
+// GENERATED from internal/data YAML explicit NPC avatar overrides and committed as static data.
+// Encodes the explicit `avatar:` block each legacy/roster NpcSpec carries in YAML.
+namespace consolord.npc_extras_data
+
+pub fn explicit_avatar_pipe(id: str) -> str {
+    if id == "miller_thomas" { return "compact|round||thick||long|silver||||warm||miller_tunic|white_beard|bald||walking_cane|".clone() }
+    if id == "smith_bruno" { return "broad|square|||||||||tan||smith_apron|brown_beard|short_brown||forge_hammer|".clone() }
+    if id == "captain_hendrik" { return "tall|||sharp|||||||warm||captain_coat|mustache|tricorn_hat||spyglass|".clone() }
+    if id == "scholar_edward" { return "|wide|||||||long_wave||light||scholar_robe|spectacles|scholar_cap||tome|".clone() }
+    if id == "tavern_keeper_alderbury" { return "|||||||||||||||||".clone() }
+    if id == "farmer_alderbury" { return "|||||||||||||||||".clone() }
+    if id == "merchant_alderbury" { return "|||||||||||||||||".clone() }
+    if id == "tavern_keeper_eisenberg" { return "|||||||||||||||||".clone() }
+    if id == "blacksmith_eisenberg" { return "|||||||||||||||||".clone() }
+    if id == "town_guard_eisenberg" { return "|||||||||||||||||".clone() }
+    if id == "tavern_keeper_bruges" { return "|||||||||||||||||".clone() }
+    if id == "fisher_bruges" { return "|||||||||straw_hat||||||||".clone() }
+    if id == "coachman_bruges" { return "|||||||||||||||||".clone() }
+    if id == "tavern_keeper_winchester" { return "|||||||||||||||||".clone() }
+    if id == "bishop_winchester" { return "|||||||||||||||||".clone() }
+    if id == "noble_winchester" { return "|||||||||||||||||".clone() }
+    ""
+}
