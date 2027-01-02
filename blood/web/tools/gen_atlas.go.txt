@@ -5,8 +5,9 @@
 // temporary .go file outside the repo (or restore the extension) and run
 // `go run gen_atlas.go` from the repo root with golang.org/x/image in GOPATH.
 // The generated outputs below are committed, so the port needs no Go toolchain.
-// Reads internal/i18n/locales/{ko,en}.yaml, internal/data/*.yaml, the golden
-// catalog export and internal/gfx/assets/font.otf, then writes:
+// Reads blood/data_source/locales/{ko,en}.yaml, blood/data_source/data/*.yaml,
+// blood/data_source/hangul_ksx1001.txt (KS X 1001 2350 syllables), the golden
+// catalog export (blood/testdata/golden) and blood/data_source/font.otf, then writes:
 //   blood/web/ui/atlas_16.png, atlas_22.png, atlas_30.png
 //   blood/ui_atlas.blood  (embedded glyph metrics)
 // The generated outputs are committed, so the final Blood project has no Go
@@ -57,18 +58,17 @@ func main() {
 		}
 	}
 	for _, rel := range []string{
-		"blood/web/data/locales/ko.yaml",
-		"blood/web/data/locales/en.yaml",
-		"internal/i18n/locales/ko.yaml",
-		"internal/i18n/locales/en.yaml",
-		"internal/data/classes.yaml",
-		"internal/data/items.yaml",
-		"internal/data/monsters.yaml",
-		"internal/data/world.yaml",
-		"internal/data/quests.yaml",
-		"internal/data/npc_roster.yaml",
-		"internal/data/npcs.yaml",
-		"docs/BLOOD_PORT_SPECS/golden/catalog_export.json",
+		"blood/data_source/locales/ko.yaml",
+		"blood/data_source/locales/en.yaml",
+		"blood/data_source/data/classes.yaml",
+		"blood/data_source/data/items.yaml",
+		"blood/data_source/data/monsters.yaml",
+		"blood/data_source/data/world.yaml",
+		"blood/data_source/data/quests.yaml",
+		"blood/data_source/data/npc_roster.yaml",
+		"blood/data_source/data/npcs.yaml",
+		"blood/data_source/hangul_ksx1001.txt",
+		"blood/testdata/golden/catalog_export.json",
 	} {
 		b, err := os.ReadFile(filepath.Join(root, rel))
 		if err != nil {
@@ -98,7 +98,7 @@ func main() {
 	addText("가나다라마바사아자차카타파하")
 
 	// Load font.
-	fb, err := os.ReadFile(filepath.Join(root, "internal/gfx/assets/font.otf"))
+	fb, err := os.ReadFile(filepath.Join(root, "blood/data_source/font.otf"))
 	if err != nil {
 		panic(err)
 	}
@@ -278,7 +278,7 @@ func main() {
 		AtlasWidth          int      `json:"atlas_width"`
 		Sources             []string `json:"sources"`
 	}
-	c := cov{RequestedCodepoints: len(list), RenderedGlyphSlots: totalGlyphs / len(sizes), Sizes: sizes, AtlasWidth: atlasW, Sources: []string{"internal/i18n/locales/ko.yaml", "internal/i18n/locales/en.yaml", "internal/data/*.yaml", "docs/BLOOD_PORT_SPECS/golden/catalog_export.json", "internal/gfx/assets/font.otf"}}
+	c := cov{RequestedCodepoints: len(list), RenderedGlyphSlots: totalGlyphs / len(sizes), Sizes: sizes, AtlasWidth: atlasW, Sources: []string{"blood/data_source/locales/*.yaml", "blood/data_source/data/*.yaml", "blood/data_source/hangul_ksx1001.txt", "blood/testdata/golden/catalog_export.json", "blood/data_source/font.otf"}}
 	cb, _ := json.MarshalIndent(c, "", "  ")
 	os.WriteFile(filepath.Join(root, "blood/web/ui/atlas_manifest.json"), cb, 0o644)
 	_ = utf8.RuneLen

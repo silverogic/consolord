@@ -3,6 +3,7 @@ Package {
     version: "0.1.0"
     entry: "consolord.main"
     deps: [Dep { name: "yaml", source: .Blood }, Dep { name: "image", source: .Blood }]
-    // WebAssembly UI (bd_*) and renderer (cr_*) export symbols.
-    ffi: Ffi { symbols: ["bd_*", "cr_*"] }
+    // WebAssembly UI (bd_*) and renderer (cr_*) export symbols; Winmm is only
+    // linked by the native CLI audio probe (PlaySoundW).
+    ffi: Ffi { symbols: ["bd_*", "cr_*", "PlaySoundW"], windows: Link { libs: ["winmm"] } }
 }

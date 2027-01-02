@@ -49,6 +49,7 @@ pub const K_K: u64 = 1u64 << 42
 pub const K_V: u64 = 1u64 << 43
 pub const K_F5: u64 = 1u64 << 44
 pub const K_F9: u64 = 1u64 << 45
+pub const K_SHIFT: u64 = 1u64 << 46
 
 pub struct InputFrame {
     pub down: u64,

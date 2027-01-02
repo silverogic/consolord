@@ -60,11 +60,14 @@ pub fn put_px(mut fb: [u8], x: i64, y: i64, c: Color) {
         fb[idx + 3u64] = 255u8
         return
     }
-    let a = c.a.to_f64() / 255.0
-    let inv = 1.0 - a
-    fb[idx] = clamp_u8_f(c.r.to_f64() * a + fb[idx].to_f64() * inv)
-    fb[idx + 1u64] = clamp_u8_f(c.g.to_f64() * a + fb[idx + 1u64].to_f64() * inv)
-    fb[idx + 2u64] = clamp_u8_f(c.b.to_f64() * a + fb[idx + 2u64].to_f64() * inv)
+    let a = c.a.to_u64()
+    let inv = 255u64 - a
+    let vr = c.r.to_u64() * a + fb[idx].to_u64() * inv
+    let vg = c.g.to_u64() * a + fb[idx + 1u64].to_u64() * inv
+    let vb = c.b.to_u64() * a + fb[idx + 2u64].to_u64() * inv
+    fb[idx] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+    fb[idx + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+    fb[idx + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
     fb[idx + 3u64] = 255u8
 }
 
@@ -72,7 +75,7 @@ pub fn clear(mut fb: [u8], c: Color) {
     if fb.len() < SCREEN_BYTES { return }
     let n = SCREEN_BYTES
     if c.a == 255u8 {
-        let i = 0u64
+        let i: u64 = 0
         while i < n {
             fb[i] = c.r
             fb[i + 1u64] = c.g
@@ -82,13 +85,19 @@ pub fn clear(mut fb: [u8], c: Color) {
         }
         return
     }
-    let a = c.a.to_f64() / 255.0
-    let inv = 1.0 - a
-    let i = 0u64
+    let a = c.a.to_u64()
+    let inv = 255u64 - a
+    let cr = c.r.to_u64() * a
+    let cg = c.g.to_u64() * a
+    let cb = c.b.to_u64() * a
+    let i: u64 = 0
     while i < n {
-        fb[i] = clamp_u8_f(c.r.to_f64() * a + fb[i].to_f64() * inv)
-        fb[i + 1u64] = clamp_u8_f(c.g.to_f64() * a + fb[i + 1u64].to_f64() * inv)
-        fb[i + 2u64] = clamp_u8_f(c.b.to_f64() * a + fb[i + 2u64].to_f64() * inv)
+        let vr = cr + fb[i].to_u64() * inv
+        let vg = cg + fb[i + 1u64].to_u64() * inv
+        let vb = cb + fb[i + 2u64].to_u64() * inv
+        fb[i] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+        fb[i + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+        fb[i + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
         fb[i + 3u64] = 255u8
         i += 4u64
     }
@@ -102,18 +111,38 @@ pub fn fill_rect(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, c: Color) {
     let y1 = if y + h > SCREEN_H { SCREEN_H } else { y + h }
     if x1 <= x0 || y1 <= y0 { return }
     if c.a == 255u8 {
+        let rowbytes = (x1 - x0).to_u64() * 4u64
         for yy in y0..y1 {
             let base = (yy.to_u64() * SCREEN_W.to_u64() + x0.to_u64()) * 4u64
-            let count = (x1 - x0).to_u64() * 4u64
-            for k in 0..count {
-                fb[base + k] = if (k % 4u64) == 0u64 { c.r } else if (k % 4u64) == 1u64 { c.g } else if (k % 4u64) == 2u64 { c.b } else { 255u8 }
+            let k: u64 = 0
+            while k < rowbytes {
+                fb[base + k] = c.r
+                fb[base + k + 1u64] = c.g
+                fb[base + k + 2u64] = c.b
+                fb[base + k + 3u64] = 255u8
+                k += 4u64
             }
         }
         return
     }
+    let a = c.a.to_u64()
+    let inv = 255u64 - a
+    let cr = c.r.to_u64() * a
+    let cg = c.g.to_u64() * a
+    let cb = c.b.to_u64() * a
+    let rowbytes = (x1 - x0).to_u64() * 4u64
     for yy in y0..y1 {
-        for xx in x0..x1 {
-            put_px(mut fb, xx, yy, c)
+        let base = (yy.to_u64() * SCREEN_W.to_u64() + x0.to_u64()) * 4u64
+        let k: u64 = 0
+        while k < rowbytes {
+            let vr = cr + fb[base + k].to_u64() * inv
+            let vg = cg + fb[base + k + 1u64].to_u64() * inv
+            let vb = cb + fb[base + k + 2u64].to_u64() * inv
+            fb[base + k] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+            fb[base + k + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+            fb[base + k + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
+            fb[base + k + 3u64] = 255u8
+            k += 4u64
         }
     }
 }
@@ -359,20 +388,42 @@ pub fn TextEngine.width(t: TextEngine, s: str, size: i64) -> i64 {
 }
 
 fn blend_glyph(mut fb: [u8], face: FontFace, g: consolord.ui_atlas.Glyph, gx0: i64, gy0: i64, color: Color, clip_x1: i64) {
-    if g.w <= 0 || g.h <= 0 || !face.loaded || face.tex_w <= 0 { return }
+    if g.w <= 0 || g.h <= 0 || !face.loaded || face.tex_w <= 0 || color.a == 0u8 { return }
     if face.tex.len() < (face.tex_w * face.tex_h * 4).to_u64() { return }
+    let ca = color.a.to_u64()
+    let tw = face.tex_w.to_u64()
     for gy in 0..g.h {
         let py = gy0 + gy
         if py < 0 || py >= SCREEN_H { continue }
+        let row_dst = py.to_u64() * SCREEN_W.to_u64() * 4u64
+        let row_src = (g.y + gy).to_u64() * tw * 4u64
         for gx in 0..g.w {
             let px = gx0 + gx
             if px < 0 || px >= SCREEN_W || px >= clip_x1 { continue }
-            let ti = ((g.y + gy) * face.tex_w + (g.x + gx)).to_u64() * 4u64
+            let ti = row_src + (g.x + gx).to_u64() * 4u64
             let ta = face.tex[ti + 3u64]
             if ta == 0u8 { continue }
-            let a = (ta.to_u64() * color.a.to_u64()) / 255u64
-            let c = Color { r: color.r, g: color.g, b: color.b, a: a.to_u8() }
-            put_px(mut fb, px, py, c)
+            let a = if ta == 255u8 && ca == 255u64 { 255u64 } else {
+                let p = ta.to_u64() * ca
+                (p + 1u64 + (p >> 8u64)) >> 8u64
+            }
+            if a == 0u64 { continue }
+            let di = row_dst + px.to_u64() * 4u64
+            if a == 255u64 {
+                fb[di] = color.r
+                fb[di + 1u64] = color.g
+                fb[di + 2u64] = color.b
+                fb[di + 3u64] = 255u8
+            } else {
+                let inv = 255u64 - a
+                let vr = color.r.to_u64() * a + fb[di].to_u64() * inv
+                let vg = color.g.to_u64() * a + fb[di + 1u64].to_u64() * inv
+                let vb = color.b.to_u64() * a + fb[di + 2u64].to_u64() * inv
+                fb[di] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+                fb[di + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+                fb[di + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
+                fb[di + 3u64] = 255u8
+            }
         }
     }
 }

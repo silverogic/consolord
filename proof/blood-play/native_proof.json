@@ -1,0 +1,52 @@
+{
+  "generatedAt": "2027-01-02T13:38:01.571Z",
+  "saveRoundtrip": {
+    "status": 0,
+    "stdout": "native_save_roundtrip ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-integrate\\proof\\blood-play\\native\\save_native.json bytes=4550 player=Wave3Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2",
+    "ok": true
+  },
+  "loadSave": {
+    "status": 0,
+    "stdout": "native_save_load ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-integrate\\proof\\blood-play\\native\\save_native.json bytes=4550 player=Wave3Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2 lang=en",
+    "ok": true
+  },
+  "saveFile": {
+    "path": "proof/blood-play/native/save_native.json",
+    "bytes": 4550,
+    "keys": [
+      "lang",
+      "mute",
+      "player",
+      "day",
+      "day_minutes",
+      "time",
+      "city_id",
+      "zone",
+      "daily_prices",
+      "boom",
+      "quests",
+      "settings",
+      "world"
+    ],
+    "schemaOk": true
+  },
+  "audio": {
+    "status": 0,
+    "stdout": "native_audio backend=winmm.PlaySoundW queue=9 bgm_events=2 sfx_events=2 mixer=80/70/60 muted=false\nnative_audio mixer kind=6 pct=80 (winmm PlaySound has no per-stream gain)\nnative_audio mixer kind=4 pct=70 (winmm PlaySound has no per-stream gain)\nnative_audio mixer kind=5 pct=60 (winmm PlaySound has no per-stream gain)\nnative_audio bgm id=0 name=town played=true path=blood/web/audio/bgm_town.wav\nnative_audio sfx id=4 name=click played=true path=blood/web/audio/sfx_click.wav\nnative_audio bgm id=4 name=tavern played=true path=blood/web/audio/bgm_tavern.wav\nnative_audio sfx id=5 name=coin played=true path=blood/web/audio/sfx_coin.wav\nnative_audio mute muted=true\nnative_audio mute muted=false",
+    "lines": [
+      "native_audio backend=winmm.PlaySoundW queue=9 bgm_events=2 sfx_events=2 mixer=80/70/60 muted=false",
+      "native_audio mixer kind=6 pct=80 (winmm PlaySound has no per-stream gain)",
+      "native_audio mixer kind=4 pct=70 (winmm PlaySound has no per-stream gain)",
+      "native_audio mixer kind=5 pct=60 (winmm PlaySound has no per-stream gain)",
+      "native_audio bgm id=0 name=town played=true path=blood/web/audio/bgm_town.wav",
+      "native_audio sfx id=4 name=click played=true path=blood/web/audio/sfx_click.wav",
+      "native_audio bgm id=4 name=tavern played=true path=blood/web/audio/bgm_tavern.wav",
+      "native_audio sfx id=5 name=coin played=true path=blood/web/audio/sfx_coin.wav",
+      "native_audio mute muted=true",
+      "native_audio mute muted=false"
+    ],
+    "backendWinmm": true,
+    "playedTracks": 4,
+    "ok": true
+  }
+}

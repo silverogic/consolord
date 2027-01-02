@@ -151,6 +151,19 @@ pub fn bd_state_int(handle: u64, field: u32) -> i64 {
         if s.eng.facing == "up" { mut_v = 1 } else if s.eng.facing == "left" { mut_v = 2 } else if s.eng.facing == "right" { mut_v = 3 }
     } else if field == 18u32 { mut_v = s.class_idx }
     else if field == 19u32 { mut_v = s.eng.player.hunger }
+    else if field == 20u32 { mut_v = s.audio.master_vol }
+    else if field == 21u32 { mut_v = s.audio.bgm_vol }
+    else if field == 22u32 { mut_v = s.audio.sfx_vol }
+    else if field == 23u32 { mut_v = if s.door_fx.trans.active { 1 } else { 0 } }
+    else if field == 24u32 { mut_v = s.player_motion.state.to_i64() }
+    else if field == 25u32 { mut_v = s.player_motion.timer }
+    else if field == 26u32 { mut_v = s.player_attack_timer }
+    else if field == 27u32 { mut_v = s.enemy_attack_timer }
+    else if field == 28u32 { mut_v = s.npc_anims.len().to_i64() }
+    else if field == 29u32 { mut_v = s.anim_cache.len().to_i64() }
+    else if field == 30u32 { mut_v = if s.door_fx.trans.active { s.door_fx.trans.elapsed() } else { -1 } }
+    else if field == 31u32 { mut_v = if s.door_fx.trans.active { s.door_fx.trans.frame_index() } else { -1 } }
+    else if field == 32u32 { mut_v = if s.door_fx.trans.active { (s.door_fx.trans.open_progress() * 1000.0).to_i64() } else { -1 } }
     std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
     mut_v
 }
@@ -167,6 +180,61 @@ pub fn bd_save_now(handle: u64) -> u32 {
 pub fn bd_load_now(handle: u64) -> u32 {
     let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
     s.do_load()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    1u32
+}
+
+@export("bd_save_len")
+pub fn bd_save_len(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let n = s.saved_json.len().to_u32()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    n
+}
+
+/// Copies the current save JSON into `dst`; returns bytes copied.
+@export("bd_save_read")
+pub fn bd_save_read(handle: u64, mut dst: [u8]) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let n = s.saved_json.len()
+    let cap = dst.len()
+    let m = if n < cap { n } else { cap }
+    let i: u64 = 0
+    while i < m {
+        dst[i] = s.saved_json.byte(i)
+        i += 1u64
+    }
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    m.to_u32()
+}
+
+/// Imports a persisted save JSON (validated against the schema) for F9/load.
+@export("bd_save_import")
+pub fn bd_save_import(handle: u64, data: [u8]) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let text = try {
+        std.text.from_utf8_slice(data)?
+    } catch {
+        std.Malformed { .. } => "".clone(),
+    }
+    let ok = s.set_save_text(text)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if ok { 1u32 } else { 0u32 }
+}
+
+@export("bd_set_muted")
+pub fn bd_set_muted(handle: u64, muted: u32) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.set_muted(muted != 0u32)
+    let m = if s.audio.muted { 1u32 } else { 0u32 }
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    m
+}
+
+@export("bd_set_volumes")
+pub fn bd_set_volumes(handle: u64, master: u32, bgm: u32, sfx: u32) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.set_volumes(master.to_i64(), bgm.to_i64(), sfx.to_i64())
     std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
     1u32
 }
@@ -189,8 +257,15 @@ pub fn root(flag: u32) -> u32 {
             let _ = bd_status(h)
             let _ = bd_text_input(h, 65u32)
             let _ = bd_state_int(h, 0u32)
+            let _ = bd_state_int(h, 28u32)
             let _ = bd_save_now(h)
             let _ = bd_load_now(h)
+            let n = bd_save_len(h)
+            let buf = Vec.filled<u8>(n.to_u64(), 0u8)
+            let _ = bd_save_read(h, mut buf)
+            let _ = bd_save_import(h, b"")
+            let _ = bd_set_muted(h, 0u32)
+            let _ = bd_set_volumes(h, 100u32, 100u32, 100u32)
         }
     }
     0x4244_5549u32

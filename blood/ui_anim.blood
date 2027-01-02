@@ -1,0 +1,314 @@
+// Wave-3 gameplay animation bridge: procedural character/motion rendering with
+// an on-demand sprite cache, NPC motion state, monster/door blits, and the
+// 36-tick door transition visual. Consumes the wave-2 char/motion/sprite APIs
+// without modifying them.
+namespace consolord.ui_anim
+
+pub struct AnimSprite {
+    pub key: str,
+    pub canvas: consolord.body_pose.Canvas,
+}
+
+pub const MAX_CACHE: u64 = 256u64
+
+pub fn AnimSprite.empty() -> AnimSprite {
+    AnimSprite { key: "", canvas: consolord.body_pose.Canvas.new(0, 0) }
+}
+
+/// Class avatar spec used by previews / gameplay (class "base" = bald body).
+pub fn class_avatar(class_id: str) -> consolord.render_char.AvatarSpec {
+    consolord.render_char.default_class_avatar(class_id, "", "", "", "").appearance()
+}
+
+// ---------------------------------------------------------------- blits
+
+/// Nearest-neighbor blit of a 128x160 Canvas onto the 1280x720 RGBA framebuffer
+/// with straight-alpha blending. `dw`/`dh` allow arbitrary target sizes.
+pub fn blit_canvas(
+    mut fb: [u8],
+    c: consolord.body_pose.Canvas,
+    dx0: i64,
+    dy0: i64,
+    dw: i64,
+    dh: i64,
+    alpha: u8,
+    flip_x: bool,
+) {
+    if c.w <= 0 || c.h <= 0 || dw <= 0 || dh <= 0 || alpha == 0u8 { return }
+    if c.pixels.len() < (c.w * c.h * 4).to_u64() { return }
+    if fb.len() < consolord.ui.SCREEN_BYTES { return }
+    let sw = c.w
+    let sh = c.h
+    let x0 = if dx0 < 0i64 { -dx0 } else { 0i64 }
+    let y0 = if dy0 < 0i64 { -dy0 } else { 0i64 }
+    let x1 = consolord.char_core.imin(dw, consolord.ui.SCREEN_W - dx0)
+    let y1 = consolord.char_core.imin(dh, consolord.ui.SCREEN_H - dy0)
+    if x1 <= x0 || y1 <= y0 { return }
+    let xstep = ((sw * 65536i64) / dw).to_u64()
+    let ystep = ((sh * 65536i64) / dh).to_u64()
+    let swu = sw.to_u64()
+    let mut_yfp = y0.to_u64() * ystep
+    for dy in y0..y1 {
+        let sy = (mut_yfp >> 16u64) * swu
+        mut_yfp += ystep
+        let py = dy0 + dy
+        let row_dst = py.to_u64() * consolord.ui.SCREEN_W.to_u64() * 4u64
+        let mut_xfp = x0.to_u64() * xstep
+        for dx in x0..x1 {
+            let sx0 = (mut_xfp >> 16u64).to_i64()
+            mut_xfp += xstep
+            let sx = if flip_x { sw - 1i64 - sx0 } else { sx0 }
+            let si = (sy + sx.to_u64()) * 4u64
+            let sa = c.pixels[si + 3u64]
+            if sa == 0u8 { continue }
+            let a = if alpha == 255u8 { sa.to_u64() } else {
+                let p = sa.to_u64() * alpha.to_u64()
+                (p + 1u64 + (p >> 8u64)) >> 8u64
+            }
+            let di = row_dst + (dx0 + dx).to_u64() * 4u64
+            if a == 255u64 {
+                fb[di] = c.pixels[si]
+                fb[di + 1u64] = c.pixels[si + 1u64]
+                fb[di + 2u64] = c.pixels[si + 2u64]
+                fb[di + 3u64] = 255u8
+            } else if a > 0u64 {
+                let inv = 255u64 - a
+                let vr = c.pixels[si].to_u64() * a + fb[di].to_u64() * inv
+                let vg = c.pixels[si + 1u64].to_u64() * a + fb[di + 1u64].to_u64() * inv
+                let vb = c.pixels[si + 2u64].to_u64() * a + fb[di + 2u64].to_u64() * inv
+                fb[di] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+                fb[di + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+                fb[di + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
+                fb[di + 3u64] = 255u8
+            }
+        }
+    }
+}
+
+/// Nearest-neighbor blit of a render.Sprite (RGBA8) onto the UI framebuffer.
+pub fn blit_sprite(
+    mut fb: [u8],
+    sp: consolord.render.Sprite,
+    dx0: i64,
+    dy0: i64,
+    dw: i64,
+    dh: i64,
+    flip_x: bool,
+    alpha: u8,
+) {
+    if sp.w <= 0 || sp.h <= 0 || dw <= 0 || dh <= 0 || alpha == 0u8 { return }
+    if fb.len() < consolord.ui.SCREEN_BYTES { return }
+    let sw = sp.w.to_i64()
+    let sh = sp.h.to_i64()
+    if sp.pixels.len() < (sp.w.to_u64() * sp.h.to_u64() * 4u64) { return }
+    let x0 = if dx0 < 0i64 { -dx0 } else { 0i64 }
+    let y0 = if dy0 < 0i64 { -dy0 } else { 0i64 }
+    let x1 = consolord.char_core.imin(dw, consolord.ui.SCREEN_W - dx0)
+    let y1 = consolord.char_core.imin(dh, consolord.ui.SCREEN_H - dy0)
+    if x1 <= x0 || y1 <= y0 { return }
+    let xstep = ((sw * 65536i64) / dw).to_u64()
+    let ystep = ((sh * 65536i64) / dh).to_u64()
+    let swu = sw.to_u64()
+    let mut_yfp = y0.to_u64() * ystep
+    for dy in y0..y1 {
+        let sy = (mut_yfp >> 16u64) * swu
+        mut_yfp += ystep
+        let py = dy0 + dy
+        let row_dst = py.to_u64() * consolord.ui.SCREEN_W.to_u64() * 4u64
+        let mut_xfp = x0.to_u64() * xstep
+        for dx in x0..x1 {
+            let sx0 = (mut_xfp >> 16u64).to_i64()
+            mut_xfp += xstep
+            let sx = if flip_x { sw - 1i64 - sx0 } else { sx0 }
+            let si = (sy + sx.to_u64()) * 4u64
+            let sa = sp.pixels[si + 3u64]
+            if sa == 0u8 { continue }
+            let a = if alpha == 255u8 { sa.to_u64() } else {
+                let p = sa.to_u64() * alpha.to_u64()
+                (p + 1u64 + (p >> 8u64)) >> 8u64
+            }
+            let di = row_dst + (dx0 + dx).to_u64() * 4u64
+            if a == 255u64 {
+                fb[di] = sp.pixels[si]
+                fb[di + 1u64] = sp.pixels[si + 1u64]
+                fb[di + 2u64] = sp.pixels[si + 2u64]
+                fb[di + 3u64] = 255u8
+            } else if a > 0u64 {
+                let inv = 255u64 - a
+                let vr = sp.pixels[si].to_u64() * a + fb[di].to_u64() * inv
+                let vg = sp.pixels[si + 1u64].to_u64() * a + fb[di + 1u64].to_u64() * inv
+                let vb = sp.pixels[si + 2u64].to_u64() * a + fb[di + 2u64].to_u64() * inv
+                fb[di] = ((vr + 1u64 + (vr >> 8u64)) >> 8u64).to_u8()
+                fb[di + 1u64] = ((vg + 1u64 + (vg >> 8u64)) >> 8u64).to_u8()
+                fb[di + 2u64] = ((vb + 1u64 + (vb >> 8u64)) >> 8u64).to_u8()
+                fb[di + 3u64] = 255u8
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- sprite cache
+
+pub fn ensure_avatar(
+    mut cache: Vec<AnimSprite>,
+    key: str,
+    spec: consolord.render_char.AvatarSpec,
+    pose: consolord.char_core.MotionPose,
+    mut ca: consolord.render_char.CharAssets,
+) -> u64 {
+    for i in 0..cache.len() {
+        if cache[i].key == key {
+            return i
+        }
+    }
+    if cache.len() >= MAX_CACHE {
+        cache.clear()
+    }
+    let canvas = consolord.render_char.render_avatar(spec, pose, mut ca)
+    cache.push(AnimSprite { key: key.clone(), canvas })
+    let n = cache.len()
+    if n == 0u64 { 0u64 } else { n - 1u64 }
+}
+
+/// Draws an animated procedural character anchored bottom-centre at (x, foot_y)
+/// with target height `target_h` (72 explore, 240 detail, etc).
+pub fn draw_avatar_cached(
+    mut fb: [u8],
+    mut cache: Vec<AnimSprite>,
+    key: str,
+    spec: consolord.render_char.AvatarSpec,
+    pose: consolord.char_core.MotionPose,
+    mut ca: consolord.render_char.CharAssets,
+    x: i64,
+    foot_y: i64,
+    target_h: f64,
+    alpha: u8,
+) {
+    let idx = ensure_avatar(mut cache, key, spec, pose, mut ca)
+    if idx >= cache.len() { return }
+    let scale = target_h / 160.0
+    let dw = consolord.char_core.round_i(128.0 * scale)
+    let dh = consolord.char_core.round_i(160.0 * scale)
+    if dw <= 0i64 || dh <= 0i64 { return }
+    blit_canvas(mut fb, cache[idx].canvas, x - dw / 2i64, foot_y - dh, dw, dh, alpha, false)
+}
+
+// ---------------------------------------------------------------- NPC motion
+
+pub struct NpcAnim {
+    pub id: str,
+    pub seed: i64,
+    pub idle_anim: str,
+    pub motion: consolord.motion.HumanoidMotion,
+    pub last_x: i64,
+    pub last_y: i64,
+    pub initialized: bool,
+    pub walking: bool,
+}
+
+pub fn NpcAnim.new(id: str, seed: i64, idle_anim: str, x: i64, y: i64, facing: str) -> NpcAnim {
+    let phase = consolord.motion.npc_phase_shift(seed, id)
+    let m = consolord.motion.HumanoidMotion.new(phase)
+    m.set_facing(consolord.char_core.facing_from_string(facing))
+    NpcAnim {
+        id: id.clone(), seed, idle_anim: idle_anim.clone(), motion: m,
+        last_x: x, last_y: y, initialized: true, walking: false,
+    }
+}
+
+pub fn find_npc_anim(anims: Vec<NpcAnim>, id: str) -> i64 {
+    for i in 0..anims.len() {
+        if anims[i].id == id { return i.to_i64() }
+    }
+    -1
+}
+
+/// Advances one NPC's HumanoidMotion from core NpcState position/facing and
+/// triggers walk (stride), talk (dialogue) or idle_anim (work/preach/sit...).
+pub fn update_npc_anim(
+    mut na: NpcAnim,
+    tick: i64,
+    x: i64,
+    y: i64,
+    facing: str,
+    idle_anim: str,
+    talking: bool,
+) {
+    na.motion.update()
+    na.idle_anim = idle_anim.clone()
+    let moved = x != na.last_x || y != na.last_y
+    if moved && na.initialized {
+        let dx = (x - na.last_x).to_f64()
+        let dy = (y - na.last_y).to_f64()
+        na.motion.set_facing(consolord.char_core.facing_from_string(facing))
+        consolord.motion.npc_trigger_walk(mut na.motion, dx, dy)
+        na.last_x = x
+        na.last_y = y
+        return
+    }
+    na.last_x = x
+    na.last_y = y
+    na.initialized = true
+    if talking {
+        if !na.motion.is_moving() && na.motion.timer <= 0i64 && na.motion.state != consolord.char_core.ACT_SIT {
+            na.motion.set_facing(consolord.char_core.facing_from_string(facing))
+            na.motion.trigger(consolord.char_core.ACT_TALK, 0.0, 0.0)
+        }
+        return
+    }
+    if na.motion.is_moving() || na.motion.timer > 0i64 { return }
+    na.motion.set_facing(consolord.char_core.facing_from_string(facing))
+    consolord.motion.npc_apply_idle_anim(mut na.motion, na.seed, tick, idle_anim)
+}
+
+// ---------------------------------------------------------------- door fx
+
+pub struct DoorFx {
+    pub trans: consolord.motion.DoorTransition,
+    pub style: str,
+    pub tile_x: i64,
+    pub tile_y: i64,
+    pub prev_img: consolord.ui.Image,
+    pub prev_cam_x: i64,
+    pub prev_cam_y: i64,
+}
+
+pub fn DoorFx.new() -> DoorFx {
+    DoorFx {
+        trans: consolord.motion.DoorTransition.new(),
+        style: "arch".clone(),
+        tile_x: 0,
+        tile_y: 0,
+        prev_img: consolord.ui.Image { w: 0, h: 0, pixels: Vec.new<u8>() },
+        prev_cam_x: 0,
+        prev_cam_y: 0,
+    }
+}
+
+pub fn DoorFx.start(
+    mut d: DoorFx,
+    style: str,
+    prev_img: consolord.ui.Image,
+    cam_x: i64,
+    cam_y: i64,
+    tx: i64,
+    ty: i64,
+) {
+    d.trans.start()
+    d.style = style.clone()
+    d.tile_x = tx
+    d.tile_y = ty
+    if prev_img.w > 0 && prev_img.h > 0 {
+        d.prev_img = consolord.ui.Image { w: prev_img.w, h: prev_img.h, pixels: prev_img.pixels.clone() }
+    } else {
+        d.prev_img = consolord.ui.Image { w: 0, h: 0, pixels: Vec.new<u8>() }
+    }
+    d.prev_cam_x = cam_x
+    d.prev_cam_y = cam_y
+}
+
+pub fn DoorFx.clear_prev(mut d: DoorFx) {
+    d.prev_img = consolord.ui.Image { w: 0, h: 0, pixels: Vec.new<u8>() }
+}
+
+pub fn DoorFx.active(d: DoorFx) -> bool { d.trans.active }
