@@ -224,10 +224,21 @@ func solveBodySeated(action MotionState, t, sit, sitFootY float64, spec Characte
 			hipHeight = (baseHip - 0.1) + 0.5*strideAmp
 		}
 	case MotionAttack:
-		strike := ramp(t, .28, .52) * (1 - ramp(t, .63, 1))
-		lean = .36*strike - .12*amount
-		shift = 4.5*strike - 1.8*amount
-		hipHeight -= 1.8 * amount
+		// WP-7: single keyframed windup/strike/follow/recover timeline.
+		k := attackMotionAt(t)
+		lean = k.lean
+		shift = k.shift
+		hipHeight -= k.dip
+	case MotionHurt:
+		// Whole-body flinch: spine rocks back, hips retreat and dip.
+		recoil := math.Sin(math.Pi * clamp01(t))
+		lean = -0.26 * recoil
+		shift = -2.4 * recoil
+		hipHeight -= 0.7 * recoil
+	case MotionTalk:
+		// Body stays grounded; the nod is applied to the head below so the
+		// skull and every head overlay move together.
+		lean = 0
 	case MotionBow:
 		hipHeight -= 1.5 * amount
 		lean = -.1 * amount
@@ -257,6 +268,12 @@ func solveBodySeated(action MotionState, t, sit, sitFootY float64, spec Characte
 	scaledArmLink := armLink * (0.5 + 0.5*torsoScale)
 	b.chest = b.hip.add(axis.mul(scaledSpine))
 	b.head = b.chest.add(joint{0, math.Cos(lean * .85), math.Sin(lean * .85)}.mul(headLen))
+	if action == MotionTalk {
+		// Small two-beat dialogue nod; translated in joint space and matched
+		// by the overlay head offset so face/hair/hat never separate.
+		nod := math.Sin(clamp01(t) * math.Pi * 2)
+		b.head = b.head.add(joint{0, -1.0 * nod, 0.8 * nod})
+	}
 	pelvisHalf := 4.2 * (0.45 + 0.55*torsoWScale)
 	shoulderHalf := 7.5 * shoulderScale
 	for i := 0; i < 2; i++ {
@@ -306,11 +323,19 @@ func solveBodySeated(action MotionState, t, sit, sitFootY float64, spec Characte
 		}
 		switch action {
 		case MotionAttack:
-			strike := ramp(t, .28, .55)
+			// WP-7 four-key pose targets (windup/strike/follow/recover).
+			k := attackMotionAt(t)
 			if i == 1 {
-				hand = blend(hand, b.shoulder[i].add(blend(joint{4.5, 9.4, -4.3}, joint{-5, -3.6, 10}, strike)), amount)
+				hand = b.shoulder[i].add(joint{k.wx, k.wy * torsoScale, k.wz})
 			} else {
-				hand = blend(hand, b.shoulder[i].add(joint{-2.2, -3.6, 5 - 9.4*strike}), amount)
+				hand = b.shoulder[i].add(joint{k.ox, k.oy * torsoScale, k.oz})
+			}
+		case MotionHurt:
+			recoil := math.Sin(math.Pi * clamp01(t))
+			if i == 1 {
+				hand = blend(hand, b.shoulder[i].add(joint{3.6, -6.5, -3.5}), recoil)
+			} else {
+				hand = blend(hand, b.shoulder[i].add(joint{-3.6, -5.5, -2.5}), recoil)
 			}
 		case MotionBow:
 			draw := ramp(t, .23, .55) * (1 - ramp(t, .58, .70))

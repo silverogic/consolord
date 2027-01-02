@@ -755,7 +755,7 @@ func (a *App) updateGame() error {
 				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
 			}
 			a.enemyFlash = 14
-			a.fx = combatFX{Timer: 20, MaxTime: 20, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
+			a.fx = combatFX{Timer: AttackDurationTicks, MaxTime: AttackDurationTicks, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
 			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
 			a.engine.CombatSkill()
