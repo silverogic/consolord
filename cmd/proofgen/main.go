@@ -434,7 +434,7 @@ func main() {
 	}
 
 	// Composite scenes with the player character layered against furniture.
-	playerImg := loadPNG("internal/gfx/assets/sprites/classes/knight.png")
+	playerImg := gfx.RenderAvatarStillRGBA(gfx.DefaultClassAvatar("knight", "warm", "calm", "", "brown").Appearance(), gfx.DirDown)
 	propSprites := map[string]*image.RGBA{}
 	player := func(tx, ty int) *proofPlayer { return &proofPlayer{tileX: tx, tileY: ty, sprite: playerImg} }
 	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))

@@ -37,6 +37,15 @@ func (g *shadowPreview) Draw(*ebiten.Image)         {}
 func (g *shadowPreview) Update() error {
 	const panelW, panelH = 420, 300
 	times := []game.TimeOfDay{game.TimeMorning, game.TimeNoon, game.TimeEvening, game.TimeNight}
+	classSprite := func(id string) *ebiten.Image {
+		im := RenderAvatarStillRGBA(DefaultClassAvatar(id, "warm", "calm", "", "brown").Appearance(), DirDown)
+		if im == nil {
+			return nil
+		}
+		return ebiten.NewImageFromImage(im)
+	}
+	knightSprite := classSprite("knight")
+	mageSprite := classSprite("mage")
 	canvas := ebiten.NewImage(panelW*len(times), panelH)
 	for i, t := range times {
 		panel := ebiten.NewImage(panelW, panelH)
@@ -50,19 +59,19 @@ func (g *shadowPreview) Update() error {
 		light := DayLight(t)
 		ground := float64(panelH - 46)
 		type item struct {
-			sp    *ebiten.Image
-			x, h  float64
-			lift  float64
-			bld   bool
-			flip  bool
-			ax    float64
+			sp   *ebiten.Image
+			x, h float64
+			lift float64
+			bld  bool
+			flip bool
+			ax   float64
 		}
 		items := []item{
 			{g.assets.Buildings["tavern"], 120, 170, 0, true, false, hdBuildingAnchorX("tavern")},
 			{g.assets.Props["oak"], 252, 110, 0, false, false, 0.5},
 			{g.assets.Props["barrel"], 316, 46, 0, false, false, 0.5},
-			{g.assets.Classes["knight"], 372, 88, 0, false, false, 0.5},
-			{g.assets.Classes["mage"], 402, 88, 24, false, true, 0.5},
+			{knightSprite, 372, 88, 0, false, false, 0.5},
+			{mageSprite, 402, 88, 24, false, true, 0.5},
 		}
 		for _, it := range items {
 			if it.sp == nil {

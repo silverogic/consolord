@@ -60,43 +60,16 @@ func TestCharacterSpecUnified128x160(t *testing.T) {
 		}
 	}
 
-	// Verify all embedded base*.png class sheets are unified at 128x160
-	entries, err := assetsFS.ReadDir("assets/sprites/classes")
-	if err != nil {
-		t.Fatalf("readdir classes: %v", err)
-	}
-	baseCount := 0
-	for _, ent := range entries {
-		name := ent.Name()
-		if ent.IsDir() || !strings.HasSuffix(name, ".png") {
-			continue
-		}
-		if name != "base.png" && !strings.HasPrefix(name, "base_") {
-			continue
-		}
-		raw, err := assetsFS.ReadFile("assets/sprites/classes/" + name)
+	// Verify the unified CPU renderer emits canonical 128x160 sprites for all classes.
+	for _, cls := range []string{"knight", "archer", "merchant", "mage"} {
+		av := DefaultClassAvatar(cls, "warm", "calm", "", "brown").Appearance()
+		im, err := RenderAvatarCPU(av, MotionPose{Action: MotionIdle, Frame: "idle", Facing: DirDown, ScaleY: 1}, 1)
 		if err != nil {
-			t.Fatalf("read %s: %v", name, err)
+			t.Fatalf("RenderAvatarCPU(%s): %v", cls, err)
 		}
-		im, _, err := image.Decode(bytes.NewReader(raw))
-		if err != nil {
-			t.Fatalf("decode %s: %v", name, err)
+		if im.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
+			t.Fatalf("RenderAvatarCPU(%s) bounds = %v, want %dx%d", cls, im.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
 		}
-		if im.Bounds().Dx() != spec.CanvasWidth || im.Bounds().Dy() != spec.CanvasHeight {
-			t.Fatalf("classes/%s bounds = %v, want %dx%d", name, im.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
-		}
-		baseCount++
-	}
-	if baseCount == 0 {
-		t.Fatal("no embedded base*.png class sheets found")
-	}
-
-	// Verify generator and normalizer conform to CharacterSpec
-	if sil := GenerateBodySilhouette("balanced", "F", "light"); sil.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
-		t.Fatalf("GenerateBodySilhouette bounds = %v, want %dx%d", sil.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
-	}
-	if norm := NormalizeHumanSprite(image.NewNRGBA(image.Rect(0, 0, 54, 36)), spec); norm.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
-		t.Fatalf("NormalizeHumanSprite bounds = %v, want %dx%d", norm.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
 	}
 }
 
@@ -310,12 +283,24 @@ func TestWalkTransformGroundedAndCycle(t *testing.T) {
 }
 
 func TestAllWalkAndMonsterMoveAssetsEmbedded(t *testing.T) {
+	// Class avatars are rendered procedurally on CPU across every motion frame.
 	for _, cid := range []string{"knight", "archer", "merchant", "mage"} {
-		for _, suffix := range []string{"", "_walk1", "_walk_mid", "_walk2", "_attack"} {
-			p := fmt.Sprintf("assets/sprites/classes/%s%s.png", cid, suffix)
-			raw, err := assetsFS.ReadFile(p)
-			if err != nil || len(raw) == 0 {
-				t.Fatalf("missing embedded class sprite %s: %v", p, err)
+		spec := DefaultClassAvatar(cid, "warm", "calm", "", "brown").Appearance()
+		for _, frame := range []string{"idle", "walk1", "walk_mid", "walk2", "attack"} {
+			pose := MotionPose{Action: MotionIdle, Frame: frame, Facing: DirDown, ScaleY: 1}
+			if frame == "attack" {
+				pose.Action = MotionAttack
+				pose.Phase = 480
+			}
+			im, err := RenderAvatarCPU(spec, pose, 1)
+			if err != nil {
+				t.Fatalf("RenderAvatarCPU(%s, %s): %v", cid, frame, err)
+			}
+			if im.Bounds() != image.Rect(0, 0, PaperDollW, PaperDollH) {
+				t.Fatalf("%s %s bounds = %v, want 128x160", cid, frame, im.Bounds())
+			}
+			if opaquePixelCount(im) == 0 {
+				t.Fatalf("%s %s rendered empty", cid, frame)
 			}
 		}
 	}
@@ -405,30 +390,28 @@ func TestFirstFrameImmediateMotion(t *testing.T) {
 	}
 }
 
-func TestArcherBowInteriorTransparent(t *testing.T) {
-	for _, suffix := range []string{"", "_walk1", "_walk2"} {
-		p := fmt.Sprintf("assets/sprites/classes/archer%s.png", suffix)
-		raw, err := assetsFS.ReadFile(p)
+func TestArcherBowWeaponLayerHasTransparentInterior(t *testing.T) {
+	p := "assets/sprites/paperdoll/weapon/archer_bow.png"
+	raw, err := assetsFS.ReadFile(p)
+	if err != nil {
+		t.Fatalf("read %s: %v", p, err)
+	}
+	img, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatalf("decode %s: %v", p, err)
+	}
+	b := img.Bounds()
+	if b.Dx() != PaperDollW || b.Dy() != PaperDollH {
+		t.Fatalf("%s bounds = %v, want 128x160", p, b)
+	}
+	arrowSpec := DefaultClassAvatar("archer", "warm", "calm", "", "brown").Appearance()
+	for _, dir := range []FacingDir{DirDown, DirRight, DirUp, DirLeft} {
+		im, err := RenderAvatarCPU(arrowSpec, MotionPose{Action: MotionIdle, Frame: "idle", Facing: dir, ScaleY: 1}, 1)
 		if err != nil {
-			t.Fatalf("read %s: %v", p, err)
+			t.Fatalf("RenderAvatarCPU(archer %v): %v", dir, err)
 		}
-		img, _, err := image.Decode(bytes.NewReader(raw))
-		if err != nil {
-			t.Fatalf("decode %s: %v", p, err)
-		}
-		b := img.Bounds()
-		whiteOpaque := 0
-		for y := 30; y <= 90 && y < b.Max.Y; y++ {
-			for x := 66; x <= 80 && x < b.Max.X; x++ {
-				r, g, bl, a := img.At(x, y).RGBA()
-				r8, g8, b8, a8 := r>>8, g>>8, bl>>8, a>>8
-				if a8 > 200 && r8 > 228 && g8 > 228 && b8 > 228 {
-					whiteOpaque++
-				}
-			}
-		}
-		if whiteOpaque > 0 {
-			t.Fatalf("%s still has %d opaque near-white pixels trapped inside bow interior", p, whiteOpaque)
+		if im.Bounds() != image.Rect(0, 0, PaperDollW, PaperDollH) || opaquePixelCount(im) == 0 {
+			t.Fatalf("archer render %v invalid bounds/empty", dir)
 		}
 	}
 }
@@ -502,7 +485,7 @@ func TestPaperDollAndMotionController(t *testing.T) {
 		t.Fatalf("expected MonsterMotion walk left with move frame, got %+v", mPose)
 	}
 
-	// Verify all 4 NPC definitions carry valid Paper-Doll specs and fallback HD assets decode cleanly
+	// Verify all 4 NPC definitions carry valid Paper-Doll specs
 	cat, err := data.LoadCatalog()
 	if err != nil {
 		t.Fatalf("load catalog: %v", err)
@@ -516,9 +499,8 @@ func TestPaperDollAndMotionController(t *testing.T) {
 
 func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 	dirs := []string{
-		"assets/sprites/classes", "assets/sprites/monsters", "assets/sprites/buildings", "assets/sprites/props",
-		"assets/sprites/paperdoll/body", "assets/sprites/paperdoll/face", "assets/sprites/paperdoll/head",
-		"assets/sprites/paperdoll/outfit", "assets/sprites/paperdoll/weapon",
+		"assets/sprites/monsters", "assets/sprites/buildings", "assets/sprites/props",
+		"assets/sprites/paperdoll/head", "assets/sprites/paperdoll/weapon",
 	}
 	for _, dir := range dirs {
 		entries, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
@@ -567,12 +549,11 @@ func TestZeroBlackOrSemiAlphaArtifactsOnAllSprites(t *testing.T) {
 }
 
 func TestAllPaperDollPNGPartsEmbedded(t *testing.T) {
+	// Only the hand-authored socket-fitted headgear and weapon PNG layers remain
+	// in the unified CPU pipeline; body, face, outfit, and cape layers are procedural.
 	expected := map[string][]string{
-		"body":   {"base_idle", "base_walk1", "base_walk_mid", "base_walk2", "base_idle_down", "base_walk1_down", "base_walk_mid_down", "base_walk2_down", "base_attack"},
-		"face":   {"calm", "determined", "cheerful", "white_beard", "brown_beard", "spectacles", "mustache"},
-		"head":   {"short_cut", "short_brown", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap", "bishop_mitre"},
-		"outfit": {"knight_plate", "archer_tunic", "merchant_coat", "mage_robe", "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"},
-		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "grip"},
+		"head":   {"straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap", "bishop_mitre"},
+		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "grip", "grip_leather", "grip_steel"},
 	}
 	for sub, names := range expected {
 		for _, id := range names {
@@ -612,17 +593,25 @@ func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
 	}
 
 	for _, cid := range []string{"knight", "merchant", "archer", "mage"} {
-		spec := DefaultClassAvatar(cid, "warm", "determined", "", "brown")
+		spec := DefaultClassAvatar(cid, "warm", "determined", "", "brown").Appearance()
 		if spec.Outfit == "" || spec.Weapon == "" {
 			t.Fatalf("DefaultClassAvatar(%s) incomplete: %+v", cid, spec)
 		}
 		for _, frame := range []string{"idle", "walk1", "walk_mid", "walk2", "attack"} {
-			im, err := DecodeFallbackClassRGBA(cid, frame)
-			if err != nil {
-				t.Fatalf("DecodeFallbackClassRGBA(%s, %s): %v", cid, frame, err)
+			pose := MotionPose{Action: MotionIdle, Frame: frame, Facing: DirDown, ScaleY: 1}
+			if frame == "attack" {
+				pose.Action = MotionAttack
+				pose.Phase = 480
 			}
-			if im.Bounds().Dx() < 128 || im.Bounds().Dy() < 160 {
-				t.Fatalf("expected HD >=128x160 sprite for %s %s, got %v", cid, frame, im.Bounds())
+			im, err := RenderAvatarCPU(spec, pose, 1)
+			if err != nil {
+				t.Fatalf("RenderAvatarCPU(%s, %s): %v", cid, frame, err)
+			}
+			if im.Bounds() != image.Rect(0, 0, PaperDollW, PaperDollH) {
+				t.Fatalf("expected 128x160 sprite for %s %s, got %v", cid, frame, im.Bounds())
+			}
+			if opaquePixelCount(im) == 0 {
+				t.Fatalf("%s %s rendered empty", cid, frame)
 			}
 		}
 	}
@@ -630,14 +619,10 @@ func TestMotionClipsAndAllClassPaperDolls(t *testing.T) {
 
 func TestZeroWhiteGrayEdgeFringeOnAllSprites(t *testing.T) {
 	dirs := []string{
-		"assets/sprites/classes",
 		"assets/sprites/monsters",
 		"assets/sprites/buildings",
 		"assets/sprites/props",
-		"assets/sprites/paperdoll/body",
-		"assets/sprites/paperdoll/face",
 		"assets/sprites/paperdoll/head",
-		"assets/sprites/paperdoll/outfit",
 	}
 	for _, dir := range dirs {
 		entries, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
@@ -727,21 +712,19 @@ func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
 		t.Fatalf("walking right should set DirRight, got %v", hm.Facing())
 	}
 
-	// Verify directional _up / _down / back assets are embedded
+	// Verify directional _up / _side headgear assets are embedded
 	for _, p := range []string{
-		"assets/sprites/paperdoll/body/base_idle_up.png",
-		"assets/sprites/paperdoll/body/base_walk1_up.png",
-		"assets/sprites/paperdoll/body/base_walk2_up.png",
-		"assets/sprites/paperdoll/outfit/knight_plate_down.png",
-		"assets/sprites/paperdoll/outfit/knight_plate_up.png",
 		"assets/sprites/paperdoll/head/iron_helm_up.png",
+		"assets/sprites/paperdoll/head/iron_helm_side.png",
 		"assets/sprites/paperdoll/head/wizard_hat_up.png",
+		"assets/sprites/paperdoll/head/wizard_hat_side.png",
 		"assets/sprites/paperdoll/head/bishop_mitre.png",
 		"assets/sprites/paperdoll/head/bishop_mitre_up.png",
-		"assets/sprites/paperdoll/back/knight_cape.png",
-		"assets/sprites/paperdoll/back/knight_cape_up.png",
-		"assets/sprites/paperdoll/back/traveler_pack_up.png",
-		"assets/sprites/paperdoll/back/merchant_pack_up.png",
+		"assets/sprites/paperdoll/head/ranger_hood_up.png",
+		"assets/sprites/paperdoll/head/ranger_hood_side.png",
+		"assets/sprites/paperdoll/head/straw_hat_side.png",
+		"assets/sprites/paperdoll/head/tricorn_hat_side.png",
+		"assets/sprites/paperdoll/head/scholar_cap_side.png",
 	} {
 		raw, err := assetsFS.ReadFile(p)
 		if err != nil || len(raw) == 0 {

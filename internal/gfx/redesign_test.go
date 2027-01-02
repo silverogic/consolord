@@ -1,6 +1,7 @@
 package gfx
 
 import (
+	"image"
 	"math"
 	"testing"
 
@@ -31,8 +32,8 @@ func TestStrideContacts(t *testing.T) {
 			if p.Rig.Weapon.DX != p.Rig.RightArm.DX || p.Rig.Weapon.DY != p.Rig.RightArm.DY {
 				t.Fatal("weapon left cuff")
 			}
-			if _, err := assetsFS.ReadFile("assets/sprites/classes/" + BaseSheetName(p) + ".png"); err != nil {
-				t.Fatal(err)
+			if im := BaseMotionImage(p); im.Bounds() != image.Rect(0, 0, PaperDollW, PaperDollH) {
+				t.Fatalf("BaseMotionImage bounds = %v, want %dx%d", im.Bounds(), PaperDollW, PaperDollH)
 			}
 			pos := p.OffsetX*4 + math.Round(p.FootShift.DX)*72/160
 			if m.DY != 0 {

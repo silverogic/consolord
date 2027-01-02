@@ -389,12 +389,14 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 		footY := float64(ent.ScreenY)*4 - float64(y0*32) + 2
 		switch ent.Kind {
 		case "player":
-			raw, err := gfx.DecodeFallbackClassRGBA(e.Player.ClassID, "idle")
-			if err != nil {
+			spec := e.Player.Avatar
+			if spec == (data.AvatarSpec{}) {
+				spec = gfx.DefaultClassAvatar(e.Player.ClassID, "", "", "", "")
+			}
+			img := gfx.RenderAvatarStillRGBA(spec.Appearance(), gfx.DirDown)
+			if img == nil {
 				continue
 			}
-			img := image.NewRGBA(raw.Bounds())
-			draw.Draw(img, img.Bounds(), raw, raw.Bounds().Min, draw.Src)
 			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "player", id: e.Player.ClassID})
 		case "building":
 			id := ent.ID
@@ -477,12 +479,10 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 // drawProofCharacter overlays a second character on an already-rendered panel
 // to verify the bench width against two side-by-side 72px characters.
 func drawProofCharacter(panel *image.RGBA, classID string, tileX, tileY, x0, y0, zoom int) error {
-	raw, err := gfx.DecodeFallbackClassRGBA(classID, "idle")
-	if err != nil {
-		return err
+	img := gfx.RenderAvatarStillRGBA(gfx.DefaultClassAvatar(classID, "", "", "", "").Appearance(), gfx.DirDown)
+	if img == nil {
+		return fmt.Errorf("render class avatar %s: nil image", classID)
 	}
-	img := image.NewRGBA(raw.Bounds())
-	draw.Draw(img, img.Bounds(), raw, raw.Bounds().Min, draw.Src)
 	const targetH = 72.0
 	zf := float64(zoom)
 	scale := targetH / float64(img.Bounds().Dy())

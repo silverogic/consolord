@@ -13,20 +13,12 @@ import (
 )
 
 type cpuPaperDollParts struct {
-	bodies  map[string]*image.NRGBA
-	backs   map[string]*image.NRGBA
-	outfits map[string]*image.NRGBA
-	faces   map[string]*image.NRGBA
 	heads   map[string]*image.NRGBA
 	weapons map[string]*image.NRGBA
 }
 
 var loadCPUPaperDollParts = sync.OnceValue(func() *cpuPaperDollParts {
 	parts := &cpuPaperDollParts{
-		bodies:  make(map[string]*image.NRGBA),
-		backs:   make(map[string]*image.NRGBA),
-		outfits: make(map[string]*image.NRGBA),
-		faces:   make(map[string]*image.NRGBA),
 		heads:   make(map[string]*image.NRGBA),
 		weapons: make(map[string]*image.NRGBA),
 	}
@@ -57,10 +49,6 @@ var loadCPUPaperDollParts = sync.OnceValue(func() *cpuPaperDollParts {
 			dst[strings.TrimSuffix(ent.Name(), ".png")] = nrgba
 		}
 	}
-	loadDir("body", parts.bodies)
-	loadDir("back", parts.backs)
-	loadDir("outfit", parts.outfits)
-	loadDir("face", parts.faces)
 	loadDir("head", parts.heads)
 	loadDir("weapon", parts.weapons)
 	return parts
@@ -249,11 +237,8 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 		headID = spec.HairStyle
 	}
 	headWear := LookupHeadWearable(headID)
-	outfitWear := LookupOutfitWearable(spec.Outfit)
 	skinTint, hasSkin := skinColorScale(spec.Skin)
 
-	backImg := resolveDirectionalCPU(parts.backs, spec.Back, dir)
-	outfitImg := resolveDirectionalCPU(parts.outfits, spec.Outfit, dir)
 	headImg := resolveHeadDirectionalCPU(parts.heads, headID, dir)
 	weaponImg := resolveDirectionalCPU(parts.weapons, spec.Weapon, dir)
 	grip := "grip"
@@ -264,46 +249,27 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	}
 
 	headDX, headDY := int(math.Round(pose.Rig.Head.DX*2)), int(math.Round(pose.Rig.Head.DY*2))
-	torsoDX, torsoDY := int(math.Round(pose.Rig.Torso.DX*2)), int(math.Round(pose.Rig.Torso.DY*2))
-	backDX, backDY := int(math.Round(pose.Rig.Back.DX*2)), int(math.Round(pose.Rig.Back.DY*2))
 	weapDX, weapDY := int(math.Round(pose.Rig.Weapon.DX*2)), int(math.Round(pose.Rig.Weapon.DY*2))
 	cx := float64(cw) / 2.0
 
 	// Hybrid Option B path: when YAML recipes exist for the 6 body-hugging slots
 	// (top/bottom/full_body/gloves/shoes/cape), render them directly on the body_pose
-	// skeleton and attach the 4 silhouette-distinct PNGs (hat/weapon/shield) via sockets.
+	// skeleton and attach the silhouette-distinct PNGs (hat/weapon/shield) via sockets.
 	recipes := resolveEquippedRecipes(spec)
-	_, hasCapeRecipe := recipes[SlotCape]
 	if len(recipes) > 0 {
 		if dir == DirUp {
 			blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
-		} else if !hasCapeRecipe {
-			// Preserve legacy back/cape PNG layers when the hybrid path has no cape recipe.
-			blitScaled(backImg, image.Rectangle{}, backDX, backDY+fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, cx, float64(LegacyWearableSockets.NeckY), color.RGBA{}, false, false)
 		}
 		equippedBody := RenderEquippedBodyCPU(spec, pose, charSpec, headWear.HideHeadBase)
 		blit(equippedBody, image.Rectangle{}, 0, 0, color.RGBA{}, false)
 	} else {
-		// Fallback for legacy outfits without YAML recipes
 		if dir == DirUp {
 			blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
-		} else {
-			blitScaled(backImg, image.Rectangle{}, backDX, backDY+fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, cx, float64(LegacyWearableSockets.NeckY), color.RGBA{}, false, false)
 		}
-		if outfitWear.HideUnderwear && outfitImg != nil {
-			blit(bodyImg, image.Rect(0, sockets.HipY+2, cw, ch), 0, 0, skinTint, hasSkin)
-			if !headWear.HideHeadBase {
-				blit(bodyImg, image.Rect(0, 0, cw, sockets.NeckY+5), 0, 0, skinTint, hasSkin)
-			}
-			blit(bodyImg, image.Rect(0, sockets.HandY-6, cw, sockets.HandY+12), 0, 0, skinTint, hasSkin)
-		} else if headWear.HideHeadBase {
+		if headWear.HideHeadBase {
 			blit(bodyImg, image.Rect(0, sockets.NeckY, cw, ch), 0, 0, skinTint, hasSkin)
 		} else {
 			blit(bodyImg, image.Rectangle{}, 0, 0, skinTint, hasSkin)
-		}
-		if outfitImg != nil {
-			tailored := tailorOutfitImageCPU(outfitImg, charSpec, dir, fit)
-			blitScaled(tailored, image.Rectangle{}, torsoDX, torsoDY, 1, 1, 0, 0, color.RGBA{}, false, true)
 		}
 	}
 
@@ -365,132 +331,12 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
 	}
 
-	// 6. Legacy fallback cape in DirUp (procedural cape already rendered on top inside RenderEquippedBodyCPU)
-	if dir == DirUp && !hasCapeRecipe {
-		blitScaled(backImg, image.Rectangle{}, backDX, backDY+fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, cx, float64(LegacyWearableSockets.NeckY), color.RGBA{}, false, true)
-	}
-
-	// 7. Silhouette-distinct Weapon: Palm -> Weapon -> Fingers (grip)
+	// 6. Silhouette-distinct Weapon: Palm -> Weapon -> Fingers (grip)
 	if dir != DirUp && weaponImg != nil {
 		blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
 		blit(parts.weapons[grip], image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, skinTint, hasSkin && grip == "grip")
 	}
 
-	return out
-}
-
-// tailorOutfitImageCPU pre-scales an outfit layer to match spec's body type and carves
-// crisp armpit/inner-sleeve separation lines, waist belt cinch, and clean wrist cuffs
-// so garments look tailored to the torso & arms rather than a draped sack/poncho.
-func tailorOutfitImageCPU(src *image.NRGBA, spec CharacterSpec, dir FacingDir, fit WearableFittingOffsets) *image.NRGBA {
-	cw, ch := spec.CanvasWidth, spec.CanvasHeight
-	out := image.NewNRGBA(image.Rect(0, 0, cw, ch))
-	if src == nil {
-		return out
-	}
-	b := src.Bounds()
-	cx := float64(cw) / 2.0
-	pivotY := float64(LegacyWearableSockets.NeckY)
-	sx, sy := fit.OutfitScaleX, fit.OutfitScaleY
-	if sx <= 0 {
-		sx = 1.0
-	}
-	if sy <= 0 {
-		sy = 1.0
-	}
-	for ty := 0; ty < ch; ty++ {
-		for tx := 0; tx < cw; tx++ {
-			fx := (float64(tx)-cx)/sx + cx
-			fy := (float64(ty-fit.OutfitY)-pivotY)/sy + pivotY
-			rx := int(math.Floor(fx))
-			ry := int(math.Floor(fy))
-			if rx < b.Min.X || rx >= b.Max.X || ry < b.Min.Y || ry >= b.Max.Y {
-				continue
-			}
-			c := src.NRGBAAt(rx, ry)
-			if c.A == 0 {
-				continue
-			}
-			out.SetNRGBA(tx, ty, c)
-		}
-	}
-
-	sockets := spec.Sockets
-	side := dir == DirRight || dir == DirLeft
-	seamCol := color.NRGBA{0x23, 0x1B, 0x17, 0xFF}
-	darken := func(x, y, pct int) {
-		if x < 0 || x >= cw || y < 0 || y >= ch {
-			return
-		}
-		c := out.NRGBAAt(x, y)
-		if c.A == 0 {
-			return
-		}
-		out.SetNRGBA(x, y, color.NRGBA{
-			R: uint8(int(c.R) * pct / 100),
-			G: uint8(int(c.G) * pct / 100),
-			B: uint8(int(c.B) * pct / 100),
-			A: c.A,
-		})
-	}
-	paintSeam := func(x, y int) {
-		if x < 0 || x >= cw || y < 0 || y >= ch {
-			return
-		}
-		if out.NRGBAAt(x, y).A > 0 {
-			out.SetNRGBA(x, y, seamCol)
-		}
-	}
-
-	// Armpit-to-cuff sleeve separation seams + subtle waist cinch shadow
-	armpitY := sockets.NeckY + 12
-	cuffY := sockets.HandY - 2
-	waistY := sockets.HipY - 6
-	if !side {
-		tw := int(math.Round(15.0 * max(0.85, spec.TorsoWidthScale)))
-		leftSeamX := cw/2 - tw
-		rightSeamX := cw/2 + tw
-		for y := armpitY; y <= cuffY; y++ {
-			// Crisp 2px dark inner-arm / torso boundary on both left and right sides
-			paintSeam(leftSeamX, y)
-			paintSeam(leftSeamX-1, y)
-			darken(leftSeamX+1, y, 74)
-			paintSeam(rightSeamX, y)
-			paintSeam(rightSeamX+1, y)
-			darken(rightSeamX-1, y, 74)
-		}
-		// Subtle tailored waist contour / belt shading across torso
-		for x := leftSeamX + 2; x <= rightSeamX-2; x++ {
-			darken(x, waistY, 68)
-			darken(x, waistY+1, 78)
-		}
-		// Keep hands below sleeve cuffs cleanly exposed outside the torso width
-		for y := cuffY + 1; y <= sockets.HandY+8; y++ {
-			for x := 0; x < leftSeamX-1; x++ {
-				out.SetNRGBA(x, y, color.NRGBA{})
-			}
-			for x := rightSeamX + 2; x < cw; x++ {
-				out.SetNRGBA(x, y, color.NRGBA{})
-			}
-		}
-	} else {
-		// Side view: crisp front & back sleeve edges so the near arm reads clearly over the torso
-		armBackX := cw/2 - 6
-		armFrontX := cw/2 + 8
-		for y := armpitY; y <= cuffY; y++ {
-			paintSeam(armBackX, y)
-			darken(armBackX+1, y, 78)
-			paintSeam(armFrontX, y)
-			darken(armFrontX-1, y, 76)
-		}
-		// Subtle waist cinch behind/in front of the side arm
-		for x := cw/2 - 14; x <= cw/2+14; x++ {
-			if x >= armBackX && x <= armFrontX {
-				continue
-			}
-			darken(x, waistY, 72)
-		}
-	}
 	return out
 }
 

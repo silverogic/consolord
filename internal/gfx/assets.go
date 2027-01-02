@@ -28,20 +28,17 @@ func LoadWindowIcons() []image.Image {
 	return []image.Image{img}
 }
 
-// Assets holds the embedded Korean/English pixel font and multi-frame HD sprites.
+// Assets holds the embedded Korean/English pixel font, HD environment sprites,
+// and the hand-authored 128x160 headgear/weapon layers read by the CPU avatar renderer.
 type Assets struct {
 	ground      groundArt
 	FontSource  *text.GoTextFaceSource
 	Tiles       map[string]*ebiten.Image // HD 32x32 medieval terrain tileset atlas
-	Classes     map[string]*ebiten.Image
-	ClassWalk   map[string][3]*ebiten.Image // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
-	ClassAttack map[string]*ebiten.Image    // combat attack motion sprite
 	Monsters    map[string]*ebiten.Image
 	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
 	Buildings   map[string]*ebiten.Image // optional HD building PNGs (falls back to procedural 16-bit if nil)
 	Props       map[string]*ebiten.Image // optional HD prop PNGs (falls back to procedural 16-bit if nil)
 	Portraits   map[string]*ebiten.Image // optional HD NPC portraits & tavern interior scene
-	BaseSheet   map[string]*ebiten.Image // bald base body, native pixel size, keyed by file name
 }
 
 func LoadAssets() (*Assets, error) {
@@ -57,15 +54,11 @@ func LoadAssets() (*Assets, error) {
 	a := &Assets{
 		FontSource:  src,
 		Tiles:       make(map[string]*ebiten.Image),
-		Classes:     make(map[string]*ebiten.Image),
-		ClassWalk:   make(map[string][3]*ebiten.Image),
-		ClassAttack: make(map[string]*ebiten.Image),
 		Monsters:    make(map[string]*ebiten.Image),
 		MonsterMove: make(map[string]*ebiten.Image),
 		Buildings:   make(map[string]*ebiten.Image),
 		Props:       make(map[string]*ebiten.Image),
 		Portraits:   make(map[string]*ebiten.Image),
-		BaseSheet:   make(map[string]*ebiten.Image),
 	}
 
 	for _, tid := range []string{
@@ -76,55 +69,6 @@ func LoadAssets() (*Assets, error) {
 	} {
 		if im := loadOptionalPNG(fmt.Sprintf("assets/tiles/%s.png", tid)); im != nil {
 			a.Tiles[tid] = im
-		}
-	}
-
-	for _, id := range []string{"knight", "merchant", "archer", "mage"} {
-		im, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s.png", id))
-		if err != nil {
-			return nil, err
-		}
-		a.Classes[id] = im
-		w1, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk1.png", id))
-		if err != nil {
-			return nil, err
-		}
-		wm, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk_mid.png", id))
-		if err != nil {
-			return nil, err
-		}
-		w2, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_walk2.png", id))
-		if err != nil {
-			return nil, err
-		}
-		atk, err := loadEbitenPNG(fmt.Sprintf("assets/sprites/classes/%s_attack.png", id))
-		if err != nil {
-			return nil, err
-		}
-		a.ClassWalk[id] = [3]*ebiten.Image{w1, wm, w2}
-		a.ClassAttack[id] = atk
-	}
-
-	// Bald base sheets are authored at the canonical 128x160 human sprite size.
-	if entries, err := assetsFS.ReadDir("assets/sprites/classes"); err == nil {
-		for _, ent := range entries {
-			name := ent.Name()
-			if ent.IsDir() || len(name) < 8 || name[:4] != "base" || name[len(name)-4:] != ".png" {
-				continue
-			}
-			id := name[:len(name)-4]
-			if im := loadOptionalPNG("assets/sprites/classes/" + name); im != nil {
-				a.BaseSheet[id] = im
-			}
-		}
-	}
-	if im := a.BaseSheet["base"]; im != nil {
-		a.Classes["base"] = im
-		if w1, w4, w7 := a.BaseSheet["base_walk1"], a.BaseSheet["base_walk4"], a.BaseSheet["base_walk7"]; w1 != nil && w4 != nil && w7 != nil {
-			a.ClassWalk["base"] = [3]*ebiten.Image{w1, w4, w7}
-		}
-		if atk := a.BaseSheet["base_attack_south_2"]; atk != nil {
-			a.ClassAttack["base"] = atk
 		}
 	}
 

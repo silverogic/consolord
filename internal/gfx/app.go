@@ -146,7 +146,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		i18n:         bundle,
 		assets:       assets,
 		sound:        snd,
-		paperdoll:    NewPaperDollComposer(assets),
+		paperdoll:    NewPaperDollComposer(),
 		playerMotion: NewHumanoidMotion(0),
 		npcMotion:    NewHumanoidMotion(1.7),
 		monMotions:   make(map[[2]int]MotionController),

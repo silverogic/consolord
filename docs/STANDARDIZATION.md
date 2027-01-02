@@ -1,3 +1,7 @@
+# 캐릭터/에셋 표준화 기록 (레거시 정리는 2027-01 커밋에서 완료)
+
+> 참고: 구 sset_generator.go, ase_sheet.go, ssets/sprites/classes/*.png(108장), paperdoll/{body,face,outfit,back} PNG 및 헤어 PNG 레이어는 제거되었습니다. 현재 캐릭터 파이프라인은 CharacterSpec + AvatarSpec + RenderAvatarCPU(body_pose·hair/beard·GearRecipe) 와 모자/무기 PNG 레이어만 사용합니다.
+
 # 캐릭터 렌더링 표준화 진행 (완료)
 
 ## 목표
