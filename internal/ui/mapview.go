@@ -221,6 +221,9 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 					benchX -= 4 // lone marker: centre the 16px fallback on its tile
 				}
 				emitOrDrawAt("prop", "bench", tx, ty, px, py, dx, func() { DrawBench(fb, benchX, ay) })
+			case 'a':
+				// Smithy yard anvil (standalone prop beside the forge building).
+				emitOrDraw("prop", "anvil", tx, ty, px, py, func() { DrawAnvil(fb, ax, ay) })
 			case 'I':
 				emitOrDraw("prop", "fence", tx, ty, px, py, func() { DrawFence(fb, ax, ay, ctx, cty, tm) })
 			case 'r':

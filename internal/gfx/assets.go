@@ -147,7 +147,7 @@ func LoadAssets() (*Assets, error) {
 // assets/sprites/props/. Loaded into Assets.Props; missing files are skipped.
 var hdPropIDs = []string{
 	"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
-	"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "bench", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
+	"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "bench", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board", "anvil",
 	"tavern_hearth", "tavern_bar", "tavern_table", "tavern_table_plain", "tavern_bed",
 	"tavern_chair_down_back", "tavern_chair_down_front",
 	"tavern_chair_up_back", "tavern_chair_up_front",
