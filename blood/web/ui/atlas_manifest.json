@@ -1,6 +1,6 @@
 {
-  "requested_codepoints": 703,
-  "rendered_glyph_slots": 703,
+  "requested_codepoints": 2528,
+  "rendered_glyph_slots": 2528,
   "sizes": [
     16,
     22,
@@ -8,10 +8,10 @@
   ],
   "atlas_width": 1024,
   "sources": [
-    "internal/i18n/locales/ko.yaml",
-    "internal/i18n/locales/en.yaml",
-    "internal/data/*.yaml",
-    "docs/BLOOD_PORT_SPECS/golden/catalog_export.json",
-    "internal/gfx/assets/font.otf"
+    "blood/data_source/locales/*.yaml",
+    "blood/data_source/data/*.yaml",
+    "blood/data_source/hangul_ksx1001.txt",
+    "blood/testdata/golden/catalog_export.json",
+    "blood/data_source/font.otf"
   ]
 }

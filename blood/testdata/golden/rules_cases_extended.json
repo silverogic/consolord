@@ -1,0 +1,4696 @@
+{
+  "fixture": "rules_cases_extended",
+  "version": 1,
+  "source": {
+    "repo": "consolord",
+    "commit": "3612de637113515e68594727696e31c61b4abee1",
+    "generated_by": "docs/BLOOD_PORT_SPECS/golden/gen"
+  },
+  "notes": [
+    "All expectations are captured from the real Go Engine with fixed seeds; no cooldowns exist in the engine (skills gate on stamina_cost only).",
+    "combat.turns[i] records state after each scripted action; logs[] is the delta of Engine.Logs (last-30 ring) for that action. victory/fled/defeat classify the combat end.",
+    "economy prices come from RefreshMarket daily jitter (seeded) x city specialty/demand/boom multipliers, then BuyPrice trade discount (class trade_bonus + CHA*0.006, cap 0.25) and SellPrice ratio (0.88 trade/food, 0.55 weapon/armor/bag, +bonus*0.5 cap 0.22) — internal/game/economy.go.",
+    "quest events mirror InteractQuest (accept -\u003e IsQuestReady -\u003e turn-in) and hunt-kill credits in handleCombatVictory (internal/game/tavern.go, combat.go).",
+    "save case embeds the verbatim SaveSnapshot JSON (internal/game/save.go) plus the expected state after LoadFromFile into a fresh engine with a different seed; map position is NOT saved (respawns at the zone '@'), screen is forced to explore, combat/seating are cleared."
+  ],
+  "cases": [
+    {
+      "case_id": "combat_knight_vs_rock_golem",
+      "kind": "combat",
+      "class_id": "knight",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "defend",
+        "skill",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 555,
+          "exp": 15,
+          "gold": 94,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "ore_shard": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 2,
+          "max_hp": 137,
+          "max_stamina": 98,
+          "next_exp": 73,
+          "player_atk": 17,
+          "player_def": 16,
+          "player_hp": 137,
+          "screen": "explore",
+          "stamina": 98,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "shield_bash",
+          "stamina_cost": 18,
+          "multiplier": 1.7,
+          "ignore_def": false,
+          "guaranteed": false,
+          "def_boost": 5,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 67,
+            "damage_dealt": 18,
+            "player_hp": 119,
+            "stamina": 72,
+            "stamina_before": 90,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Shield Bash] Dealt %!d(string=Rock Golem) damage to %!s(int=18)! (DEF UP)",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 67,
+            "enemy_hp_after": 59,
+            "damage_dealt": 8,
+            "player_hp": 117,
+            "stamina": 72,
+            "stamina_before": 72,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 59,
+            "enemy_hp_after": 53,
+            "damage_dealt": 6,
+            "player_hp": 116,
+            "stamina": 72,
+            "stamina_before": 72,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 6 damage!",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "defend",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 53,
+            "enemy_hp_after": 53,
+            "damage_dealt": 0,
+            "player_hp": 115,
+            "stamina": 84,
+            "stamina_before": 72,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Raised your guard. (+12 STM)",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 53,
+            "enemy_hp_after": 35,
+            "damage_dealt": 18,
+            "player_hp": 114,
+            "stamina": 66,
+            "stamina_before": 84,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Shield Bash] Dealt %!d(string=Rock Golem) damage to %!s(int=18)! (DEF UP)",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 35,
+            "enemy_hp_after": 26,
+            "damage_dealt": 9,
+            "player_hp": 113,
+            "stamina": 66,
+            "stamina_before": 66,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 9 damage!",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 26,
+            "enemy_hp_after": 19,
+            "damage_dealt": 7,
+            "player_hp": 111,
+            "stamina": 66,
+            "stamina_before": 66,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 7 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 19,
+            "enemy_hp_after": 12,
+            "damage_dealt": 7,
+            "player_hp": 109,
+            "stamina": 66,
+            "stamina_before": 66,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 7 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 8,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 12,
+            "enemy_hp_after": 0,
+            "damage_dealt": 12,
+            "player_hp": 137,
+            "stamina": 98,
+            "stamina_before": 66,
+            "gold": 94,
+            "level": 2,
+            "exp": 15,
+            "next_exp": 73,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "[Shield Bash] Dealt %!d(string=Rock Golem) damage to %!s(int=18)! (DEF UP)",
+              "Defeated Rock Golem! (+65 EXP, +34G)",
+              "Looted: Glowing Ore Shard",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          }
+        ],
+        "victory": true
+      }
+    },
+    {
+      "case_id": "combat_merchant_vs_rock_golem",
+      "kind": "combat",
+      "class_id": "merchant",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "attack",
+        "skill",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 540,
+          "exp": 0,
+          "gold": 110,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 1,
+          "max_hp": 95,
+          "max_stamina": 100,
+          "next_exp": 50,
+          "player_atk": 10,
+          "player_def": 8,
+          "player_hp": 8,
+          "screen": "combat",
+          "stamina": 40,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "coin_toss",
+          "stamina_cost": 15,
+          "multiplier": 1.5,
+          "ignore_def": true,
+          "guaranteed": false,
+          "def_boost": 0,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 70,
+            "damage_dealt": 15,
+            "player_hp": 87,
+            "stamina": 85,
+            "stamina_before": 100,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Gilded Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=15)! ",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 70,
+            "enemy_hp_after": 67,
+            "damage_dealt": 3,
+            "player_hp": 78,
+            "stamina": 85,
+            "stamina_before": 85,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 3 damage!",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 67,
+            "enemy_hp_after": 66,
+            "damage_dealt": 1,
+            "player_hp": 70,
+            "stamina": 85,
+            "stamina_before": 85,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 66,
+            "enemy_hp_after": 62,
+            "damage_dealt": 4,
+            "player_hp": 63,
+            "stamina": 85,
+            "stamina_before": 85,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 4 damage!",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 62,
+            "enemy_hp_after": 47,
+            "damage_dealt": 15,
+            "player_hp": 55,
+            "stamina": 70,
+            "stamina_before": 85,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Gilded Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=15)! ",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 47,
+            "enemy_hp_after": 43,
+            "damage_dealt": 4,
+            "player_hp": 55,
+            "stamina": 70,
+            "stamina_before": 70,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 4 damage!",
+              "Nimble dodge! Avoided Rock Golem's attack!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 43,
+            "enemy_hp_after": 42,
+            "damage_dealt": 1,
+            "player_hp": 48,
+            "stamina": 70,
+            "stamina_before": 70,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 42,
+            "enemy_hp_after": 27,
+            "damage_dealt": 15,
+            "player_hp": 41,
+            "stamina": 55,
+            "stamina_before": 70,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Gilded Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=15)! ",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 8,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 27,
+            "enemy_hp_after": 23,
+            "damage_dealt": 4,
+            "player_hp": 33,
+            "stamina": 55,
+            "stamina_before": 55,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 4 damage!",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 9,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 23,
+            "enemy_hp_after": 22,
+            "damage_dealt": 1,
+            "player_hp": 24,
+            "stamina": 55,
+            "stamina_before": 55,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          },
+          {
+            "i": 10,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 22,
+            "enemy_hp_after": 20,
+            "damage_dealt": 2,
+            "player_hp": 17,
+            "stamina": 55,
+            "stamina_before": 55,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 2 damage!",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 11,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 20,
+            "enemy_hp_after": 5,
+            "damage_dealt": 15,
+            "player_hp": 8,
+            "stamina": 40,
+            "stamina_before": 55,
+            "gold": 110,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Gilded Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=15)! ",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          }
+        ],
+        "victory": false
+      }
+    },
+    {
+      "case_id": "combat_archer_vs_rock_golem",
+      "kind": "combat",
+      "class_id": "archer",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "skill",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 555,
+          "exp": 15,
+          "gold": 108,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "ore_shard": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 2,
+          "max_hp": 110,
+          "max_stamina": 113,
+          "next_exp": 73,
+          "player_atk": 16,
+          "player_def": 8,
+          "player_hp": 110,
+          "screen": "explore",
+          "stamina": 113,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "aimed_shot",
+          "stamina_cost": 18,
+          "multiplier": 1.9,
+          "ignore_def": false,
+          "guaranteed": true,
+          "def_boost": 0,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 66,
+            "damage_dealt": 19,
+            "player_hp": 87,
+            "stamina": 87,
+            "stamina_before": 105,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Aimed Shot] Dealt %!d(string=Rock Golem) damage to %!s(int=19)! ",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 66,
+            "enemy_hp_after": 59,
+            "damage_dealt": 7,
+            "player_hp": 78,
+            "stamina": 87,
+            "stamina_before": 87,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 7 damage!",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 59,
+            "enemy_hp_after": 54,
+            "damage_dealt": 5,
+            "player_hp": 78,
+            "stamina": 87,
+            "stamina_before": 87,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 5 damage!",
+              "Nimble dodge! Avoided Rock Golem's attack!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 54,
+            "enemy_hp_after": 35,
+            "damage_dealt": 19,
+            "player_hp": 71,
+            "stamina": 69,
+            "stamina_before": 87,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Aimed Shot] Dealt %!d(string=Rock Golem) damage to %!s(int=19)! ",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 35,
+            "enemy_hp_after": 27,
+            "damage_dealt": 8,
+            "player_hp": 62,
+            "stamina": 69,
+            "stamina_before": 69,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 27,
+            "enemy_hp_after": 22,
+            "damage_dealt": 5,
+            "player_hp": 53,
+            "stamina": 69,
+            "stamina_before": 69,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 5 damage!",
+              "Rock Golem strikes for 9 damage!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 22,
+            "enemy_hp_after": 17,
+            "damage_dealt": 5,
+            "player_hp": 46,
+            "stamina": 69,
+            "stamina_before": 69,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 5 damage!",
+              "Rock Golem strikes for 7 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 17,
+            "enemy_hp_after": 0,
+            "damage_dealt": 17,
+            "player_hp": 110,
+            "stamina": 113,
+            "stamina_before": 69,
+            "gold": 108,
+            "level": 2,
+            "exp": 15,
+            "next_exp": 73,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "[Aimed Shot] Dealt %!d(string=Rock Golem) damage to %!s(int=19)! ",
+              "Defeated Rock Golem! (+65 EXP, +38G)",
+              "Looted: Glowing Ore Shard",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          }
+        ],
+        "victory": true
+      }
+    },
+    {
+      "case_id": "combat_mage_vs_rock_golem",
+      "kind": "combat",
+      "class_id": "mage",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "skill",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 555,
+          "exp": 15,
+          "gold": 103,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "ore_shard": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 2,
+          "max_hp": 100,
+          "max_stamina": 133,
+          "next_exp": 73,
+          "player_atk": 21,
+          "player_def": 6,
+          "player_hp": 100,
+          "screen": "explore",
+          "stamina": 133,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "fireball",
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "ignore_def": true,
+          "guaranteed": true,
+          "def_boost": 0,
+          "magic": true
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 45,
+            "damage_dealt": 40,
+            "player_hp": 74,
+            "stamina": 103,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Fireball] Dealt %!d(string=Rock Golem) damage to %!s(int=40)! ",
+              "Rock Golem strikes for 11 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 45,
+            "enemy_hp_after": 33,
+            "damage_dealt": 12,
+            "player_hp": 62,
+            "stamina": 103,
+            "stamina_before": 103,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 12 damage!",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 33,
+            "enemy_hp_after": 23,
+            "damage_dealt": 10,
+            "player_hp": 51,
+            "stamina": 103,
+            "stamina_before": 103,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 10 damage!",
+              "Rock Golem strikes for 11 damage!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 23,
+            "enemy_hp_after": 0,
+            "damage_dealt": 23,
+            "player_hp": 100,
+            "stamina": 133,
+            "stamina_before": 103,
+            "gold": 103,
+            "level": 2,
+            "exp": 15,
+            "next_exp": 73,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "[Fireball] Dealt %!d(string=Rock Golem) damage to %!s(int=40)! ",
+              "Defeated Rock Golem! (+65 EXP, +28G)",
+              "Looted: Glowing Ore Shard",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          }
+        ],
+        "victory": true
+      }
+    },
+    {
+      "case_id": "combat_base_vs_rock_golem",
+      "kind": "combat",
+      "class_id": "base",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "skill",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": true,
+        "final": {
+          "day_minutes": 540,
+          "exp": 0,
+          "gold": 38,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 1,
+          "max_hp": 100,
+          "max_stamina": 100,
+          "next_exp": 50,
+          "player_atk": 6,
+          "player_def": 3,
+          "player_hp": 50,
+          "screen": "tavern",
+          "stamina": 50,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "basic_strike",
+          "stamina_cost": 10,
+          "multiplier": 1.2,
+          "ignore_def": false,
+          "guaranteed": false,
+          "def_boost": 0,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 83,
+            "damage_dealt": 2,
+            "player_hp": 87,
+            "stamina": 90,
+            "stamina_before": 100,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=2)! ",
+              "Rock Golem strikes for 13 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 83,
+            "enemy_hp_after": 82,
+            "damage_dealt": 1,
+            "player_hp": 73,
+            "stamina": 90,
+            "stamina_before": 90,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 14 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 82,
+            "enemy_hp_after": 81,
+            "damage_dealt": 1,
+            "player_hp": 60,
+            "stamina": 90,
+            "stamina_before": 90,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 13 damage!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 81,
+            "enemy_hp_after": 79,
+            "damage_dealt": 2,
+            "player_hp": 47,
+            "stamina": 80,
+            "stamina_before": 90,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=2)! ",
+              "Rock Golem strikes for 13 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 79,
+            "enemy_hp_after": 78,
+            "damage_dealt": 1,
+            "player_hp": 34,
+            "stamina": 80,
+            "stamina_before": 80,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 13 damage!"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 78,
+            "enemy_hp_after": 77,
+            "damage_dealt": 1,
+            "player_hp": 34,
+            "stamina": 80,
+            "stamina_before": 80,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Nimble dodge! Avoided Rock Golem's attack!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "skill",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 77,
+            "enemy_hp_after": 75,
+            "damage_dealt": 2,
+            "player_hp": 21,
+            "stamina": 70,
+            "stamina_before": 80,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "[Strike] Dealt %!d(string=Rock Golem) damage to %!s(int=2)! ",
+              "Rock Golem strikes for 13 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 75,
+            "enemy_hp_after": 72,
+            "damage_dealt": 3,
+            "player_hp": 9,
+            "stamina": 70,
+            "stamina_before": 70,
+            "gold": 50,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 3 damage! (CRIT!)",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 8,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 72,
+            "enemy_hp_after": 72,
+            "damage_dealt": 0,
+            "player_hp": 50,
+            "stamina": 50,
+            "stamina_before": 70,
+            "gold": 38,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "tavern",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 1 damage!",
+              "Rock Golem strikes for 13 damage!",
+              "You fell unconscious... Carried back to the tavern. (-12G)"
+            ]
+          }
+        ],
+        "victory": false
+      }
+    },
+    {
+      "case_id": "combat_mage_sword_skill_blocked",
+      "kind": "combat",
+      "class_id": "mage",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "weapon_id": "iron_sword",
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 20,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 555,
+          "exp": 15,
+          "gold": 105,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 2,
+          "max_hp": 100,
+          "max_stamina": 133,
+          "next_exp": 73,
+          "player_atk": 19,
+          "player_def": 6,
+          "player_hp": 100,
+          "screen": "explore",
+          "stamina": 133,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "fireball",
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "ignore_def": true,
+          "guaranteed": true,
+          "def_boost": 0,
+          "magic": true
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "magic_weapon_required",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 85,
+            "damage_dealt": 0,
+            "player_hp": 85,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "No magic weapon equipped — your skill fizzles. (Requires a staff/wand)"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 74,
+            "damage_dealt": 11,
+            "player_hp": 73,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 11 damage!",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 74,
+            "enemy_hp_after": 64,
+            "damage_dealt": 10,
+            "player_hp": 73,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 10 damage!",
+              "Nimble dodge! Avoided Rock Golem's attack!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 64,
+            "enemy_hp_after": 46,
+            "damage_dealt": 18,
+            "player_hp": 63,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 18 damage! (CRIT!)",
+              "Rock Golem strikes for 10 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "magic_weapon_required",
+            "enemy_hp_before": 46,
+            "enemy_hp_after": 46,
+            "damage_dealt": 0,
+            "player_hp": 63,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "No magic weapon equipped — your skill fizzles. (Requires a staff/wand)"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 46,
+            "enemy_hp_after": 35,
+            "damage_dealt": 11,
+            "player_hp": 51,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 11 damage!",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 35,
+            "enemy_hp_after": 27,
+            "damage_dealt": 8,
+            "player_hp": 39,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 27,
+            "enemy_hp_after": 19,
+            "damage_dealt": 8,
+            "player_hp": 29,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 10 damage!"
+            ]
+          },
+          {
+            "i": 8,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "magic_weapon_required",
+            "enemy_hp_before": 19,
+            "enemy_hp_after": 19,
+            "damage_dealt": 0,
+            "player_hp": 29,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "No magic weapon equipped — your skill fizzles. (Requires a staff/wand)"
+            ]
+          },
+          {
+            "i": 9,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 19,
+            "enemy_hp_after": 10,
+            "damage_dealt": 9,
+            "player_hp": 19,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 9 damage!",
+              "Rock Golem strikes for 10 damage!"
+            ]
+          },
+          {
+            "i": 10,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 10,
+            "enemy_hp_after": 2,
+            "damage_dealt": 8,
+            "player_hp": 7,
+            "stamina": 125,
+            "stamina_before": 125,
+            "gold": 75,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 12 damage!"
+            ]
+          },
+          {
+            "i": 11,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 2,
+            "enemy_hp_after": 0,
+            "damage_dealt": 2,
+            "player_hp": 100,
+            "stamina": 133,
+            "stamina_before": 125,
+            "gold": 105,
+            "level": 2,
+            "exp": 15,
+            "next_exp": 73,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 10 damage!",
+              "Defeated Rock Golem! (+65 EXP, +30G)",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          }
+        ],
+        "victory": true
+      }
+    },
+    {
+      "case_id": "combat_knight_low_stamina_skill_blocked",
+      "kind": "combat",
+      "class_id": "knight",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "setup_stamina": 10,
+      "actions": [
+        "skill",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 25,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 555,
+          "exp": 15,
+          "gold": 85,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "ore_shard": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 2,
+          "max_hp": 137,
+          "max_stamina": 98,
+          "next_exp": 73,
+          "player_atk": 17,
+          "player_def": 16,
+          "player_hp": 137,
+          "screen": "explore",
+          "stamina": 98,
+          "zone": "town"
+        },
+        "fled": false,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "shield_bash",
+          "stamina_cost": 18,
+          "multiplier": 1.7,
+          "ignore_def": false,
+          "guaranteed": false,
+          "def_boost": 5,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "insufficient_stamina",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 85,
+            "damage_dealt": 0,
+            "player_hp": 120,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Not enough stamina. (Need: 18)"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 76,
+            "damage_dealt": 9,
+            "player_hp": 118,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 9 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 2,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 76,
+            "enemy_hp_after": 68,
+            "damage_dealt": 8,
+            "player_hp": 118,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Nimble dodge! Avoided Rock Golem's attack!"
+            ]
+          },
+          {
+            "i": 3,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 68,
+            "enemy_hp_after": 53,
+            "damage_dealt": 15,
+            "player_hp": 117,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 15 damage! (CRIT!)",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 4,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "insufficient_stamina",
+            "enemy_hp_before": 53,
+            "enemy_hp_after": 53,
+            "damage_dealt": 0,
+            "player_hp": 117,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Not enough stamina. (Need: 18)"
+            ]
+          },
+          {
+            "i": 5,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 53,
+            "enemy_hp_after": 44,
+            "damage_dealt": 9,
+            "player_hp": 115,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 9 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 6,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 44,
+            "enemy_hp_after": 38,
+            "damage_dealt": 6,
+            "player_hp": 113,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 6 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 7,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 38,
+            "enemy_hp_after": 32,
+            "damage_dealt": 6,
+            "player_hp": 112,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 6 damage!",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 8,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "insufficient_stamina",
+            "enemy_hp_before": 32,
+            "enemy_hp_after": 32,
+            "damage_dealt": 0,
+            "player_hp": 112,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Not enough stamina. (Need: 18)"
+            ]
+          },
+          {
+            "i": 9,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 32,
+            "enemy_hp_after": 25,
+            "damage_dealt": 7,
+            "player_hp": 111,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 7 damage!",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 10,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 25,
+            "enemy_hp_after": 19,
+            "damage_dealt": 6,
+            "player_hp": 109,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 6 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 11,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 19,
+            "enemy_hp_after": 11,
+            "damage_dealt": 8,
+            "player_hp": 108,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 1 damage!"
+            ]
+          },
+          {
+            "i": 12,
+            "action": "skill",
+            "allowed": false,
+            "block_reason": "insufficient_stamina",
+            "enemy_hp_before": 11,
+            "enemy_hp_after": 11,
+            "damage_dealt": 0,
+            "player_hp": 108,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Not enough stamina. (Need: 18)"
+            ]
+          },
+          {
+            "i": 13,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 11,
+            "enemy_hp_after": 3,
+            "damage_dealt": 8,
+            "player_hp": 106,
+            "stamina": 10,
+            "stamina_before": 10,
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 8 damage!",
+              "Rock Golem strikes for 2 damage!"
+            ]
+          },
+          {
+            "i": 14,
+            "action": "attack",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 3,
+            "enemy_hp_after": 0,
+            "damage_dealt": 3,
+            "player_hp": 137,
+            "stamina": 98,
+            "stamina_before": 10,
+            "gold": 85,
+            "level": 2,
+            "exp": 15,
+            "next_exp": 73,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "Hit Rock Golem for 13 damage! (CRIT!)",
+              "Defeated Rock Golem! (+65 EXP, +25G)",
+              "Looted: Glowing Ore Shard",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          }
+        ],
+        "victory": true
+      }
+    },
+    {
+      "case_id": "combat_archer_flee_attempt",
+      "kind": "combat",
+      "class_id": "archer",
+      "seed": 777,
+      "monster_id": "rock_golem",
+      "actions": [
+        "flee",
+        "flee",
+        "attack",
+        "attack",
+        "attack",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 540,
+          "exp": 0,
+          "gold": 70,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 1,
+          "max_hp": 95,
+          "max_stamina": 105,
+          "next_exp": 50,
+          "player_atk": 14,
+          "player_def": 8,
+          "player_hp": 95,
+          "screen": "explore",
+          "stamina": 105,
+          "zone": "town"
+        },
+        "fled": true,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "aimed_shot",
+          "stamina_cost": 18,
+          "multiplier": 1.9,
+          "ignore_def": false,
+          "guaranteed": true,
+          "def_boost": 0,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "flee",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 85,
+            "damage_dealt": 0,
+            "player_hp": 95,
+            "stamina": 105,
+            "stamina_before": 105,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "Escaped safely from combat."
+            ]
+          }
+        ],
+        "victory": false
+      }
+    },
+    {
+      "case_id": "combat_archer_flee_fail_then_attack",
+      "kind": "combat",
+      "class_id": "archer",
+      "seed": 3,
+      "monster_id": "rock_golem",
+      "actions": [
+        "flee",
+        "flee",
+        "attack",
+        "attack",
+        "attack",
+        "attack",
+        "attack",
+        "attack"
+      ],
+      "max_actions": 12,
+      "expected": {
+        "defeat": false,
+        "final": {
+          "day_minutes": 540,
+          "exp": 0,
+          "gold": 70,
+          "hunger": 100,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "level": 1,
+          "max_hp": 95,
+          "max_stamina": 105,
+          "next_exp": 50,
+          "player_atk": 14,
+          "player_def": 8,
+          "player_hp": 87,
+          "screen": "explore",
+          "stamina": 105,
+          "zone": "town"
+        },
+        "fled": true,
+        "monster": {
+          "atk": 16,
+          "def": 8,
+          "exp": 65,
+          "hp": 85,
+          "id": "rock_golem",
+          "max_gold": 40,
+          "min_gold": 25
+        },
+        "skill": {
+          "id": "aimed_shot",
+          "stamina_cost": 18,
+          "multiplier": 1.9,
+          "ignore_def": false,
+          "guaranteed": true,
+          "def_boost": 0,
+          "magic": false
+        },
+        "turns": [
+          {
+            "i": 0,
+            "action": "flee",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 85,
+            "damage_dealt": 0,
+            "player_hp": 87,
+            "stamina": 105,
+            "stamina_before": 105,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "combat",
+            "combat_active": true,
+            "victory": false,
+            "logs": [
+              "Failed to escape!",
+              "Rock Golem strikes for 8 damage!"
+            ]
+          },
+          {
+            "i": 1,
+            "action": "flee",
+            "allowed": true,
+            "block_reason": "none",
+            "enemy_hp_before": 85,
+            "enemy_hp_after": 85,
+            "damage_dealt": 0,
+            "player_hp": 87,
+            "stamina": 105,
+            "stamina_before": 105,
+            "gold": 70,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "screen": "explore",
+            "combat_active": false,
+            "victory": false,
+            "logs": [
+              "Escaped safely from combat."
+            ]
+          }
+        ],
+        "victory": false
+      }
+    },
+    {
+      "case_id": "combat_grind_slime_level_up",
+      "kind": "combat_grind",
+      "class_id": "knight",
+      "seed": 4242,
+      "monster_id": "slime",
+      "actions": [
+        "attack"
+      ],
+      "max_actions": 10,
+      "expected": {
+        "combats": [
+          {
+            "index": 0,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 8,
+                "damage_dealt": 20,
+                "player_hp": 120,
+                "stamina": 90,
+                "stamina_before": 90,
+                "gold": 60,
+                "level": 1,
+                "exp": 0,
+                "next_exp": 50,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 20 damage! (CRIT!)",
+                  "Nimble dodge! Avoided Meadow Slime's attack!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 8,
+                "enemy_hp_after": 0,
+                "damage_dealt": 8,
+                "player_hp": 120,
+                "stamina": 90,
+                "stamina_before": 90,
+                "gold": 67,
+                "level": 1,
+                "exp": 18,
+                "next_exp": 50,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 15 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +7G)",
+                  "Looted: Wild Herb"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 18,
+              "gold": 67,
+              "hp": 120,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 1,
+              "max_hp": 120,
+              "max_stamina": 90,
+              "next_exp": 50,
+              "stamina": 90
+            }
+          },
+          {
+            "index": 1,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 12,
+                "damage_dealt": 16,
+                "player_hp": 119,
+                "stamina": 90,
+                "stamina_before": 90,
+                "gold": 67,
+                "level": 1,
+                "exp": 18,
+                "next_exp": 50,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 16 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 12,
+                "enemy_hp_after": 0,
+                "damage_dealt": 12,
+                "player_hp": 119,
+                "stamina": 90,
+                "stamina_before": 90,
+                "gold": 76,
+                "level": 1,
+                "exp": 36,
+                "next_exp": 50,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 16 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +9G)",
+                  "Looted: Wild Herb"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 36,
+              "gold": 76,
+              "hp": 119,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 1,
+              "max_hp": 120,
+              "max_stamina": 90,
+              "next_exp": 50,
+              "stamina": 90
+            }
+          },
+          {
+            "index": 2,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 12,
+                "damage_dealt": 16,
+                "player_hp": 118,
+                "stamina": 90,
+                "stamina_before": 90,
+                "gold": 76,
+                "level": 1,
+                "exp": 36,
+                "next_exp": 50,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 16 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 12,
+                "enemy_hp_after": 0,
+                "damage_dealt": 12,
+                "player_hp": 137,
+                "stamina": 98,
+                "stamina_before": 90,
+                "gold": 86,
+                "level": 2,
+                "exp": 4,
+                "next_exp": 73,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 25 damage! (CRIT!)",
+                  "Defeated Meadow Slime! (+18 EXP, +10G)",
+                  "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 4,
+              "gold": 86,
+              "hp": 137,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 2,
+              "max_hp": 137,
+              "max_stamina": 98,
+              "next_exp": 73,
+              "stamina": 98
+            }
+          },
+          {
+            "index": 3,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 11,
+                "damage_dealt": 17,
+                "player_hp": 136,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 86,
+                "level": 2,
+                "exp": 4,
+                "next_exp": 73,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 17 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 11,
+                "enemy_hp_after": 0,
+                "damage_dealt": 11,
+                "player_hp": 136,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 92,
+                "level": 2,
+                "exp": 22,
+                "next_exp": 73,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 17 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +6G)",
+                  "Looted: Wild Herb"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 22,
+              "gold": 92,
+              "hp": 136,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 2,
+              "max_hp": 137,
+              "max_stamina": 98,
+              "next_exp": 73,
+              "stamina": 98
+            }
+          },
+          {
+            "index": 4,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 13,
+                "damage_dealt": 15,
+                "player_hp": 135,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 92,
+                "level": 2,
+                "exp": 22,
+                "next_exp": 73,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 15 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 13,
+                "enemy_hp_after": 0,
+                "damage_dealt": 13,
+                "player_hp": 135,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 98,
+                "level": 2,
+                "exp": 40,
+                "next_exp": 73,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 17 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +6G)"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 40,
+              "gold": 98,
+              "hp": 135,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 2,
+              "max_hp": 137,
+              "max_stamina": 98,
+              "next_exp": 73,
+              "stamina": 98
+            }
+          },
+          {
+            "index": 5,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 12,
+                "damage_dealt": 16,
+                "player_hp": 134,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 98,
+                "level": 2,
+                "exp": 40,
+                "next_exp": 73,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 16 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 12,
+                "enemy_hp_after": 0,
+                "damage_dealt": 12,
+                "player_hp": 134,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 106,
+                "level": 2,
+                "exp": 58,
+                "next_exp": 73,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 18 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +8G)"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 58,
+              "gold": 106,
+              "hp": 134,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 2,
+              "max_hp": 137,
+              "max_stamina": 98,
+              "next_exp": 73,
+              "stamina": 98
+            }
+          },
+          {
+            "index": 6,
+            "turns": [
+              {
+                "i": 0,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 28,
+                "enemy_hp_after": 10,
+                "damage_dealt": 18,
+                "player_hp": 133,
+                "stamina": 98,
+                "stamina_before": 98,
+                "gold": 106,
+                "level": 2,
+                "exp": 58,
+                "next_exp": 73,
+                "screen": "combat",
+                "combat_active": true,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 18 damage!",
+                  "Meadow Slime strikes for 1 damage!"
+                ]
+              },
+              {
+                "i": 1,
+                "action": "attack",
+                "allowed": true,
+                "block_reason": "none",
+                "enemy_hp_before": 10,
+                "enemy_hp_after": 0,
+                "damage_dealt": 10,
+                "player_hp": 155,
+                "stamina": 106,
+                "stamina_before": 98,
+                "gold": 116,
+                "level": 3,
+                "exp": 3,
+                "next_exp": 106,
+                "screen": "explore",
+                "combat_active": false,
+                "victory": false,
+                "logs": [
+                  "Hit Meadow Slime for 18 damage!",
+                  "Defeated Meadow Slime! (+18 EXP, +10G)",
+                  "LEVEL UP! Reached Lv.3! (Stats increased, HP/STM restored)"
+                ]
+              }
+            ],
+            "victory": true,
+            "post": {
+              "exp": 3,
+              "gold": 116,
+              "hp": 155,
+              "inventory": {
+                "healing_potion": 1,
+                "leather_boots_gear": 1,
+                "rye_bread": 2,
+                "straw_hat_gear": 1,
+                "traveler_pack": 1,
+                "wild_herb": 3
+              },
+              "level": 3,
+              "max_hp": 155,
+              "max_stamina": 106,
+              "next_exp": 106,
+              "stamina": 106
+            }
+          }
+        ],
+        "final": {
+          "exp": 3,
+          "gold": 116,
+          "hp": 155,
+          "inventory": {
+            "healing_potion": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1,
+            "wild_herb": 3
+          },
+          "level": 3,
+          "max_hp": 155,
+          "next_exp": 106
+        },
+        "monster": {
+          "atk": 6,
+          "def": 1,
+          "exp": 18,
+          "hp": 28,
+          "id": "slime"
+        },
+        "target_level": 3
+      }
+    },
+    {
+      "case_id": "economy_prices_knight",
+      "kind": "economy_prices",
+      "class_id": "knight",
+      "seed": 777,
+      "cities": [
+        "alderbury",
+        "eisenberg",
+        "bruges",
+        "winchester"
+      ],
+      "items": [
+        "wheat",
+        "iron_ore",
+        "spices",
+        "silk",
+        "healing_potion",
+        "iron_sword",
+        "oak_bow",
+        "chainmail",
+        "wolf_pelt",
+        "wild_herb",
+        "rye_bread"
+      ],
+      "expected": {
+        "prices": {
+          "alderbury": {
+            "chainmail": {
+              "daily_price": 86,
+              "buy": 83,
+              "sell": 49,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 19,
+              "buy": 18,
+              "sell": 17,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 40,
+              "buy": 39,
+              "sell": 36,
+              "tag": "market.tag_high"
+            },
+            "iron_sword": {
+              "daily_price": 62,
+              "buy": 60,
+              "sell": 35,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 52,
+              "buy": 50,
+              "sell": 29,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 4,
+              "buy": 4,
+              "sell": 4,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 67,
+              "buy": 65,
+              "sell": 60,
+              "tag": "market.tag_normal"
+            },
+            "spices": {
+              "daily_price": 61,
+              "buy": 59,
+              "sell": 55,
+              "tag": "market.tag_high"
+            },
+            "wheat": {
+              "daily_price": 10,
+              "buy": 10,
+              "sell": 9,
+              "tag": "market.tag_cheap"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 11,
+              "sell": 10,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 18,
+              "buy": 17,
+              "sell": 16,
+              "tag": "market.tag_normal"
+            }
+          },
+          "bruges": {
+            "chainmail": {
+              "daily_price": 93,
+              "buy": 90,
+              "sell": 53,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 21,
+              "buy": 20,
+              "sell": 19,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 36,
+              "buy": 35,
+              "sell": 32,
+              "tag": "market.tag_high"
+            },
+            "iron_sword": {
+              "daily_price": 47,
+              "buy": 46,
+              "sell": 27,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 52,
+              "buy": 50,
+              "sell": 29,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 5,
+              "buy": 5,
+              "sell": 4,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 46,
+              "buy": 45,
+              "sell": 41,
+              "tag": "market.tag_cheap"
+            },
+            "spices": {
+              "daily_price": 34,
+              "buy": 33,
+              "sell": 30,
+              "tag": "market.tag_cheap"
+            },
+            "wheat": {
+              "daily_price": 15,
+              "buy": 15,
+              "sell": 13,
+              "tag": "market.tag_normal"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 11,
+              "sell": 10,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 18,
+              "buy": 17,
+              "sell": 16,
+              "tag": "market.tag_normal"
+            }
+          },
+          "eisenberg": {
+            "chainmail": {
+              "daily_price": 103,
+              "buy": 100,
+              "sell": 58,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 21,
+              "buy": 20,
+              "sell": 19,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 19,
+              "buy": 18,
+              "sell": 17,
+              "tag": "market.tag_cheap"
+            },
+            "iron_sword": {
+              "daily_price": 62,
+              "buy": 60,
+              "sell": 35,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 47,
+              "buy": 46,
+              "sell": 27,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 6,
+              "buy": 6,
+              "sell": 5,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 63,
+              "buy": 61,
+              "sell": 56,
+              "tag": "market.tag_normal"
+            },
+            "spices": {
+              "daily_price": 41,
+              "buy": 40,
+              "sell": 37,
+              "tag": "market.tag_normal"
+            },
+            "wheat": {
+              "daily_price": 19,
+              "buy": 18,
+              "sell": 17,
+              "tag": "market.tag_high"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 11,
+              "sell": 10,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 17,
+              "buy": 16,
+              "sell": 15,
+              "tag": "market.tag_normal"
+            }
+          },
+          "winchester": {
+            "chainmail": {
+              "daily_price": 106,
+              "buy": 103,
+              "sell": 60,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 22,
+              "buy": 21,
+              "sell": 20,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 24,
+              "buy": 23,
+              "sell": 21,
+              "tag": "market.tag_normal"
+            },
+            "iron_sword": {
+              "daily_price": 47,
+              "buy": 46,
+              "sell": 27,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 53,
+              "buy": 51,
+              "sell": 30,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 5,
+              "buy": 5,
+              "sell": 4,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 97,
+              "buy": 94,
+              "sell": 87,
+              "tag": "market.tag_high"
+            },
+            "spices": {
+              "daily_price": 69,
+              "buy": 67,
+              "sell": 62,
+              "tag": "market.tag_high"
+            },
+            "wheat": {
+              "daily_price": 14,
+              "buy": 14,
+              "sell": 13,
+              "tag": "market.tag_normal"
+            },
+            "wild_herb": {
+              "daily_price": 10,
+              "buy": 10,
+              "sell": 9,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 19,
+              "buy": 18,
+              "sell": 17,
+              "tag": "market.tag_normal"
+            }
+          }
+        }
+      }
+    },
+    {
+      "case_id": "economy_prices_merchant",
+      "kind": "economy_prices",
+      "class_id": "merchant",
+      "seed": 777,
+      "cities": [
+        "alderbury",
+        "eisenberg",
+        "bruges",
+        "winchester"
+      ],
+      "items": [
+        "wheat",
+        "iron_ore",
+        "spices",
+        "silk",
+        "healing_potion",
+        "iron_sword",
+        "oak_bow",
+        "chainmail",
+        "wolf_pelt",
+        "wild_herb",
+        "rye_bread"
+      ],
+      "expected": {
+        "prices": {
+          "alderbury": {
+            "chainmail": {
+              "daily_price": 86,
+              "buy": 71,
+              "sell": 55,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 19,
+              "buy": 16,
+              "sell": 18,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 40,
+              "buy": 33,
+              "sell": 39,
+              "tag": "market.tag_high"
+            },
+            "iron_sword": {
+              "daily_price": 62,
+              "buy": 51,
+              "sell": 40,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 52,
+              "buy": 43,
+              "sell": 33,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 4,
+              "buy": 3,
+              "sell": 4,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 67,
+              "buy": 55,
+              "sell": 65,
+              "tag": "market.tag_normal"
+            },
+            "spices": {
+              "daily_price": 61,
+              "buy": 50,
+              "sell": 59,
+              "tag": "market.tag_high"
+            },
+            "wheat": {
+              "daily_price": 10,
+              "buy": 8,
+              "sell": 10,
+              "tag": "market.tag_cheap"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 9,
+              "sell": 11,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 18,
+              "buy": 15,
+              "sell": 17,
+              "tag": "market.tag_normal"
+            }
+          },
+          "bruges": {
+            "chainmail": {
+              "daily_price": 93,
+              "buy": 76,
+              "sell": 60,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 21,
+              "buy": 17,
+              "sell": 20,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 36,
+              "buy": 30,
+              "sell": 35,
+              "tag": "market.tag_high"
+            },
+            "iron_sword": {
+              "daily_price": 47,
+              "buy": 39,
+              "sell": 30,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 52,
+              "buy": 43,
+              "sell": 33,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 5,
+              "buy": 4,
+              "sell": 5,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 46,
+              "buy": 38,
+              "sell": 45,
+              "tag": "market.tag_cheap"
+            },
+            "spices": {
+              "daily_price": 34,
+              "buy": 28,
+              "sell": 33,
+              "tag": "market.tag_cheap"
+            },
+            "wheat": {
+              "daily_price": 15,
+              "buy": 12,
+              "sell": 15,
+              "tag": "market.tag_normal"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 9,
+              "sell": 11,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 18,
+              "buy": 15,
+              "sell": 17,
+              "tag": "market.tag_normal"
+            }
+          },
+          "eisenberg": {
+            "chainmail": {
+              "daily_price": 103,
+              "buy": 84,
+              "sell": 66,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 21,
+              "buy": 17,
+              "sell": 20,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 19,
+              "buy": 16,
+              "sell": 18,
+              "tag": "market.tag_cheap"
+            },
+            "iron_sword": {
+              "daily_price": 62,
+              "buy": 51,
+              "sell": 40,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 47,
+              "buy": 39,
+              "sell": 30,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 6,
+              "buy": 5,
+              "sell": 6,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 63,
+              "buy": 52,
+              "sell": 61,
+              "tag": "market.tag_normal"
+            },
+            "spices": {
+              "daily_price": 41,
+              "buy": 34,
+              "sell": 40,
+              "tag": "market.tag_normal"
+            },
+            "wheat": {
+              "daily_price": 19,
+              "buy": 16,
+              "sell": 18,
+              "tag": "market.tag_high"
+            },
+            "wild_herb": {
+              "daily_price": 11,
+              "buy": 9,
+              "sell": 11,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 17,
+              "buy": 14,
+              "sell": 16,
+              "tag": "market.tag_normal"
+            }
+          },
+          "winchester": {
+            "chainmail": {
+              "daily_price": 106,
+              "buy": 87,
+              "sell": 68,
+              "tag": "market.tag_normal"
+            },
+            "healing_potion": {
+              "daily_price": 22,
+              "buy": 18,
+              "sell": 21,
+              "tag": "market.tag_normal"
+            },
+            "iron_ore": {
+              "daily_price": 24,
+              "buy": 20,
+              "sell": 23,
+              "tag": "market.tag_normal"
+            },
+            "iron_sword": {
+              "daily_price": 47,
+              "buy": 39,
+              "sell": 30,
+              "tag": "market.tag_normal"
+            },
+            "oak_bow": {
+              "daily_price": 53,
+              "buy": 43,
+              "sell": 34,
+              "tag": "market.tag_normal"
+            },
+            "rye_bread": {
+              "daily_price": 5,
+              "buy": 4,
+              "sell": 5,
+              "tag": "market.tag_normal"
+            },
+            "silk": {
+              "daily_price": 97,
+              "buy": 80,
+              "sell": 94,
+              "tag": "market.tag_high"
+            },
+            "spices": {
+              "daily_price": 69,
+              "buy": 57,
+              "sell": 67,
+              "tag": "market.tag_high"
+            },
+            "wheat": {
+              "daily_price": 14,
+              "buy": 11,
+              "sell": 14,
+              "tag": "market.tag_normal"
+            },
+            "wild_herb": {
+              "daily_price": 10,
+              "buy": 8,
+              "sell": 10,
+              "tag": "market.tag_normal"
+            },
+            "wolf_pelt": {
+              "daily_price": 19,
+              "buy": 16,
+              "sell": 18,
+              "tag": "market.tag_normal"
+            }
+          }
+        }
+      }
+    },
+    {
+      "case_id": "economy_tx_merchant_alderbury",
+      "kind": "economy_tx",
+      "class_id": "merchant",
+      "seed": 777,
+      "city_id": "alderbury",
+      "ops": [
+        {
+          "op": "buy",
+          "item": "healing_potion",
+          "qty": 2
+        },
+        {
+          "op": "sell",
+          "item": "wolf_pelt",
+          "qty": 1
+        },
+        {
+          "op": "buy",
+          "item": "spices",
+          "qty": 1
+        },
+        {
+          "op": "eat",
+          "item": "mutton_stew",
+          "qty": 1
+        },
+        {
+          "op": "eat",
+          "item": "honey_ale",
+          "qty": 1
+        },
+        {
+          "op": "sell",
+          "item": "healing_potion",
+          "qty": 1
+        },
+        {
+          "op": "buy",
+          "item": "gems",
+          "qty": 1
+        }
+      ],
+      "give": {
+        "honey_ale": 1,
+        "mutton_stew": 1,
+        "wolf_pelt": 2
+      },
+      "expected": {
+        "final": {
+          "day_minutes": 540,
+          "drank_ale": true,
+          "gold": 0,
+          "hp": 95,
+          "hunger": 100,
+          "inventory": {
+            "gems": 1,
+            "healing_potion": 2,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "spices": 1,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1,
+            "wolf_pelt": 1
+          },
+          "stamina": 100
+        },
+        "ops": [
+          {
+            "op": "buy",
+            "item": "healing_potion",
+            "qty": 2,
+            "ok": true,
+            "gold_before": 110,
+            "gold_after": 78,
+            "item_qty_before": 1,
+            "item_qty_after": 3,
+            "total_cost": 32,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Bought Healing Potion x2 (-32G)"
+            ]
+          },
+          {
+            "op": "sell",
+            "item": "wolf_pelt",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 78,
+            "gold_after": 95,
+            "item_qty_before": 2,
+            "item_qty_after": 1,
+            "total_cost": -17,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Sold Wolf Pelt x1 (+17G)"
+            ]
+          },
+          {
+            "op": "buy",
+            "item": "spices",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 95,
+            "gold_after": 45,
+            "item_qty_before": 0,
+            "item_qty_after": 1,
+            "total_cost": 50,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Bought Exotic Spices x1 (-50G)"
+            ]
+          },
+          {
+            "op": "eat",
+            "item": "mutton_stew",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 45,
+            "gold_after": 45,
+            "item_qty_before": 1,
+            "item_qty_after": 0,
+            "total_cost": 0,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Consumed Mutton Stew. (Food +60, HP +25, STM +10)"
+            ]
+          },
+          {
+            "op": "eat",
+            "item": "honey_ale",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 45,
+            "gold_after": 45,
+            "item_qty_before": 1,
+            "item_qty_after": 0,
+            "total_cost": 0,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": true,
+            "logs": [
+              "Consumed Honey Ale. (Food +10, HP +0, STM +35)"
+            ]
+          },
+          {
+            "op": "sell",
+            "item": "healing_potion",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 45,
+            "gold_after": 63,
+            "item_qty_before": 3,
+            "item_qty_after": 2,
+            "total_cost": -18,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": true,
+            "logs": [
+              "Sold Healing Potion x1 (+18G)"
+            ]
+          },
+          {
+            "op": "buy",
+            "item": "gems",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 63,
+            "gold_after": 0,
+            "item_qty_before": 0,
+            "item_qty_after": 1,
+            "total_cost": 63,
+            "hp_before": 95,
+            "hp_after": 95,
+            "stamina_before": 100,
+            "stamina_after": 100,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": true,
+            "logs": [
+              "Bought Cut Gems x1 (-63G)"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "economy_tx_knight_eisenberg",
+      "kind": "economy_tx",
+      "class_id": "knight",
+      "seed": 777,
+      "city_id": "eisenberg",
+      "ops": [
+        {
+          "op": "sell",
+          "item": "iron_ore",
+          "qty": 2
+        },
+        {
+          "op": "buy",
+          "item": "chainmail",
+          "qty": 1
+        },
+        {
+          "op": "eat",
+          "item": "rye_bread",
+          "qty": 1
+        },
+        {
+          "op": "buy",
+          "item": "coal",
+          "qty": 2
+        },
+        {
+          "op": "sell",
+          "item": "chainmail",
+          "qty": 1
+        }
+      ],
+      "give": {
+        "iron_ore": 3,
+        "rye_bread": 1
+      },
+      "expected": {
+        "final": {
+          "day_minutes": 540,
+          "drank_ale": false,
+          "gold": 68,
+          "hp": 120,
+          "hunger": 100,
+          "inventory": {
+            "coal": 2,
+            "healing_potion": 1,
+            "iron_ore": 1,
+            "leather_boots_gear": 1,
+            "rye_bread": 2,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "stamina": 90
+        },
+        "ops": [
+          {
+            "op": "sell",
+            "item": "iron_ore",
+            "qty": 2,
+            "ok": true,
+            "gold_before": 60,
+            "gold_after": 94,
+            "item_qty_before": 3,
+            "item_qty_after": 1,
+            "total_cost": -34,
+            "hp_before": 120,
+            "hp_after": 120,
+            "stamina_before": 90,
+            "stamina_after": 90,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Sold Iron Ore x2 (+34G)"
+            ]
+          },
+          {
+            "op": "buy",
+            "item": "chainmail",
+            "qty": 1,
+            "ok": false,
+            "gold_before": 94,
+            "gold_after": 94,
+            "item_qty_before": 0,
+            "item_qty_after": 0,
+            "total_cost": 0,
+            "hp_before": 120,
+            "hp_after": 120,
+            "stamina_before": 90,
+            "stamina_after": 90,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Not enough gold. (Need: 100G)"
+            ]
+          },
+          {
+            "op": "eat",
+            "item": "rye_bread",
+            "qty": 1,
+            "ok": true,
+            "gold_before": 94,
+            "gold_after": 94,
+            "item_qty_before": 3,
+            "item_qty_after": 2,
+            "total_cost": 0,
+            "hp_before": 120,
+            "hp_after": 120,
+            "stamina_before": 90,
+            "stamina_after": 90,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Consumed Rye Bread. (Food +25, HP +5, STM +0)"
+            ]
+          },
+          {
+            "op": "buy",
+            "item": "coal",
+            "qty": 2,
+            "ok": true,
+            "gold_before": 94,
+            "gold_after": 68,
+            "item_qty_before": 0,
+            "item_qty_after": 2,
+            "total_cost": 26,
+            "hp_before": 120,
+            "hp_after": 120,
+            "stamina_before": 90,
+            "stamina_after": 90,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "Bought Coal x2 (-26G)"
+            ]
+          },
+          {
+            "op": "sell",
+            "item": "chainmail",
+            "qty": 1,
+            "ok": false,
+            "gold_before": 68,
+            "gold_after": 68,
+            "item_qty_before": 0,
+            "item_qty_after": 0,
+            "total_cost": 0,
+            "hp_before": 120,
+            "hp_after": 120,
+            "stamina_before": 90,
+            "stamina_after": 90,
+            "hunger_before": 100,
+            "hunger_after": 100,
+            "drank_ale": false,
+            "logs": [
+              "You don't have any Chainmail."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "quest_oak_slime_hunt",
+      "kind": "quest",
+      "class_id": "knight",
+      "seed": 777,
+      "quest_id": "oak_slime_hunt",
+      "quest_ops": [
+        "accept",
+        "kill:slime",
+        "kill:slime",
+        "turnin",
+        "kill:slime",
+        "turnin",
+        "turnin"
+      ],
+      "expected": {
+        "events": [
+          {
+            "op": "accept",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 0
+            },
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "hp": 120,
+            "stamina": 90,
+            "logs": [
+              "Quest accepted: Clear Meadow Slimes"
+            ]
+          },
+          {
+            "op": "kill:slime",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 1
+            },
+            "gold": 69,
+            "level": 1,
+            "exp": 18,
+            "next_exp": 50,
+            "hp": 119,
+            "stamina": 90,
+            "combat": {
+              "turns": [
+                {
+                  "i": 0,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 28,
+                  "enemy_hp_after": 12,
+                  "damage_dealt": 16,
+                  "player_hp": 119,
+                  "stamina": 90,
+                  "stamina_before": 90,
+                  "gold": 60,
+                  "level": 1,
+                  "exp": 0,
+                  "next_exp": 50,
+                  "screen": "combat",
+                  "combat_active": true,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 16 damage!",
+                    "Meadow Slime strikes for 1 damage!"
+                  ]
+                },
+                {
+                  "i": 1,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 12,
+                  "enemy_hp_after": 0,
+                  "damage_dealt": 12,
+                  "player_hp": 119,
+                  "stamina": 90,
+                  "stamina_before": 90,
+                  "gold": 69,
+                  "level": 1,
+                  "exp": 18,
+                  "next_exp": 50,
+                  "screen": "explore",
+                  "combat_active": false,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 15 damage!",
+                    "Defeated Meadow Slime! (+18 EXP, +9G)"
+                  ]
+                }
+              ],
+              "victory": true,
+              "fled": false,
+              "defeat": false
+            },
+            "logs": [
+              "Encountered Meadow Slime (Lv.1)!",
+              "Hit Meadow Slime for 16 damage!",
+              "Meadow Slime strikes for 1 damage!",
+              "Hit Meadow Slime for 15 damage!",
+              "Defeated Meadow Slime! (+18 EXP, +9G)"
+            ]
+          },
+          {
+            "op": "kill:slime",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 2
+            },
+            "gold": 80,
+            "level": 1,
+            "exp": 36,
+            "next_exp": 50,
+            "hp": 118,
+            "stamina": 90,
+            "combat": {
+              "turns": [
+                {
+                  "i": 0,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 28,
+                  "enemy_hp_after": 12,
+                  "damage_dealt": 16,
+                  "player_hp": 118,
+                  "stamina": 90,
+                  "stamina_before": 90,
+                  "gold": 69,
+                  "level": 1,
+                  "exp": 18,
+                  "next_exp": 50,
+                  "screen": "combat",
+                  "combat_active": true,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 16 damage!",
+                    "Meadow Slime strikes for 1 damage!"
+                  ]
+                },
+                {
+                  "i": 1,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 12,
+                  "enemy_hp_after": 0,
+                  "damage_dealt": 12,
+                  "player_hp": 118,
+                  "stamina": 90,
+                  "stamina_before": 90,
+                  "gold": 80,
+                  "level": 1,
+                  "exp": 36,
+                  "next_exp": 50,
+                  "screen": "explore",
+                  "combat_active": false,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 14 damage!",
+                    "Defeated Meadow Slime! (+18 EXP, +11G)",
+                    "Looted: Wild Herb"
+                  ]
+                }
+              ],
+              "victory": true,
+              "fled": false,
+              "defeat": false
+            },
+            "logs": [
+              "Encountered Meadow Slime (Lv.1)!",
+              "Hit Meadow Slime for 16 damage!",
+              "Meadow Slime strikes for 1 damage!",
+              "Hit Meadow Slime for 14 damage!",
+              "Defeated Meadow Slime! (+18 EXP, +11G)",
+              "Looted: Wild Herb"
+            ]
+          },
+          {
+            "op": "turnin",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 2
+            },
+            "gold": 80,
+            "level": 1,
+            "exp": 36,
+            "next_exp": 50,
+            "hp": 118,
+            "stamina": 90,
+            "logs": null
+          },
+          {
+            "op": "kill:slime",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 3
+            },
+            "gold": 90,
+            "level": 2,
+            "exp": 4,
+            "next_exp": 73,
+            "hp": 137,
+            "stamina": 98,
+            "combat": {
+              "turns": [
+                {
+                  "i": 0,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 28,
+                  "enemy_hp_after": 12,
+                  "damage_dealt": 16,
+                  "player_hp": 118,
+                  "stamina": 90,
+                  "stamina_before": 90,
+                  "gold": 80,
+                  "level": 1,
+                  "exp": 36,
+                  "next_exp": 50,
+                  "screen": "combat",
+                  "combat_active": true,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 16 damage!",
+                    "Nimble dodge! Avoided Meadow Slime's attack!"
+                  ]
+                },
+                {
+                  "i": 1,
+                  "action": "attack",
+                  "allowed": true,
+                  "block_reason": "none",
+                  "enemy_hp_before": 12,
+                  "enemy_hp_after": 0,
+                  "damage_dealt": 12,
+                  "player_hp": 137,
+                  "stamina": 98,
+                  "stamina_before": 90,
+                  "gold": 90,
+                  "level": 2,
+                  "exp": 4,
+                  "next_exp": 73,
+                  "screen": "explore",
+                  "combat_active": false,
+                  "victory": false,
+                  "logs": [
+                    "Hit Meadow Slime for 13 damage!",
+                    "Defeated Meadow Slime! (+18 EXP, +10G)",
+                    "Looted: Wild Herb",
+                    "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+                  ]
+                }
+              ],
+              "victory": true,
+              "fled": false,
+              "defeat": false
+            },
+            "logs": [
+              "Encountered Meadow Slime (Lv.1)!",
+              "Hit Meadow Slime for 16 damage!",
+              "Nimble dodge! Avoided Meadow Slime's attack!",
+              "Hit Meadow Slime for 13 damage!",
+              "Defeated Meadow Slime! (+18 EXP, +10G)",
+              "Looted: Wild Herb",
+              "LEVEL UP! Reached Lv.2! (Stats increased, HP/STM restored)"
+            ]
+          },
+          {
+            "op": "turnin",
+            "quest": {
+              "accepted": true,
+              "completed": true,
+              "kills": 3
+            },
+            "gold": 145,
+            "level": 2,
+            "exp": 54,
+            "next_exp": 73,
+            "hp": 137,
+            "stamina": 98,
+            "logs": [
+              "Quest completed! Clear Meadow Slimes (+55G, +50 EXP)"
+            ]
+          },
+          {
+            "op": "turnin",
+            "quest": {
+              "accepted": true,
+              "completed": true,
+              "kills": 3
+            },
+            "gold": 145,
+            "level": 2,
+            "exp": 54,
+            "next_exp": 73,
+            "hp": 137,
+            "stamina": 98,
+            "logs": null
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "quest_oak_wolf_pelt_deliver",
+      "kind": "quest",
+      "class_id": "knight",
+      "seed": 778,
+      "quest_id": "oak_wolf_pelt",
+      "quest_ops": [
+        "accept",
+        "turnin",
+        "give:wolf_pelt:2",
+        "turnin"
+      ],
+      "expected": {
+        "events": [
+          {
+            "op": "accept",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 0
+            },
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "hp": 120,
+            "stamina": 90,
+            "logs": [
+              "Quest accepted: Wolf Pelt Delivery"
+            ]
+          },
+          {
+            "op": "turnin",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 0
+            },
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "hp": 120,
+            "stamina": 90,
+            "logs": null
+          },
+          {
+            "op": "give:wolf_pelt:2",
+            "quest": {
+              "accepted": true,
+              "completed": false,
+              "kills": 0
+            },
+            "gold": 60,
+            "level": 1,
+            "exp": 0,
+            "next_exp": 50,
+            "hp": 120,
+            "stamina": 90,
+            "logs": null
+          },
+          {
+            "op": "turnin",
+            "quest": {
+              "accepted": true,
+              "completed": true,
+              "kills": 0
+            },
+            "gold": 125,
+            "level": 1,
+            "exp": 45,
+            "next_exp": 50,
+            "hp": 120,
+            "stamina": 90,
+            "logs": [
+              "Quest completed! Wolf Pelt Delivery (+65G, +45 EXP)"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "case_id": "save_roundtrip_knight",
+      "kind": "save",
+      "class_id": "knight",
+      "seed": 777,
+      "save_ops": [
+        {
+          "op": "buy",
+          "item": "healing_potion",
+          "qty": 1
+        },
+        {
+          "op": "quest_accept",
+          "quest_id": "oak_slime_hunt"
+        },
+        {
+          "op": "advance_minutes",
+          "mins": 90
+        },
+        {
+          "op": "eat",
+          "item": "rye_bread",
+          "qty": 1
+        }
+      ],
+      "save": {
+        "lang": "en",
+        "player": {
+          "name": "Fixture",
+          "class_id": "knight",
+          "level": 1,
+          "exp": 0,
+          "next_exp": 50,
+          "hp": 120,
+          "max_hp": 120,
+          "hunger": 100,
+          "max_hunger": 100,
+          "stamina": 90,
+          "max_stamina": 90,
+          "gold": 42,
+          "stats": {
+            "str": 9,
+            "agi": 5,
+            "vit": 9,
+            "int": 3,
+            "cha": 5
+          },
+          "weapon_id": "iron_sword",
+          "armor_id": "chainmail",
+          "head_id": "iron_helm_gear",
+          "back_id": "",
+          "boots_id": "",
+          "accessory_id": "",
+          "bag_id": "",
+          "inventory": {
+            "healing_potion": 2,
+            "leather_boots_gear": 1,
+            "rye_bread": 1,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "avatar": {
+            "skin": "",
+            "back": "",
+            "outfit": "",
+            "face": "",
+            "head": "",
+            "hair_color": "",
+            "weapon": ""
+          },
+          "temp_atk": 0,
+          "drank_ale": false
+        },
+        "day": 1,
+        "day_minutes": 630,
+        "time": 1,
+        "city_id": "alderbury",
+        "zone": "town",
+        "daily_prices": {
+          "alderbury": {
+            "ancient_ring": 73,
+            "apprentice_staff": 50,
+            "arcane_staff": 187,
+            "chainmail": 86,
+            "cider": 14,
+            "cloth_robe": 26,
+            "coal": 15,
+            "gems": 77,
+            "goblin_dagger": 29,
+            "healing_potion": 19,
+            "honey_ale": 8,
+            "hunter_bow": 164,
+            "iron_dagger": 23,
+            "iron_helm_gear": 87,
+            "iron_ore": 40,
+            "iron_sword": 62,
+            "knight_blade": 188,
+            "knight_cape_gear": 75,
+            "leather_boots_gear": 28,
+            "leather_vest": 49,
+            "lord_roast": 32,
+            "merchant_pack": 199,
+            "mutton_stew": 13,
+            "oak_bow": 52,
+            "ore_shard": 46,
+            "pirate_coin": 40,
+            "plate_armor": 239,
+            "ranger_hood_gear": 39,
+            "royal_signet_gear": 180,
+            "rye_bread": 4,
+            "salt": 24,
+            "silk": 67,
+            "silver_ring_gear": 68,
+            "spices": 61,
+            "steel_greaves_gear": 101,
+            "straw_hat_gear": 19,
+            "timber": 14,
+            "traveler_pack": 66,
+            "tricorn_hat_gear": 86,
+            "wheat": 10,
+            "wild_herb": 11,
+            "wizard_hat_gear": 77,
+            "wolf_pelt": 18
+          },
+          "bruges": {
+            "ancient_ring": 86,
+            "apprentice_staff": 50,
+            "arcane_staff": 180,
+            "chainmail": 93,
+            "cider": 21,
+            "cloth_robe": 28,
+            "coal": 23,
+            "gems": 92,
+            "goblin_dagger": 29,
+            "healing_potion": 21,
+            "honey_ale": 8,
+            "hunter_bow": 133,
+            "iron_dagger": 23,
+            "iron_helm_gear": 103,
+            "iron_ore": 36,
+            "iron_sword": 47,
+            "knight_blade": 152,
+            "knight_cape_gear": 89,
+            "leather_boots_gear": 32,
+            "leather_vest": 46,
+            "lord_roast": 35,
+            "merchant_pack": 183,
+            "mutton_stew": 17,
+            "oak_bow": 52,
+            "ore_shard": 45,
+            "pirate_coin": 40,
+            "plate_armor": 191,
+            "ranger_hood_gear": 37,
+            "royal_signet_gear": 215,
+            "rye_bread": 5,
+            "salt": 19,
+            "silk": 46,
+            "silver_ring_gear": 72,
+            "spices": 34,
+            "steel_greaves_gear": 97,
+            "straw_hat_gear": 18,
+            "timber": 39,
+            "traveler_pack": 75,
+            "tricorn_hat_gear": 65,
+            "wheat": 15,
+            "wild_herb": 11,
+            "wizard_hat_gear": 68,
+            "wolf_pelt": 18
+          },
+          "eisenberg": {
+            "ancient_ring": 92,
+            "apprentice_staff": 50,
+            "arcane_staff": 195,
+            "chainmail": 103,
+            "cider": 32,
+            "cloth_robe": 28,
+            "coal": 13,
+            "gems": 77,
+            "goblin_dagger": 23,
+            "healing_potion": 21,
+            "honey_ale": 7,
+            "hunter_bow": 172,
+            "iron_dagger": 26,
+            "iron_helm_gear": 108,
+            "iron_ore": 19,
+            "iron_sword": 62,
+            "knight_blade": 158,
+            "knight_cape_gear": 96,
+            "leather_boots_gear": 34,
+            "leather_vest": 49,
+            "lord_roast": 37,
+            "merchant_pack": 180,
+            "mutton_stew": 16,
+            "oak_bow": 47,
+            "ore_shard": 37,
+            "pirate_coin": 38,
+            "plate_armor": 221,
+            "ranger_hood_gear": 38,
+            "royal_signet_gear": 213,
+            "rye_bread": 6,
+            "salt": 34,
+            "silk": 63,
+            "silver_ring_gear": 79,
+            "spices": 41,
+            "steel_greaves_gear": 95,
+            "straw_hat_gear": 16,
+            "timber": 20,
+            "traveler_pack": 68,
+            "tricorn_hat_gear": 78,
+            "wheat": 19,
+            "wild_herb": 11,
+            "wizard_hat_gear": 61,
+            "wolf_pelt": 17
+          },
+          "winchester": {
+            "ancient_ring": 94,
+            "apprentice_staff": 50,
+            "arcane_staff": 149,
+            "chainmail": 106,
+            "cider": 24,
+            "cloth_robe": 22,
+            "coal": 14,
+            "gems": 71,
+            "goblin_dagger": 25,
+            "healing_potion": 22,
+            "honey_ale": 8,
+            "hunter_bow": 170,
+            "iron_dagger": 27,
+            "iron_helm_gear": 103,
+            "iron_ore": 24,
+            "iron_sword": 47,
+            "knight_blade": 141,
+            "knight_cape_gear": 81,
+            "leather_boots_gear": 33,
+            "leather_vest": 48,
+            "lord_roast": 40,
+            "merchant_pack": 195,
+            "mutton_stew": 14,
+            "oak_bow": 53,
+            "ore_shard": 42,
+            "pirate_coin": 43,
+            "plate_armor": 191,
+            "ranger_hood_gear": 43,
+            "royal_signet_gear": 168,
+            "rye_bread": 5,
+            "salt": 22,
+            "silk": 97,
+            "silver_ring_gear": 75,
+            "spices": 69,
+            "steel_greaves_gear": 84,
+            "straw_hat_gear": 19,
+            "timber": 20,
+            "traveler_pack": 85,
+            "tricorn_hat_gear": 83,
+            "wheat": 14,
+            "wild_herb": 10,
+            "wizard_hat_gear": 72,
+            "wolf_pelt": 19
+          }
+        },
+        "boom": {
+          "city_id": "bruges",
+          "item_id": "timber"
+        },
+        "quests": {
+          "oak_slime_hunt": {
+            "accepted": true,
+            "completed": false,
+            "kills": 0
+          }
+        }
+      },
+      "expected": {
+        "player": {
+          "name": "Fixture",
+          "class_id": "knight",
+          "level": 1,
+          "exp": 0,
+          "next_exp": 50,
+          "hp": 120,
+          "max_hp": 120,
+          "hunger": 100,
+          "max_hunger": 100,
+          "stamina": 90,
+          "max_stamina": 90,
+          "gold": 42,
+          "stats": {
+            "str": 9,
+            "agi": 5,
+            "vit": 9,
+            "int": 3,
+            "cha": 5
+          },
+          "weapon_id": "iron_sword",
+          "armor_id": "chainmail",
+          "head_id": "iron_helm_gear",
+          "back_id": "",
+          "boots_id": "",
+          "accessory_id": "",
+          "bag_id": "",
+          "inventory": {
+            "healing_potion": 2,
+            "leather_boots_gear": 1,
+            "rye_bread": 1,
+            "straw_hat_gear": 1,
+            "traveler_pack": 1
+          },
+          "avatar": {
+            "skin": "",
+            "back": "",
+            "outfit": "",
+            "face": "",
+            "head": "",
+            "hair_color": "",
+            "weapon": ""
+          },
+          "temp_atk": 0,
+          "drank_ale": false
+        },
+        "day": 1,
+        "day_minutes": 630,
+        "time": 1,
+        "city_id": "alderbury",
+        "zone": "town",
+        "screen": "explore",
+        "daily_prices": {
+          "alderbury": {
+            "ancient_ring": 73,
+            "apprentice_staff": 50,
+            "arcane_staff": 187,
+            "chainmail": 86,
+            "cider": 14,
+            "cloth_robe": 26,
+            "coal": 15,
+            "gems": 77,
+            "goblin_dagger": 29,
+            "healing_potion": 19,
+            "honey_ale": 8,
+            "hunter_bow": 164,
+            "iron_dagger": 23,
+            "iron_helm_gear": 87,
+            "iron_ore": 40,
+            "iron_sword": 62,
+            "knight_blade": 188,
+            "knight_cape_gear": 75,
+            "leather_boots_gear": 28,
+            "leather_vest": 49,
+            "lord_roast": 32,
+            "merchant_pack": 199,
+            "mutton_stew": 13,
+            "oak_bow": 52,
+            "ore_shard": 46,
+            "pirate_coin": 40,
+            "plate_armor": 239,
+            "ranger_hood_gear": 39,
+            "royal_signet_gear": 180,
+            "rye_bread": 4,
+            "salt": 24,
+            "silk": 67,
+            "silver_ring_gear": 68,
+            "spices": 61,
+            "steel_greaves_gear": 101,
+            "straw_hat_gear": 19,
+            "timber": 14,
+            "traveler_pack": 66,
+            "tricorn_hat_gear": 86,
+            "wheat": 10,
+            "wild_herb": 11,
+            "wizard_hat_gear": 77,
+            "wolf_pelt": 18
+          },
+          "bruges": {
+            "ancient_ring": 86,
+            "apprentice_staff": 50,
+            "arcane_staff": 180,
+            "chainmail": 93,
+            "cider": 21,
+            "cloth_robe": 28,
+            "coal": 23,
+            "gems": 92,
+            "goblin_dagger": 29,
+            "healing_potion": 21,
+            "honey_ale": 8,
+            "hunter_bow": 133,
+            "iron_dagger": 23,
+            "iron_helm_gear": 103,
+            "iron_ore": 36,
+            "iron_sword": 47,
+            "knight_blade": 152,
+            "knight_cape_gear": 89,
+            "leather_boots_gear": 32,
+            "leather_vest": 46,
+            "lord_roast": 35,
+            "merchant_pack": 183,
+            "mutton_stew": 17,
+            "oak_bow": 52,
+            "ore_shard": 45,
+            "pirate_coin": 40,
+            "plate_armor": 191,
+            "ranger_hood_gear": 37,
+            "royal_signet_gear": 215,
+            "rye_bread": 5,
+            "salt": 19,
+            "silk": 46,
+            "silver_ring_gear": 72,
+            "spices": 34,
+            "steel_greaves_gear": 97,
+            "straw_hat_gear": 18,
+            "timber": 39,
+            "traveler_pack": 75,
+            "tricorn_hat_gear": 65,
+            "wheat": 15,
+            "wild_herb": 11,
+            "wizard_hat_gear": 68,
+            "wolf_pelt": 18
+          },
+          "eisenberg": {
+            "ancient_ring": 92,
+            "apprentice_staff": 50,
+            "arcane_staff": 195,
+            "chainmail": 103,
+            "cider": 32,
+            "cloth_robe": 28,
+            "coal": 13,
+            "gems": 77,
+            "goblin_dagger": 23,
+            "healing_potion": 21,
+            "honey_ale": 7,
+            "hunter_bow": 172,
+            "iron_dagger": 26,
+            "iron_helm_gear": 108,
+            "iron_ore": 19,
+            "iron_sword": 62,
+            "knight_blade": 158,
+            "knight_cape_gear": 96,
+            "leather_boots_gear": 34,
+            "leather_vest": 49,
+            "lord_roast": 37,
+            "merchant_pack": 180,
+            "mutton_stew": 16,
+            "oak_bow": 47,
+            "ore_shard": 37,
+            "pirate_coin": 38,
+            "plate_armor": 221,
+            "ranger_hood_gear": 38,
+            "royal_signet_gear": 213,
+            "rye_bread": 6,
+            "salt": 34,
+            "silk": 63,
+            "silver_ring_gear": 79,
+            "spices": 41,
+            "steel_greaves_gear": 95,
+            "straw_hat_gear": 16,
+            "timber": 20,
+            "traveler_pack": 68,
+            "tricorn_hat_gear": 78,
+            "wheat": 19,
+            "wild_herb": 11,
+            "wizard_hat_gear": 61,
+            "wolf_pelt": 17
+          },
+          "winchester": {
+            "ancient_ring": 94,
+            "apprentice_staff": 50,
+            "arcane_staff": 149,
+            "chainmail": 106,
+            "cider": 24,
+            "cloth_robe": 22,
+            "coal": 14,
+            "gems": 71,
+            "goblin_dagger": 25,
+            "healing_potion": 22,
+            "honey_ale": 8,
+            "hunter_bow": 170,
+            "iron_dagger": 27,
+            "iron_helm_gear": 103,
+            "iron_ore": 24,
+            "iron_sword": 47,
+            "knight_blade": 141,
+            "knight_cape_gear": 81,
+            "leather_boots_gear": 33,
+            "leather_vest": 48,
+            "lord_roast": 40,
+            "merchant_pack": 195,
+            "mutton_stew": 14,
+            "oak_bow": 53,
+            "ore_shard": 42,
+            "pirate_coin": 43,
+            "plate_armor": 191,
+            "ranger_hood_gear": 43,
+            "royal_signet_gear": 168,
+            "rye_bread": 5,
+            "salt": 22,
+            "silk": 97,
+            "silver_ring_gear": 75,
+            "spices": 69,
+            "steel_greaves_gear": 84,
+            "straw_hat_gear": 19,
+            "timber": 20,
+            "traveler_pack": 85,
+            "tricorn_hat_gear": 83,
+            "wheat": 14,
+            "wild_herb": 10,
+            "wizard_hat_gear": 72,
+            "wolf_pelt": 19
+          }
+        },
+        "boom": {
+          "city_id": "bruges",
+          "item_id": "timber"
+        },
+        "quests": {
+          "oak_slime_hunt": {
+            "accepted": true,
+            "completed": false,
+            "kills": 0
+          }
+        },
+        "map_player_x": 22,
+        "map_player_y": 12,
+        "player_atk": 15,
+        "player_def": 15
+      }
+    }
+  ]
+}

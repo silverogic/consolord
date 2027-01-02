@@ -1,0 +1,567 @@
+# Canonical YAML recipes for the 6 body-hugging procedural gear slots:
+#   top, bottom, full_body, gloves, shoes, cape
+# The 4 silhouette-distinct slots (hat, one_hand_weapon, two_hand_weapon, shield)
+# remain handcrafted 128x160 PNG assets anchored to CharacterSpec.Sockets.
+#
+# P1 layered recipes declare material/weave/pattern/folds/wear/trims/emblem/back_detail.
+# All colors come from the shared gear token library (no raw hex).
+
+recipes:
+  # --- Knight (Split Top + Bottom + Plate Gauntlets + Plate Boots + Crimson Cloak) ---
+  - id: knight_plate
+    slot: top
+    version: 2
+    thickness: 1.4
+    collar: high
+    sleeve: full
+    hem: tunic
+    belt: true
+    pauldrons: true
+    primary_token: steel_plate
+    trim_token: brass
+    accent_token: cloth_royal_blue
+    material: { kind: steel, sheen: 0.85, weathering: true }
+    accent_material: { kind: cloth, weave: twill }
+    pattern: { kind: rivets, token: brass, scale: 2, bands: [0.16, 0.62], width: 1 }
+    folds: { kind: none }
+    wear: { kind: none }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true }
+    emblem: lion
+    back_detail: tabard
+    variants:
+      - id: gold
+        tokens: { primary_token: gold, trim_token: gold }
+        tags: [tier, gold]
+      - id: iron
+        tokens: { primary_token: iron, trim_token: iron }
+        tags: [tier, iron]
+      - id: worn
+        wear: frayed
+        wear_amount: 0.55
+        tags: [wear, field]
+      - id: heraldic
+        emblem: star
+        tags: [emblem]
+    tags: [knight, armor, class]
+  - id: knight_plate_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.2
+    hem: waist
+    primary_token: steel_plate_dark
+    trim_token: brass
+    material: { kind: steel, sheen: 0.72, weathering: true }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.90], width: 1 }
+    folds: { kind: none }
+    wear: { kind: none }
+    trims: { cuffs: true, hem: true, rivets: true }
+    back_detail: seam
+    tags: [knight, armor]
+  - id: knight_gauntlets
+    slot: gloves
+    version: 2
+    thickness: 1.0
+    primary_token: steel_gauntlet
+    trim_token: brass
+    material: { kind: steel, sheen: 0.82, weathering: true }
+    pattern: { kind: rivets, token: brass, scale: 2, bands: [0.24], width: 1 }
+    folds: { kind: none }
+    trims: { cuffs: true, rivets: true }
+    back_detail: seam
+    tags: [knight, armor]
+  - id: knight_boots
+    slot: shoes
+    version: 2
+    thickness: 1.1
+    primary_token: steel_boot
+    trim_token: brass
+    material: { kind: steel, sheen: 0.70, weathering: true }
+    pattern: { kind: rivets, token: brass, scale: 2, bands: [0.18], width: 1 }
+    folds: { kind: none }
+    trims: { cuffs: true, rivets: true }
+    back_detail: seam
+    tags: [knight, armor]
+  - id: crimson_cloak
+    slot: cape
+    version: 2
+    thickness: 1.0
+    hem: coat
+    primary_token: cloth_crimson
+    trim_token: brass
+    material: { kind: cloth, weave: twill, weathering: true }
+    pattern: { kind: embroidery, token: brass, scale: 2 }
+    folds: { kind: drape, count: 3, strength: 0.52, anchor: shoulders }
+    wear: { kind: none }
+    trims: { collar: true, hem: true }
+    emblem: lion
+    back_detail: cape
+    tags: [knight, cape, class]
+
+  # --- Archer (Split Top + Bottom + Leather Gloves + Leather Boots + Green Cloak) ---
+  - id: archer_tunic
+    slot: top
+    version: 2
+    thickness: 1.1
+    collar: vneck
+    sleeve: three_quarter
+    hem: tunic
+    belt: true
+    pauldrons: false
+    primary_token: cloth_forest
+    trim_token: leather
+    accent_token: leather_dark
+    material: { kind: cloth, weave: twill, weathering: true }
+    accent_material: { kind: leather, grain: 0.4 }
+    pattern: { kind: trim_bands, token: leather, scale: 2, bands: [0.86], width: 1 }
+    folds: { kind: drape, count: 2, strength: 0.38, anchor: shoulders }
+    wear: { kind: faded, amount: 0.2 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, lacing: true, pockets: true }
+    back_detail: lacing
+    tags: [archer, class]
+  - id: archer_tunic_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: cloth_earth
+    trim_token: leather
+    material: { kind: cloth, weave: twill }
+    pattern: { kind: trim_bands, token: leather, scale: 2, bands: [0.90], width: 1 }
+    folds: { kind: horizontal_creases, count: 2, strength: 0.30, anchor: waist }
+    wear: { kind: faded, amount: 0.2 }
+    trims: { cuffs: true, hem: true }
+    back_detail: seam
+    tags: [archer]
+  - id: archer_gloves
+    slot: gloves
+    version: 2
+    thickness: 0.9
+    primary_token: leather_glove
+    trim_token: leather_dark
+    material: { kind: leather, grain: 0.55 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [archer]
+  - id: archer_boots
+    slot: shoes
+    version: 2
+    thickness: 1.0
+    primary_token: leather_boot
+    trim_token: leather_dark
+    material: { kind: leather, grain: 0.55, weathering: true }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [archer]
+  - id: green_cloak
+    slot: cape
+    version: 2
+    thickness: 1.0
+    hem: tunic
+    primary_token: cloth_green
+    trim_token: leather
+    material: { kind: cloth, weave: plain, weathering: true }
+    pattern: { kind: embroidery, token: brass, scale: 2 }
+    folds: { kind: drape, count: 3, strength: 0.48, anchor: shoulders }
+    wear: { kind: faded, amount: 0.25 }
+    trims: { collar: true, hem: true }
+    emblem: sheaf
+    back_detail: cape
+    tags: [archer, cape, class]
+
+  # --- Merchant (Split Coat Top + Trousers + Leather Gloves + Leather Boots + Pack) ---
+  - id: merchant_coat
+    slot: top
+    version: 2
+    thickness: 1.2
+    collar: round
+    sleeve: full
+    hem: coat
+    belt: true
+    pauldrons: false
+    primary_token: cloth_merchant
+    trim_token: brass
+    accent_token: cloth_taupe
+    material: { kind: cloth, weave: herringbone, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.20, 0.72], width: 1 }
+    folds: { kind: drape, count: 2, strength: 0.34, anchor: waist }
+    wear: { kind: none }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, pockets: true, lacing: true }
+    back_detail: split
+    tags: [merchant, class]
+  - id: merchant_coat_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: cloth_charcoal
+    trim_token: brass
+    material: { kind: cloth, weave: twill }
+    pattern: { kind: stripe, token: brass, scale: 2, repeat: 4, width: 1 }
+    folds: { kind: horizontal_creases, count: 2, strength: 0.28, anchor: waist }
+    wear: { kind: faded, amount: 0.15 }
+    trims: { cuffs: true, hem: true }
+    back_detail: seam
+    tags: [merchant]
+  - id: merchant_gloves
+    slot: gloves
+    version: 2
+    thickness: 0.9
+    primary_token: leather_glove
+    trim_token: brass
+    material: { kind: leather, grain: 0.5 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [merchant]
+  - id: merchant_boots
+    slot: shoes
+    version: 2
+    thickness: 1.0
+    primary_token: leather_brown
+    trim_token: brass
+    material: { kind: leather, grain: 0.5, weathering: true }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.16], width: 1 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [merchant]
+  - id: pack
+    slot: cape
+    version: 2
+    thickness: 1.2
+    hem: waist
+    primary_token: leather_pack
+    trim_token: brass
+    material: { kind: leather, grain: 0.65, weathering: true }
+    pattern: { kind: checker, token: leather_dark, scale: 2, repeat: 3, width: 2 }
+    folds: { kind: none }
+    wear: { kind: stained, amount: 0.25 }
+    trims: { buttons: true, buckle: true, lacing: true, straps: true }
+    back_detail: lacing
+    variants:
+      - id: traveler
+        tokens: { primary_token: leather_commoner, trim_token: leather_dark }
+        tags: [bag, traveler]
+      - id: merchant
+        tokens: { primary_token: leather_smith, trim_token: brass }
+        tags: [bag, merchant]
+    tags: [pack, merchant, class]
+
+  # --- Mage (Full-Body Robe Slot + Gloves + Boots + Blue Cloak) ---
+  - id: mage_robe
+    slot: full_body
+    version: 2
+    thickness: 1.2
+    collar: high
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    primary_token: cloth_mage
+    trim_token: brass
+    accent_token: cloth_arcane
+    material: { kind: cloth, weave: plain, weathering: false }
+    accent_material: { kind: cloth, weave: twill }
+    pattern: { kind: embroidery, token: brass, scale: 2 }
+    folds: { kind: pleat, count: 3, strength: 0.45, anchor: shoulders }
+    wear: { kind: none }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, lacing: true }
+    emblem: star
+    back_detail: lacing
+    tags: [mage, class]
+  - id: mage_gloves
+    slot: gloves
+    version: 2
+    thickness: 0.8
+    primary_token: cloth_mage_glove
+    trim_token: brass
+    material: { kind: cloth, weave: plain }
+    pattern: { kind: embroidery, token: brass, scale: 2 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [mage]
+  - id: mage_boots
+    slot: shoes
+    version: 2
+    thickness: 0.9
+    primary_token: cloth_mage_boot
+    trim_token: brass
+    material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.16], width: 1 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [mage]
+  - id: blue_cloak
+    slot: cape
+    version: 2
+    thickness: 1.0
+    hem: robe
+    primary_token: cloth_blue
+    trim_token: brass
+    material: { kind: cloth, weave: plain, weathering: true }
+    pattern: { kind: embroidery, token: brass, scale: 2 }
+    folds: { kind: drape, count: 3, strength: 0.50, anchor: shoulders }
+    wear: { kind: none }
+    trims: { collar: true, hem: true }
+    emblem: star
+    back_detail: cape
+    tags: [mage, cape, class]
+
+  # --- NPC / Extra Outfits ---
+  - id: scholar_robe
+    slot: full_body
+    version: 2
+    thickness: 1.2
+    collar: round
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    primary_token: cloth_brown
+    trim_token: brass
+    accent_token: cloth_cream
+    material: { kind: cloth, weave: quilted, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.16, 0.88], width: 1 }
+    folds: { kind: pleat, count: 2, strength: 0.36, anchor: shoulders }
+    wear: { kind: faded, amount: 0.2 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, lacing: true }
+    emblem: book
+    back_detail: split
+    tags: [scholar, npc, class]
+  - id: miller_tunic
+    slot: top
+    version: 2
+    thickness: 1.1
+    collar: round
+    sleeve: three_quarter
+    hem: tunic
+    belt: true
+    pauldrons: false
+    primary_token: cloth_miller
+    trim_token: leather
+    material: { kind: cloth, weave: plain, weathering: true }
+    pattern: { kind: trim_bands, token: leather, scale: 2, bands: [0.84], width: 1 }
+    folds: { kind: drape, count: 2, strength: 0.36, anchor: waist }
+    wear: { kind: stained, amount: 0.3 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, pockets: true, lacing: true }
+    emblem: sheaf
+    back_detail: lacing
+    tags: [miller, npc]
+  - id: miller_tunic_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: cloth_miller
+    trim_token: leather
+    material: { kind: cloth, weave: plain, weathering: true }
+    pattern: { kind: trim_bands, token: leather, scale: 2, bands: [0.90], width: 1 }
+    folds: { kind: horizontal_creases, count: 2, strength: 0.30, anchor: waist }
+    wear: { kind: stained, amount: 0.25 }
+    trims: { cuffs: true, hem: true }
+    back_detail: seam
+    tags: [miller, npc]
+  - id: smith_apron
+    slot: top
+    version: 2
+    thickness: 1.3
+    collar: round
+    sleeve: short
+    hem: coat
+    belt: true
+    pauldrons: false
+    bib: true
+    straps: true
+    primary_token: leather_smith
+    trim_token: steel_boot
+    accent_token: cloth_cream
+    material: { kind: leather, grain: 0.6, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: lacing, token: leather_deep, scale: 2, bands: [0.2, 0.8], width: 1 }
+    folds: { kind: none }
+    wear: { kind: stained, amount: 0.45 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, lacing: true, bib: true, straps: true, pockets: true }
+    back_detail: lacing
+    tags: [smith, npc]
+  - id: smith_apron_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: leather_smith
+    trim_token: steel_boot
+    material: { kind: leather, grain: 0.55, weathering: true }
+    pattern: { kind: trim_bands, token: steel_boot, scale: 2, bands: [0.90], width: 1 }
+    folds: { kind: horizontal_creases, count: 2, strength: 0.25, anchor: waist }
+    wear: { kind: stained, amount: 0.45 }
+    trims: { cuffs: true, hem: true }
+    back_detail: seam
+    tags: [smith, npc]
+  - id: captain_coat
+    slot: full_body
+    version: 2
+    thickness: 1.3
+    collar: high
+    sleeve: full
+    hem: coat
+    belt: true
+    pauldrons: true
+    primary_token: cloth_captain
+    trim_token: brass
+    accent_token: cloth_crimson
+    material: { kind: cloth, weave: twill, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.16, 0.86], width: 2 }
+    folds: { kind: drape, count: 2, strength: 0.34, anchor: waist }
+    wear: { kind: none }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, rivets: true, pockets: true, lacing: true }
+    emblem: anchor
+    back_detail: tabard
+    tags: [captain, npc, class]
+  - id: tavern_overalls
+    slot: top
+    version: 2
+    thickness: 1.15
+    collar: round
+    sleeve: short
+    hem: tunic
+    belt: true
+    pauldrons: false
+    bib: true
+    straps: true
+    primary_token: cloth_linen_beige  # beige overalls
+    trim_token: leather_overalls  # dark brown leather belt
+    accent_token: cloth_cream  # cream linen shirt
+    material: { kind: cloth, weave: plain, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: leather_overalls, scale: 2, bands: [0.78], width: 1 }
+    folds: { kind: drape, count: 2, strength: 0.40, anchor: waist }
+    wear: { kind: stained, amount: 0.32 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, lacing: true, bib: true, straps: true, pockets: true }
+    back_detail: lacing
+    variants:
+      - id: worn
+        wear: frayed
+        wear_amount: 0.5
+        tokens: { primary_token: cloth_miller }
+        tags: [wear, worn]
+      - id: festivity
+        emblem: sheaf
+        tokens: { accent_token: cloth_ivory }
+        tags: [emblem, event]
+    tags: [tavern, npc]
+  - id: tavern_overalls_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: cloth_linen_beige_dark
+    trim_token: leather_overalls
+    material: { kind: cloth, weave: plain, weathering: true }
+    pattern: { kind: trim_bands, token: leather_overalls, scale: 2, bands: [0.94], width: 1 }
+    folds: { kind: horizontal_creases, count: 2, strength: 0.30, anchor: waist }
+    wear: { kind: stained, amount: 0.28 }
+    trims: { cuffs: true, hem: true }
+    back_detail: seam
+    tags: [tavern, npc]
+  - id: commoner_boots
+    slot: shoes
+    version: 2
+    thickness: 1.0
+    primary_token: leather_commoner
+    trim_token: leather_deep
+    material: { kind: leather, grain: 0.5, weathering: true }
+    folds: { kind: none }
+    wear: { kind: stained, amount: 0.2 }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [common, npc]
+
+  # --- P0 NPC: Bishop white/ivory alb robe + gold stole ---
+  - id: bishop_robe
+    slot: full_body
+    version: 2
+    thickness: 1.25
+    collar: high
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    stole: true
+    primary_token: cloth_ivory  # white/ivory alb
+    trim_token: brass  # gold stole/collar/hem
+    accent_token: cloth_crimson
+    material: { kind: cloth, weave: plain, weathering: false }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: stole, token: brass, scale: 2, bands: [0.16, 0.94], width: 2 }
+    folds: { kind: pleat, count: 3, strength: 0.42, anchor: shoulders }
+    wear: { kind: none }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, stole: true }
+    emblem: cross
+    back_detail: split
+    tags: [bishop, npc, clerical]
+  - id: bishop_boots
+    slot: shoes
+    version: 2
+    thickness: 1.0
+    primary_token: cloth_bone
+    trim_token: brass
+    material: { kind: cloth, weave: plain, weathering: false }
+    pattern: { kind: trim_bands, token: brass, scale: 2, bands: [0.16], width: 1 }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [bishop, npc]
+  - id: bishop_gloves
+    slot: gloves
+    version: 2
+    thickness: 0.8
+    primary_token: cloth_ivory
+    trim_token: brass
+    material: { kind: cloth, weave: plain, weathering: false }
+    folds: { kind: none }
+    trims: { cuffs: true }
+    back_detail: seam
+    tags: [bishop, npc]
+
+  # --- P1 NPC: Guard uniform (regional recolors via variants in P2) ---
+  - id: guard_uniform
+    slot: full_body
+    version: 2
+    thickness: 1.2
+    collar: high
+    sleeve: three_quarter
+    hem: tunic
+    belt: true
+    pauldrons: true
+    primary_token: chain
+    trim_token: leather_dark
+    accent_token: city_winchester
+    material: { kind: chain, links: 2, weathering: true }
+    accent_material: { kind: cloth, weave: plain }
+    pattern: { kind: trim_bands, token: city_winchester, scale: 2, bands: [0.18, 0.90], width: 2 }
+    folds: { kind: drape, count: 2, strength: 0.28, anchor: waist }
+    wear: { kind: faded, amount: 0.15 }
+    trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true, lacing: true }
+    emblem: sheaf
+    back_detail: tabard
+    variants:
+      - id: alderbury
+        tokens: { accent_token: city_alderbury, trim_token: brass }
+        tags: [region, city, alderbury]
+      - id: eisenberg
+        tokens: { accent_token: city_eisenberg, trim_token: iron }
+        tags: [region, city, eisenberg]
+      - id: bruges
+        tokens: { accent_token: city_bruges, trim_token: brass }
+        tags: [region, city, bruges]
+      - id: winchester
+        tokens: { accent_token: city_winchester, trim_token: gold }
+        tags: [region, city, winchester]
+    tags: [guard, npc]

@@ -1,0 +1,86 @@
+- id: miller_thomas
+  city_id: alderbury
+  portrait_id: npc_miller
+  name: { ko: "토마스 영감", en: "Old Miller Thomas" }
+  role: { ko: "알더베리 방앗간지기", en: "Village Miller of Alderbury" }
+  avatar:
+    skin: warm
+    outfit: miller_tunic
+    body_type: compact
+    face_shape: round
+    brows: thick
+    beard_color: silver
+    beard: long
+    face: white_beard
+    head: bald
+    weapon: walking_cane
+  dialogues:
+    - ko: "어서 오게, 젊은 모험가여! 올해 알더베리 밀밭은 그 어느 때보다 황금빛으로 잘 익었지."
+      en: "Welcome, young traveler! Alderbury's golden wheat fields have never looked finer than this season."
+    - ko: "혹시 산악 도시 아이젠베르크로 갈 생각이라면, 여기서 밀과 사이다를 싸게 사서 가져가게. 광부들이 아주 비싸게 쳐준다네."
+      en: "If you're bound for the mountain town of Eisenberg, stock up on cheap wheat and cider here—the miners pay a handsome price."
+    - ko: "다만 동쪽 블랙우드 숲에 요즘 굶주린 늑대 떼가 자주 출몰하니, 사냥터에 들어가기 전에 백조 여관에서 든든히 먹고 가게나."
+      en: "Mind the hungry wolves prowling Blackwood to the east, though. Grab a hot stew at The White Swan before heading out."
+
+- id: smith_bruno
+  city_id: eisenberg
+  portrait_id: npc_smith
+  name: { ko: "브루노 대장장이", en: "Master Smith Bruno" }
+  role: { ko: "아이젠베르크 철광 장인", en: "Master Blacksmith of Eisenberg" }
+  avatar:
+    skin: tan
+    outfit: smith_apron
+    body_type: broad
+    face_shape: square
+    face: brown_beard
+    head: short_brown
+    weapon: forge_hammer
+  dialogues:
+    - ko: "허허, 대장간 쇠 두드리는 소리에 놀라지 말게! 여긴 대륙 최고의 철광석이 나는 아이젠베르크라네."
+      en: "Hah! Don't mind the thunder of my hammer—you're standing in Eisenberg, home of the finest iron ore in the realm."
+    - ko: "동쪽 하르츠 갱도 깊은 곳엔 바위 골렘들이 도사리고 있지. 방어력이 단단하니 스킬로 방어를 뚫는 게 요령이야."
+      en: "Deep in the Harz Mines lurk ancient Rock Golems. Their hides are thick as granite, so use your class skill to crack them open."
+    - ko: "여기서 캔 철광석과 석탄을 항구 도시 브뤼허로 실어 나르면 꽤 짭짤한 차익을 남길 수 있을 걸세."
+      en: "Haul iron ore and coal from our market over to the port of Bruges, and you'll turn a tidy merchant's profit."
+
+- id: captain_hendrik
+  city_id: bruges
+  portrait_id: npc_captain
+  name: { ko: "헨드릭 선장", en: "Captain Hendrik" }
+  role: { ko: "브뤼허 북해 항해사", en: "North Sea Captain of Bruges" }
+  avatar:
+    skin: warm
+    outfit: captain_coat
+    body_type: tall
+    brows: sharp
+    face: mustache
+    head: tricorn_hat
+    weapon: spyglass
+  dialogues:
+    - ko: "아호이! 소금 냄새와 이국 향신료 향기가 가득한 플랑드르의 보석, 브뤼허 항구에 온 걸 환영하네."
+      en: "Ahoy! Welcome to Bruges, the jewel of Flanders, where sea salt mingles with exotic spices from distant shores."
+    - ko: "동방 상선이 막 내려놓은 향신료와 비단은 왕도 윈체스터 귀족들이 금화를 아끼지 않고 사들이는 귀한 물건이지."
+      en: "The spices and silk just unloaded from our carracks fetch extravagant sums from the nobles up in Winchester."
+    - ko: "북해 해안으로 나갈 땐 조심하게. 흉악한 해적들과 바다 뱀이 썰물 때마다 모습을 드러낸다네."
+      en: "Keep your blade ready along the North Sea Coast—ruthless pirates and sea serpents prowl the tide."
+
+- id: scholar_edward
+  city_id: winchester
+  portrait_id: npc_scholar
+  name: { ko: "에드워드 학자", en: "Royal Chronicler Edward" }
+  role: { ko: "윈체스터 왕실 연대기 작가", en: "Royal Chronicler of Winchester" }
+  avatar:
+    skin: light
+    outfit: scholar_robe
+    face_shape: wide
+    hair_style: long_wave
+    face: spectacles
+    head: scholar_cap
+    weapon: tome
+  dialogues:
+    - ko: "평안하신가, 여행자여. 천 년 역사를 품은 왕국의 옛 수도 윈체스터에 오신 것을 환영하네."
+      en: "Greetings, traveler. Welcome to Winchester, the ancient royal capital of stone cathedrals and noble chronicles."
+    - ko: "북쪽 대성당에 들러 신부님께 기도를 올리면 지친 기력을 회복할 수 있고, 소액의 봉헌으로 모든 상처를 치유받을 수도 있네."
+      en: "Step inside our northern Cathedral to pray for renewed vigor, or offer small alms for complete healing."
+    - ko: "동쪽 성 알반 지하묘지에는 타락한 암흑 기사들이 잠들어 있다네. 윈체스터 시장에서 최상급 무구와 보석을 챙긴 뒤 도전하게나."
+      en: "Within St. Alban Catacombs to the east slumber fallen Dark Knights. Equip the finest steel from our market before descending."
