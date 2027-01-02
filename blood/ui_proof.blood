@@ -1,0 +1,131 @@
+// Native CLI UI proof mode: drives the real UiState through all screens with
+// key events and writes 1280x720 PNG frames for both languages. Used by the
+// Wave-4 verification and headless proof to confirm UI parity outside WASM.
+namespace consolord.ui_proof
+
+fn key_lo(key: u64) -> u32 { (key & 0xffff_ffffu64).to_u32() }
+fn key_hi(key: u64) -> u32 { (key >> 32u64).to_u32() }
+
+fn ui_tick(mut s: consolord.ui_screens.UiState, mut fb: [u8], n: i64) {
+    let i: i64 = 0i64
+    while i < n {
+        let _ = s.tick(mut fb, 0u32, 0u32, 0u32, 0u32, 16u32)
+        i += 1i64
+    }
+}
+
+fn ui_press(mut s: consolord.ui_screens.UiState, mut fb: [u8], key: u64, hold: i64) {
+    let lo = key_lo(key)
+    let hi = key_hi(key)
+    let _ = s.tick(mut fb, lo, hi, lo, hi, 16u32)
+    let i: i64 = 0i64
+    while i < hold {
+        let _ = s.tick(mut fb, 0u32, 0u32, 0u32, 0u32, 16u32)
+        i += 1i64
+    }
+}
+
+fn load_fonts(mut s: consolord.ui_screens.UiState) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let files = ["atlas_16.png", "atlas_22.png", "atlas_30.png"]
+    for i in 0..3u64 {
+        let name = files[i]
+        let mut_path = ""
+        let cands = ["blood/web/ui/${name}".clone(), "web/ui/${name}".clone(), "../web/ui/${name}".clone()]
+        for c in cands {
+            if std.sys.Fs.exists(c)? { mut_path = c.clone(); break }
+        }
+        if mut_path.is_empty() { fail std.Malformed { at: 0 } }
+        let data = std.sys.Fs.read(mut_path)?
+        if !s.load_face(i.to_u32(), data) { fail std.Malformed { at: 0 } }
+    }
+    let imgs = ["slime.png", "wolf.png", "npc_innkeeper.png", "npc_bishop.png", "npc_merchant.png", "npc_guildmaster.png", "tavern_interior.png"]
+    for i in 0..7u64 {
+        let name = imgs[i]
+        let cands = ["blood/web/assets/${name}".clone(), "web/assets/${name}".clone(), "../web/assets/${name}".clone()]
+        for c in cands {
+            if std.sys.Fs.exists(c)? {
+                let data = std.sys.Fs.read(c)?
+                let _ = s.load_image(i.to_u32(), data)
+                break
+            }
+        }
+    }
+}
+
+fn save_frame(path: str, fb: Vec<u8>) needs { std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    let f = consolord.render.Frame { w: 1280u32, h: 720u32, pixels: fb.clone() }
+    let png = f.encode_png() catch { _ => fail std.Malformed { at: 0 } }
+    std.sys.Fs.write(path, png)?
+}
+
+pub fn run(out_dir: str, lang: str) -> i64 needs { std.sys.Fs, std.sys.Stdio } fails { std.sys.IoError, std.Malformed } {
+    std.sys.Fs.make_dir_all(out_dir)?
+    let fb = Vec.filled<u8>(consolord.ui.SCREEN_BYTES, 0u8)
+    let mut_count: i64 = 0i64
+    // En + Ko creation, BALD preview, normal explore
+    let s = consolord.ui_screens.new_state(lang)?
+    load_fonts(mut s)?
+    ui_tick(mut s, mut fb, 3)
+    save_frame("${out_dir}/creation_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s, mut fb, consolord.input.K_D1, 2)
+    save_frame("${out_dir}/creation_bald_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s, mut fb, consolord.input.K_ENTER, 4)
+    save_frame("${out_dir}/explore_bald_${lang}.png", fb.clone())?
+    mut_count += 1
+    // Normal knight explore
+    let s2 = consolord.ui_screens.new_state(lang)?
+    load_fonts(mut s2)?
+    ui_press(mut s2, mut fb, consolord.input.K_ENTER, 4)
+    save_frame("${out_dir}/explore_town_${lang}.png", fb.clone())?
+    mut_count += 1
+    // Inventory
+    ui_press(mut s2, mut fb, consolord.input.K_I, 2)
+    save_frame("${out_dir}/inventory_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s2, mut fb, consolord.input.K_ESC, 1)
+    // Market
+    ui_press(mut s2, mut fb, consolord.input.K_M, 2)
+    save_frame("${out_dir}/market_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s2, mut fb, consolord.input.K_ESC, 1)
+    // Board
+    ui_press(mut s2, mut fb, consolord.input.K_B, 2)
+    save_frame("${out_dir}/board_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s2, mut fb, consolord.input.K_ESC, 1)
+    // Chapel (screen + interior scene)
+    ui_press(mut s2, mut fb, consolord.input.K_C, 3)
+    save_frame("${out_dir}/chapel_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s2, mut fb, consolord.input.K_ESC, 2)
+    // Tavern (screen + interior scene)
+    ui_press(mut s2, mut fb, consolord.input.K_T, 3)
+    save_frame("${out_dir}/tavern_${lang}.png", fb.clone())?
+    mut_count += 1
+    // Tavern dialogue (keeper)
+    s2.set_screen(consolord.ui_screens.SC_DIALOGUE)
+    ui_tick(mut s2, mut fb, 3)
+    save_frame("${out_dir}/dialogue_${lang}.png", fb.clone())?
+    mut_count += 1
+    // Wilds + combat
+    let s3 = consolord.ui_screens.new_state(lang)?
+    load_fonts(mut s3)?
+    ui_press(mut s3, mut fb, consolord.input.K_ENTER, 2)
+    ui_press(mut s3, mut fb, consolord.input.K_G, 3)
+    save_frame("${out_dir}/wilds_${lang}.png", fb.clone())?
+    mut_count += 1
+    ui_press(mut s3, mut fb, consolord.input.K_F, 3)
+    save_frame("${out_dir}/combat_${lang}.png", fb.clone())?
+    mut_count += 1
+    // Pause overlay
+    let s4 = consolord.ui_screens.new_state(lang)?
+    load_fonts(mut s4)?
+    ui_press(mut s4, mut fb, consolord.input.K_ENTER, 2)
+    ui_press(mut s4, mut fb, consolord.input.K_ESC, 2)
+    save_frame("${out_dir}/pause_${lang}.png", fb.clone())?
+    mut_count += 1
+    std.sys.Stdio.write_out("ui_proof lang=${lang} frames=${mut_count} out=${out_dir}\n")?
+    mut_count
+}

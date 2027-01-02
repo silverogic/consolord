@@ -1,0 +1,13 @@
+﻿wrote golden results to proof\blood-final\golden (tavern/town/catalog/town_interaction/rules_extended)
+== Consolord (Blood port) ==
+player: Aldric | class=knight | lv=1 | hp=119/120 | gold=67
+atk=15 def=15 carry=5/12 stamina=72
+screen=explore day=1 clock=9:15
+-- combat log --
+  Aldric the Knight begins their journey in Alderbury!
+  Encountered Meadow Slime (Lv.1)!
+  [Shield Bash] Dealt %!d(string=Meadow Slime) damage to %!s(int=25)! (DEF UP)
+  Meadow Slime strikes for 1 damage!
+  Hit Meadow Slime for 16 damage!
+  Defeated Meadow Slime! (+18 EXP, +7G)
+wrote consolord-town.png (960x448, 4432 bytes)

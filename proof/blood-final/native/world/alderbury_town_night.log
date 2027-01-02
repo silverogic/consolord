@@ -1,0 +1,2 @@
+bench world city=alderbury zone=town time=night 1280x720 frames=10 avg_ms=2.08699 min_ms=1.8425 max_ms=3.2876 assets=103 rgba_bytes=3967884
+scene=world city=alderbury zone=town time=night 1280x720 cam=(80,54) player=(22,12) png_bytes=1838182 hash=2208564881 render_ms=2 assets=103 rgba_bytes=3967884

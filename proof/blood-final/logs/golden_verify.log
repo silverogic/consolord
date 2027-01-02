@@ -1,0 +1,122 @@
+﻿
+=== tavern_movement_cases.json ===
+ok   tavern_spawn_walk_open_floor
+ok   tavern_table_chair_blocked
+ok   tavern_bar_counter_K_solid
+ok   tavern_keeper_dialogue_across_counter
+ok   tavern_counter_screen_via_K
+ok   tavern_sit_stand_chair
+ok   tavern_side_room_and_bed_rest
+ok   tavern_partition_wall_blocked
+ok   tavern_exit_return_town
+ok   tavern_planter_f_walkable
+ok   tavern_props_blocked
+tavern_movement_cases: 11 cases, 0 failures
+=== town_movement_cases.json ===
+ok   town_spawn_walk_doors_npc
+town_movement_cases: 1 cases, 0 failures
+=== catalog_rules_cases.json ===
+ok   fit_base_w_bare
+ok   fit_base_w_iron_sword
+ok   fit_base_w_apprentice_staff
+ok   fit_base_w_oak_bow
+ok   fit_base_a_bare
+ok   fit_base_a_chainmail
+ok   fit_base_a_cloth_robe
+ok   fit_knight_w_iron_sword
+ok   fit_knight_w_iron_dagger
+ok   fit_knight_w_oak_bow
+ok   fit_knight_w_apprentice_staff
+ok   fit_knight_a_chainmail
+ok   fit_knight_a_cloth_robe
+ok   fit_knight_a_leather_vest
+ok   fit_merchant_w_iron_dagger
+ok   fit_merchant_w_iron_sword
+ok   fit_merchant_w_oak_bow
+ok   fit_merchant_w_apprentice_staff
+ok   fit_merchant_a_leather_vest
+ok   fit_merchant_a_chainmail
+ok   fit_merchant_a_cloth_robe
+ok   fit_archer_w_oak_bow
+ok   fit_archer_w_iron_dagger
+ok   fit_archer_w_iron_sword
+ok   fit_archer_w_apprentice_staff
+ok   fit_archer_a_leather_vest
+ok   fit_archer_a_chainmail
+ok   fit_archer_a_cloth_robe
+ok   fit_mage_w_apprentice_staff
+ok   fit_mage_w_arcane_staff
+ok   fit_mage_w_iron_sword
+ok   fit_mage_w_oak_bow
+ok   fit_mage_a_cloth_robe
+ok   fit_mage_a_chainmail
+ok   fit_mage_a_leather_vest
+ok   skill_base_start
+ok   skill_knight_start
+ok   skill_knight_misfit
+ok   skill_merchant_start
+ok   skill_merchant_misfit
+ok   skill_archer_start
+ok   skill_archer_misfit
+ok   skill_mage_start
+ok   skill_mage_arcane_heavy
+ok   skill_mage_sword_blocked
+ok   skill_mage_dagger_blocked
+ok   skill_base_staff_misfit
+catalog_rules_cases: 47 cases, 0 failures
+=== town_interaction_cases.json ===
+ok   alderbury_spawn_to_tavern_door
+ok   alderbury_spawn_to_chapel_door
+ok   alderbury_spawn_to_smithy
+ok   alderbury_spawn_to_well
+ok   alderbury_spawn_to_fountain
+ok   alderbury_spawn_to_wilds_gate
+ok   eisenberg_spawn_to_tavern_door
+ok   eisenberg_spawn_to_chapel_door
+ok   eisenberg_spawn_to_smithy
+ok   eisenberg_spawn_to_well
+ok   eisenberg_spawn_to_wilds_gate
+ok   bruges_spawn_to_tavern_door
+ok   bruges_spawn_to_chapel_door
+ok   bruges_spawn_to_fountain
+ok   bruges_spawn_to_wilds_gate
+ok   winchester_spawn_to_tavern_door
+ok   winchester_spawn_to_chapel_door
+ok   winchester_spawn_to_smithy
+ok   winchester_spawn_to_fountain
+ok   winchester_spawn_to_wilds_gate
+ok   alderbury_town_tavern_roundtrip
+ok   alderbury_town_chapel_roundtrip_pew
+ok   alderbury_town_wilds_roundtrip
+ok   alderbury_wilds_to_eisenberg_gate
+ok   tavern_keeper_dialogue_across_counter
+ok   tavern_keeper_night_dialogue
+ok   tavern_facility_beats_seat_priority
+ok   chapel_pew_sit_stand
+ok   chapel_k_approach_screen
+ok   alderbury_town_market_board_screens
+ok   alderbury_town_legacy_npc_talk
+ok   alderbury_town_roster_npc_talk
+ok   alderbury_town_diag_wall_mansion
+ok   alderbury_wilds_diag_wall_garden
+ok   winchester_wilds_diag_wall_garden
+town_interaction_cases: 35 cases, 0 failures
+=== rules_cases_extended.json ===
+ok   combat_knight_vs_rock_golem
+ok   combat_merchant_vs_rock_golem
+ok   combat_archer_vs_rock_golem
+ok   combat_mage_vs_rock_golem
+ok   combat_base_vs_rock_golem
+ok   combat_mage_sword_skill_blocked
+ok   combat_knight_low_stamina_skill_blocked
+ok   combat_archer_flee_attempt
+ok   combat_archer_flee_fail_then_attack
+ok   combat_grind_slime_level_up
+ok   economy_prices_knight
+ok   economy_prices_merchant
+ok   economy_tx_merchant_alderbury
+ok   economy_tx_knight_eisenberg
+ok   quest_oak_slime_hunt
+ok   quest_oak_wolf_pelt_deliver
+ok   save_roundtrip_knight
+rules_cases_extended: 17 cases, 0 failures

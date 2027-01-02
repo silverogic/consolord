@@ -1855,21 +1855,76 @@ fn UiState.scene_target_zone(s: UiState) -> str {
     "town".clone()
 }
 
+fn UiState.build_actor_items(mut s: UiState) -> Vec<consolord.render_sprites.DrawItem> {
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    if s.screen == SC_CREATION || s.screen == SC_COMBAT || s.screen == SC_INVENTORY { return items }
+    let zone = s.scene_zone.clone()
+    // Player actor (procedural avatar sprite, foot coords in map pixels).
+    let mut_fx = s.eng.map.player_x * 32i64 + 16i64
+    let mut_fy = s.eng.map.player_y * 32i64 + 30i64
+    if s.eng.is_sitting() {
+        if s.eng.seating_seat() is .Some(seat) {
+            mut_fx = consolord.char_core.round_i(seat.sit_foot_x)
+            mut_fy = consolord.char_core.round_i(seat.sit_foot_y)
+        }
+    }
+    let p_pose = s.player_motion.pose(s.tick)
+    let p_spec = consolord.ui_anim.class_avatar(s.eng.player.class_id)
+    let p_key = avatar_key("p|${s.eng.player.class_id}", s.player_motion, s.tick)
+    let p_skey = consolord.ui_anim.ensure_avatar_sprite(
+        mut s.anim_cache, mut s.scene_store, p_key, p_spec, p_pose, mut s.char_assets)
+    if !p_skey.is_empty() {
+        items.push(consolord.ui_anim.actor_item(p_skey, mut_fx, mut_fy, false, 72.0))
+    }
+    // Roster NPCs in the active zone.
+    for st in s.eng.npc_states {
+        if st.zone != zone { continue }
+        let idx = consolord.ui_anim.find_npc_anim(s.npc_anims, st.id)
+        if idx < 0i64 { continue }
+        let mut_preset = "".clone()
+        if s.eng.cat.npc_by_id(st.id) is .Some(sp) { mut_preset = sp.preset.clone() }
+        let avatar = consolord.render_char.npc_avatar(st.id, mut_preset)
+        let anim = s.npc_anims[idx.to_u64()]
+        let np_pose = anim.motion.pose(s.tick)
+        let n_key = avatar_key("n|${st.id}", anim.motion, s.tick)
+        let n_skey = consolord.ui_anim.ensure_avatar_sprite(
+            mut s.anim_cache, mut s.scene_store, n_key, avatar, np_pose, mut s.char_assets)
+        if !n_skey.is_empty() {
+            items.push(consolord.ui_anim.actor_item(n_skey, st.tile_x * 32i64 + 16i64, st.tile_y * 32i64 + 30i64, true, 72.0))
+        }
+    }
+    if zone == "chapel" {
+        let idx = consolord.ui_anim.find_npc_anim(s.npc_anims, "bishop_winchester")
+        if idx >= 0i64 {
+            let avatar = consolord.render_char.npc_avatar("bishop_winchester", "bishop")
+            let anim = s.npc_anims[idx.to_u64()]
+            let b_pose = anim.motion.pose(s.tick)
+            let b_key = avatar_key("n|bishop_winchester", anim.motion, s.tick)
+            let b_skey = consolord.ui_anim.ensure_avatar_sprite(
+                mut s.anim_cache, mut s.scene_store, b_key, avatar, b_pose, mut s.char_assets)
+            if !b_skey.is_empty() {
+                items.push(consolord.ui_anim.actor_item(
+                    b_skey, anim.last_x * 32i64 + 16i64, anim.last_y * 32i64 + 30i64 - 12i64, false, 72.0))
+            }
+        }
+    }
+    items
+}
+
 pub fn UiState.ensure_scene(mut s: UiState) {
     let tz = s.scene_target_zone()
     let tmode = s.time_mode()
     let px = s.eng.map.player_x
     let py = s.eng.map.player_y
     let key = "${tz}|${s.eng.city_id}|${px},${py}|${s.eng.time}|${s.eng.day_minutes / 30}"
-    if key == s.scene_key && s.scene_img.w > 0 { return }
-    s.scene_key = key.clone()
+    s.scene_key = key
     s.scene_zone = tz.clone()
     let vw = 1280u32
     let vh = 720u32
     let city_idx = if s.city_idx >= 0 && s.city_idx.to_u64() < s.cat.cities.len() { s.city_idx.to_u64() } else { 0u64 }
     let city = s.cat.cities[city_idx].clone()
     let city_id = city.id.clone()
-    let actors: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let actors = s.build_actor_items()
     let frame = if tz == "tavern" || tz == "chapel" {
         let g = if tz == "tavern" { consolord.render_tiles.grid_tavern() } else { consolord.render_tiles.grid_chapel() }
         let (ww, wh) = consolord.render_scene.world_size(g.clone())
@@ -1881,8 +1936,8 @@ pub fn UiState.ensure_scene(mut s: UiState) {
     } else {
         let rows = if tz == "wilds" { city.wilds_map.clone() } else { city.town_map.clone() }
         let zone_id = if tz == "wilds" { consolord.render_tiles.ZONE_WILDS } else { consolord.render_tiles.ZONE_TOWN }
-        let g = consolord.render_tiles.grid_from_rows(rows.clone(), zone_id)
-        let (ww, wh) = consolord.render_scene.world_size(g.clone())
+        let wh = rows.len().to_i64() * 32i64
+        let ww = if rows.len() > 0u64 { rows[0].len().to_i64() * 32i64 } else { 0i64 }
         let cam = consolord.render_scene.camera_center(ww, wh, vw.to_i64(), vh.to_i64(), px * 32 + 16, py * 32 + 30)
         s.scene_cam_x = cam.0
         s.scene_cam_y = cam.1
@@ -2813,12 +2868,15 @@ fn UiState.draw_pause(mut s: UiState, mut fb: [u8]) {
 
 pub fn UiState.render(mut s: UiState, mut fb: [u8]) {
     if fb.len() < consolord.ui.SCREEN_BYTES { return }
-    s.ensure_scene()
     if s.door_fx.trans.active && s.door_fx.trans.elapsed() < 18i64 && s.door_fx.prev_img.w > 0 {
         copy_img_to_fb(s.door_fx.prev_img, mut fb)
     } else {
+        let modal = s.screen == SC_CREATION || s.screen == SC_COMBAT || s.screen == SC_INVENTORY
+            || s.screen == SC_MARKET || s.screen == SC_BOARD
+        if !(modal && s.scene_img.w > 0) {
+            s.ensure_scene()
+        }
         draw_scene_pixels(s, mut fb)
-        s.draw_animated_actors(mut fb)
     }
     if s.door_fx.trans.active { s.draw_door_overlay(mut fb) }
     match s.screen {

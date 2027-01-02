@@ -1307,6 +1307,43 @@ pub fn draw_items_static(
     draw_items_impl(mut f, mut store, items, time_mode, cam_x, cam_y, 0i64, true)
 }
 
+/// Fast front-occluder pass: blits only the opaque/tinted sprite pixels of
+/// static items that stand in front of an actor (no shadows/glows/FX), used by
+/// the Wave-4 outdoor Y-sort occlusion pass to keep per-frame cost low.
+pub fn draw_front_items(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    items: Vec<DrawItem>,
+    time_mode: u32,
+    cam_x: i64,
+    cam_y: i64,
+) {
+    let order = sorted_indices(items)
+    for oi in 0..order.len() {
+        let it = items[order[oi]]
+        if it.is_character || it.is_monster || it.is_interior { continue }
+        let fx = it.foot_x - cam_x
+        let gy = it.ground_y - cam_y
+        if fx < -256i64 || fx > f.w.to_i64() + 256i64 || gy < -8i64 || gy > f.h.to_i64() + it.target_h.to_i64() + 16i64 { continue }
+        let idx = match store.ensure(it.sprite_key) {
+            .Some(v) => v,
+            .None => continue,
+        }
+        let sp = store.sprites[idx]
+        let sh = sp.h.to_f64()
+        let sw = sp.w.to_f64()
+        let sc = it.target_h / sh
+        let dw = round_scaled(sw * sc)
+        let dh = round_scaled(sh * sc)
+        if dw <= 0i64 || dh <= 0i64 { continue }
+        let ax = if it.anchor_x <= 0.0f64 { 0.5f64 } else { it.anchor_x }
+        let tint = tint_for_item(it, time_mode)
+        let x0 = round_scaled(fx.to_f64() - dw.to_f64() * ax)
+        let y0 = round_scaled(gy.to_f64() - dh.to_f64())
+        f.blit_scaled(sp.pixels, sp.w, sp.h, x0, y0, dw, dh, it.flip, tint.0, tint.1, tint.2, 255u8)
+    }
+}
+
 /// Per-frame animated building/prop FX (chimney smoke, forge flicker, tavern
 /// sign lamp, campfire flame/embers, statue sparkles).
 pub fn draw_dynamic_fx(

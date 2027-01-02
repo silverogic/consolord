@@ -655,3 +655,31 @@ test "wave3 persistence helpers and audio mixer semantics" {
     s.set_muted(false)
     assert !s.audio.muted && !s.eng.mute
 }
+
+test "wave4 scene actor sprite upload and DrawItem bridge" {
+    let store = consolord.render_assets.AssetStore.new()
+    let cache: Vec<consolord.ui_anim.AnimSprite> = Vec.new()
+    let ca = match consolord.render_char.CharAssets.new() {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let spec = consolord.ui_anim.class_avatar("base")
+    let pose = consolord.render_char.pose_for_action(consolord.char_core.DIR_DOWN, consolord.char_core.ACT_IDLE, 0i64, 0.0)
+    let skey = consolord.ui_anim.ensure_avatar_sprite(mut cache, mut store, "test|base|idle", spec, pose, mut ca)
+    assert !skey.is_empty()
+    let idx = match store.lookup(skey.clone()) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let sp = store.sprites[idx]
+    assert sp.w == 128u32 && sp.h == 160u32
+    let it = consolord.ui_anim.actor_item(skey.clone(), 100i64, 200i64, false, 72.0)
+    assert it.is_character == false && it.is_monster == false
+    assert it.sprite_key == skey && it.target_h == 72.0
+    assert it.foot_x == 100i64 && it.ground_y == 200i64
+    assert it.anchor_x == 0.5f64
+    // second call reuses cached canvas + store sprite
+    let skey2 = consolord.ui_anim.ensure_avatar_sprite(mut cache, mut store, "test|base|idle", spec, pose, mut ca)
+    assert skey2 == skey
+    assert store.lookup(skey.clone()) is .Some(_)
+}

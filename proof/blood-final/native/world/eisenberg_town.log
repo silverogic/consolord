@@ -1,0 +1,2 @@
+bench world city=eisenberg zone=town time=noon 1280x720 frames=10 avg_ms=2.0674 min_ms=1.2904 max_ms=3.0315 assets=183 rgba_bytes=3836776
+scene=world city=eisenberg zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=1872961 hash=2244670589 render_ms=2 assets=183 rgba_bytes=3836776

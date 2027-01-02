@@ -1,0 +1,2 @@
+bench world city=winchester zone=wilds time=noon 1280x720 frames=10 avg_ms=2.00384 min_ms=1.5564 max_ms=2.3762 assets=27 rgba_bytes=785132
+scene=world city=winchester zone=wilds time=noon 1280x720 cam=(0,0) player=(9,10) png_bytes=766740 hash=538663399 render_ms=1 assets=27 rgba_bytes=785132

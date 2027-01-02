@@ -1,0 +1,2 @@
+bench world city=alderbury zone=chapel time=evening 1280x720 frames=10 avg_ms=1.57965 min_ms=1.3888 max_ms=2.2668 assets=7 rgba_bytes=343360
+scene=world city=alderbury zone=chapel time=evening 1280x720 cam=(-176,-56) player=(14,17) png_bytes=303219 hash=1263147304 render_ms=1 assets=7 rgba_bytes=343360

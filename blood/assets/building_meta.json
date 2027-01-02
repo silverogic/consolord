@@ -1,6 +1,6 @@
 {
   "schema": "consolord.blood_building_meta.v1",
-  "source": "docs/BLOOD_PORT_SPECS/export/asset_manifest.json building entries (Go internal/gfx/building_proto_meta.go)",
+  "source": "building metadata oracle export (committed JSON table)",
   "entries": [
     {
       "city": "alderbury",

@@ -1,0 +1,2 @@
+bench world city=winchester zone=town time=noon 1280x720 frames=10 avg_ms=1.88147 min_ms=1.2581 max_ms=2.3287 assets=159 rgba_bytes=3756088
+scene=world city=winchester zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=1948229 hash=2600689737 render_ms=1 assets=159 rgba_bytes=3756088

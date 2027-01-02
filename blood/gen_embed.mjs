@@ -1,7 +1,7 @@
 // Generates embedded.blood from committed Blood-local sources under
 // blood/data_source/ (catalog YAML + locales) and blood/testdata/golden/
-// (static golden fixtures used by Blood parity tests). No Go/internal/docs
-// paths are read: the Blood build/test/runtime is fully self-contained.
+// (static golden fixtures used by Blood parity tests). No Go toolchain or
+// external repository paths are read: build/test/runtime is self-contained.
 // Usage: node gen_embed.mjs   (from blood/ or anywhere)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';

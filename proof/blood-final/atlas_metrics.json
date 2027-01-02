@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2027-01-02T15:22:58.094Z",
+  "committed": {
+    "codepoints": 2528,
+    "sizes": [
+      16,
+      22,
+      30
+    ],
+    "hangulKsx1001Syllables": 2350,
+    "files": [
+      {
+        "file": "atlas_16.png",
+        "pngBytes": 81870,
+        "width": 1024,
+        "height": 1024,
+        "rgbaBytes": 4194304,
+        "decodeMs": 4.5
+      },
+      {
+        "file": "atlas_22.png",
+        "pngBytes": 262985,
+        "width": 1024,
+        "height": 2048,
+        "rgbaBytes": 8388608,
+        "decodeMs": 13.8
+      },
+      {
+        "file": "atlas_30.png",
+        "pngBytes": 381927,
+        "width": 1024,
+        "height": 4096,
+        "rgbaBytes": 16777216,
+        "decodeMs": 23.9
+      }
+    ],
+    "totalPngBytes": 726782,
+    "totalRgbaBytes": 29360128,
+    "totalDecodeMs": 42.2,
+    "totalGlyphEntries": 7584,
+    "sources": [
+      "blood/data_source/locales/*.yaml",
+      "blood/data_source/data/*.yaml",
+      "blood/data_source/hangul_ksx1001.txt",
+      "blood/testdata/golden/catalog_export.json",
+      "blood/data_source/font.otf"
+    ]
+  },
+  "decision": "KS X 1001 2350 syllables + ASCII/punctuation = 2528 codepoints x 3 sizes (16/22/30); 727 KiB PNG / 28 MiB RGBA / ~40 ms decode. Full Unicode Hangul measured at 3.0 MiB PNG / 112 MiB RGBA and rejected."
+}

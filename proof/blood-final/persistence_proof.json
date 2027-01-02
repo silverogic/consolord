@@ -1,0 +1,202 @@
+{
+  "generatedAt": "2027-01-02T15:22:36.695Z",
+  "walkthroughs": {
+    "en_knight": {
+      "persistence": {
+        "schemaKeys": [
+          "lang",
+          "mute",
+          "player",
+          "day",
+          "day_minutes",
+          "time",
+          "city_id",
+          "zone",
+          "daily_prices",
+          "boom",
+          "quests",
+          "settings",
+          "world"
+        ],
+        "schemaOk": true,
+        "f9Ok": true,
+        "reloadOk": true,
+        "boot": {
+          "storage": true,
+          "optionsRestored": false,
+          "saveImported": true,
+          "savePersisted": false,
+          "saveBytes": 4583,
+          "saveUpdatedAt": null
+        },
+        "bytes": 4582
+      },
+      "saved": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      },
+      "restored": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      },
+      "reload": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      }
+    },
+    "ko_bald": {
+      "persistence": {
+        "schemaKeys": [
+          "lang",
+          "mute",
+          "player",
+          "day",
+          "day_minutes",
+          "time",
+          "city_id",
+          "zone",
+          "daily_prices",
+          "boom",
+          "quests",
+          "settings",
+          "world"
+        ],
+        "schemaOk": true,
+        "f9Ok": true,
+        "reloadOk": true,
+        "boot": {
+          "storage": true,
+          "optionsRestored": false,
+          "saveImported": true,
+          "savePersisted": false,
+          "saveBytes": 4529,
+          "saveUpdatedAt": null
+        },
+        "bytes": 4516
+      },
+      "saved": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      },
+      "restored": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      },
+      "reload": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      }
+    }
+  },
+  "native": {
+    "saveRoundtrip": {
+      "status": 0,
+      "stdout": "native_save_roundtrip ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\save_native.json bytes=4550 player=Wave4Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2",
+      "ok": true
+    },
+    "loadSave": {
+      "status": 0,
+      "stdout": "native_save_load ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\save_native.json bytes=4550 player=Wave4Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2 lang=en",
+      "ok": true
+    },
+    "saveFile": {
+      "path": "proof/blood-final/native/save_native.json",
+      "bytes": 4550,
+      "keys": [
+        "lang",
+        "mute",
+        "player",
+        "day",
+        "day_minutes",
+        "time",
+        "city_id",
+        "zone",
+        "daily_prices",
+        "boom",
+        "quests",
+        "settings",
+        "world"
+      ],
+      "schemaOk": true
+    }
+  },
+  "ok": true
+}

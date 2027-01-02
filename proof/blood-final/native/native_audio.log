@@ -1,0 +1,10 @@
+native_audio backend=winmm.PlaySoundW queue=9 bgm_events=2 sfx_events=2 mixer=80/70/60 muted=false
+native_audio mixer kind=6 pct=80 (winmm PlaySound has no per-stream gain)
+native_audio mixer kind=4 pct=70 (winmm PlaySound has no per-stream gain)
+native_audio mixer kind=5 pct=60 (winmm PlaySound has no per-stream gain)
+native_audio bgm id=0 name=town played=true path=blood/web/audio/bgm_town.wav
+native_audio sfx id=4 name=click played=true path=blood/web/audio/sfx_click.wav
+native_audio bgm id=4 name=tavern played=true path=blood/web/audio/bgm_tavern.wav
+native_audio sfx id=5 name=coin played=true path=blood/web/audio/sfx_coin.wav
+native_audio mute muted=true
+native_audio mute muted=false

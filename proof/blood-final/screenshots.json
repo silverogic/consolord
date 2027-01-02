@@ -1,0 +1,1149 @@
+{
+  "generatedAt": "2027-01-02T15:22:58.125Z",
+  "count": 127,
+  "shots": [
+    {
+      "name": "screens/creation_en",
+      "file": "proof/blood-final/screens/creation_en.png",
+      "bytes": 178285,
+      "sha256": "f16bc96d7627ca0418fdc2663e05ef44fe6b2ef39970fb08ae0e185c7e97ffde",
+      "label": null,
+      "screen": 0,
+      "lang": "en"
+    },
+    {
+      "name": "screens/creation_bald_en",
+      "file": "proof/blood-final/screens/creation_bald_en.png",
+      "bytes": 176904,
+      "sha256": "deaa26c7325f103be098621cddb0278a064234884f3a9ace7b3193f352fe981c",
+      "label": null,
+      "screen": 0,
+      "lang": "en"
+    },
+    {
+      "name": "screens/explore_bald_en",
+      "file": "proof/blood-final/screens/explore_bald_en.png",
+      "bytes": 1112278,
+      "sha256": "5ba5a060ed630ba1f846e5df6667edb3bb1a3089df54c90492d8af49ac4a9594",
+      "label": null,
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "screens/explore_town_en",
+      "file": "proof/blood-final/screens/explore_town_en.png",
+      "bytes": 1115113,
+      "sha256": "b2644efcfdb8825e4d6773264a07d54b51e3ce925bde788a18890c4f2819638a",
+      "label": null,
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "screens/inventory_en",
+      "file": "proof/blood-final/screens/inventory_en.png",
+      "bytes": 104374,
+      "sha256": "1f1360d6ed869c9a4513eceeced50919f4d1df30ef720579c14f6cd28086b848",
+      "label": null,
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "screens/market_en",
+      "file": "proof/blood-final/screens/market_en.png",
+      "bytes": 112393,
+      "sha256": "518d5aada7e43220b810200e529021e3c222e04460393d9b7165e5d335f860b9",
+      "label": null,
+      "screen": 5,
+      "lang": "en"
+    },
+    {
+      "name": "screens/board_en",
+      "file": "proof/blood-final/screens/board_en.png",
+      "bytes": 102243,
+      "sha256": "51c36ce0ba3f690f389ff43386a3e80f56a69ccbc6d74544c2dedae35d57a6a5",
+      "label": null,
+      "screen": 7,
+      "lang": "en"
+    },
+    {
+      "name": "screens/chapel_en",
+      "file": "proof/blood-final/screens/chapel_en.png",
+      "bytes": 629275,
+      "sha256": "818f52e5924f772cbbd0fc108e8cdb9a3177f682dd557e72df63e14b1b2815a3",
+      "label": null,
+      "screen": 6,
+      "lang": "en"
+    },
+    {
+      "name": "screens/tavern_en",
+      "file": "proof/blood-final/screens/tavern_en.png",
+      "bytes": 165394,
+      "sha256": "957642a08350a5a2222c5d93afa24d62999dad749e48205eba814230a80a0ea9",
+      "label": null,
+      "screen": 4,
+      "lang": "en"
+    },
+    {
+      "name": "screens/dialogue_en",
+      "file": "proof/blood-final/screens/dialogue_en.png",
+      "bytes": 223624,
+      "sha256": "6f030f1b77cd5887644f51b8dac7593299c94e9ef5e4e5e74def70c581014b12",
+      "label": null,
+      "screen": 9,
+      "lang": "en"
+    },
+    {
+      "name": "screens/wilds_en",
+      "file": "proof/blood-final/screens/wilds_en.png",
+      "bytes": 982040,
+      "sha256": "d30a4fc2cf1db13b1d02540dea9ea826102c0d1fa1d4ee401524967dccf99aa1",
+      "label": null,
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "screens/combat_en",
+      "file": "proof/blood-final/screens/combat_en.png",
+      "bytes": 116870,
+      "sha256": "0408e175e7ee2cf22ade1110877dc1e534df85c30dfdf97e7ebff467739336ef",
+      "label": null,
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "screens/pause_en",
+      "file": "proof/blood-final/screens/pause_en.png",
+      "bytes": 694501,
+      "sha256": "df43d092e7fcb14bef2844bc8cf0e5577c964865ff38e9a69f1bf91b087da987",
+      "label": null,
+      "screen": 8,
+      "lang": "en"
+    },
+    {
+      "name": "screens/creation_ko",
+      "file": "proof/blood-final/screens/creation_ko.png",
+      "bytes": 177749,
+      "sha256": "7a13cd4655ccd962e9288cb1a5e402b88a1de8583c6fbfa917834c7aac63271b",
+      "label": null,
+      "screen": 0,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/creation_bald_ko",
+      "file": "proof/blood-final/screens/creation_bald_ko.png",
+      "bytes": 177350,
+      "sha256": "34239789d4207326546048b0be713de73fe4566fad0a67c29afd2db5c4d52884",
+      "label": null,
+      "screen": 0,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/explore_bald_ko",
+      "file": "proof/blood-final/screens/explore_bald_ko.png",
+      "bytes": 1111342,
+      "sha256": "c72f48b85bde3295425d8e4740e89875ad44391fbff907c4bb2d393f78686528",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/explore_town_ko",
+      "file": "proof/blood-final/screens/explore_town_ko.png",
+      "bytes": 1114145,
+      "sha256": "3cee6546b887845c398b51ea5d7f03a2b912bb7443fde321ffc358b7d5c3df5f",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/inventory_ko",
+      "file": "proof/blood-final/screens/inventory_ko.png",
+      "bytes": 105833,
+      "sha256": "440b31010c0dbc30c99995f5bd2514bb62c71ac53c7080e7cb68db2d70b95ff2",
+      "label": null,
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/market_ko",
+      "file": "proof/blood-final/screens/market_ko.png",
+      "bytes": 112683,
+      "sha256": "aaff7154fff79d5a75e588ca413d2c117ab62c6fb7ee851e7cd28b2a07edbf07",
+      "label": null,
+      "screen": 5,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/board_ko",
+      "file": "proof/blood-final/screens/board_ko.png",
+      "bytes": 103408,
+      "sha256": "1953003e0c234bb3c2509ed089f9397b37bdcd2e2b0e8b0a38a973b8d4780014",
+      "label": null,
+      "screen": 7,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/chapel_ko",
+      "file": "proof/blood-final/screens/chapel_ko.png",
+      "bytes": 595968,
+      "sha256": "2756d917d734377bf9ae9f4ced03abab99f04e821207b8cc38787a6e3acb2804",
+      "label": null,
+      "screen": 6,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/tavern_ko",
+      "file": "proof/blood-final/screens/tavern_ko.png",
+      "bytes": 149226,
+      "sha256": "d99bdea823b2b470b38e0ae85a61ae9206dcb4bc4dc7a0530c9108c0f082b37d",
+      "label": null,
+      "screen": 4,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/dialogue_ko",
+      "file": "proof/blood-final/screens/dialogue_ko.png",
+      "bytes": 224092,
+      "sha256": "b301f51236ba60821db40c0f7c5d87fbd383d276a2a7f8ba190d471de4b9e7e8",
+      "label": null,
+      "screen": 9,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/wilds_ko",
+      "file": "proof/blood-final/screens/wilds_ko.png",
+      "bytes": 802479,
+      "sha256": "3074603f4929178e6fa8a409a40f5a96d9c5681e7f519e74cd576f5985ded6d6",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/combat_ko",
+      "file": "proof/blood-final/screens/combat_ko.png",
+      "bytes": 118022,
+      "sha256": "ea444ca4854b64ddcaca47c04a83458c5a4f92acf4266e23bc0a303ded22fe45",
+      "label": null,
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/pause_ko",
+      "file": "proof/blood-final/screens/pause_ko.png",
+      "bytes": 694755,
+      "sha256": "c8d6945394db7c89e4d479ed368461e3e41a6128dc61cafed90884d55da0c8a7",
+      "label": null,
+      "screen": 8,
+      "lang": "ko"
+    },
+    {
+      "name": "screens/scale_1600x900_explore_ko",
+      "file": "proof/blood-final/screens/scale_1600x900_explore_ko.png",
+      "bytes": 1232894,
+      "sha256": "004f45b8e94a09f7373ab0eb933cba53a18ebabcbb9bf1ec7aa40009c4005c07",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/en/01_creation",
+      "file": "proof/blood-final/walkthrough/en/01_creation.jpg",
+      "bytes": 160771,
+      "sha256": "5595cb213a2434cb50e35c3c15459ff447a4aa7342ef500397a5135929451ee9",
+      "label": "creation",
+      "screen": 0,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/02_creation_named",
+      "file": "proof/blood-final/walkthrough/en/02_creation_named.jpg",
+      "bytes": 161062,
+      "sha256": "fdb9214bbc1f5e2e3b8a52c6ae44b29028d100cb8ff5e78220f1991affa4f011",
+      "label": "creation named",
+      "screen": 0,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/03_explore_spawn",
+      "file": "proof/blood-final/walkthrough/en/03_explore_spawn.jpg",
+      "bytes": 369230,
+      "sha256": "11227c47754698aa154cb79c57ef8993ee5b9ac593cfe04e8aeda03f7f17a29f",
+      "label": "explore spawn",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/04_walk_stride_a",
+      "file": "proof/blood-final/walkthrough/en/04_walk_stride_a.jpg",
+      "bytes": 369904,
+      "sha256": "2283b216fffdcf2f17d3af7b2c06329d3468f7d869de2daad77a44c7ec451f8e",
+      "label": "walk stride a",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/05_walk_stride_b",
+      "file": "proof/blood-final/walkthrough/en/05_walk_stride_b.jpg",
+      "bytes": 368766,
+      "sha256": "66e23315c3e5db0c4fb4c0f4689603c4b83b6ba7e34e67de08bf763578663f01",
+      "label": "walk stride b",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/06_walk_stride_c",
+      "file": "proof/blood-final/walkthrough/en/06_walk_stride_c.jpg",
+      "bytes": 369873,
+      "sha256": "223a2dded0b4b5e871025629b66fcea633d64cf479947c47458430422510ef42",
+      "label": "walk stride c",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/07_diagonal_wall_blocked",
+      "file": "proof/blood-final/walkthrough/en/07_diagonal_wall_blocked.jpg",
+      "bytes": 360446,
+      "sha256": "64eeacaad99aa8a660225196c41bf8ce7727d5921e6c4cc47e59dd80ccad9534",
+      "label": "diagonal wall collision",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/08_day_town",
+      "file": "proof/blood-final/walkthrough/en/08_day_town.jpg",
+      "bytes": 369934,
+      "sha256": "bc24347c61d89a09c8c0c5548b1986483632e6bb79d02a171aae09e362301c66",
+      "label": "day town",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/09_night_town",
+      "file": "proof/blood-final/walkthrough/en/09_night_town.jpg",
+      "bytes": 276449,
+      "sha256": "1f38c8292d6e6a177d6019c96093b10a9ef5c51da8fdf7f88b79bdc5b08d58c3",
+      "label": "night town",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/10_door_start",
+      "file": "proof/blood-final/walkthrough/en/10_door_start.jpg",
+      "bytes": 364879,
+      "sha256": "adf38d56f73b37d0a5e6a7a42b615c5711fbed61c36ce8634f849a2f550580fa",
+      "label": "door start",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/11_door_opening",
+      "file": "proof/blood-final/walkthrough/en/11_door_opening.jpg",
+      "bytes": 108116,
+      "sha256": "44a18ae517b27f71035a686052e7565d2705a4a563ea32af3b7f7e8510ec285a",
+      "label": "door opening",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/12_door_switching",
+      "file": "proof/blood-final/walkthrough/en/12_door_switching.jpg",
+      "bytes": 165506,
+      "sha256": "5b24780e6b71d96c699c68789e4a204ae3931491123d32cb8f88b442a1093b7c",
+      "label": "door switching",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/13_tavern_inside",
+      "file": "proof/blood-final/walkthrough/en/13_tavern_inside.jpg",
+      "bytes": 165522,
+      "sha256": "69a09c31cd28c39afaaf34a822930e746521e12983ce1aaaffb0624c2cc0a3a5",
+      "label": "tavern inside",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/14_dialogue_keeper",
+      "file": "proof/blood-final/walkthrough/en/14_dialogue_keeper.jpg",
+      "bytes": 119395,
+      "sha256": "f89ad5ac61674445d2998523a28d0378fb3fc2ffbe8f7e0f978682ecb100f670",
+      "label": "dialogue keeper across counter",
+      "screen": 9,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/15_dialogue_page2",
+      "file": "proof/blood-final/walkthrough/en/15_dialogue_page2.jpg",
+      "bytes": 118852,
+      "sha256": "d12c458685bc66add8fbf0fb11ccd93419b6a8a304e4af5edb38335622758396",
+      "label": "dialogue page 2",
+      "screen": 9,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/16_tavern_menu",
+      "file": "proof/blood-final/walkthrough/en/16_tavern_menu.jpg",
+      "bytes": 145115,
+      "sha256": "351d281a1df07b4de90a63da843ef586b52ea977217b76f98dcba98ed2439632",
+      "label": "tavern menu",
+      "screen": 4,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/17_market",
+      "file": "proof/blood-final/walkthrough/en/17_market.jpg",
+      "bytes": 89059,
+      "sha256": "712e93437ffcdeab9a47d1e1d9892af60041496deaab8311e9665117b3a20c12",
+      "label": "market",
+      "screen": 5,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/18_market_buy",
+      "file": "proof/blood-final/walkthrough/en/18_market_buy.jpg",
+      "bytes": 89562,
+      "sha256": "aa296698b401dce3f05009bc9318874ca9822d880a3ae3c13e64b42e8b98d17e",
+      "label": "market buy",
+      "screen": 5,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/19_market_sell",
+      "file": "proof/blood-final/walkthrough/en/19_market_sell.jpg",
+      "bytes": 89326,
+      "sha256": "720d80d1c58f9bf6cdbc4f8dc5ac2e712d9d5b848d928b152eccc4e85e15deda",
+      "label": "market sell",
+      "screen": 5,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/20_chapel",
+      "file": "proof/blood-final/walkthrough/en/20_chapel.jpg",
+      "bytes": 108567,
+      "sha256": "f186a05577e7c6a956873e680e4eb75c03c04fd73d7b0b7db54b3fcb63920fe6",
+      "label": "chapel",
+      "screen": 6,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/21_chapel_prayed",
+      "file": "proof/blood-final/walkthrough/en/21_chapel_prayed.jpg",
+      "bytes": 142477,
+      "sha256": "5a7fb3ede0884537dc87895a38e946f7d749e9dfbcdb029fe4a55d59ce4bbb1e",
+      "label": "chapel prayed",
+      "screen": 6,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/22_after_chapel",
+      "file": "proof/blood-final/walkthrough/en/22_after_chapel.jpg",
+      "bytes": 204350,
+      "sha256": "f404a4f03ed4b7ca14311091fb27b57b58346e408530c1aa606ff4636adaa7cb",
+      "label": "after chapel",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/23_board",
+      "file": "proof/blood-final/walkthrough/en/23_board.jpg",
+      "bytes": 88516,
+      "sha256": "0962c63d3aa3c7a891a9ebfe39255d74595fd00279ab1f7f160ea5bd66bda7d0",
+      "label": "board",
+      "screen": 7,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/24_wilds_monsters",
+      "file": "proof/blood-final/walkthrough/en/24_wilds_monsters.jpg",
+      "bytes": 253054,
+      "sha256": "a1b00f2c4f15d2b2d7b4a0824b38b1ed3992e97bcaf20626773dc4233d382fb0",
+      "label": "wilds monsters",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/25_combat",
+      "file": "proof/blood-final/walkthrough/en/25_combat.jpg",
+      "bytes": 112490,
+      "sha256": "9bea973262de99faa5c5afaf4dc48569bc78ac596d35c774ccabbc6ea172103b",
+      "label": "combat",
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/26_combat_attack",
+      "file": "proof/blood-final/walkthrough/en/26_combat_attack.jpg",
+      "bytes": 121338,
+      "sha256": "aefdf06cf4c579e2cbd27473d24cc6af74655d6d88a4cac0fdd130db3014f173",
+      "label": "combat attack",
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/27_combat_skill",
+      "file": "proof/blood-final/walkthrough/en/27_combat_skill.jpg",
+      "bytes": 128078,
+      "sha256": "afe855bba7217e79cf15a0f5ccd225c01edef9c2a51c8598b6ab5f69c0c9c2cd",
+      "label": "combat skill",
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/30_combat_victory",
+      "file": "proof/blood-final/walkthrough/en/30_combat_victory.jpg",
+      "bytes": 127595,
+      "sha256": "e5939777715575739c0207869fb696bb9bcd3dbdbb5d691495ffa2c89b2836fd",
+      "label": "combat victory",
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/31_level_up",
+      "file": "proof/blood-final/walkthrough/en/31_level_up.jpg",
+      "bytes": 128124,
+      "sha256": "6d886c66aadd0e140b6a92f277d06d6a94e3da0ff84c47d87e9ca2a0204ca38f",
+      "label": "level up",
+      "screen": 2,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/32_after_fights",
+      "file": "proof/blood-final/walkthrough/en/32_after_fights.jpg",
+      "bytes": 335459,
+      "sha256": "b9e8ac8dec26180dd209030fa1857871980f4cb34752b0ba6abf09de94b3fb79",
+      "label": "level up + loot",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/33_combat_flee",
+      "file": "proof/blood-final/walkthrough/en/33_combat_flee.jpg",
+      "bytes": 336925,
+      "sha256": "813eec2b2e614a8f095f59e99f38dc90b00f608ff861529b48d3772f1cbd10d6",
+      "label": "combat flee",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/34_inventory",
+      "file": "proof/blood-final/walkthrough/en/34_inventory.jpg",
+      "bytes": 131314,
+      "sha256": "cbc09df4c133e5dd9a7e86477685424cca4713d37acaa620931e6994cf06a54a",
+      "label": "inventory",
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/35_inventory_equip_focus",
+      "file": "proof/blood-final/walkthrough/en/35_inventory_equip_focus.jpg",
+      "bytes": 129336,
+      "sha256": "ed2bfac9ab66d43bbba189ec50523b23971cb7c2f37f7288ffe9e165c2018ceb",
+      "label": "inventory equip focus",
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/36_inventory_unequipped",
+      "file": "proof/blood-final/walkthrough/en/36_inventory_unequipped.jpg",
+      "bytes": 128781,
+      "sha256": "592326670fbd046e2a4b5cd36d80086da88aa02627afb3c2cd6db3a92cd32715",
+      "label": "inventory unequipped",
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/37_inventory_equipped_strawhat",
+      "file": "proof/blood-final/walkthrough/en/37_inventory_equipped_strawhat.jpg",
+      "bytes": 124689,
+      "sha256": "6a7d0891e3dad6d02027f33e5f3b369c1bc406e6d19d2cc4a402f530f39caeee",
+      "label": "inventory equipped",
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/38_inventory_unequipped_again",
+      "file": "proof/blood-final/walkthrough/en/38_inventory_unequipped_again.jpg",
+      "bytes": 122523,
+      "sha256": "7ee0708983118664f2bb6f6d6cca3430be886ff8b60a73f7acd058e4e9d17b3d",
+      "label": "inventory unequipped again",
+      "screen": 3,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/39_saved_F5",
+      "file": "proof/blood-final/walkthrough/en/39_saved_F5.jpg",
+      "bytes": 364222,
+      "sha256": "8b1f74eb44a10fd51d2ca66512bd8dd7840dcadb359c6a7c16be03e5ea0db880",
+      "label": "saved F5",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/40_moved_after_save",
+      "file": "proof/blood-final/walkthrough/en/40_moved_after_save.jpg",
+      "bytes": 363666,
+      "sha256": "2fb0c49d94b7edef937fc2b999a9825a90cf7e51aaaffc6ad4135fd893407117",
+      "label": "moved after save",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/41_loaded_F9",
+      "file": "proof/blood-final/walkthrough/en/41_loaded_F9.jpg",
+      "bytes": 358295,
+      "sha256": "94424a423c0c040a71adca1c075cbb9ba3bfdcb5de605879cc57e9b7f72058c7",
+      "label": "loaded F9",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/42_new_session_F9_reload",
+      "file": "proof/blood-final/walkthrough/en/42_new_session_F9_reload.jpg",
+      "bytes": 358268,
+      "sha256": "5f66e9ffbdf19c1c73b961551bb70dcfb7613a6e930654f157840d801deb4565",
+      "label": "new session F9 reload",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/en/43_muted",
+      "file": "proof/blood-final/walkthrough/en/43_muted.jpg",
+      "bytes": 358860,
+      "sha256": "4b34bee81ccedff5581a0345f8c6e075bbe57f55bb8cd4819690c82df9c51c4a",
+      "label": "muted F8",
+      "screen": 1,
+      "lang": "en"
+    },
+    {
+      "name": "walkthrough/ko_bald/01_creation",
+      "file": "proof/blood-final/walkthrough/ko_bald/01_creation.jpg",
+      "bytes": 151926,
+      "sha256": "4d63bc140b7e56c4fd3c54d518f9a9fcae63810a27c10c6f5f0a0b0cdc087e5b",
+      "label": "creation",
+      "screen": 0,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/02_creation_named",
+      "file": "proof/blood-final/walkthrough/ko_bald/02_creation_named.jpg",
+      "bytes": 151926,
+      "sha256": "4d63bc140b7e56c4fd3c54d518f9a9fcae63810a27c10c6f5f0a0b0cdc087e5b",
+      "label": "creation named",
+      "screen": 0,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/03_explore_spawn",
+      "file": "proof/blood-final/walkthrough/ko_bald/03_explore_spawn.jpg",
+      "bytes": 369136,
+      "sha256": "834cc4019fe16c884b7f4dc725153eec85888b7a97dc65ad931588bc3a4a3fb3",
+      "label": "explore spawn",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/04_walk_stride_a",
+      "file": "proof/blood-final/walkthrough/ko_bald/04_walk_stride_a.jpg",
+      "bytes": 370475,
+      "sha256": "6021632b3b524272406034c14bbd59f57fe4a24266d1eb22d71d83950d86491e",
+      "label": "walk stride a",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/05_walk_stride_b",
+      "file": "proof/blood-final/walkthrough/ko_bald/05_walk_stride_b.jpg",
+      "bytes": 369388,
+      "sha256": "bcd90c50d5588cd97e147bd0bd001991bec6c6a8cedc36f012a85dbe5c58efd1",
+      "label": "walk stride b",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/06_walk_stride_c",
+      "file": "proof/blood-final/walkthrough/ko_bald/06_walk_stride_c.jpg",
+      "bytes": 370475,
+      "sha256": "43448084f7e9449c4fd092fab01ef772c4e703bc98e9e6cbe73ad2784072c997",
+      "label": "walk stride c",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/07_diagonal_wall_blocked",
+      "file": "proof/blood-final/walkthrough/ko_bald/07_diagonal_wall_blocked.jpg",
+      "bytes": 361822,
+      "sha256": "e679d3045f1c3e81283382195be40da9b6e584a645185e47d106e9304b789aa9",
+      "label": "diagonal wall collision",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/08_day_town",
+      "file": "proof/blood-final/walkthrough/ko_bald/08_day_town.jpg",
+      "bytes": 370455,
+      "sha256": "57f595e6b13561b91689114a472ca964919f977cb35443d7edeec17e633357dc",
+      "label": "day town",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/09_night_town",
+      "file": "proof/blood-final/walkthrough/ko_bald/09_night_town.jpg",
+      "bytes": 277563,
+      "sha256": "7ebe2f3f8ce6721d73136c25fa307b8eb2a7949f4c8bca32b12dda50a98776ae",
+      "label": "night town",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/10_door_start",
+      "file": "proof/blood-final/walkthrough/ko_bald/10_door_start.jpg",
+      "bytes": 366434,
+      "sha256": "b01f9e4a040b60c49ede09c301b5b63016422079fce17090673d755dd27dc9da",
+      "label": "door start",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/11_door_opening",
+      "file": "proof/blood-final/walkthrough/ko_bald/11_door_opening.jpg",
+      "bytes": 104605,
+      "sha256": "451c9e5190f3ca76be97329f2bfdd8183d3aac6f9b060afd7d72a9d00afc98a6",
+      "label": "door opening",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/12_door_switching",
+      "file": "proof/blood-final/walkthrough/ko_bald/12_door_switching.jpg",
+      "bytes": 168121,
+      "sha256": "77e0566fc5349cf5c2deed3b5ebd989bb0f48ac54b17a54bdf3928a395c2aa7b",
+      "label": "door switching",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/13_tavern_inside",
+      "file": "proof/blood-final/walkthrough/ko_bald/13_tavern_inside.jpg",
+      "bytes": 168149,
+      "sha256": "80ca67d61532158e8c42f25064dfa6fab631f55e74d6738d70d6da04b9766e37",
+      "label": "tavern inside",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/14_dialogue_keeper",
+      "file": "proof/blood-final/walkthrough/ko_bald/14_dialogue_keeper.jpg",
+      "bytes": 117755,
+      "sha256": "fc4382fbdb2fff1cb177d105d6eb39f11e2970cd2356a807c9e9583702debfb5",
+      "label": "dialogue keeper across counter",
+      "screen": 9,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/15_dialogue_page2",
+      "file": "proof/blood-final/walkthrough/ko_bald/15_dialogue_page2.jpg",
+      "bytes": 116426,
+      "sha256": "f35d096a2d46a75477cfc3ad1e90e0f1b5eafc851e6d8c4476345013fcdac807",
+      "label": "dialogue page 2",
+      "screen": 9,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/16_tavern_menu",
+      "file": "proof/blood-final/walkthrough/ko_bald/16_tavern_menu.jpg",
+      "bytes": 148888,
+      "sha256": "d5ce57c7c5b639d1b11e29f52904fc32e3e57a085e8d2af5bec868467709b844",
+      "label": "tavern menu",
+      "screen": 4,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/17_market",
+      "file": "proof/blood-final/walkthrough/ko_bald/17_market.jpg",
+      "bytes": 89791,
+      "sha256": "2ce507e144346bc05f34649b84f0a830d85c2ee8ce99505af03ccf5128328ba9",
+      "label": "market",
+      "screen": 5,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/18_market_buy",
+      "file": "proof/blood-final/walkthrough/ko_bald/18_market_buy.jpg",
+      "bytes": 88900,
+      "sha256": "1795e44a1f6ec14119a3947b0718670831bcd3066801392a9bc5a4ba543c28a4",
+      "label": "market buy",
+      "screen": 5,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/19_market_sell",
+      "file": "proof/blood-final/walkthrough/ko_bald/19_market_sell.jpg",
+      "bytes": 88937,
+      "sha256": "f89e0eb9349477dd31662cc451068fc9780f2b9cb68f9047c329a1abf2b6b43d",
+      "label": "market sell",
+      "screen": 5,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/20_chapel",
+      "file": "proof/blood-final/walkthrough/ko_bald/20_chapel.jpg",
+      "bytes": 111143,
+      "sha256": "7a1ec9990085a3a85dd08e6da16295c7ac2c92cee5781c957530e9d9777907a2",
+      "label": "chapel",
+      "screen": 6,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/21_chapel_prayed",
+      "file": "proof/blood-final/walkthrough/ko_bald/21_chapel_prayed.jpg",
+      "bytes": 144605,
+      "sha256": "fe2eae5f3842a5436beb4148bf8aaa1b3eec744497b1b42ef1094b9789ea948e",
+      "label": "chapel prayed",
+      "screen": 6,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/22_after_chapel",
+      "file": "proof/blood-final/walkthrough/ko_bald/22_after_chapel.jpg",
+      "bytes": 224730,
+      "sha256": "5bb51b8496c9cd6173cc7f11649bf0975b2278f0ec4035b188bbef6f7158e36c",
+      "label": "after chapel",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/23_board",
+      "file": "proof/blood-final/walkthrough/ko_bald/23_board.jpg",
+      "bytes": 89474,
+      "sha256": "fd84111a131ca9a29e2e975e57120f6d23ead9997144d72b5f5c541a2db77614",
+      "label": "board",
+      "screen": 7,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/24_wilds_monsters",
+      "file": "proof/blood-final/walkthrough/ko_bald/24_wilds_monsters.jpg",
+      "bytes": 282020,
+      "sha256": "b30cf8bc92dec5a9b496124d2a99677fdc81547eeb3643a0b7785151e1211fa7",
+      "label": "wilds monsters",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/25_combat",
+      "file": "proof/blood-final/walkthrough/ko_bald/25_combat.jpg",
+      "bytes": 110044,
+      "sha256": "a6f17f59c2e88b6afd254722a2cbac5f05d7f15b4a4161ad0539677f8ad89b85",
+      "label": "combat",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/26_combat_attack",
+      "file": "proof/blood-final/walkthrough/ko_bald/26_combat_attack.jpg",
+      "bytes": 120397,
+      "sha256": "27a5d1cbd8963b920420e1dadd6eaa6e1128e57f63ccf15ebb44222dc3213ce6",
+      "label": "combat attack",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/27_combat_skill",
+      "file": "proof/blood-final/walkthrough/ko_bald/27_combat_skill.jpg",
+      "bytes": 126185,
+      "sha256": "3a8e4dbda0a07e192397bacda1f3feca71629c7d9b90b010c8bd3265ad81753f",
+      "label": "combat skill",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/28_combat_defend",
+      "file": "proof/blood-final/walkthrough/ko_bald/28_combat_defend.jpg",
+      "bytes": 132446,
+      "sha256": "80cfda62cff5e83fb1a61d639db552005c7e78c2421ae7d2d3f6650e39cc9a41",
+      "label": "combat defend",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/29_combat_heal",
+      "file": "proof/blood-final/walkthrough/ko_bald/29_combat_heal.jpg",
+      "bytes": 139126,
+      "sha256": "2e40cc91a5e955fe5bf3fc23848ac5b6f740f9a915696502feaf8fb67d6e5005",
+      "label": "combat heal",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/30_combat_victory",
+      "file": "proof/blood-final/walkthrough/ko_bald/30_combat_victory.jpg",
+      "bytes": 154108,
+      "sha256": "b39681a3cc7a03b1515b27f2d3c4cf35f22ea6ffc3facea289f11ecbd8df5028",
+      "label": "combat victory",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/31_level_up",
+      "file": "proof/blood-final/walkthrough/ko_bald/31_level_up.jpg",
+      "bytes": 146019,
+      "sha256": "3ebe1b543f298ae3220db3a9d849c2c5779843adc2e55d02666b568170c83b6f",
+      "label": "level up",
+      "screen": 2,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/32_after_fights",
+      "file": "proof/blood-final/walkthrough/ko_bald/32_after_fights.jpg",
+      "bytes": 340114,
+      "sha256": "a186e9e4d9cb69573b8486e23a9bc899da1a3f3e2879a4c3a355c65d4b15ba59",
+      "label": "level up + loot",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/33_combat_flee",
+      "file": "proof/blood-final/walkthrough/ko_bald/33_combat_flee.jpg",
+      "bytes": 339857,
+      "sha256": "9f1cefd27faa205a9f10f104fd5add363989da59bffdd2157acbf7a8a397691c",
+      "label": "combat flee",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/34_inventory",
+      "file": "proof/blood-final/walkthrough/ko_bald/34_inventory.jpg",
+      "bytes": 123317,
+      "sha256": "00e2359a5a2110f5cabc893e0c788e948f00f83e8235fdafc3d72e56c81011f9",
+      "label": "inventory",
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/35_inventory_equip_focus",
+      "file": "proof/blood-final/walkthrough/ko_bald/35_inventory_equip_focus.jpg",
+      "bytes": 121877,
+      "sha256": "62f5bfc36162c2aca047b2271d6456d8ed3c821b4b8c839b6fb010a2531653b3",
+      "label": "inventory equip focus",
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/36_inventory_unequipped",
+      "file": "proof/blood-final/walkthrough/ko_bald/36_inventory_unequipped.jpg",
+      "bytes": 121893,
+      "sha256": "f54b4397157f6628c07f647279cc6e9755e07756d8efd9b0c008dfe01c5dca3f",
+      "label": "inventory unequipped",
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/37_inventory_equipped_strawhat",
+      "file": "proof/blood-final/walkthrough/ko_bald/37_inventory_equipped_strawhat.jpg",
+      "bytes": 116855,
+      "sha256": "6ef0bd1ac4a9ae996b52fd09c052e6c5dd62bb04ffbff82f9a9c7353b05055a5",
+      "label": "inventory equipped",
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/38_inventory_unequipped_again",
+      "file": "proof/blood-final/walkthrough/ko_bald/38_inventory_unequipped_again.jpg",
+      "bytes": 116958,
+      "sha256": "8a06e8596acbccae5c52d888095a4eb7503e59cc70463cb74c0f256c880541c9",
+      "label": "inventory unequipped again",
+      "screen": 3,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/39_saved_F5",
+      "file": "proof/blood-final/walkthrough/ko_bald/39_saved_F5.jpg",
+      "bytes": 365586,
+      "sha256": "92930f7166a8515f6f6767eb7ca6ecfafc4967d0c59623503afab685fa53714d",
+      "label": "saved F5",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/40_moved_after_save",
+      "file": "proof/blood-final/walkthrough/ko_bald/40_moved_after_save.jpg",
+      "bytes": 365133,
+      "sha256": "6c49417ff35b9c8057471038c9367515bac4365745df7478d317dafe320b1759",
+      "label": "moved after save",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/41_loaded_F9",
+      "file": "proof/blood-final/walkthrough/ko_bald/41_loaded_F9.jpg",
+      "bytes": 359719,
+      "sha256": "6a5cadb0cafab21d26d9559ee495c6386345a8b577a36566d5a380c23fca6755",
+      "label": "loaded F9",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/42_new_session_F9_reload",
+      "file": "proof/blood-final/walkthrough/ko_bald/42_new_session_F9_reload.jpg",
+      "bytes": 359659,
+      "sha256": "4d94d0bb1927093fed0102c7a45f11d4b9d791aa05983eb987f69ac3d1af4c82",
+      "label": "new session F9 reload",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "walkthrough/ko_bald/43_muted",
+      "file": "proof/blood-final/walkthrough/ko_bald/43_muted.jpg",
+      "bytes": 360526,
+      "sha256": "ef7517d9afeffb3a89831bd353c9c5c1a42b5c12beee9d3bb165e1d2e444d705",
+      "label": "muted F8",
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/alderbury_town",
+      "file": "proof/blood-final/qa/cities/alderbury_town.png",
+      "bytes": 1114394,
+      "sha256": "c9c450547b374584262acab75404013e4226652ff74539e5908559e66c37f5ec",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/alderbury_wilds",
+      "file": "proof/blood-final/qa/cities/alderbury_wilds.png",
+      "bytes": 1117204,
+      "sha256": "bec424fa8fdc757d62da4eb8849d0d63acc4ff205d0513461b90f931bb321cc3",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/eisenberg_town",
+      "file": "proof/blood-final/qa/cities/eisenberg_town.png",
+      "bytes": 978672,
+      "sha256": "0fa56b3c9e735e65e4618cbf2e244e93a256a06cb83c20323b78dc80527be62d",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/eisenberg_wilds",
+      "file": "proof/blood-final/qa/cities/eisenberg_wilds.png",
+      "bytes": 663048,
+      "sha256": "17693039e7a33efa011e70b2c1f3ea6e3a23bc2c0b63e5db62ed10f685ee72ab",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/bruges_town",
+      "file": "proof/blood-final/qa/cities/bruges_town.png",
+      "bytes": 1100707,
+      "sha256": "de6453f1bfdfa925647810eadf9cf497caf99387940cd97843bdfe77a2a0295f",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/bruges_wilds",
+      "file": "proof/blood-final/qa/cities/bruges_wilds.png",
+      "bytes": 766867,
+      "sha256": "f1ea0d7814e19eb161e347cbe2806e9bf94dafb2bd2002c85ef789a7ff2e02e3",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/winchester_town",
+      "file": "proof/blood-final/qa/cities/winchester_town.png",
+      "bytes": 1157052,
+      "sha256": "dd371f492bab7e32bbf19da8cd9e1a7943edb799e9cc362d51b77036f51a2849",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/winchester_wilds",
+      "file": "proof/blood-final/qa/cities/winchester_wilds.png",
+      "bytes": 758919,
+      "sha256": "df0de48b737448669dc21e64c75d720791d9bf9cebf15badab6f71d9040e69f8",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/alderbury_town_night",
+      "file": "proof/blood-final/qa/cities/alderbury_town_night.png",
+      "bytes": 1039890,
+      "sha256": "2b983507001d8c45c735c000c9788d05b67f9e4aefb7d8ce06dc492a38e27970",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/cities/alderbury_wilds_night",
+      "file": "proof/blood-final/qa/cities/alderbury_wilds_night.png",
+      "bytes": 955590,
+      "sha256": "2986a9a75c77e23b466cec1746193551014ad397fe3bdd90f87dd51b76553fa4",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/occlusion_open_plaza",
+      "file": "proof/blood-final/qa/occlusion_open_plaza.png",
+      "bytes": 1114817,
+      "sha256": "01f1bb0db2fa6ce4dbb32581ebc420987e2bc6e4e98a97c418cc208ccb92d68b",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/occlusion_behind_tavern_building",
+      "file": "proof/blood-final/qa/occlusion_behind_tavern_building.png",
+      "bytes": 1084803,
+      "sha256": "b224c7714537312dfbee35e78d4b97ead05539aa831fae6ae71c8abb32e4d1bc",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/occlusion_behind_tree_prop",
+      "file": "proof/blood-final/qa/occlusion_behind_tree_prop.png",
+      "bytes": 1080385,
+      "sha256": "4b31c74ec3320e3fc809b5afe8f28e343346115b305ed0a01dc8993601b0e4cc",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/tavern_seating_area",
+      "file": "proof/blood-final/qa/tavern_seating_area.png",
+      "bytes": 1081969,
+      "sha256": "bd7e085818bd8434b1895989c35d200399a06bde03a52b92d660bbce5507f8c8",
+      "label": null,
+      "screen": 1,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/tavern_interior_ko",
+      "file": "proof/blood-final/qa/tavern_interior_ko.png",
+      "bytes": 160620,
+      "sha256": "b0c37d133e264f724d389dad154d92fa67c56d8a86829c71c1c51bdddc35b87a",
+      "label": null,
+      "screen": 4,
+      "lang": "ko"
+    },
+    {
+      "name": "qa/chapel_interior_ko",
+      "file": "proof/blood-final/qa/chapel_interior_ko.png",
+      "bytes": 160173,
+      "sha256": "fb942f9ac42feb4e3cfd09fe6d6f0382c9c59156bacaabf9331a36d235529ff1",
+      "label": null,
+      "screen": 6,
+      "lang": "ko"
+    }
+  ]
+}

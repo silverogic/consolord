@@ -1,0 +1,6 @@
+Self-contained audit (non-comment hits in blood scripts/runtime; excluding provenance metadata files testdata/golden, assets/manifest.json, assets/building_meta.json, gen_atlas.go.txt oracle)
+Non-comment hits: 0
+
+
+All remaining matches (comments/provenance):
+

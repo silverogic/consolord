@@ -1,0 +1,2 @@
+bench world city=eisenberg zone=wilds time=noon 1280x720 frames=10 avg_ms=2.20973 min_ms=2.0347 max_ms=2.3346 assets=24 rgba_bytes=730732
+scene=world city=eisenberg zone=wilds time=noon 1280x720 cam=(0,0) player=(9,10) png_bytes=581314 hash=3098730537 render_ms=2 assets=24 rgba_bytes=730732

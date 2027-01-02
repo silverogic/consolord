@@ -1,0 +1,35 @@
+﻿?   	github.com/silverogic/consolord/cmd/assetmanifest	[no test files]
+?   	github.com/silverogic/consolord/cmd/basemotionproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/chairgen	[no test files]
+?   	github.com/silverogic/consolord/cmd/chapelpewsproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/consolord	[no test files]
+?   	github.com/silverogic/consolord/cmd/generate-assets	[no test files]
+ok  	github.com/silverogic/consolord/cmd/generate-gear	(cached)
+?   	github.com/silverogic/consolord/cmd/generate-hat-side	[no test files]
+?   	github.com/silverogic/consolord/cmd/hairproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/hatshadowproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/hatsidefinishproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/hatsideproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/hatsiderunproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/koglyphs	[no test files]
+ok  	github.com/silverogic/consolord/cmd/motionrefs	(cached)
+?   	github.com/silverogic/consolord/cmd/npcproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/npctrimproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/pewgen	[no test files]
+ok  	github.com/silverogic/consolord/cmd/previewproof	(cached)
+?   	github.com/silverogic/consolord/cmd/proofgen	[no test files]
+?   	github.com/silverogic/consolord/cmd/sitproof	[no test files]
+?   	github.com/silverogic/consolord/cmd/tavernbargen	[no test files]
+?   	github.com/silverogic/consolord/cmd/uiref	[no test files]
+?   	github.com/silverogic/consolord/cmd/verify-assets	[no test files]
+?   	github.com/silverogic/consolord/docs/BLOOD_PORT_SPECS/golden/export	[no test files]
+?   	github.com/silverogic/consolord/docs/BLOOD_PORT_SPECS/golden/gen	[no test files]
+?   	github.com/silverogic/consolord/docs/BLOOD_PORT_SPECS/golden/verify	[no test files]
+ok  	github.com/silverogic/consolord/internal/chairgen	(cached)
+ok  	github.com/silverogic/consolord/internal/data	(cached)
+ok  	github.com/silverogic/consolord/internal/game	(cached)
+ok  	github.com/silverogic/consolord/internal/gfx	(cached)
+ok  	github.com/silverogic/consolord/internal/i18n	(cached)
+?   	github.com/silverogic/consolord/internal/pewgen	[no test files]
+ok  	github.com/silverogic/consolord/internal/tavernbargen	(cached)
+ok  	github.com/silverogic/consolord/internal/ui	(cached)
