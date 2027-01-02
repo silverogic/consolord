@@ -103,11 +103,16 @@ func (c *proofArtCache) prop(id string) *image.RGBA {
 }
 
 func (c *proofArtCache) building(id string) *image.RGBA {
-	if im, ok := c.props["bld:"+id]; ok {
+	return c.buildingKey(id)
+}
+
+// buildingKey loads a building sprite by its asset key (city/variant aware).
+func (c *proofArtCache) buildingKey(key string) *image.RGBA {
+	if im, ok := c.props["bld:"+key]; ok {
 		return im
 	}
-	im := loadPNG(filepath.Join("internal/gfx/assets/sprites/buildings", id+".png"))
-	c.props["bld:"+id] = im
+	im := loadPNG(filepath.Join("internal/gfx/assets/sprites/buildings", key+".png"))
+	c.props["bld:"+key] = im
 	return im
 }
 
@@ -400,14 +405,16 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "player", id: e.Player.ClassID})
 		case "building":
 			id := ent.ID
+			variant := gfx.BuildingVariantForTile(id, e.CityID, ent.TileX, ent.TileY)
 			var img *image.RGBA
 			if id == "market" && ent.TileX >= 29 {
 				img = art.prop("stall")
+				variant = 0
 			} else {
-				img = art.building(id)
+				img = art.buildingKey(gfx.BuildingAssetKey(e.CityID, id, variant))
 			}
 			ax := 0.5
-			if meta, ok := gfx.BuildingMetaFor(id); ok {
+			if meta, ok := gfx.BuildingMetaForVariant(id, e.CityID, variant); ok {
 				ax = meta.DoorAnchorX
 			}
 			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: proofBuildingHeight(id), anchorX: ax, kind: "building", id: id, buildingShadow: true})
