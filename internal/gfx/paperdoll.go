@@ -10,20 +10,19 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/silverogic/consolord/internal/data"
+	"github.com/silverogic/consolord/internal/ui"
 )
 
-// Canonical HD Paper-Doll dimensions matching our Nano-Banana 16-bit hero sprite sheets.
+// Canonical HD Paper-Doll dimensions matching BaseCharacterSpec() (128x160 unified standard).
 const (
 	PaperDollW = 128
 	PaperDollH = 160
 )
 
-// PaperDollComposer combines fitted sprites and pixel features, retaining the original layer fallback.
+// PaperDollComposer combines fitted 128x160 pixel-art layers driven by CharacterSpec and MotionPose.
 // It loads modular 128x160 HD pixel-art PNG layers from assets/sprites/paperdoll/{body,back,outfit,face,head,weapon}/
 // and composites them in Z-order driven by RigPose from MotionController.
-// Until all modular PNG part sheets are present, it cleanly falls back to the embedded Nano-Banana HD sprites.
 type PaperDollComposer struct {
-	atelier *atelier
 	assets  *Assets
 	bodies  map[string]*ebiten.Image // "idle", "walk1", "walk_mid", "walk2", "attack"
 	backs   map[string]*ebiten.Image
@@ -45,7 +44,6 @@ func NewPaperDollComposer(assets *Assets) *PaperDollComposer {
 		weapons: make(map[string]*ebiten.Image),
 		cache:   make(map[string]*ebiten.Image),
 	}
-	p.atelier = loadAtelier()
 	p.loadEmbeddedParts()
 	return p
 }
@@ -78,9 +76,15 @@ func (p *PaperDollComposer) loadEmbeddedParts() {
 	loadDir("weapon", p.weapons)
 }
 
-// HasModularBody reports whether the HD PNG base body part sheets are installed and active.
+// HasModularBody reports whether the unified 128x160 base body sheets are installed and active.
 func (p *PaperDollComposer) HasModularBody() bool {
-	return p != nil && p.bodies["base_idle"] != nil
+	if p == nil {
+		return false
+	}
+	if p.assets != nil && p.assets.BaseSheet["base"] != nil {
+		return true
+	}
+	return p.bodies["base_idle"] != nil
 }
 
 // PaperDollRenderer binds an AvatarSpec (and optional class fallback ID) to PaperDollComposer
@@ -136,11 +140,19 @@ func subRegion(img *ebiten.Image, x0, y0, x1, y1 int) *ebiten.Image {
 	return img.SubImage(image.Rect(x0, y0, x1, y1)).(*ebiten.Image)
 }
 
-// ComposePose executes the WearableEngine pipeline: resolves 4-directional HD PNG layers,
-// applies WearMode masking (headless full-helm occlusion, BrowLineY hair clipping under hats,
+// renderDetail renders a character sprite for UI portrait previews using the unified 128x160 pipeline.
+func renderDetail(r CharacterRenderer, p MotionPose) *ebiten.Image {
+	if r == nil {
+		return nil
+	}
+	return r.Render(p)
+}
+
+// ComposePose executes the WearableEngine pipeline: resolves 4-directional 128x160 HD PNG layers,
+// applies CharacterSpec socket masking (headless full-helm occlusion, BrowLineY hair clipping under hats,
 // underwear torso masking under outfits, and DirUp back-view Z-order), and caches the 128x160 GPU sprite.
 func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, fallbackClassID string) *ebiten.Image {
-	// The bald base is a finished sprite. Do not composite atelier clothes or paper-doll layers onto it.
+	// The bald base is a finished 128x160 sprite. Do not composite paper-doll layers onto it.
 	if fallbackClassID == "base" {
 		if sp := p.basePoseSprite(pose); sp != nil {
 			return sp
@@ -148,29 +160,77 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 		return p.fallbackHDSprite(spec, pose.Frame, fallbackClassID)
 	}
 
-	// Skip atelier for other classes if using paperdoll
-	if p.atelier != nil && fallbackClassID != "base" {
-		return p.atelier.compose(spec, pose)
+	charSpec := GetSpecForBodyType(spec.BodyType)
+	if spec.BodyType == "" {
+		charSpec = GetSpecForClass(fallbackClassID)
 	}
+	cw, ch := charSpec.CanvasWidth, charSpec.CanvasHeight
+	sockets := charSpec.Sockets
+
 	frame := pose.Frame
 	if frame == "" {
 		frame = "idle"
 	}
 	dir := pose.Facing
+	fit := FittingOffsetsFor(charSpec, dir)
+
+	// Hybrid Option B + Procedural Hair/Beard/Face: render via the unified skeletal gear,
+	// hair/beard/face, and socket-attached unique parts pipeline so in-game GPU output
+	// is 100% pixel-identical to previewproof across all 4 body types, 4 directions, and motions.
+	useUnifiedCPU := len(resolveEquippedRecipes(spec)) > 0 ||
+		(spec.Head != "" && spec.Head != "bald") ||
+		(spec.HairStyle != "" && spec.HairStyle != "bald") ||
+		(spec.Beard != "" && spec.Beard != "none") ||
+		(spec.Eyewear != "" && spec.Eyewear != "none")
+	if useUnifiedCPU {
+		drawDir := dir
+		if drawDir == DirLeft {
+			// Callers flip DirLeft horizontally at draw time.
+			drawDir = DirRight
+		}
+		blink := 0
+		if pose.Rig.Blink {
+			blink = 1
+		}
+		quantPhase := (pose.Phase / 60) * 60
+		cacheKey := fmt.Sprintf("hyb|%s|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d",
+			charSpec.BodyType, int(drawDir), int(pose.Action), quantPhase, frame,
+			spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairStyle, spec.HairColor,
+			spec.Beard, spec.BeardColor, spec.Eyewear, spec.Weapon, blink)
+		if cached, ok := p.cache[cacheKey]; ok {
+			return cached
+		}
+		if len(p.cache) > 512 {
+			clear(p.cache)
+		}
+		cpuPose := pose
+		cpuPose.Facing = drawDir
+		cpuPose.FacingLeft = false
+		cpuPose.Phase = quantPhase
+		if im, err := RenderAvatarCPU(spec, cpuPose, 2); err == nil && im != nil {
+			out := ebiten.NewImageFromImage(im)
+			p.cache[cacheKey] = out
+			return out
+		}
+	}
 
 	if p.HasModularBody() {
-		bodyKey := "base_" + frame
-		bodyImg := resolveDirectional(p.bodies, bodyKey, dir)
+		// Use the unified 128x160 2.7-head bald base body as the canonical bottom layer.
+		bodyImg := p.basePoseSprite(pose)
 		if bodyImg == nil {
-			bodyImg = resolveDirectional(p.bodies, "base_idle", dir)
+			bodyKey := "base_" + frame
+			bodyImg = resolveDirectional(p.bodies, bodyKey, dir)
+			if bodyImg == nil {
+				bodyImg = resolveDirectional(p.bodies, "base_idle", dir)
+			}
 		}
 		if bodyImg != nil {
 			blink := 0
 			if pose.Rig.Blink {
 				blink = 1
 			}
-			cacheKey := fmt.Sprintf("w21|%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d",
-				int(dir), spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
+			cacheKey := fmt.Sprintf("w26|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d|%d",
+				charSpec.BodyType, int(dir), spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairColor, spec.Weapon,
 				frame, blink, int(math.Round(pose.Rig.Weapon.DX*2)), int(math.Round(pose.Rig.Head.DY*2)))
 			cacheKey += fmt.Sprintf("|%.0f|%.0f", math.Round(pose.Rig.Weapon.DY*2), math.Round(pose.Rig.Weapon.Angle*100))
 			for _, off := range []PartOffset{pose.Rig.Head, pose.Rig.Back, pose.Rig.Torso, pose.Rig.LeftArm, pose.Rig.RightArm} {
@@ -181,26 +241,60 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 				return cached
 			}
 
-			out := ebiten.NewImage(PaperDollW, PaperDollH)
-			drawLayer := func(img *ebiten.Image, off PartOffset, tint color.RGBA, hasTint bool) {
+			out := ebiten.NewImage(cw, ch)
+			drawLayerScaled := func(img *ebiten.Image, shiftX, shiftY int, sx, sy, pivotX, pivotY float64, off PartOffset, tint color.RGBA, hasTint bool, contactShadow bool) {
 				if img == nil {
 					return
 				}
 				b := img.Bounds()
-				op := &ebiten.DrawImageOptions{}
-				op.Filter = ebiten.FilterNearest
-				// Preserve SubImage top-left position when drawing clipped WearableEngine masks
-				op.GeoM.Translate(float64(b.Min.X), float64(b.Min.Y))
-				if off.Angle != 0 {
-					op.GeoM.Translate(-float64(CanonicalSockets.HandX), -float64(CanonicalSockets.HandY))
-					op.GeoM.Rotate(off.Angle)
-					op.GeoM.Translate(float64(CanonicalSockets.HandX), float64(CanonicalSockets.HandY))
+				if sx <= 0 {
+					sx = 1.0
 				}
-				op.GeoM.Translate(math.Round(off.DX*2), math.Round(off.DY*2))
+				if sy <= 0 {
+					sy = 1.0
+				}
+				makeOp := func(extraDY float64) *ebiten.DrawImageOptions {
+					op := newPixelDrawOptions()
+					op.GeoM.Translate(float64(b.Min.X), float64(b.Min.Y))
+					if sx != 1.0 || sy != 1.0 {
+						op.GeoM.Translate(-pivotX, -pivotY)
+						op.GeoM.Scale(sx, sy)
+						op.GeoM.Translate(pivotX, pivotY)
+					}
+					op.GeoM.Translate(float64(shiftX), float64(shiftY)+extraDY)
+					if off.Angle != 0 {
+						handPivotX := float64(sockets.HandX)
+						if dir == DirRight || dir == DirLeft {
+							handPivotX = float64(cw/2 + 4)
+						}
+						op.GeoM.Translate(-handPivotX, -float64(sockets.HandY))
+						op.GeoM.Rotate(off.Angle)
+						op.GeoM.Translate(handPivotX, float64(sockets.HandY))
+					}
+					op.GeoM.Translate(snapPixel(off.DX*2), snapPixel(off.DY*2))
+					if off.Angle == 0 {
+						snapGeoMTranslation(&op.GeoM)
+					}
+					return op
+				}
+				// Cast a crisp 2px contact occlusion shadow strictly onto already-drawn body skin pixels
+				if contactShadow {
+					sop := makeOp(2.0)
+					sop.Blend = ebiten.BlendSourceAtop
+					sop.ColorScale.Scale(0.18, 0.12, 0.10, 0.45)
+					out.DrawImage(img, sop)
+				}
+				op := makeOp(0)
 				if hasTint {
 					op.ColorScale.Scale(float32(tint.R)/255.0, float32(tint.G)/255.0, float32(tint.B)/255.0, 1.0)
 				}
 				out.DrawImage(img, op)
+			}
+			drawLayerAt := func(img *ebiten.Image, shiftX, shiftY int, off PartOffset, tint color.RGBA, hasTint bool) {
+				drawLayerScaled(img, shiftX, shiftY, 1, 1, 0, 0, off, tint, hasTint, false)
+			}
+			drawLayer := func(img *ebiten.Image, off PartOffset, tint color.RGBA, hasTint bool) {
+				drawLayerAt(img, 0, 0, off, tint, hasTint)
 			}
 
 			headWear := LookupHeadWearable(spec.Head)
@@ -212,98 +306,90 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			outfitImg := resolveDirectional(p.outfits, spec.Outfit, dir)
 			headImg := resolveDirectional(p.heads, spec.Head, dir)
 			weaponImg := resolveDirectional(p.weapons, spec.Weapon, dir)
-
-			// 1. Back / Cape layer (behind body in Front/Side views; drawn ON TOP in DirUp back view!)
-			if dir == DirUp {
-				drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
-			} else {
-				drawLayer(backImg, pose.Rig.Back, color.RGBA{}, false)
+			grip := "grip"
+			if spec.Outfit == "knight_plate" {
+				grip = "grip_steel"
+			} else if spec.Outfit == "archer_tunic" || spec.Outfit == "merchant_coat" {
+				grip = "grip_leather"
 			}
 
-			// 2. Body layer with WearableEngine anatomical masking:
-			//    - HideHeadBase (FullHelm): clip out head above NeckY so ZERO skin peeks behind helmets!
-			//    - HideUnderwear (Outfit): clip out mannequin undershirt torso [NeckY+3 .. HipY-6] so zero double-outlines show!
+			// 1. Back / Cape layer (behind body in Front/Side views; Weapon sits behind body in DirUp!)
+			if dir == DirUp {
+				drawLayerAt(weaponImg, fit.WeaponX, fit.WeaponY, pose.Rig.Weapon, color.RGBA{}, false)
+			} else {
+				drawLayerScaled(backImg, 0, fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, float64(cw)/2, float64(LegacyWearableSockets.NeckY), pose.Rig.Back, color.RGBA{}, false, false)
+			}
+
+			// 2. Unified 2.7-head base body layer with torso masking when wearing outfits
+			//    so bare shoulders/waist/shorts never peek out behind clothes while hands stay visible.
 			if outfitWear.HideUnderwear && outfitImg != nil {
-				// Draw legs & boots (y >= HipY-8)
-				legs := subRegion(bodyImg, 0, CanonicalSockets.HipY-8, PaperDollW, PaperDollH)
-				if pose.FootShift == (PartOffset{}) {
-					drawLayer(legs, PartOffset{}, skinTint, hasSkin)
-				} else {
-					// Anchor hips, translate boots, and distribute the offset over the shin.
-					dx, dy := math.Round(pose.FootShift.DX), math.Round(pose.FootShift.DY)
-					drawLayer(subRegion(legs, 0, 101, 128, 113), PartOffset{}, skinTint, hasSkin)
-					for y := 112; y < 136; y++ {
-						t := float64(y-112) / 24
-						drawLayer(subRegion(legs, 0, y, 128, y+2), PartOffset{DX: t * dx / 2, DY: t * dy / 2}, skinTint, hasSkin)
-					}
-					drawLayer(subRegion(legs, 0, 136, 128, 160), PartOffset{DX: dx / 2, DY: dy / 2}, skinTint, hasSkin)
-				}
-				// Draw arms/hands outside core torso if needed + head/neck unless FullHelm hides head
+				// Lower legs below shorts/hem
+				drawLayer(subRegion(bodyImg, 0, sockets.HipY+2, cw, ch), PartOffset{}, skinTint, hasSkin)
+				// Head & neck unless FullHelm hides head
 				if !headWear.HideHeadBase {
-					drawLayer(subRegion(bodyImg, 0, 0, PaperDollW, CanonicalSockets.NeckY+5), PartOffset{}, skinTint, hasSkin)
+					drawLayer(subRegion(bodyImg, 0, 0, cw, sockets.NeckY+5), PartOffset{}, skinTint, hasSkin)
 				}
-				// Preserve hands at sleeve cuffs (lower forearm region) so hands emerge naturally from cuffs
-				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.HandY-4, 49, CanonicalSockets.HandY+12), pose.Rig.LeftArm, skinTint, hasSkin)
-				if weaponImg == nil || dir == DirUp {
-					drawLayer(subRegion(bodyImg, 79, CanonicalSockets.HandY-4, PaperDollW, CanonicalSockets.HandY+12), pose.Rig.RightArm, skinTint, hasSkin)
-				}
+				// Hands/wrists emerging cleanly below sleeve cuffs on both sides
+				drawLayer(subRegion(bodyImg, 0, sockets.HandY-6, cw, sockets.HandY+12), PartOffset{}, skinTint, hasSkin)
 			} else if headWear.HideHeadBase {
-				drawLayer(subRegion(bodyImg, 0, CanonicalSockets.NeckY, PaperDollW, PaperDollH), PartOffset{}, skinTint, hasSkin)
+				drawLayer(subRegion(bodyImg, 0, sockets.NeckY, cw, ch), PartOffset{}, skinTint, hasSkin)
 			} else {
 				drawLayer(bodyImg, PartOffset{}, skinTint, hasSkin)
 			}
 
-			// 3. Outfit layer (fitted over masked torso)
-			if outfitImg != nil && (pose.Rig.LeftArm != (PartOffset{}) || pose.Rig.RightArm != (PartOffset{})) {
-				// Keep the shoulder seam fixed. Overlap sleeve edges with the chest by 2 pixels.
-				drawLayer(subRegion(outfitImg, 0, 0, 128, 79), pose.Rig.Torso, color.RGBA{}, false)
-				drawLayer(subRegion(outfitImg, 0, 107, 128, 160), pose.Rig.Torso, color.RGBA{}, false)
-				drawLayer(subRegion(outfitImg, 46, 77, 82, 108), pose.Rig.Torso, color.RGBA{}, false)
-				drawLayer(subRegion(outfitImg, 0, 77, 48, 108), pose.Rig.LeftArm, color.RGBA{}, false)
-				drawLayer(subRegion(outfitImg, 80, 77, 128, 108), pose.Rig.RightArm, color.RGBA{}, false)
-			} else {
-				drawLayer(outfitImg, pose.Rig.Torso, color.RGBA{}, false)
+			// 3. Outfit layer: tailored sleeve/torso separation + 2px contact shadow onto neck/wrists/legs
+			if outfitImg != nil {
+				tailoredKey := fmt.Sprintf("tailored|%s|%s|%d", spec.Outfit, charSpec.BodyType, int(dir))
+				tailoredGPU, ok := p.cache[tailoredKey]
+				if !ok {
+					if cpuSrc := resolveDirectionalCPU(loadCPUPaperDollParts().outfits, spec.Outfit, dir); cpuSrc != nil {
+						tailoredGPU = ebiten.NewImageFromImage(tailorOutfitImageCPU(cpuSrc, charSpec, dir, fit))
+					} else {
+						tailoredGPU = outfitImg
+					}
+					p.cache[tailoredKey] = tailoredGPU
+				}
+				drawLayerScaled(tailoredGPU, 0, 0, 1, 1, 0, 0, pose.Rig.Torso, color.RGBA{}, false, true)
 			}
 
-			// 4. Face layer (hidden in DirUp back-view; locked strictly to Head PartOffset)
+			// 4. Face accessories/expressions (hidden in DirUp and FullHelm; base body already renders clean eyes)
 			if dir != DirUp && !headWear.HideHeadBase {
 				faceID := spec.Face
 				if pose.Rig.Blink && p.faces["blink"] != nil {
 					faceID = "blink"
 				}
-				drawLayer(resolveDirectional(p.faces, faceID, dir), pose.Rig.Head, color.RGBA{}, false)
+				if faceID != "" && faceID != "calm" {
+					drawLayerAt(resolveDirectional(p.faces, faceID, dir), 0, fit.FaceY, pose.Rig.Head, color.RGBA{}, false)
+				}
 			}
 
-			// 5. Headgear & Hair layer with WearableEngine BrowLineY clipping:
-			//    - WearModeCap (hats): draw player's base hair clipped below BrowLineY, then seat hat cleanly on top!
-			//    - WearModeFullHelm / WearModeHood: skip underlying hair completely.
+			// 5. Headgear & Hair layer wrapped around 2.7-head cranium with contact shadow on brow/temples
+			cx := float64(cw) / 2.0
 			if headWear.Mode == WearModeCap {
 				if baseHair := resolveDirectional(p.heads, "short_cut", dir); baseHair != nil {
-					clippedHair := subRegion(baseHair, 0, headWear.ClipHairAbove, PaperDollW, PaperDollH)
-					drawLayer(clippedHair, pose.Rig.Head, hairTint, hasHair)
+					clippedHair := subRegion(baseHair, 0, headWear.ClipHairAbove, cw, ch)
+					drawLayerScaled(clippedHair, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, hairTint, hasHair, true)
 				}
-				drawLayer(headImg, PartOffset{DX: pose.Rig.Head.DX, DY: pose.Rig.Head.DY + float64(headWear.OffsetY)/2.0}, color.RGBA{}, false)
+				drawLayerScaled(headImg, 0, fit.CapY, fit.CapScaleX, fit.CapScaleY, cx, float64(LegacyWearableSockets.BrowLineY), pose.Rig.Head, color.RGBA{}, false, true)
+			} else if headWear.Mode == WearModeFullHelm {
+				drawLayerScaled(headImg, 0, fit.HelmY, fit.HelmScaleX, fit.HelmScaleY, cx, float64(LegacyWearableSockets.NeckY/2), pose.Rig.Head, color.RGBA{}, false, true)
+			} else if headWear.Mode == WearModeHood {
+				drawLayerScaled(headImg, 0, fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, color.RGBA{}, false, true)
 			} else if headWear.Mode == WearModeHair {
-				drawLayer(headImg, pose.Rig.Head, hairTint, hasHair)
+				drawLayerScaled(headImg, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, hairTint, hasHair, true)
 			} else {
-				drawLayer(headImg, pose.Rig.Head, color.RGBA{}, false)
+				drawLayerScaled(headImg, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, color.RGBA{}, false, false)
 			}
 
 			// 6. In DirUp (walking north / back view), back cape/pack sits ON TOP of the back!
 			if dir == DirUp {
-				drawLayer(backImg, pose.Rig.Back, color.RGBA{}, false)
+				drawLayerScaled(backImg, 0, fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, float64(cw)/2, float64(LegacyWearableSockets.NeckY), pose.Rig.Back, color.RGBA{}, false, true)
 			}
 
-			// 7. Weapon layer
+			// 7. Weapon layer: Palm (base body) -> Weapon -> Fingers (grip) aligned strictly to Hand socket!
 			if dir != DirUp && weaponImg != nil {
-				drawLayer(weaponImg, pose.Rig.Weapon, color.RGBA{}, false)
-				grip := "grip"
-				if spec.Outfit == "knight_plate" {
-					grip = "grip_steel"
-				} else if spec.Outfit == "archer_tunic" || spec.Outfit == "merchant_coat" {
-					grip = "grip_leather"
-				}
-				drawLayer(p.weapons[grip], pose.Rig.Weapon, skinTint, hasSkin && grip == "grip")
+				drawLayerAt(weaponImg, fit.WeaponX, fit.WeaponY, pose.Rig.Weapon, color.RGBA{}, false)
+				drawLayerAt(p.weapons[grip], fit.WeaponX, fit.WeaponY, pose.Rig.Weapon, skinTint, hasSkin && grip == "grip")
 			}
 
 			p.cache[cacheKey] = out
@@ -369,31 +455,11 @@ func DecodeFallbackClassRGBA(classID, frame string) (image.Image, error) {
 }
 
 func skinColorScale(skin string) (color.RGBA, bool) {
-	switch skin {
-	case "light":
-		return color.RGBA{0xFF, 0xFA, 0xF5, 0xFF}, true
-	case "tan":
-		return color.RGBA{0xE8, 0xD2, 0xBE, 0xFF}, true
-	case "bronze":
-		return color.RGBA{0xCE, 0xB0, 0x98, 0xFF}, true
-	default:
-		return color.RGBA{}, false
-	}
+	return ui.SkinColorScale(skin)
 }
 
 func hairColorScale(hair string) (color.RGBA, bool) {
-	switch hair {
-	case "black":
-		return color.RGBA{0x78, 0x76, 0x82, 0xFF}, true
-	case "blonde":
-		return color.RGBA{0xFF, 0xEA, 0xA8, 0xFF}, true
-	case "silver":
-		return color.RGBA{0xEB, 0xEE, 0xF2, 0xFF}, true
-	case "auburn":
-		return color.RGBA{0xEB, 0xA8, 0x92, 0xFF}, true
-	default:
-		return color.RGBA{}, false
-	}
+	return ui.HairColorScale(hair)
 }
 
 // DefaultClassAvatar returns the default Paper-Doll AvatarSpec for each playable medieval class,

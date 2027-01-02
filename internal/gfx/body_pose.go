@@ -2,9 +2,57 @@ package gfx
 
 import (
 	"image"
+	"image/color"
 	"math"
 	"sync"
+
+	"github.com/silverogic/consolord/internal/ui"
 )
+
+type portrait struct {
+	*image.NRGBA
+	scale int
+}
+
+type shade = color.NRGBA
+
+type palette [4]shade
+
+func rgb(n int) shade { return shade{R: uint8(n >> 16), G: uint8(n >> 8), B: uint8(n), A: 255} }
+
+var outline = ui.OutlineNRGBA(ui.OutlineCharacter)
+
+func colors(a, b, d int) palette { return palette{outline, rgb(a), rgb(b), rgb(d)} }
+
+func absPixel(x int) int {
+	if x < 0 {
+		return -x
+	}
+	return x
+}
+
+func (c portrait) SetNRGBA(x, y int, v shade) {
+	for j := 0; j < c.scale; j++ {
+		for i := 0; i < c.scale; i++ {
+			c.NRGBA.SetNRGBA(x*c.scale+i, y*c.scale+j, v)
+		}
+	}
+}
+
+func (c portrait) box(x, y, w, h int, col shade) {
+	for j := y; j < y+h; j++ {
+		for i := x; i < x+w; i++ {
+			c.SetNRGBA(i, j, col)
+		}
+	}
+}
+
+func (c portrait) line(x, y, u, v, r int, col shade) {
+	n := max(1, absPixel(u-x), absPixel(v-y))
+	for i := 0; i <= n; i++ {
+		c.box(x+(u-x)*i/n-r, y+(v-y)*i/n-r, 2*r+1, 2*r+1, col)
+	}
+}
 
 // Local axes: across the shoulders, height above the floor, forward.
 type joint struct{ x, y, z float64 }
@@ -36,10 +84,12 @@ func bend(root, goal, pole joint, l float64) (joint, joint) {
 }
 
 const (
-	armLink = 6.5
-	legLink = 9.2
-	spine   = 10.8 // torso and legs set so the figure is about 3.4 heads
-	headLen = 5.0
+	// Classic chunky RPG proportions (~2.7 head-heights on 64x80 logical grid -> 128x160 canvas):
+	// Head ~36%, Torso ~39%, Legs ~25%.
+	armLink = 8.5
+	legLink = 7.6
+	spine   = 17.5
+	headLen = 14.5
 )
 
 type bodyPose struct {
@@ -49,98 +99,128 @@ type bodyPose struct {
 }
 
 func solveBody(action MotionState, t float64) bodyPose {
+	return solveBodyForSpec(action, t, BaseCharacterSpec())
+}
+
+func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPose {
 	var b bodyPose
+	legScale := spec.LegLengthScale
+	if legScale <= 0 {
+		legScale = 1.0
+	}
+	torsoScale := spec.TorsoLengthScale
+	if torsoScale <= 0 {
+		torsoScale = 1.0
+	}
+	shoulderScale := spec.ShoulderScale
+	if shoulderScale <= 0 {
+		shoulderScale = 1.0
+	}
+	torsoWScale := spec.TorsoWidthScale
+	if torsoWScale <= 0 {
+		torsoWScale = 1.0
+	}
+
 	gait := action == MotionWalk || action == MotionRun
 	run := action == MotionRun
 	amount := ramp(t, 0, .32) * (1 - ramp(t, .68, 1))
-	lean, hipHeight, shift, sway := 0.0, 19.9, 0.0, 0.0
+	baseHip := 2.0 + 14.5*legScale
+	lean, hipHeight, shift, sway := 0.0, baseHip, 0.0, 0.0
 	switch action {
 	case MotionWalk, MotionRun:
-		// Four-frame cycle. The run leans forward and rises a little more than the walk.
-		frame := int(math.Floor(math.Mod(t, 1)*4)) % 4
+		// Smooth continuous 2-step gait cycle (theta = 0 planted, pi/2 left lead, pi passing, 3pi/2 right lead).
+		theta := 2 * math.Pi * math.Mod(t, 1)
+		strideAmp := math.Abs(math.Sin(theta))
 		if run {
-			lean = .48
-			if frame == 1 || frame == 3 {
-				hipHeight = 20.9
-			} else {
-				hipHeight = 19.4
-			}
-		} else if frame == 1 || frame == 3 {
-			hipHeight = 20.5
-		} else if frame == 2 {
-			hipHeight = 20.1
+			// Moderate athletic forward lean (~12 deg) + smooth vertical bounce
+			lean = 0.22 + 0.04*strideAmp
+			hipHeight = (baseHip - 0.2) + 1.1*strideAmp
 		} else {
-			hipHeight = 19.6
+			lean = 0.04 * strideAmp
+			hipHeight = (baseHip - 0.1) + 0.5*strideAmp
 		}
 	case MotionSit:
 		// Hips drop into a crouch. Spine length is unchanged.
-		hipHeight = 19.9 - 9.0*amount
+		hipHeight = baseHip - 6.5*legScale*amount
 		shift = 2 * amount
 		lean = .28 * amount
 	case MotionAttack:
 		strike := ramp(t, .28, .52) * (1 - ramp(t, .63, 1))
-		lean = .38*strike - .12*amount
-		shift = 5*strike - 2*amount
-		hipHeight -= 2.2 * amount
-	case MotionBow:
+		lean = .36*strike - .12*amount
+		shift = 4.5*strike - 1.8*amount
 		hipHeight -= 1.8 * amount
+	case MotionBow:
+		hipHeight -= 1.5 * amount
 		lean = -.1 * amount
 	case MotionPull:
-		hipHeight -= 2.9 * amount
-		lean = .19*amount - .51*math.Pow(math.Sin(math.Pi*t), 4)
-		shift = lean * 8
+		hipHeight -= 2.2 * amount
+		lean = .19*amount - .48*math.Pow(math.Sin(math.Pi*t), 4)
+		shift = lean * 7
 	case MotionSupine:
 		b.flat = amount
 		lean = -amount * 1.36
-		hipHeight -= 12.5 * amount
-		shift = -math.Sin(lean) * 5
+		hipHeight -= (baseHip - 7.0) * amount
+		shift = -math.Sin(lean) * 4
 	}
 	b.tilt = lean
 	b.hip = joint{sway, hipHeight, shift}
 	axis := joint{0, math.Cos(lean), math.Sin(lean)}
-	b.chest = b.hip.add(axis.mul(spine))
+	scaledSpine := spine * torsoScale
+	scaledLegLink := legLink * legScale
+	scaledArmLink := armLink * (0.5 + 0.5*torsoScale)
+	b.chest = b.hip.add(axis.mul(scaledSpine))
 	b.head = b.chest.add(joint{0, math.Cos(lean * .85), math.Sin(lean * .85)}.mul(headLen))
+	pelvisHalf := 4.2 * (0.45 + 0.55*torsoWScale)
+	shoulderHalf := 7.5 * shoulderScale
 	for i := 0; i < 2; i++ {
 		s := float64(2*i - 1)
-		// Narrow columns: knee, ankle, and toe share one forward line.
-		b.pelvis[i] = b.hip.add(joint{s * 3.0, 0, 0})
-		b.shoulder[i] = b.chest.add(joint{s * 5.1, 0, 0})
+		// Sturdy pillar columns with a narrow gap between legs.
+		b.pelvis[i] = b.hip.add(joint{s * pelvisHalf, 0, 0})
+		b.shoulder[i] = b.chest.add(joint{s * shoulderHalf, -1.0, 0})
 		foot := joint{b.pelvis[i].x, 2, 0}
-		hand := b.shoulder[i].add(joint{s * 2.7, -11.6, .2})
+		hand := b.shoulder[i].add(joint{s * 1.2, -14.5 * torsoScale, .3})
 		pole := joint{s * .13, 0, -1}
 		if gait {
-			frame := int(math.Floor(math.Mod(t, 1)*4)) % 4
+			theta := 2 * math.Pi * math.Mod(t, 1)
+			// lead > 0 when this leg is stepping forward (s=-1 leads at theta=pi/2, s=+1 leads at theta=3pi/2)
+			lead := -s * math.Sin(theta)
 			reach := 0.55
 			if run {
-				reach = 1.35
+				reach = 1.05
 			}
-			step := 0
-			if frame == 1 {
-				step = -1
-			} else if frame == 3 {
-				step = 1
+			foot = joint{b.pelvis[i].x, 2, b.hip.z + reach*lead}
+			if lead > 0 {
+				foot.y = 2 + 0.5*lead
+				if run {
+					foot.y = 2 + 1.2*lead
+				}
+			} else if run {
+				// Subtle trailing heel lift during run recovery
+				foot.y = 2 + 0.7*(-lead)
 			}
-			foot = joint{b.pelvis[i].x, 2, b.hip.z}
-			arm := 0.0
-			if step != 0 && int(s) == step {
-				foot.z = b.hip.z + reach
-				foot.y = 2.4
-				arm = -1
-			} else if step != 0 && int(s) == -step {
-				arm = 1
-			}
-			// Opposite arm swings forward. The run swing is larger than the walk.
-			swingY, swingZ := 1.3, 1.6
+			// Opposite arm cross-swing: armSw > 0 swings forward/up when opposite leg leads
+			armSw := -lead
 			if run {
-				swingY, swingZ = 2.7, 3.3
+				// Athletic bent-elbow runner pump: forward toward chest, back behind hip
+				hand = b.shoulder[i].add(joint{
+					s * (1.2 + 0.35*math.Abs(armSw)),
+					-10.2 + 2.6*armSw,
+					1.6 + 4.2*armSw,
+				})
+				pole = joint{s * 0.16, -0.35, -1}
+			} else {
+				hand = b.shoulder[i].add(joint{
+					s * (1.2 + 0.35*armSw),
+					-13.8 + 1.3*armSw,
+					0.3 + 2.0*armSw,
+				})
+				pole = joint{s * 0.12, -0.15, -1}
 			}
-			hand = b.shoulder[i].add(joint{s * (1.3 + 0.7*arm), -9.4 - swingY*arm, swingZ * arm})
-			pole = joint{s * .12, -.05, 0}
 		}
 		switch action {
 		case MotionSit:
-			foot = blend(foot, joint{s * 3.0, 2, 2}, amount)
-			hand = blend(hand, b.shoulder[i].add(joint{s * 1.4, -5.8, .7}), amount)
+			foot = blend(foot, joint{s * 4.2, 2, 2}, amount)
+			hand = blend(hand, b.shoulder[i].add(joint{s * 1.4, -8.5, .7}), amount)
 			pole = joint{s * .12, -.05, 0}
 		case MotionAttack:
 			strike := ramp(t, .28, .55)
@@ -161,8 +241,8 @@ func solveBody(action MotionState, t float64) bodyPose {
 			pull := ramp(t, .28, .65)
 			hand = blend(hand, b.shoulder[i].add(joint{-s * 1.4, -1.4 - 3.6*pull, 11.6 - 7*pull + s*1.4}), amount)
 		case MotionSupine:
-			foot = blend(foot, joint{s * 3.0, 2, 18}, amount)
-			hand = blend(hand, joint{s * 3.0, 3, 3}, amount)
+			foot = blend(foot, joint{s * 4.2, 2, 16}, amount)
+			hand = blend(hand, joint{s * 4.2, 3, 3}, amount)
 			pole = joint{0, -.2, -.3}
 		}
 		// Same shorter reach in every empty-hand pose.
@@ -171,14 +251,14 @@ func solveBody(action MotionState, t float64) bodyPose {
 		if gait {
 			kneePole = joint{0, .1, 1}
 		}
-		b.knee[i], b.ankle[i] = bend(b.pelvis[i], foot, kneePole, legLink)
-		b.elbow[i], b.fist[i] = bend(b.shoulder[i], hand, pole, armLink)
+		b.knee[i], b.ankle[i] = bend(b.pelvis[i], foot, kneePole, scaledLegLink)
+		b.elbow[i], b.fist[i] = bend(b.shoulder[i], hand, pole, scaledArmLink)
 	}
 	return b
 }
 
 // Depth contributes to screen height. The camera becomes more overhead as
-// the character reclines, keeping both ends inside the same 256x320 canvas.
+// the character reclines, keeping both ends inside the same 128x160 canvas.
 func (b bodyPose) project(v joint, dir FacingDir) image.Point {
 	x, z := v.x, v.z
 	if dir == DirRight || dir == DirLeft {
@@ -202,65 +282,68 @@ func (c portrait) tube(a, b image.Point, r int, p palette) {
 	c.inked(a, b, r, edge, p)
 }
 
-func gaitFrame(p MotionPose) (frame int, run bool) {
+func gaitSin(p MotionPose) (sinT float64, active, run bool) {
 	if p.Action != MotionWalk && p.Action != MotionRun {
-		return 0, false
+		return 0, false, false
 	}
-	frame = int(math.Floor(math.Mod(float64(p.Phase)/1000, 1)*4)) % 4
-	return frame, p.Action == MotionRun
+	theta := 2 * math.Pi * math.Mod(float64(p.Phase)/1000.0, 1.0)
+	return math.Sin(theta), true, p.Action == MotionRun
 }
 
-// stepNudge moves only the stepping foot. The planted foot stays under the hip.
-// Depth is foreshortened, so the short step is drawn in screen space.
+// stepNudge smoothly shifts the stepping foot in screen space along the continuous gait cycle.
+// At phase 0 (planted), both feet stay grounded symmetrically.
 func stepNudge(p MotionPose, leg int, side bool) image.Point {
-	frame, run := gaitFrame(p)
-	which := 0
-	if frame == 1 {
-		which = -1
-	} else if frame == 3 {
-		which = 1
-	}
-	if which == 0 || 2*leg-1 != which {
+	sinT, active, run := gaitSin(p)
+	if !active {
 		return image.Point{}
 	}
-	forward, along := 1, 2
+	s := float64(2*leg - 1)
+	// lead > 0 when leg is advancing forward (leg 0 at phase=250, leg 1 at phase=750)
+	lead := -s * sinT
+	forwardMax, alongMax := 1.5, 2.5
 	if run {
-		forward, along = 4, 7
+		forwardMax, alongMax = 3.2, 5.2
 	}
 	if side {
-		return image.Pt(along, 0)
+		along := int(math.Round(alongMax * lead))
+		lift := 0
+		if run {
+			lift = -int(math.Round(1.4 * math.Abs(lead)))
+		}
+		return image.Pt(along, lift)
+	}
+	// Front/back view: leading leg steps forward (positive Y in DirDown, negative in DirUp)
+	fwd := int(math.Round(forwardMax * max(0, lead)))
+	if run && lead < 0 {
+		// Subtle trailing foot lift in run
+		fwd = -int(math.Round(1.0 * (-lead)))
 	}
 	if p.Facing == DirUp {
-		return image.Pt(0, -forward)
+		return image.Pt(0, -fwd)
 	}
-	return image.Pt(0, forward)
+	return image.Pt(0, fwd)
 }
 
-// kneeNudge bends the passing knee a little without sliding the whole leg.
+// kneeNudge bends the advancing knee smoothly without sudden frame snapping.
 func kneeNudge(p MotionPose, leg int, side bool) image.Point {
-	frame, run := gaitFrame(p)
-	s := 2*leg - 1
-	which := 0
-	if frame == 1 {
-		which = -1
-	} else if frame == 3 {
-		which = 1
-	} else if frame == 2 && s == 1 {
-		which = 1
-	}
-	if which == 0 || s != which {
+	sinT, active, run := gaitSin(p)
+	if !active {
 		return image.Point{}
 	}
-	lift := 1
-	if run && frame != 2 {
-		lift = 2
+	s := float64(2*leg - 1)
+	lead := -s * sinT
+	if lead <= 0.05 {
+		return image.Point{}
 	}
+	liftMax := 1.0
+	alongMax := 1.2
+	if run {
+		liftMax = 2.0
+		alongMax = 2.6
+	}
+	lift := int(math.Round(liftMax * lead))
 	if side {
-		along := 1
-		if run && frame != 2 {
-			along = 3
-		}
-		return image.Pt(along, -lift)
+		return image.Pt(int(math.Round(alongMax*lead)), -lift)
 	}
 	if p.Facing == DirUp {
 		return image.Pt(0, lift)
@@ -268,53 +351,33 @@ func kneeNudge(p MotionPose, leg int, side bool) image.Point {
 	return image.Pt(0, -lift)
 }
 
-// armNudge swings the opposite arm forward and the stepping arm back.
-// The run swing is larger so the two run frames do not match.
+// armNudge adds smooth screen-space counter-swing to the opposite arm during walk and run.
 func armNudge(p MotionPose, leg int, side bool) image.Point {
-	frame, run := gaitFrame(p)
-	if p.Action != MotionWalk && p.Action != MotionRun {
+	sinT, active, run := gaitSin(p)
+	if !active {
 		return image.Point{}
 	}
-	s := 2*leg - 1
-	step := 0
-	if frame == 1 {
-		step = -1
-	} else if frame == 3 {
-		step = 1
-	}
-	swing := 0
-	if step != 0 && s == -step {
-		swing = 1
-	} else if step != 0 && s == step {
-		swing = -1
-	} else if frame == 2 {
-		if s < 0 {
-			swing = 1
-		} else {
-			swing = -1
-		}
-	}
-	if swing == 0 {
-		return image.Point{}
-	}
-	down, out := 2, 1
-	if run {
-		down, out = 5, 2
-	}
-	if frame == 2 {
-		down, out = 1, 1
-		if run {
-			down, out = 2, 1
-		}
-	}
+	s := float64(2*leg - 1)
+	// swing > 0 when this arm swings forward (opposite of leading leg)
+	swing := s * sinT
 	if side {
-		return image.Pt(down*swing, -swing)
+		alongMax := 2.0
+		upMax := 0.8
+		if run {
+			alongMax = 3.2
+			upMax = 1.6
+		}
+		return image.Pt(int(math.Round(alongMax*swing)), -int(math.Round(upMax*max(0, swing))))
 	}
-	dy := down * swing
+	dyMax, outMax := 2.0, 0.8
+	if run {
+		dyMax, outMax = 3.0, 1.2
+	}
+	dy := -int(math.Round(dyMax * swing))
 	if p.Facing == DirUp {
 		dy = -dy
 	}
-	return image.Pt(out*s*swing, dy)
+	return image.Pt(int(math.Round(outMax*s*math.Abs(swing))), dy)
 }
 
 func (c portrait) inked(a, b image.Point, r int, ink shade, p palette) {
@@ -347,38 +410,279 @@ func (c portrait) taper(a, b image.Point, r0, r1 int, ink shade, p palette) {
 	}
 }
 
+// smoothStep performs cubic Hermite interpolation between 0 and 1.
+func smoothStep(t float64) float64 {
+	if t <= 0 {
+		return 0
+	}
+	if t >= 1 {
+		return 1
+	}
+	return t * t * (3 - 2*t)
+}
+
+// sampleProfile evaluates a piecewise-smooth curve defined by (t, value) knots.
+func sampleProfile(t float64, knots [][2]float64) float64 {
+	if t <= knots[0][0] {
+		return knots[0][1]
+	}
+	last := len(knots) - 1
+	if t >= knots[last][0] {
+		return knots[last][1]
+	}
+	for i := 0; i < last; i++ {
+		t0, v0 := knots[i][0], knots[i][1]
+		t1, v1 := knots[i+1][0], knots[i+1][1]
+		if t >= t0 && t <= t1 {
+			u := (t - t0) / max(0.0001, t1-t0)
+			return v0 + (v1-v0)*smoothStep(u)
+		}
+	}
+	return knots[last][1]
+}
+
+// drawDisc fills a rounded pixel disc of logical radius r (supports fractional r).
+func (c portrait) drawDisc(cx, cy int, r float64, col shade) {
+	ri := int(math.Ceil(r))
+	r2 := (r + 0.25) * (r + 0.25)
+	for dy := -ri; dy <= ri; dy++ {
+		for dx := -ri; dx <= ri; dx++ {
+			if float64(dx*dx+dy*dy) <= r2 {
+				c.SetNRGBA(cx+dx, cy+dy, col)
+			}
+		}
+	}
+}
+
+// drawRoundedLimb draws a smooth, rounded, 3-tone shaded limb from a to b.
+func (c portrait) drawRoundedLimb(a, b image.Point, r0, r1 float64, p palette, seam shade) {
+	dx, dy := float64(b.X-a.X), float64(b.Y-a.Y)
+	steps := max(1, int(math.Ceil(math.Hypot(dx, dy)*2)))
+	// Pass 1: outer seam/outline envelope
+	for i := 0; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		x := int(math.Round(float64(a.X) + dx*t))
+		y := int(math.Round(float64(a.Y) + dy*t))
+		r := r0 + (r1-r0)*t
+		c.drawDisc(x, y, r, seam)
+	}
+	// Pass 2: 3-tone directional fill (light from top-left)
+	for i := 0; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		cx := float64(a.X) + dx*t
+		cy := float64(a.Y) + dy*t
+		r := max(0.5, (r0+(r1-r0)*t)-0.9)
+		ri := int(math.Ceil(r))
+		r2 := (r + 0.2) * (r + 0.2)
+		for oy := -ri; oy <= ri; oy++ {
+			for ox := -ri; ox <= ri; ox++ {
+				if float64(ox*ox+oy*oy) > r2 {
+					continue
+				}
+				nx := float64(ox) / max(1.0, r)
+				ny := float64(oy) / max(1.0, r)
+				lit := -nx*0.65 - ny*0.45 + (0.15 - t*0.20)
+				col := p[2]
+				if lit > 0.35 {
+					col = p[3]
+				} else if lit < -0.30 {
+					col = p[1]
+				}
+				c.SetNRGBA(int(math.Round(cx))+ox, int(math.Round(cy))+oy, col)
+			}
+		}
+	}
+}
+
+// drawOrganicTorso renders a parametric scanline-tapered torso from neck to hip
+// with separate front/back and side anatomical profiles and 3-tone directional lighting.
+func (c portrait) drawOrganicTorso(neck, chest, hip image.Point, side bool, dir FacingDir, widthScale float64, p palette) {
+	if widthScale <= 0 {
+		widthScale = 1.0
+	}
+	frontKnots := [][2]float64{
+		{0.00, 3.2}, // neck base
+		{0.14, 6.8}, // trapezius slope
+		{0.28, 8.6}, // rounded shoulder/chest fullness
+		{0.50, 7.9}, // ribcage taper
+		{0.72, 7.0}, // subtle inward waist curve
+		{0.90, 7.8}, // pelvis flare
+		{1.00, 8.0}, // hip line
+	}
+	sideFrontKnots := [][2]float64{
+		{0.00, 2.8}, // neck front
+		{0.16, 4.8}, // collarbone
+		{0.34, 6.0}, // chest fullness
+		{0.58, 5.1}, // stomach/ribcage
+		{0.76, 4.7}, // waist
+		{1.00, 5.0}, // front hip
+	}
+	sideBackKnots := [][2]float64{
+		{0.00, 2.8}, // neck back
+		{0.18, 5.2}, // upper back curve
+		{0.38, 5.6}, // shoulder blade fullness
+		{0.62, 4.4}, // lower back inward curve
+		{0.82, 4.9}, // hip transition
+		{1.00, 5.6}, // glute/pelvis curve
+	}
+
+	dx := float64(hip.X - neck.X)
+	dy := float64(hip.Y - neck.Y)
+	length := max(1.0, math.Hypot(dx, dy))
+	// Perpendicular right-hand vector (for upright torso, perp = (1, 0))
+	px, py := dy/length, -dx/length
+	steps := int(math.Ceil(length * 2.5))
+
+	for i := 0; i <= steps; i++ {
+		t := float64(i) / float64(steps)
+		cx := float64(neck.X) + dx*t
+		cy := float64(neck.Y) + dy*t
+
+		var leftW, rightW float64
+		if side {
+			// Facing DirRight/DirLeft: +perp is front (+X), -perp is back (-X)
+			leftW = sampleProfile(t, sideBackKnots) * (0.5 + 0.5*widthScale)
+			rightW = sampleProfile(t, sideFrontKnots) * (0.5 + 0.5*widthScale)
+		} else {
+			hw := sampleProfile(t, frontKnots) * widthScale
+			leftW, rightW = hw, hw
+		}
+
+		// Estimate slope for subtle top-surface highlight on shoulders
+		span := max(1.0, leftW+rightW)
+		start := -int(math.Ceil(leftW))
+		end := int(math.Ceil(rightW))
+		for s := start; s <= end; s++ {
+			sf := float64(s)
+			if sf < -leftW || sf > rightW {
+				continue
+			}
+			x := int(math.Round(cx + px*sf))
+			y := int(math.Round(cy + py*sf))
+
+			// Normalized horizontal coordinate u in [-1, 1]
+			u := (sf + leftW)/span*2.0 - 1.0
+			// 3-tone directional lighting (top-left light source)
+			lit := -u*0.70 + (0.30 - t*0.35)
+			if dir == DirUp {
+				// Back view: slightly softer highlight, gentle shoulder-blade shading
+				lit -= 0.10
+			}
+			col := p[2]
+			if t < 0.15 {
+				// Subtle chin/neck shadow under the head
+				col = p[1]
+				if t > 0.08 && u < 0.15 {
+					col = p[2]
+				}
+			} else if lit > 0.32 {
+				col = p[3]
+			} else if lit < -0.28 || sf > rightW-1.2 || sf < -leftW+0.9 {
+				col = p[1]
+			}
+			c.SetNRGBA(x, y, col)
+		}
+	}
+}
+
+// drawOrganicShorts renders a curved, natural pelvis/shorts silhouette that connects
+// smoothly from the tapered waist down into the upper thighs with 3-tone shading.
+func (c portrait) drawOrganicShorts(hip, legL, legR image.Point, side bool, widthScale float64, p palette) {
+	if widthScale <= 0 {
+		widthScale = 1.0
+	}
+	topY := hip.Y - 2
+	botY := hip.Y + 4
+	rows := botY - topY
+	for y := topY; y <= botY; y++ {
+		t := float64(y-topY) / float64(max(1, rows))
+		var leftW, rightW float64
+		if side {
+			// Smooth hip-to-thigh curve in side profile
+			leftW = (5.4 + 0.4*math.Sin(t*math.Pi)) * (0.5 + 0.5*widthScale)
+			rightW = (5.0 + 0.4*math.Sin(t*math.Pi)) * (0.5 + 0.5*widthScale)
+		} else {
+			// Waist tapers out gently over hips, curves smoothly toward outer thighs
+			hw := (7.6 + 0.8*math.Sin(t*math.Pi*0.75)) * widthScale
+			leftW, rightW = hw, hw
+		}
+		start := -int(math.Ceil(leftW))
+		end := int(math.Ceil(rightW))
+		span := max(1.0, leftW+rightW)
+		for s := start; s <= end; s++ {
+			sf := float64(s)
+			if sf < -leftW || sf > rightW {
+				continue
+			}
+			// Subtle curved crotch/leg-opening arch on the bottom row (front/back)
+			if !side && y == botY && absPixel(s) <= 1 {
+				continue
+			}
+			// Subtle rounded top waistband corners
+			if y == topY && (sf < -leftW+1.0 || sf > rightW-1.0) {
+				continue
+			}
+			u := (sf + leftW)/span*2.0 - 1.0
+			lit := -u*0.65 + (0.28 - t*0.45)
+			col := p[2]
+			if y == topY || y == botY || sf < -leftW+1.0 || sf > rightW-1.0 {
+				col = p[1]
+			} else if lit > 0.25 {
+				col = p[3]
+			} else if lit < -0.25 {
+				col = p[1]
+			}
+			c.SetNRGBA(hip.X+s, y, col)
+		}
+	}
+	// Ensure clean seam tint where upper thighs emerge in side view
+	_ = legL
+	_ = legR
+}
+
 func baseFrame(p MotionPose) *image.NRGBA {
-	b := solveBody(p.Action, float64(p.Phase)/1000)
+	return baseFrameForSpec(p, BaseCharacterSpec())
+}
+
+func baseFrameForSpec(p MotionPose, spec CharacterSpec) *image.NRGBA {
+	b := solveBodyForSpec(p.Action, float64(p.Phase)/1000, spec)
 	dir := p.Facing
 	side := dir == DirRight || dir == DirLeft
 	at := func(v joint) image.Point { return b.project(v, dir) }
-	c := portrait{NRGBA: image.NewNRGBA(image.Rect(0, 0, 256, 320)), scale: 4}
+	scale := max(1, spec.CanvasWidth/64)
+	c := portrait{NRGBA: image.NewNRGBA(image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight)), scale: scale}
 	chest := at(b.chest)
+	rDelta := spec.LimbRadiusDelta
 	leg := func(i int) {
 		a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
-		// Depth is drawn at a quarter scale, so a short forward step rounds
-		// away. Shift the whole column by one logical pixel (two when running)
-		// and keep the knee over the foot.
 		k = k.Add(kneeNudge(p, i, side))
 		f = f.Add(stepNudge(p, i, side))
-		// Thigh narrows from the hip into the shin. The outer pixel is the arm black.
-		c.taper(a, k, 2, 2, edge, flesh)
-		c.inked(k, f, 2, edge, flesh)
-		c.box(k.X, k.Y, 2, 1, flesh[2])
+		// Short, sturdy pillar legs with smooth 3-tone directional shading and narrow gap.
+		legSeam := flesh[1]
+		c.drawRoundedLimb(a, k, max(2.2, 3.3+rDelta), max(2.1, 3.1+rDelta), flesh, legSeam)
+		c.drawRoundedLimb(k, f, max(2.1, 3.1+rDelta), max(2.0, 3.0+rDelta), flesh, legSeam)
 		toe := image.Pt(0, 1)
 		if side {
 			toe = image.Pt(2, 0)
 		}
-		c.inked(f, f.Add(toe), 2, edge, flesh)
-		c.box(f.X-1, f.Y-1, 3, 2, flesh[3])
+		c.drawRoundedLimb(f, f.Add(toe), max(2.0, 3.0+rDelta), max(1.9, 2.9+rDelta), flesh, legSeam)
 	}
 	arm := func(i int) {
-		a, h := at(b.shoulder[i]), at(b.fist[i])
-		h = h.Add(armNudge(p, i, side))
-		// One limb. The elbow shade sits on that limb, never as a loose pixel.
-		c.tube(a, h, 2, flesh)
-		c.box((a.X+h.X)/2, (a.Y+h.Y)/2, 1, 1, rgb(0xd4784c))
-		c.box(h.X, h.Y, 2, 2, flesh[2])
+		a, e, h := at(b.shoulder[i]), at(b.elbow[i]), at(b.fist[i])
+		nudge := armNudge(p, i, side)
+		h = h.Add(nudge)
+		// Rounded, sturdy arm with articulated elbow bend during run/walk and 3-tone directional shading.
+		seam := flesh[1]
+		if side && i == 1 {
+			seam = rgb(0x7c3e26)
+		}
+		if p.Action == MotionRun {
+			e = e.Add(image.Pt(nudge.X/3, nudge.Y/3))
+			c.drawRoundedLimb(a, e, max(2.2, 3.1+rDelta), max(2.1, 2.9+rDelta), flesh, seam)
+			c.drawRoundedLimb(e, h, max(2.1, 2.9+rDelta), max(2.0, 2.7+rDelta), flesh, seam)
+		} else {
+			c.drawRoundedLimb(a, h, max(2.2, 3.1+rDelta), max(2.0, 2.8+rDelta), flesh, seam)
+		}
 	}
 	arm(0)
 	if dir == DirUp {
@@ -386,40 +690,20 @@ func baseFrame(p MotionPose) *image.NRGBA {
 	}
 	leg(0)
 	leg(1)
-	width := 5
-	if side {
-		width = 4
-	}
-	waist := at(blend(b.hip, b.chest, .20))
-	c.tube(waist, chest, width, flesh)
-	c.line(waist.X, waist.Y, chest.X, chest.Y, width-2, flesh[3])
-	c.line(chest.X, chest.Y, at(blend(b.chest, b.head, .4)).X, at(blend(b.chest, b.head, .4)).Y, 2, flesh[2])
-	// Shorts sit on the hips. The waist above the band stays bare skin, and
-	// each thigh leaves through its own leg hole under a shared crotch.
-	for i := 0; i < 2; i++ {
-		top := blend(b.pelvis[i], b.knee[i], .08)
-		bot := blend(b.pelvis[i], b.knee[i], .46)
-		a, k := at(top), at(bot)
-		nudge := stepNudge(p, i, side)
-		k = k.Add(image.Pt(nudge.X/2, nudge.Y/2))
-		c.inked(a, k, 2, shorts[1], shorts)
-	}
-	crotch := blend(b.pelvis[0], b.pelvis[1], .5)
-	dip := blend(crotch, blend(b.knee[0], b.knee[1], .5), .28)
-	c.inked(at(crotch), at(dip), 2, shorts[1], shorts)
-	bandL := at(blend(b.pelvis[0], b.knee[0], .06))
-	bandR := at(blend(b.pelvis[1], b.knee[1], .06))
-	c.inked(bandL, bandR, 1, shorts[1], shorts)
+	neckPt := at(blend(b.chest, b.head, .35))
+	hipPt := at(b.hip)
+	c.drawOrganicTorso(neckPt, chest, hipPt, side, dir, spec.TorsoWidthScale, flesh)
+	c.drawOrganicShorts(hipPt, at(b.pelvis[0]), at(b.pelvis[1]), side, spec.TorsoWidthScale, shorts)
 	if dir == DirDown {
 		arm(0)
 	}
 	if dir != DirUp {
 		arm(1)
 	}
-	drawHead(c.NRGBA, at(b.head).Mul(4), dir, b, p.Rig.Blink)
+	drawHead(c.NRGBA, at(b.head).Mul(c.scale), dir, b, p.Rig.Blink)
 	dropOrphans(c.NRGBA)
 	// One logical pixel of pure black around the whole silhouette, including the head.
-	paintOuterBlack(c.NRGBA, 4)
+	paintOuterBlack(c.NRGBA, c.scale)
 	return c.NRGBA
 }
 
@@ -502,20 +786,22 @@ func dropOrphans(im *image.NRGBA) {
 // Keep the original contour. Use one face atlas for every action; the 5:6
 // reduction is constant across directions, including both resting poses.
 var heads = sync.OnceValue(func() map[FacingDir]*image.NRGBA {
+	spec := BaseCharacterSpec()
+	cx := spec.CanvasWidth / 2
 	out := map[FacingDir]*image.NRGBA{}
 	for dir, src := range standing() {
-		im := image.NewNRGBA(image.Rect(-56, -50, 56, 50))
-		for y := -50; y < 50; y++ {
-			for x := -56; x < 56; x++ {
-				u, v := 128+x*6/5, 84+y*6/5
+		im := image.NewNRGBA(image.Rect(-28, -25, 28, 25))
+		for y := -25; y < 25; y++ {
+			for x := -28; x < 28; x++ {
+				u, v := cx+x*6/5, 42+y*6/5
 				col := src.NRGBAAt(u, v)
 				if col.A < 128 {
 					continue
 				}
-				if dir == DirDown && absPixel(x) < 31 && y >= -6 && y < 41 {
+				if dir == DirDown && absPixel(x) < 16 && y >= -3 && y < 21 {
 					col = rgb(0xffbc83)
 				}
-				if (dir == DirRight || dir == DirLeft) && x >= 17 && x < 41 && y >= -9 && y < 28 {
+				if (dir == DirRight || dir == DirLeft) && x >= 8 && x < 21 && y >= -5 && y < 14 {
 					col = rgb(0xffbc83)
 				}
 				col.A = 255
@@ -530,7 +816,7 @@ var heads = sync.OnceValue(func() map[FacingDir]*image.NRGBA {
 func drawHead(dst *image.NRGBA, center image.Point, dir FacingDir, b bodyPose, blink bool) {
 	angle := 0.
 	if dir == DirRight || dir == DirLeft {
-		angle = b.tilt * .96
+		angle = b.tilt * .55
 	}
 	if b.flat > 0 && (dir == DirUp || dir == DirDown) {
 		sign := 1.
@@ -555,15 +841,15 @@ func drawHead(dst *image.NRGBA, center image.Point, dir FacingDir, b bodyPose, b
 	}
 	sn, cs := math.Sincos(angle)
 	face := heads()[dir]
-	for j := -64; j <= 64; j++ {
-		for i := -64; i <= 64; i++ {
+	for j := -32; j <= 32; j++ {
+		for i := -32; i <= 32; i++ {
 			x, y := int(math.Round(float64(i)*cs+float64(j)*sn)), int(math.Round(float64(j)*cs-float64(i)*sn))
 			col := face.NRGBAAt(x, y)
 			if col.A == 0 {
 				continue
 			}
-			eye := dir == DirDown && absPixel(absPixel(x)-20) < 5 || (dir == DirLeft || dir == DirRight) && absPixel(x-32) < 5
-			if eye && y >= 7 && y < 25 && (!blink || y >= 21) {
+			eye := dir == DirDown && absPixel(absPixel(x)-10) < 3 || (dir == DirLeft || dir == DirRight) && absPixel(x-16) < 3
+			if eye && y >= 3 && y < 13 && (!blink || y >= 10) {
 				col = edge
 			}
 			dst.SetNRGBA(center.X+i, center.Y+j, col)

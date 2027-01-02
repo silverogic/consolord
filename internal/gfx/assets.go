@@ -33,13 +33,8 @@ type Assets struct {
 	FontSource  *text.GoTextFaceSource
 	Tiles       map[string]*ebiten.Image // HD 32x32 medieval terrain tileset atlas
 	Classes     map[string]*ebiten.Image
-	ClassWalk   map[string][3]*ebiten.Image    // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
-	ClassAttack map[string]*ebiten.Image       // combat attack motion sprite
-	ClassSit    map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
-	ClassBow    map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
-	ClassPull   map[string][3][4]*ebiten.Image // [frame 0-2][direction 0-3]
-	ClassProne  map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
-	ClassLying  map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
+	ClassWalk   map[string][3]*ebiten.Image // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
+	ClassAttack map[string]*ebiten.Image    // combat attack motion sprite
 	Monsters    map[string]*ebiten.Image
 	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
 	Buildings   map[string]*ebiten.Image // optional HD building PNGs (falls back to procedural 16-bit if nil)
@@ -64,11 +59,6 @@ func LoadAssets() (*Assets, error) {
 		Classes:     make(map[string]*ebiten.Image),
 		ClassWalk:   make(map[string][3]*ebiten.Image),
 		ClassAttack: make(map[string]*ebiten.Image),
-		ClassSit:    make(map[string][4]*ebiten.Image),
-		ClassBow:    make(map[string][4]*ebiten.Image),
-		ClassPull:   make(map[string][3][4]*ebiten.Image),
-		ClassProne:  make(map[string][4]*ebiten.Image),
-		ClassLying:  make(map[string][4]*ebiten.Image),
 		Monsters:    make(map[string]*ebiten.Image),
 		MonsterMove: make(map[string]*ebiten.Image),
 		Buildings:   make(map[string]*ebiten.Image),
@@ -114,8 +104,7 @@ func LoadAssets() (*Assets, error) {
 		a.ClassAttack[id] = atk
 	}
 
-	// Bald base sheets are authored at the size the preview blits (integer nearest scale).
-	// Do not resample them onto 128x160.
+	// Bald base sheets are authored at the canonical 128x160 human sprite size.
 	if entries, err := assetsFS.ReadDir("assets/sprites/classes"); err == nil {
 		for _, ent := range entries {
 			name := ent.Name()

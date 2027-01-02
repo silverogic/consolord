@@ -7,6 +7,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/silverogic/consolord/internal/game"
+	"github.com/silverogic/consolord/internal/ui"
 )
 
 const HDTilePx = 32
@@ -28,17 +29,17 @@ func detailTile(dst *ebiten.Image, tm *game.TileMap, x, y int, key string, frame
 	if water {
 		if phase := (h + frame) % 6; phase < 3 {
 			u, v := 4+h%20, 5+h/23%21
-			dot(u-phase, v, 3+phase*2, 1, color.RGBA{140, 191, 198, 210})
+			dot(u-phase, v, 3+phase*2, 1, ui.ColWaterGlint)
 			if phase == 1 {
-				dot(u+1, v-2, 1, 5, color.RGBA{190, 222, 229, 235})
+				dot(u+1, v-2, 1, 5, ui.ColWaterSparkle)
 			}
 		}
 	} else if key == "grass" || key == "grass_flower" {
 		u, v := 4+h%23, 4+h/29%24
-		dot(u, v, 4, 2, color.RGBA{22, 50, 17, 115})
-		dot(u+2, v-2, 1, 3, color.RGBA{112, 139, 45, 160})
+		dot(u, v, 4, 2, ui.ColGrassTuftShadow)
+		dot(u+2, v-2, 1, 3, ui.ColGrassBladeMid)
 		if h%9 == 1 {
-			dot(u+1, v-3, 3, 2, color.RGBA{231, 165, 99, 244})
+			dot(u+1, v-3, 3, 2, ui.ColWildflowerPetal)
 		}
 		return
 	} else if key != "dirt_path" && key != "plaza" && key != "cobble" {
@@ -50,12 +51,12 @@ func detailTile(dst *ebiten.Image, tm *game.TileMap, x, y int, key string, frame
 			continue
 		}
 		n := tm.BaseAt(nx, ny)
-		c := color.RGBA{48, 78, 26, 136}
+		c := ui.ColGrassEdgeBlend
 		if water {
 			if n == '~' || n == '=' {
 				continue
 			}
-			c = color.RGBA{12, 27, 29, 108}
+			c = ui.ColWaterBankShadow
 		} else if n != ',' && n != '^' && n != 'r' && n != 'u' {
 			continue
 		}
@@ -94,7 +95,7 @@ func drawMotes(dst *ebiten.Image, tick int, night bool) {
 		t := float64(tick)/60 + float64(i)
 		x := b.Min.X + (h+tick/(3+i%5))%b.Dx()
 		y := b.Min.Y + (h/37+tick/(5+i%6))%b.Dy()
-		c := color.RGBA{107, 89, 65, 114}
+		c := ui.ColMoteDay
 		if night {
 			a := uint8(120 + 105*math.Sin(t*2))
 			c = color.RGBA{a, a, a / 3, a}
@@ -115,7 +116,7 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 	isTavern := e.Zone == game.ZoneTavern
 	isChapel := e.Zone == game.ZoneChapel
 
-	dst.Fill(color.RGBA{0x18, 0x15, 0x12, 0xFF})
+	dst.Fill(ui.ColMapBackdrop)
 
 	// Subtle atmospheric Day/Night color tint
 	var cr, cg, cb float32 = 1.0, 1.0, 1.0
@@ -132,7 +133,7 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 
 	land := len(ground) > 0 && ground[0] != nil && !isTavern && !isChapel
 	if land {
-		op := &ebiten.DrawImageOptions{}
+		op := newPixelDrawOptions()
 		op.ColorScale.Scale(cr, cg, cb, 1)
 		dst.DrawImage(ground[0], op)
 	}
@@ -206,8 +207,7 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 				tileImg = nil
 			}
 			if tileImg != nil {
-				op := &ebiten.DrawImageOptions{}
-				op.Filter = ebiten.FilterNearest
+				op := newPixelDrawOptions()
 				op.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
 				op.ColorScale.Scale(cr, cg, cb, 1.0)
 				dst.DrawImage(tileImg, op)
@@ -219,20 +219,20 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 			// Highlight stone doorstep threshold beneath building doorways
 			if ch == 'T' || ch == 'A' || ch == 'F' || ch == 'H' || ch == 'D' || ch == 'V' {
 				px, py := float32(tx*HDTilePx), float32(ty*HDTilePx)
-				vector.DrawFilledRect(dst, px-6, py+HDTilePx-10, HDTilePx+12, 12, color.RGBA{0x14, 0x10, 0x0C, 0x90}, false)
-				vector.DrawFilledRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, color.RGBA{0xA8, 0x9B, 0x86, 0xFF}, false)
-				vector.StrokeRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, 1, color.RGBA{0x23, 0x1B, 0x17, 0xFF}, false)
+				vector.DrawFilledRect(dst, px-6, py+HDTilePx-10, HDTilePx+12, 12, ui.ColDoorstepShadow, false)
+				vector.DrawFilledRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, ui.ColDoorstepStone, false)
+				vector.StrokeRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, 1, ui.OutlineColor(ui.OutlineWorld), false)
 			}
 
 			// Draw crisp medieval stone archway pillars + warm lantern glow on interconnected road gates
 			if ch == '>' || ch == '<' || ch == '1' || ch == '2' {
 				px, py := float32(tx*HDTilePx), float32(ty*HDTilePx)
-				vector.DrawFilledRect(dst, px+2, py+2, 7, HDTilePx-4, color.RGBA{0x74, 0x6A, 0x5E, 0xFF}, false)
-				vector.DrawFilledRect(dst, px+HDTilePx-9, py+2, 7, HDTilePx-4, color.RGBA{0x74, 0x6A, 0x5E, 0xFF}, false)
-				vector.DrawFilledRect(dst, px+1, py+1, HDTilePx-2, 6, color.RGBA{0x8E, 0x82, 0x72, 0xFF}, false)
-				vector.StrokeRect(dst, px+1, py+1, HDTilePx-2, 6, 1, color.RGBA{0x23, 0x1B, 0x17, 0xFF}, false)
+				vector.DrawFilledRect(dst, px+2, py+2, 7, HDTilePx-4, ui.ColGateStone, false)
+				vector.DrawFilledRect(dst, px+HDTilePx-9, py+2, 7, HDTilePx-4, ui.ColGateStone, false)
+				vector.DrawFilledRect(dst, px+1, py+1, HDTilePx-2, 6, ui.ColGateLintel, false)
+				vector.StrokeRect(dst, px+1, py+1, HDTilePx-2, 6, 1, ui.OutlineColor(ui.OutlineWorld), false)
 				// Golden road-gate crest emblem
-				vector.DrawFilledRect(dst, px+HDTilePx/2-3, py+2, 6, 4, colGold, false)
+				vector.DrawFilledRect(dst, px+HDTilePx/2-3, py+2, 6, 4, ui.ColUIGold, false)
 			}
 		}
 	}

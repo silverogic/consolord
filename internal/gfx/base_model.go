@@ -19,15 +19,17 @@ var standing = sync.OnceValue(func() map[FacingDir]*image.NRGBA {
 	if err != nil {
 		panic(err)
 	}
+	spec := BaseCharacterSpec()
+	w, h := spec.CanvasWidth, spec.CanvasHeight
 	views := map[FacingDir]*image.NRGBA{}
 	for dir, origin := range map[FacingDir]image.Point{
 		DirDown: {296, 501}, DirUp: {296, 1000}, DirRight: {726, 1000}, DirLeft: {726, 503},
 	} {
 		b := image.Rect(-124, -488, 124, 10)
-		im := image.NewNRGBA(image.Rect(0, 0, 256, 320))
-		for y := 0; y < 320; y++ {
-			for x := 0; x < 256; x++ {
-				u, v := (x-128)*13/8, (y-312)*13/8
+		im := image.NewNRGBA(image.Rect(0, 0, w, h))
+		for y := 0; y < h; y++ {
+			for x := 0; x < w; x++ {
+				u, v := (x-w/2)*13/4, (y-(h-4))*13/4
 				if dir == DirLeft {
 					u = -u
 				}
@@ -59,7 +61,13 @@ func (r *baseRenderer) Render(p MotionPose) *ebiten.Image {
 	return im
 }
 
-// BaseMotionImage is the bald-body raster baseRenderer uploads to the screen.
+// BaseMotionImage is the bald-body raster baseRenderer uploads to the screen (balanced bodyType).
 func BaseMotionImage(p MotionPose) *image.NRGBA {
 	return baseFrame(p)
+}
+
+// BaseMotionImageForBody renders the 128x160 bald base body for any bodyType
+// ("balanced", "compact", "broad", "tall") driven by CharacterSpec.
+func BaseMotionImageForBody(p MotionPose, bodyType string) *image.NRGBA {
+	return baseFrameForSpec(p, GetSpecForBodyType(bodyType))
 }

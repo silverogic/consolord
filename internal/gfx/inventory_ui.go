@@ -166,15 +166,8 @@ func (a *App) drawInventory(screen *ebiten.Image, x, y, w, h int) {
 		}
 		if sp := renderDetail(pr, pose); sp != nil {
 			sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-			sc := 168.0 / sh
-			if a.engine.Player.ClassID == "base" {
-				sc = float64(int(168.0 / sh))
-				if sc < 1 {
-					sc = 1
-				}
-			}
-			op := &ebiten.DrawImageOptions{}
-			op.Filter = ebiten.FilterNearest
+			sc := snapIntegerUpscale(168.0, sh)
+			op := newPixelDrawOptions()
 			op.GeoM.Translate(-sw/2, -sh/2)
 			if dir == DirLeft {
 				op.GeoM.Scale(-sc, sc)
@@ -182,6 +175,7 @@ func (a *App) drawInventory(screen *ebiten.Image, x, y, w, h int) {
 				op.GeoM.Scale(sc, sc)
 			}
 			op.GeoM.Translate(float64(px+prevW/2), float64(py+prevH/2+14))
+			snapGeoMTranslation(&op.GeoM)
 			screen.DrawImage(sp, op)
 		}
 	}

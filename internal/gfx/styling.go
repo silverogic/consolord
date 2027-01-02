@@ -170,9 +170,11 @@ func (a *App) drawStylist(screen *ebiten.Image, rightX, rightW int) {
 			spec = s.undress(spec)
 		}
 		sp := a.paperdoll.ComposePose(spec, creationPose(), a.cat.Classes[a.classCursor].ID)
-		op := &ebiten.DrawImageOptions{}
-		op.GeoM.Scale(.83, .83)
-		op.GeoM.Translate(float64(197+i*206), 666)
+		op := newPixelDrawOptions()
+		sc := 0.75 // exact 3:4 pixel ratio (128x160 -> 96x120)
+		op.GeoM.Scale(sc, sc)
+		op.GeoM.Translate(float64(202+i*206), 674)
+		snapGeoMTranslation(&op.GeoM)
 		screen.DrawImage(sp, op)
 		a.drawText(screen, pick(appearanceChoices[0].labels[i], t), 217+i*206, 808, 16, colCream)
 	}

@@ -31,7 +31,7 @@ func TestStrideContacts(t *testing.T) {
 			if p.Rig.Weapon.DX != p.Rig.RightArm.DX || p.Rig.Weapon.DY != p.Rig.RightArm.DY {
 				t.Fatal("weapon left cuff")
 			}
-			if _, err := assetsFS.ReadFile("assets/sprites/paperdoll/body/base_" + p.Frame + dir.DirSuffix() + ".png"); err != nil {
+			if _, err := assetsFS.ReadFile("assets/sprites/classes/" + BaseSheetName(p) + ".png"); err != nil {
 				t.Fatal(err)
 			}
 			pos := p.OffsetX*4 + math.Round(p.FootShift.DX)*72/160

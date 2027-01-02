@@ -34,20 +34,23 @@ func TestWalkStaysUnderBody(t *testing.T) {
 }
 
 func TestWalkStepIsVisible(t *testing.T) {
+	spec := BaseCharacterSpec()
+	lx0, lx1 := spec.CanvasWidth*96/256, spec.CanvasWidth*128/256
+	rx0, rx1 := spec.CanvasWidth*132/256, spec.CanvasWidth*168/256
 	walk := baseFrame(MotionPose{Action: MotionWalk, Phase: 250, Facing: DirDown, ScaleY: 1})
-	if d := footBottom(walk, 96, 128) - footBottom(walk, 132, 168); d < 4 {
+	if d := footBottom(walk, lx0, lx1) - footBottom(walk, rx0, rx1); d < 2 {
 		t.Fatalf("south walk step is only %d px", d)
 	}
 	other := baseFrame(MotionPose{Action: MotionWalk, Phase: 750, Facing: DirDown, ScaleY: 1})
-	if d := footBottom(other, 132, 168) - footBottom(other, 96, 128); d < 4 {
+	if d := footBottom(other, rx0, rx1) - footBottom(other, lx0, lx1); d < 2 {
 		t.Fatalf("south walk other step is only %d px", d)
 	}
 	run := baseFrame(MotionPose{Action: MotionRun, Phase: 250, Facing: DirDown, ScaleY: 1})
-	if d := footBottom(run, 96, 128) - footBottom(run, 132, 168); d < 8 {
+	if d := footBottom(run, lx0, lx1) - footBottom(run, rx0, rx1); d < 4 {
 		t.Fatalf("south run step is only %d px", d)
 	}
 	planted := baseFrame(MotionPose{Action: MotionWalk, Phase: 0, Facing: DirDown, ScaleY: 1})
-	if d := footBottom(planted, 96, 128) - footBottom(planted, 132, 168); d > 1 || d < -1 {
+	if d := footBottom(planted, lx0, lx1) - footBottom(planted, rx0, rx1); d > 1 || d < -1 {
 		t.Fatalf("planted feet differ by %d px", d)
 	}
 }

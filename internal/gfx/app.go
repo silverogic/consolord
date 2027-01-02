@@ -156,6 +156,15 @@ func (a *App) Layout(_, _ int) (int, int) {
 	return ScreenW, ScreenH
 }
 
+// DrawFinalScreen enforces Nearest-Neighbor filtering and integer-snapped
+// translation when presenting the offscreen framebuffer to the display.
+func (a *App) DrawFinalScreen(screen ebiten.FinalScreen, offscreen *ebiten.Image, geoM ebiten.GeoM) {
+	op := newPixelDrawOptions()
+	op.GeoM = geoM
+	snapGeoMTranslation(&op.GeoM)
+	screen.DrawImage(offscreen, op)
+}
+
 func (a *App) playerRenderer() CharacterRenderer {
 	if a.engine == nil {
 		return nil
@@ -809,10 +818,13 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 			border = colGold
 		}
 		drawBox(screen, 56, y, rightX-102, 110, bg, border)
-		card := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
-		card.GeoM.Scale(0.22, 0.22)
+		cardSp := a.baseModel.Render(creationPose())
+		cardSc := snapPixelScale(70.4, float64(max(1, cardSp.Bounds().Dy())), false)
+		card := newPixelDrawOptions()
+		card.GeoM.Scale(cardSc, cardSc)
 		card.GeoM.Translate(float64(rightX-156), float64(y+16))
-		screen.DrawImage(a.baseModel.Render(creationPose()), card)
+		snapGeoMTranslation(&card.GeoM)
+		screen.DrawImage(cardSp, card)
 		titleCol := colCream
 		if i == a.classCursor {
 			titleCol = colGold
@@ -858,18 +870,19 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	}
 	if sp := renderDetail(previewRend, previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sc := CreationPreviewScale(sel.ID, int(sh))
-		if baldPreview && sh > 0 {
-			sc = 400.0 / sh
-		}
-		op := &ebiten.DrawImageOptions{}
-		op.Filter = ebiten.FilterNearest
+		sc := snapIntegerUpscale(400.0, sh)
+		op := newPixelDrawOptions()
 		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
 		if previewPose.FacingLeft {
 			op.GeoM.Scale(-1, 1)
 			op.GeoM.Translate(sw*sc, 0)
 		}
-		op.GeoM.Translate(rightX+(rightW-sw*sc)/2, 95-previewPose.Bob*4*160/72*2.5+footBaseline(previewPose)*400/72)
+		baseY := 95 + (400.0-sh*sc)/2
+		op.GeoM.Translate(
+			float64(rightX)+(float64(rightW)-sw*sc)/2,
+			baseY-previewPose.Bob*4*160/72*sc+footBaseline(previewPose)*sh*sc/72,
+		)
+		snapGeoMTranslation(&op.GeoM)
 		screen.DrawImage(sp, op)
 	}
 	if a.stylist.open {
@@ -1092,8 +1105,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	vp := screen.SubImage(image.Rect(innerX, innerY, innerX+innerW, innerY+innerH)).(*ebiten.Image)
 	vector.DrawFilledRect(vp, float32(innerX), float32(innerY), float32(innerW), float32(innerH), colBg, false)
 
-	op := &ebiten.DrawImageOptions{}
-	op.Filter = ebiten.FilterNearest
+	op := newPixelDrawOptions()
 	if useHDTiles {
 		const ratio = float64(HDTilePx) / float64(ui.TileSize) // 4.0
 		op.GeoM.Translate(-camX*ratio, -camY*ratio)
@@ -1103,6 +1115,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		op.GeoM.Scale(scale, scale)
 	}
 	op.GeoM.Translate(float64(innerX), float64(innerY))
+	snapGeoMTranslation(&op.GeoM)
 	vp.DrawImage(a.worldImg, op)
 	if useHDTiles {
 		drawRipples(vp, e.Map, camX, camY, scale, a.tick)
@@ -1281,13 +1294,12 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			ax = 0.5
 		}
 		// Strict uniform aspect-ratio scaling (sx == sy) — never squashes or stretches sprites
-		sc := d.targetH / sh
+		sc := snapPixelScale(d.targetH, sh, false)
 		sx := sc
 		sy := sc * d.scaleY
 		actualW := float32(sw * sc)
 
-		sop := &ebiten.DrawImageOptions{}
-		sop.Filter = ebiten.FilterNearest
+		sop := newPixelDrawOptions()
 
 		sop.GeoM.Translate(-sw*ax, -sh)
 		if d.flip {
@@ -1308,7 +1320,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, max(float32(4), shW-6), 8, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
 		}
 
-		sop.GeoM.Translate(math.Round(d.footX), math.Round(d.groundY-d.bob))
+		sop.GeoM.Translate(snapPixel(d.footX), snapPixel(d.groundY-d.bob))
+		snapGeoMTranslation(&sop.GeoM)
 		if d.tree {
 			sop.ColorScale.Scale(.85, .91, .84, 1)
 			for _, other := range drawList {
@@ -1656,10 +1669,10 @@ func (a *App) drawPortraitBox(screen *ebiten.Image, img *ebiten.Image, x, y, w, 
 	if sw <= 0 || sh <= 0 {
 		return
 	}
-	op := &ebiten.DrawImageOptions{}
-	op.Filter = ebiten.FilterNearest
+	op := newPixelDrawOptions()
 	op.GeoM.Scale(float64(w)/sw, float64(h)/sh)
 	op.GeoM.Translate(float64(x), float64(y))
+	snapGeoMTranslation(&op.GeoM)
 	screen.DrawImage(img, op)
 }
 
@@ -1680,8 +1693,7 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 			a.tavernImg = ebiten.NewImage(44, 30)
 		}
 		a.tavernImg.WritePixels(rgba.Pix)
-		op := &ebiten.DrawImageOptions{}
-		op.Filter = ebiten.FilterNearest
+		op := newPixelDrawOptions()
 		op.GeoM.Scale(7, 7)
 		op.GeoM.Translate(float64(x+24), float64(y+100))
 		screen.DrawImage(a.tavernImg, op)
@@ -1879,11 +1891,11 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	if hero != nil {
 		combatShadow(screen, heroX+96, heroY+230)
 		sh := float64(hero.Bounds().Dy())
-		sc := 240.0 / sh
-		op := &ebiten.DrawImageOptions{}
-		op.Filter = ebiten.FilterNearest
+		sc := snapPixelScale(240.0, sh, true)
+		op := newPixelDrawOptions()
 		op.GeoM.Scale(sc, sc)
-		op.GeoM.Translate(heroX, heroY)
+		op.GeoM.Translate(snapPixel(heroX), snapPixel(heroY))
+		snapGeoMTranslation(&op.GeoM)
 		if a.playerGlow > 0 {
 			op.ColorScale.Scale(1.35, 1.25, 0.85, 1)
 		}
@@ -1899,14 +1911,14 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 		}
 		enemyY = heroY + 230 - float64(enemy.Bounds().Dy())*2
 		combatShadow(screen, enemyX+float64(enemy.Bounds().Dx()), heroY+230)
-		op := &ebiten.DrawImageOptions{}
-		op.Filter = ebiten.FilterNearest
+		op := newPixelDrawOptions()
 		op.GeoM.Scale(2.0, 2.0)
 		if mon.ID == "wolf" {
 			op.GeoM.Scale(-1, 1)
 			op.GeoM.Translate(float64(enemy.Bounds().Dx())*2, 0)
 		}
-		op.GeoM.Translate(enemyX, enemyY)
+		op.GeoM.Translate(snapPixel(enemyX), snapPixel(enemyY))
+		snapGeoMTranslation(&op.GeoM)
 		if a.enemyFlash > 0 && a.fx.Timer <= a.fx.MaxTime/2 && a.fx.Timer > a.fx.MaxTime/2-2 {
 			op.ColorScale.Scale(1.8, 0.45, 0.45, 1)
 		}

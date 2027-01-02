@@ -1,0 +1,36 @@
+# `cmd/previewproof` — 인게임 3단계 뷰포트 프리뷰 & 조합 QA 자동화
+
+한 번의 명령으로 캐릭터 조합을 **인게임 3단계 실제 표시 크기**로 Nearest-Neighbor 렌더링하고, 그리드·라벨·발바닥 기준선이 포함된 비교 프리뷰 시트 PNG와 자동 QA 리포트(JSON / Markdown)를 생성합니다.
+
+## 인게임 3단계 뷰포트 기준
+
+| 단계 | 용도 | 출력 크기 | 원본 렌더 스케일 |
+|---|---|---|---|
+| `explore_72` | 탐험 월드 | `58×72` | `scale=2` (`128×160` canonical) |
+| `card_inv_240` | 카드 / 인벤토리 | `192×240` | `scale=5` (`320×400` detail) |
+| `creation_400` | 캐릭터 생성창 | `320×400` | `scale=5` (`320×400` detail) |
+
+## 사용법
+
+```powershell
+# 기본 실행 (표준 프리셋, PNG 3종 + JSON/Markdown QA 리포트 생성)
+go run ./cmd/previewproof -out proof/viewport-preview
+
+# JSON 또는 Markdown만 지정 출력
+go run ./cmd/previewproof -out proof/viewport-preview -qa-report=json
+go run ./cmd/previewproof -out proof/viewport-preview -qa-report=md
+go run ./cmd/previewproof -out proof/viewport-preview -qa-report=proof/viewport-preview/custom-qa.json
+
+# 전체 매트릭스(4체형 × 4직업 × 4방향 + 경계 조합) 실행
+go run ./cmd/previewproof -out proof/viewport-preview -preset full
+
+# QA fail 조합 발견 시 비정상 종료 코드(2) 반환 (CI 게이트용)
+go run ./cmd/previewproof -out proof/viewport-preview -fail-on-anomaly
+```
+
+## 생성 산출물
+
+- `viewport_3stage_comparison.png`: 대표 조합별 72px / 240px / 400px 나란히 비교 시트 (체커보드 배경, 그리드, 발바닥 기준선, QA 배지 포함)
+- `viewport_4dir_sheet.png`: 4방향(정면/우측/후면/좌측 반전) 240px 비교 시트
+- `viewport_body_matrix.png`: 4체형(balanced/compact/broad/tall) 맨몸 및 장비 착용 240px 비교 시트
+- `qa-report.json` / `qa-report.md`: 조합별 해상도 정합, 바운딩 박스, 투명 여백(T/B/L/R), 발바닥 정렬 오차, 이상 조합 탐지(`empty_sprite`, `resolution_mismatch`, `canvas_clipping`, `tiny_silhouette`, `oversized_silhouette`, `foot_alignment_drift`, `foot_alignment_drift_72px`, `center_offset_excessive`, `viewport_scale_inconsistency`) 요약

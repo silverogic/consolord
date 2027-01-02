@@ -1,10 +1,14 @@
 package gfx
 
 import (
+	"fmt"
 	"image"
 	"image/color"
 	"image/draw"
+	"image/png"
 	"math"
+	"os"
+	"path/filepath"
 )
 
 // BodySilhouetteConfig holds procedural parameters for a specific build type
@@ -21,55 +25,55 @@ type BodySilhouetteConfig struct {
 	kneeToAnkle float64
 }
 
-// buildConfigs maps build types to their silhouette parameters
+// buildConfigs maps build types to their silhouette parameters (2.7-head chunky RPG standard)
 var buildConfigs = map[string]BodySilhouetteConfig{
 	"balanced": {
-		torsoHeight: 42, // pixels
-		torsoWidth:  32,
-		shoulderW:   34,
-		hipW:        28,
-		armLength:   28,
-		legLength:   48,
-		neckToWaist: 20,
-		waistToHip:  8,
-		hipToKnee:   28,
-		kneeToAnkle: 20,
-	},
-	"compact": {
-		torsoHeight: 38,
-		torsoWidth:  30,
-		shoulderW:   32,
-		hipW:        26,
-		armLength:   26,
-		legLength:   44,
-		neckToWaist: 18,
-		waistToHip:  8,
-		hipToKnee:   26,
-		kneeToAnkle: 18,
-	},
-	"broad": {
-		torsoHeight: 40,
+		torsoHeight: 48, // pixels (~39%)
 		torsoWidth:  36,
 		shoulderW:   40,
+		hipW:        34,
+		armLength:   32,
+		legLength:   31, // pixels (~25%)
+		neckToWaist: 26,
+		waistToHip:  10,
+		hipToKnee:   16,
+		kneeToAnkle: 15,
+	},
+	"compact": {
+		torsoHeight: 44,
+		torsoWidth:  34,
+		shoulderW:   38,
 		hipW:        32,
 		armLength:   30,
-		legLength:   46,
-		neckToWaist: 19,
-		waistToHip:  8,
-		hipToKnee:   27,
-		kneeToAnkle: 19,
+		legLength:   28,
+		neckToWaist: 24,
+		waistToHip:  10,
+		hipToKnee:   14,
+		kneeToAnkle: 14,
+	},
+	"broad": {
+		torsoHeight: 48,
+		torsoWidth:  40,
+		shoulderW:   44,
+		hipW:        36,
+		armLength:   32,
+		legLength:   30,
+		neckToWaist: 26,
+		waistToHip:  10,
+		hipToKnee:   15,
+		kneeToAnkle: 15,
 	},
 	"tall": {
-		torsoHeight: 48,
-		torsoWidth:  28,
-		shoulderW:   30,
-		hipW:        24,
-		armLength:   32,
-		legLength:   54,
-		neckToWaist: 24,
-		waistToHip:  8,
-		hipToKnee:   32,
-		kneeToAnkle: 22,
+		torsoHeight: 52,
+		torsoWidth:  34,
+		shoulderW:   38,
+		hipW:        32,
+		armLength:   34,
+		legLength:   36,
+		neckToWaist: 28,
+		waistToHip:  10,
+		hipToKnee:   18,
+		kneeToAnkle: 18,
 	},
 }
 
@@ -104,12 +108,13 @@ var skinPalettes = map[string]ShadingPalette{
 	},
 }
 
-// GenerateBodySilhouette creates a clean 2.5D body silhouette with 3-tone shading
+// GenerateBodySilhouette creates a clean 2.5D body silhouette with 3-tone shading.
+// Dimensions are derived from CharacterSpec (single source of truth: 128x160).
 // buildType: "balanced", "compact", "broad", "tall"
 // facing: "F" (front), "S" (side), "B" (back)
 // skinTone: "light", "warm", "tan", "bronze"
-// Returns a 128x160 image
 func GenerateBodySilhouette(buildType, facing, skinTone string) *image.RGBA {
+	spec := GetSpecForClass(buildType)
 	cfg, ok := buildConfigs[buildType]
 	if !ok {
 		cfg = buildConfigs["balanced"]
@@ -120,11 +125,10 @@ func GenerateBodySilhouette(buildType, facing, skinTone string) *image.RGBA {
 		palette = skinPalettes["light"]
 	}
 
-	// Create canvas: 128x160
-	img := image.NewRGBA(image.Rect(0, 0, 128, 160))
+	img := image.NewRGBA(image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight))
 	draw.Draw(img, img.Bounds(), &image.Uniform{color.RGBA{255, 255, 255, 0}}, image.Point{}, draw.Src)
 
-	centerX := 64.0
+	centerX := float64(spec.CanvasWidth) / 2.0
 	headY := 16.0
 
 	// Draw head (circle)
@@ -238,13 +242,14 @@ var headModules = map[string]HeadModuleConfig{
 }
 
 // ComposeCharacter assembles a character from procedurally generated parts
-// Returns a 128x160 image
+// using CharacterSpec (128x160 unified standard).
 func ComposeCharacter(bodyType, faceShape, expression, pose, skinTone string) *image.RGBA {
+	spec := GetSpecForClass(bodyType)
 	// Generate base body
 	bodyImg := GenerateBodySilhouette(bodyType, "F", skinTone)
 
-	// Create output canvas
-	out := image.NewRGBA(image.Rect(0, 0, 128, 160))
+	// Create output canvas from CharacterSpec
+	out := image.NewRGBA(image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight))
 	draw.Draw(out, out.Bounds(), &image.Uniform{color.RGBA{255, 255, 255, 0}}, image.Point{}, draw.Src)
 
 	// Draw body
@@ -261,7 +266,7 @@ func ComposeCharacter(bodyType, faceShape, expression, pose, skinTone string) *i
 		headConfig = headModules["round"]
 	}
 
-	centerX := 64.0
+	centerX := float64(spec.CanvasWidth) / 2.0
 	headY := 16.0
 
 	// Draw face details
@@ -363,17 +368,320 @@ func InterpolateMotionFrames(keyFrames map[string]*image.RGBA, fps int) []image.
 	return frames
 }
 
+// NormalizeHumanSprite fits any human pixel-art sprite onto the canonical
+// spec.CanvasWidth × spec.CanvasHeight (128×160) canvas using integer nearest-neighbor
+// scaling, centered horizontally and grounded at the foot baseline, preserving exact
+// palette colors and binary alpha without blurring or halo artifacts.
+func NormalizeHumanSprite(src image.Image, spec CharacterSpec) *image.NRGBA {
+	dstW, dstH := spec.CanvasWidth, spec.CanvasHeight
+	if dstW <= 0 || dstH <= 0 {
+		base := BaseCharacterSpec()
+		dstW, dstH = base.CanvasWidth, base.CanvasHeight
+	}
+	dst := image.NewNRGBA(image.Rect(0, 0, dstW, dstH))
+	if src == nil {
+		return dst
+	}
+	b := src.Bounds()
+	if b.Dx() == dstW && b.Dy() == dstH {
+		for y := 0; y < dstH; y++ {
+			for x := 0; x < dstW; x++ {
+				dst.Set(x, y, src.At(b.Min.X+x, b.Min.Y+y))
+			}
+		}
+		return dst
+	}
+
+	// Compute opaque bounding box
+	minX, maxX := b.Max.X, b.Min.X-1
+	minY, maxY := b.Max.Y, b.Min.Y-1
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := src.At(x, y).RGBA(); a > 0 {
+				if x < minX {
+					minX = x
+				}
+				if x > maxX {
+					maxX = x
+				}
+				if y < minY {
+					minY = y
+				}
+				if y > maxY {
+					maxY = y
+				}
+			}
+		}
+	}
+	if maxX < minX || maxY < minY {
+		return dst
+	}
+	ow, oh := maxX-minX+1, maxY-minY+1
+
+	scale := 3
+	if b.Dy() > 45 {
+		scale = 2
+	}
+	for scale > 1 && (ow*scale > dstW-4 || oh*scale > dstH-12) {
+		scale--
+	}
+
+	sw, sh := ow*scale, oh*scale
+	offX := (dstW - sw) / 2
+	footY := dstH - 8
+	offY := footY - sh
+	if offY < 4 {
+		offY = (dstH - sh) / 2
+	}
+
+	for y := 0; y < oh; y++ {
+		for x := 0; x < ow; x++ {
+			c := src.At(minX+x, minY+y)
+			if _, _, _, a := c.RGBA(); a == 0 {
+				continue
+			}
+			for j := 0; j < scale; j++ {
+				for i := 0; i < scale; i++ {
+					dst.Set(offX+x*scale+i, offY+y*scale+j, c)
+				}
+			}
+		}
+	}
+	return dst
+}
+
+// GenerateBaseSheets renders all canonical 128x160 bald base class PNG sheets
+// for the balanced bodyType directly from the CharacterSpec engine into dir.
+func GenerateBaseSheets(dir string) (int, error) {
+	return GenerateBaseSheetsForBody(dir, "balanced")
+}
+
+// GenerateBaseSheetsForBody renders all 88 128x160 bald base sheets for a specific
+// bodyType ("balanced", "compact", "broad", "tall") directly from the engine into dir.
+// Pure-black outlines are warmed to #231B17 for embedded sprite QA compliance.
+func GenerateBaseSheetsForBody(dir, bodyType string) (int, error) {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return 0, err
+	}
+	dirs := []struct {
+		name string
+		dir  FacingDir
+	}{
+		{"south", DirDown},
+		{"east", DirRight},
+		{"north", DirUp},
+		{"west", DirLeft},
+	}
+
+	writeSheet := func(filename string, pose MotionPose) error {
+		im := BaseMotionImageForBody(pose, bodyType)
+		// Warm pure-black outline pixels to #231B17 (RGB 35,27,23) for embedded PNG palette compliance
+		out := image.NewNRGBA(im.Bounds())
+		copy(out.Pix, im.Pix)
+		for i := 0; i < len(out.Pix); i += 4 {
+			if out.Pix[i+3] == 255 && out.Pix[i] < 26 && out.Pix[i+1] < 26 && out.Pix[i+2] < 26 {
+				out.Pix[i], out.Pix[i+1], out.Pix[i+2] = 0x23, 0x1B, 0x17
+			}
+		}
+		f, err := os.Create(filepath.Join(dir, filename))
+		if err != nil {
+			return err
+		}
+		defer f.Close()
+		return png.Encode(f, out)
+	}
+
+	count := 0
+	for _, d := range dirs {
+		idleName := "base_idle_" + d.name + ".png"
+		if d.name == "south" {
+			idleName = "base.png"
+		}
+		if err := writeSheet(idleName, MotionPose{Action: MotionIdle, Facing: d.dir, ScaleY: 1}); err != nil {
+			return count, err
+		}
+		count++
+
+		for i := 1; i <= 8; i++ {
+			name := fmt.Sprintf("base_walk_%s_%d.png", d.name, i)
+			if d.name == "south" {
+				name = fmt.Sprintf("base_walk%d.png", i)
+			}
+			phase := ((i - 1) * 1000) / 8
+			if err := writeSheet(name, MotionPose{Action: MotionWalk, Phase: phase, Facing: d.dir, ScaleY: 1}); err != nil {
+				return count, err
+			}
+			count++
+		}
+
+		for i := 1; i <= 4; i++ {
+			phase := ((i - 1) * 1000) / 4
+			if err := writeSheet(fmt.Sprintf("base_run_%s_%d.png", d.name, i), MotionPose{Action: MotionRun, Phase: phase, Facing: d.dir, ScaleY: 1}); err != nil {
+				return count, err
+			}
+			count++
+		}
+
+		for i := 1; i <= 3; i++ {
+			phase := []int{250, 480, 750}[i-1]
+			if err := writeSheet(fmt.Sprintf("base_attack_%s_%d.png", d.name, i), MotionPose{Action: MotionAttack, Phase: phase, Facing: d.dir, ScaleY: 1}); err != nil {
+				return count, err
+			}
+			count++
+			if err := writeSheet(fmt.Sprintf("base_pull_%s_%d.png", d.name, i), MotionPose{Action: MotionPull, Phase: phase, Facing: d.dir, ScaleY: 1}); err != nil {
+				return count, err
+			}
+			count++
+		}
+
+		if err := writeSheet("base_bow_"+d.name+".png", MotionPose{Action: MotionBow, Phase: 450, Facing: d.dir, ScaleY: 1}); err != nil {
+			return count, err
+		}
+		count++
+		if err := writeSheet("base_sit_"+d.name+".png", MotionPose{Action: MotionSit, Phase: 500, Facing: d.dir, ScaleY: 1}); err != nil {
+			return count, err
+		}
+		count++
+		if err := writeSheet("base_lying_"+d.name+".png", MotionPose{Action: MotionSupine, Phase: 500, Facing: d.dir, ScaleY: 1}); err != nil {
+			return count, err
+		}
+		count++
+	}
+	return count, nil
+}
+
+// ExportBasePreviewProof writes crisp 128x160 front/side/back/walk preview PNGs
+// and a combined 2x scaled contact sheet into dir for visual QA inspection.
+func ExportBasePreviewProof(dir string) ([]string, error) {
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		return nil, err
+	}
+	spec := BaseCharacterSpec()
+	items := []struct {
+		name string
+		pose MotionPose
+	}{
+		{"base_front_idle.png", MotionPose{Action: MotionIdle, Facing: DirDown, ScaleY: 1}},
+		{"base_side_idle.png", MotionPose{Action: MotionIdle, Facing: DirRight, ScaleY: 1}},
+		{"base_back_idle.png", MotionPose{Action: MotionIdle, Facing: DirUp, ScaleY: 1}},
+		{"base_front_walk.png", MotionPose{Action: MotionWalk, Phase: 250, Facing: DirDown, ScaleY: 1}},
+		{"base_side_walk.png", MotionPose{Action: MotionWalk, Phase: 250, Facing: DirRight, ScaleY: 1}},
+	}
+
+	var paths []string
+	var imgs []*image.NRGBA
+	for _, it := range items {
+		im := BaseMotionImage(it.pose)
+		imgs = append(imgs, im)
+		p := filepath.Join(dir, it.name)
+		f, err := os.Create(p)
+		if err != nil {
+			return paths, err
+		}
+		if err := png.Encode(f, im); err != nil {
+			f.Close()
+			return paths, err
+		}
+		f.Close()
+		paths = append(paths, p)
+	}
+
+	// Also export a 2x nearest-neighbor contact sheet on a warm neutral backdrop for easy inspection
+	sc := 2
+	cw, ch := spec.CanvasWidth*sc, spec.CanvasHeight*sc
+	sheet := image.NewNRGBA(image.Rect(0, 0, cw*len(imgs), ch))
+	bg := color.NRGBA{0xE8, 0xDF, 0xD0, 0xFF}
+	for y := 0; y < ch; y++ {
+		for x := 0; x < cw*len(imgs); x++ {
+			sheet.SetNRGBA(x, y, bg)
+		}
+	}
+	for idx, im := range imgs {
+		ox := idx * cw
+		for y := 0; y < spec.CanvasHeight; y++ {
+			for x := 0; x < spec.CanvasWidth; x++ {
+				c := im.NRGBAAt(x, y)
+				if c.A == 0 {
+					continue
+				}
+				for j := 0; j < sc; j++ {
+					for i := 0; i < sc; i++ {
+						sheet.SetNRGBA(ox+x*sc+i, y*sc+j, c)
+					}
+				}
+			}
+		}
+	}
+	sheetPath := filepath.Join(dir, "base_preview_sheet.png")
+	f, err := os.Create(sheetPath)
+	if err != nil {
+		return paths, err
+	}
+	if err := png.Encode(f, sheet); err != nil {
+		f.Close()
+		return paths, err
+	}
+	f.Close()
+	paths = append(paths, sheetPath)
+
+	// Export 2-row walk/run consecutive frame strip (Row 1: Front+Side Walk, Row 2: Front+Side Run)
+	phases := []int{0, 250, 500, 750}
+	cols := len(phases) * 2
+	strip := image.NewNRGBA(image.Rect(0, 0, cw*cols, ch*2))
+	for y := 0; y < ch*2; y++ {
+		for x := 0; x < cw*cols; x++ {
+			strip.SetNRGBA(x, y, bg)
+		}
+	}
+	blitStrip := func(row, col int, im *image.NRGBA) {
+		ox, oy := col*cw, row*ch
+		for y := 0; y < spec.CanvasHeight; y++ {
+			for x := 0; x < spec.CanvasWidth; x++ {
+				c := im.NRGBAAt(x, y)
+				if c.A == 0 {
+					continue
+				}
+				for j := 0; j < sc; j++ {
+					for i := 0; i < sc; i++ {
+						strip.SetNRGBA(ox+x*sc+i, oy+y*sc+j, c)
+					}
+				}
+			}
+		}
+	}
+	for i, ph := range phases {
+		blitStrip(0, i, BaseMotionImage(MotionPose{Action: MotionWalk, Phase: ph, Facing: DirDown, ScaleY: 1}))
+		blitStrip(0, len(phases)+i, BaseMotionImage(MotionPose{Action: MotionWalk, Phase: ph, Facing: DirRight, ScaleY: 1}))
+		blitStrip(1, i, BaseMotionImage(MotionPose{Action: MotionRun, Phase: ph, Facing: DirDown, ScaleY: 1}))
+		blitStrip(1, len(phases)+i, BaseMotionImage(MotionPose{Action: MotionRun, Phase: ph, Facing: DirRight, ScaleY: 1}))
+	}
+	stripPath := filepath.Join(dir, "base_walk_run_strip.png")
+	sf, err := os.Create(stripPath)
+	if err != nil {
+		return paths, err
+	}
+	if err := png.Encode(sf, strip); err != nil {
+		sf.Close()
+		return paths, err
+	}
+	sf.Close()
+	paths = append(paths, stripPath)
+	return paths, nil
+}
+
 // interpolateFrames blends two frames together with smooth motion
 func interpolateFrames(frame1, frame2 *image.RGBA, progress float64) *image.RGBA {
 	if frame1 == nil || frame2 == nil {
 		return nil
 	}
 
-	out := image.NewRGBA(image.Rect(0, 0, 128, 160))
+	spec := BaseCharacterSpec()
+	w, h := spec.CanvasWidth, spec.CanvasHeight
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
 
 	// Simple cross-fade with motion blur (lerp pixel positions)
-	for y := 0; y < 160; y++ {
-		for x := 0; x < 128; x++ {
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
 			// Get colors from both frames
 			r1, g1, b1, a1 := frame1.At(x, y).RGBA()
 			r2, g2, b2, a2 := frame2.At(x, y).RGBA()

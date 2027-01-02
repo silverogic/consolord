@@ -11,16 +11,36 @@ import (
 )
 
 func main() {
-	fmt.Println("=== Asset Generator Compatibility Test ===\n")
+	fmt.Println("=== Asset Generator & CharacterSpec Verification ===")
+	fmt.Println()
+
+	spec := gfx.BaseCharacterSpec()
+	if spec.CanvasWidth != 128 || spec.CanvasHeight != 160 {
+		log.Fatalf("Unexpected BaseCharacterSpec canvas: %dx%d (want 128x160)", spec.CanvasWidth, spec.CanvasHeight)
+	}
+	fmt.Printf("0. CharacterSpec verified: %dx%d (sockets: TopY=%d BrowLineY=%d NeckY=%d HipY=%d Hand=(%d,%d))\n",
+		spec.CanvasWidth, spec.CanvasHeight,
+		spec.Sockets.TopY, spec.Sockets.BrowLineY, spec.Sockets.NeckY, spec.Sockets.HipY,
+		spec.Sockets.HandX, spec.Sockets.HandY)
 
 	// Test 1: Generate a body silhouette
-	fmt.Println("1. Testing GenerateBodySilhouette()...")
+	fmt.Println("\n1. Testing GenerateBodySilhouette()...")
 	bodyImg := gfx.GenerateBodySilhouette("balanced", "F", "light")
 	if bodyImg == nil {
 		log.Fatal("Failed to generate body silhouette")
 	}
 	bounds := bodyImg.Bounds()
+	if bounds.Dx() != spec.CanvasWidth || bounds.Dy() != spec.CanvasHeight {
+		log.Fatalf("Body silhouette bounds %dx%d != spec %dx%d", bounds.Dx(), bounds.Dy(), spec.CanvasWidth, spec.CanvasHeight)
+	}
 	fmt.Printf("   ✓ Generated body: %dx%d\n", bounds.Dx(), bounds.Dy())
+
+	// Test 1b: NormalizeHumanSprite
+	norm := gfx.NormalizeHumanSprite(image.NewRGBA(image.Rect(0, 0, 54, 36)), spec)
+	if norm.Bounds().Dx() != spec.CanvasWidth || norm.Bounds().Dy() != spec.CanvasHeight {
+		log.Fatalf("NormalizeHumanSprite bounds %v != %dx%d", norm.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
+	}
+	fmt.Printf("   ✓ NormalizeHumanSprite output: %dx%d\n", norm.Bounds().Dx(), norm.Bounds().Dy())
 
 	// Test 2: Compose a character
 	fmt.Println("\n2. Testing ComposeCharacter()...")
@@ -47,13 +67,13 @@ func main() {
 
 	// Test 4: Verify compatibility with AvatarSpec
 	fmt.Println("\n4. Testing compatibility with AvatarSpec...")
-	spec := data.AvatarSpec{
+	avatarSpec := data.AvatarSpec{
 		BodyType:   "balanced",
 		FaceShape:  "round",
 		Expression: "calm",
 		Skin:       "light",
 	}
-	fmt.Printf("   ✓ AvatarSpec created: %+v\n", spec)
+	fmt.Printf("   ✓ AvatarSpec created: %+v\n", avatarSpec)
 
 	// Test 5: Verify all builds work
 	fmt.Println("\n5. Testing all build types...")

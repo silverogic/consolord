@@ -10,6 +10,7 @@ import (
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/hajimehoshi/ebiten/v2/vector"
 	"github.com/silverogic/consolord/internal/game"
+	"github.com/silverogic/consolord/internal/ui"
 )
 
 type groundArt struct{ grass, stone, earth, river *image.RGBA }
@@ -142,14 +143,14 @@ func dressGround(dst *ebiten.Image, tm *game.TileMap, props map[string]*ebiten.I
 			switch c {
 			case 'U':
 				for _, r := range []float32{73, 66, 47} {
-					vector.StrokeCircle(dst, px, py, r, 3, color.RGBA{72, 49, 27, 120}, false)
-					vector.StrokeCircle(dst, px, py, r-2, 1, color.RGBA{182, 154, 98, 190}, false)
+					vector.StrokeCircle(dst, px, py, r, 3, ui.ColPlazaRingDark, false)
+					vector.StrokeCircle(dst, px, py, r-2, 1, ui.ColPlazaRingLight, false)
 				}
 			case '=', '~':
 				if c == '=' {
 					for _, edge := range []float32{-15, 12} {
-						vector.DrawFilledRect(dst, px+edge, py-16, 3, 32, color.RGBA{65, 42, 27, 255}, false)
-						vector.DrawFilledRect(dst, px+edge-1, py-14, 5, 5, color.RGBA{199, 142, 77, 255}, false)
+						vector.DrawFilledRect(dst, px+edge, py-16, 3, 32, ui.ColBridgeRail, false)
+						vector.DrawFilledRect(dst, px+edge-1, py-14, 5, 5, ui.ColBridgePost, false)
 					}
 					continue
 				}
@@ -176,10 +177,11 @@ func dressGround(dst *ebiten.Image, tm *game.TileMap, props map[string]*ebiten.I
 			if sp == nil {
 				continue
 			}
-			op := &ebiten.DrawImageOptions{}
-			s := size / float64(sp.Bounds().Dy())
+			op := newPixelDrawOptions()
+			s := snapPixelScale(size, float64(sp.Bounds().Dy()), false)
 			op.GeoM.Scale(s, s)
-			op.GeoM.Translate(float64(px)-size/2, float64(py)-size/2)
+			op.GeoM.Translate(snapPixel(float64(px)-float64(sp.Bounds().Dx())*s/2), snapPixel(float64(py)-float64(sp.Bounds().Dy())*s/2))
+			snapGeoMTranslation(&op.GeoM)
 			dst.DrawImage(sp, op)
 		}
 	}
@@ -200,9 +202,9 @@ func drawRipples(dst *ebiten.Image, tm *game.TileMap, camX, camY, scale float64,
 			px := float32(b.Min.X) + float32((float64(x*8+2+h%4)-camX)*scale)
 			py := float32(b.Min.Y) + float32((float64(y*8+2+h/7%4)-camY)*scale)
 			r := float32(1 + min(phase, 5-phase)*2)
-			vector.DrawFilledRect(dst, px-r, py, r*2, 1, color.RGBA{127, 182, 189, 198}, false)
+			vector.DrawFilledRect(dst, px-r, py, r*2, 1, ui.ColRippleLight, false)
 			if phase == 2 {
-				vector.DrawFilledRect(dst, px, py-2, 1, 5, color.RGBA{191, 225, 236, 250}, false)
+				vector.DrawFilledRect(dst, px, py-2, 1, 5, ui.ColRippleGlint, false)
 			}
 		}
 	}
@@ -297,9 +299,10 @@ func drawArena(dst *ebiten.Image, tiles map[string]*ebiten.Image, e *game.Engine
 	if im == nil {
 		return
 	}
-	op := &ebiten.DrawImageOptions{}
+	op := newPixelDrawOptions()
 	op.GeoM.Scale(float64(w)/570, float64(h)/146)
 	op.GeoM.Translate(float64(x), float64(y))
+	snapGeoMTranslation(&op.GeoM)
 	if e.Time == game.TimeNight {
 		op.ColorScale.Scale(.48, .56, .78, 1)
 	}
@@ -358,23 +361,24 @@ func drawBattleForeground(dst *ebiten.Image, props map[string]*ebiten.Image, e *
 		if sp == nil {
 			continue
 		}
-		op := &ebiten.DrawImageOptions{}
-		s := 64 / float64(sp.Bounds().Dx())
+		op := newPixelDrawOptions()
+		s := snapPixelScale(64, float64(sp.Bounds().Dx()), false)
 		op.GeoM.Scale(s, s)
-		op.GeoM.Translate(float64(x+10+i*(w-84)), float64(y+h-2)-float64(sp.Bounds().Dy())*s)
+		op.GeoM.Translate(snapPixel(float64(x+10+i*(w-84))), snapPixel(float64(y+h-2)-float64(sp.Bounds().Dy())*s))
+		snapGeoMTranslation(&op.GeoM)
 		op.ColorScale.Scale(.66, .67, .72, 1)
 		dst.DrawImage(sp, op)
 	}
 	for i := 0; i < 19; i++ {
 		px := x + 5 + (tileHash(i, 15)+tick/3)%(w-10)
 		py := y + 8 + (tileHash(i, 93)+tick/5)%(h-22)
-		vector.DrawFilledRect(dst, float32(px), float32(py), 2, 2, color.RGBA{136, 111, 78, 154}, false)
+		vector.DrawFilledRect(dst, float32(px), float32(py), 2, 2, ui.ColMoteBattle, false)
 	}
 }
 
 func combatShadow(dst *ebiten.Image, x, y float64) {
 	for i := -7; i <= 7; i++ {
 		r := float32(math.Sqrt(float64(49-i*i)) * 9)
-		vector.DrawFilledRect(dst, float32(x)-r, float32(y)+float32(i), 2*r, 1, color.RGBA{18, 11, 18, 126}, false)
+		vector.DrawFilledRect(dst, float32(x)-r, float32(y)+float32(i), 2*r, 1, ui.ColCombatShadow, false)
 	}
 }

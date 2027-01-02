@@ -15,6 +15,7 @@ import (
 )
 
 func checkParts(t *testing.T, folder string, check func(string, image.Image)) {
+	spec := BaseCharacterSpec()
 	dir := "assets/sprites/paperdoll/" + folder + "/"
 	files, err := assetsFS.ReadDir(strings.TrimSuffix(dir, "/"))
 	if err != nil || len(files) == 0 {
@@ -32,21 +33,182 @@ func checkParts(t *testing.T, folder string, check func(string, image.Image)) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if im.Bounds() != image.Rect(0, 0, 128, 160) {
+		if im.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
 			t.Fatal(f.Name(), im.Bounds())
 		}
 		check(strings.TrimSuffix(f.Name(), ".png"), im)
 	}
 }
 
+func TestCharacterSpecUnified128x160(t *testing.T) {
+	spec := BaseCharacterSpec()
+	if spec.CanvasWidth != 128 || spec.CanvasHeight != 160 {
+		t.Fatalf("BaseCharacterSpec canvas = %dx%d, want 128x160", spec.CanvasWidth, spec.CanvasHeight)
+	}
+	if PaperDollW != spec.CanvasWidth || PaperDollH != spec.CanvasHeight {
+		t.Fatalf("PaperDoll %dx%d != CharacterSpec %dx%d", PaperDollW, PaperDollH, spec.CanvasWidth, spec.CanvasHeight)
+	}
+	if CanonicalSockets != spec.Sockets {
+		t.Fatalf("CanonicalSockets %+v != CharacterSpec.Sockets %+v", CanonicalSockets, spec.Sockets)
+	}
+
+	// Verify base_model / body_pose renders directly at 128x160
+	for _, dir := range []FacingDir{DirDown, DirUp, DirRight, DirLeft} {
+		im := BaseMotionImage(MotionPose{Action: MotionIdle, Facing: dir, ScaleY: 1})
+		if im.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
+			t.Fatalf("BaseMotionImage(dir=%v) bounds = %v, want %dx%d", dir, im.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
+		}
+	}
+
+	// Verify all embedded base*.png class sheets are unified at 128x160
+	entries, err := assetsFS.ReadDir("assets/sprites/classes")
+	if err != nil {
+		t.Fatalf("readdir classes: %v", err)
+	}
+	baseCount := 0
+	for _, ent := range entries {
+		name := ent.Name()
+		if ent.IsDir() || !strings.HasSuffix(name, ".png") {
+			continue
+		}
+		if name != "base.png" && !strings.HasPrefix(name, "base_") {
+			continue
+		}
+		raw, err := assetsFS.ReadFile("assets/sprites/classes/" + name)
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+		im, _, err := image.Decode(bytes.NewReader(raw))
+		if err != nil {
+			t.Fatalf("decode %s: %v", name, err)
+		}
+		if im.Bounds().Dx() != spec.CanvasWidth || im.Bounds().Dy() != spec.CanvasHeight {
+			t.Fatalf("classes/%s bounds = %v, want %dx%d", name, im.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
+		}
+		baseCount++
+	}
+	if baseCount == 0 {
+		t.Fatal("no embedded base*.png class sheets found")
+	}
+
+	// Verify generator and normalizer conform to CharacterSpec
+	if sil := GenerateBodySilhouette("balanced", "F", "light"); sil.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
+		t.Fatalf("GenerateBodySilhouette bounds = %v, want %dx%d", sil.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
+	}
+	if norm := NormalizeHumanSprite(image.NewNRGBA(image.Rect(0, 0, 54, 36)), spec); norm.Bounds() != image.Rect(0, 0, spec.CanvasWidth, spec.CanvasHeight) {
+		t.Fatalf("NormalizeHumanSprite bounds = %v, want %dx%d", norm.Bounds(), spec.CanvasWidth, spec.CanvasHeight)
+	}
+}
+
+func TestFourBodyTypesDistinctAndGrounded(t *testing.T) {
+	measure := func(bt string) (topY, botY, width int) {
+		spec := GetSpecForBodyType(bt)
+		if spec.CanvasWidth != 128 || spec.CanvasHeight != 160 {
+			t.Fatalf("%s canvas = %dx%d, want 128x160", bt, spec.CanvasWidth, spec.CanvasHeight)
+		}
+		im := BaseMotionImageForBody(MotionPose{Action: MotionIdle, Facing: DirDown, ScaleY: 1}, bt)
+		if im.Bounds() != image.Rect(0, 0, 128, 160) {
+			t.Fatalf("%s image bounds = %v, want 128x160", bt, im.Bounds())
+		}
+		if n := countOrphans(im); n != 0 {
+			t.Fatalf("%s has %d orphan pixels", bt, n)
+		}
+		minX, maxX := 128, -1
+		minY, maxY := 160, -1
+		for y := 0; y < 160; y++ {
+			for x := 0; x < 128; x++ {
+				if im.NRGBAAt(x, y).A > 0 {
+					minY = min(minY, y)
+					maxY = max(maxY, y)
+					if y >= spec.Sockets.NeckY+6 && y <= spec.Sockets.HipY {
+						minX = min(minX, x)
+						maxX = max(maxX, x)
+					}
+				}
+			}
+		}
+		return minY, maxY, maxX - minX + 1
+	}
+
+	balTop, balBot, balW := measure("balanced")
+	cmpTop, cmpBot, _ := measure("compact")
+	brdTop, brdBot, brdW := measure("broad")
+	talTop, talBot, talW := measure("tall")
+
+	// All 4 body types stay grounded on the same floor line (within 2px)
+	for name, bot := range map[string]int{"compact": cmpBot, "broad": brdBot, "tall": talBot} {
+		if absPixel(bot-balBot) > 2 {
+			t.Fatalf("%s foot baseline %d drifts from balanced %d", name, bot, balBot)
+		}
+	}
+	// Height hierarchy: compact < balanced < tall (smaller topY = taller)
+	if !(cmpTop > balTop && balTop > talTop) {
+		t.Fatalf("expected compact(%d) > balanced(%d) > tall(%d) topY", cmpTop, balTop, talTop)
+	}
+	// Width hierarchy: broad > balanced > tall
+	if !(brdW > balW && balW > talW) {
+		t.Fatalf("expected broad(%d) > balanced(%d) > tall(%d) width", brdW, balW, talW)
+	}
+	_ = brdTop
+}
+
+func TestTenEquipmentSlotsAndMutualExclusion(t *testing.T) {
+	if len(AllEquipmentSlots) != 10 {
+		t.Fatalf("expected 10 canonical equipment slots, got %d", len(AllEquipmentSlots))
+	}
+
+	// FullBody <-> Top/Bottom mutual exclusion
+	l := NewEquipmentLoadout()
+	l.Equip(SlotTop, "knight_plate")
+	l.Equip(SlotBottom, "knight_greaves")
+	l.Equip(SlotFullBody, "mage_robe")
+	if l.Get(SlotFullBody) != "mage_robe" || l.Get(SlotTop) != "" || l.Get(SlotBottom) != "" {
+		t.Fatalf("FullBody must clear Top and Bottom: %+v", l.Slots)
+	}
+	l.Equip(SlotTop, "archer_tunic")
+	if l.Get(SlotTop) != "archer_tunic" || l.Get(SlotFullBody) != "" {
+		t.Fatalf("Top must clear FullBody: %+v", l.Slots)
+	}
+
+	// OneHandWeapon + Shield coexist; TwoHandWeapon <-> Shield mutually exclusive
+	l.Equip(SlotOneHandWeapon, "knight_sword")
+	l.Equip(SlotShield, "iron_shield")
+	if l.Get(SlotOneHandWeapon) != "knight_sword" || l.Get(SlotShield) != "iron_shield" {
+		t.Fatalf("OneHandWeapon and Shield must coexist: %+v", l.Slots)
+	}
+	l.Equip(SlotTwoHandWeapon, "mage_staff")
+	if l.Get(SlotTwoHandWeapon) != "mage_staff" || l.Get(SlotShield) != "" {
+		t.Fatalf("TwoHandWeapon must clear Shield: %+v", l.Slots)
+	}
+	l.Equip(SlotShield, "oak_buckler")
+	if l.Get(SlotShield) != "oak_buckler" || l.Get(SlotTwoHandWeapon) != "" {
+		t.Fatalf("Shield must clear TwoHandWeapon: %+v", l.Slots)
+	}
+
+	// Mage default outfit uses SlotFullBody
+	mageSpec := DefaultClassAvatar("mage", "warm", "calm", "", "brown")
+	mageLoadout := ResolveLoadoutFromAvatarSpec(mageSpec)
+	if mageLoadout.Get(SlotFullBody) != "mage_robe" || mageLoadout.Get(SlotTop) != "" || mageLoadout.Get(SlotBottom) != "" {
+		t.Fatalf("Mage default outfit must occupy SlotFullBody: %+v", mageLoadout.Slots)
+	}
+
+	// Cape Z-order: first (behind) in front/side, last (on top) in DirUp
+	downOrder := SlotZOrder(DirDown)
+	upOrder := SlotZOrder(DirUp)
+	if downOrder[0] != SlotCape || upOrder[len(upOrder)-1] != SlotCape {
+		t.Fatalf("unexpected Cape Z-order: down=%v up=%v", downOrder, upOrder)
+	}
+}
+
 func TestBackViewHeadgearDomeCentered(t *testing.T) {
+	spec := BaseCharacterSpec()
 	checkParts(t, "head", func(id string, im image.Image) {
 		if !strings.HasSuffix(id, "_up") && id != "iron_helm" {
 			return
 		}
-		lo, hi := 128, -1
+		lo, hi := spec.CanvasWidth, -1
 		for y := 0; y <= 52; y++ {
-			for x := 0; x < 128; x++ {
+			for x := 0; x < spec.CanvasWidth; x++ {
 				r, g, _, a := im.At(x, y).RGBA()
 				if a < 32768 || strings.HasPrefix(id, "iron_helm") && (y < 28 || r > g*13/10) || id == "tricorn_hat_up" && y < 14 {
 					continue
@@ -55,24 +217,31 @@ func TestBackViewHeadgearDomeCentered(t *testing.T) {
 				hi = max(hi, x)
 			}
 		}
-		if hi < lo || math.Abs(float64(lo+hi)/2-64) > 2 {
+		if hi < lo || math.Abs(float64(lo+hi)/2-float64(spec.CanvasWidth)/2) > 2 {
 			t.Errorf("%s dome %d..%d", id, lo, hi)
 		}
 	})
 }
 func TestHatsNeverCoverEyes(t *testing.T) {
+	spec := BaseCharacterSpec()
+	fit := FittingOffsetsFor(spec, DirDown)
 	checkParts(t, "head", func(id string, im image.Image) {
 		w := LookupHeadWearable(id)
 		if w.Mode != WearModeCap {
 			return
 		}
-		if w.ClipHairAbove != 32 {
-			t.Errorf("%s clipping", id)
+		if w.ClipHairAbove != LegacyWearableSockets.BrowLineY {
+			t.Errorf("%s clipping = %d, want %d", id, w.ClipHairAbove, LegacyWearableSockets.BrowLineY)
 		}
-		for y := 33 - w.OffsetY; y < 160; y++ {
-			for x := 0; x < 128; x++ {
+		// After fitting CapY onto the 2.7-head base body, hat brim must stay <= BrowLineY (48),
+		// strictly above the eyes (y=55..64).
+		for y := 0; y < spec.CanvasHeight; y++ {
+			if y+fit.CapY <= spec.Sockets.BrowLineY {
+				continue
+			}
+			for x := 0; x < spec.CanvasWidth; x++ {
 				if _, _, _, a := im.At(x, y).RGBA(); a != 0 {
-					t.Errorf("%s at %d,%d", id, x, y)
+					t.Errorf("%s fitted pixel at y=%d (src %d + CapY %d) exceeds BrowLineY=%d", id, y+fit.CapY, y, fit.CapY, spec.Sockets.BrowLineY)
 					return
 				}
 			}
@@ -80,12 +249,18 @@ func TestHatsNeverCoverEyes(t *testing.T) {
 	})
 }
 func TestWeaponGripAlignedToHandSocket(t *testing.T) {
-	if CanonicalSockets.HandX != 85 || CanonicalSockets.HandY != 98 {
-		t.Fatal(CanonicalSockets)
+	spec := BaseCharacterSpec()
+	if spec.Sockets.HandX != 82 || spec.Sockets.HandY != 112 {
+		t.Fatal(spec.Sockets)
+	}
+	fit := FittingOffsetsFor(spec, DirDown)
+	if LegacyWearableSockets.HandX+fit.WeaponX != spec.Sockets.HandX || LegacyWearableSockets.HandY+fit.WeaponY != spec.Sockets.HandY {
+		t.Fatalf("weapon fitting (%d,%d)+(%d,%d) != Hand socket (%d,%d)",
+			LegacyWearableSockets.HandX, LegacyWearableSockets.HandY, fit.WeaponX, fit.WeaponY, spec.Sockets.HandX, spec.Sockets.HandY)
 	}
 	checkParts(t, "weapon", func(id string, im image.Image) {
-		if _, _, _, a := im.At(85, 98).RGBA(); a < 32768 {
-			t.Errorf("%s misses grip", id)
+		if _, _, _, a := im.At(LegacyWearableSockets.HandX, LegacyWearableSockets.HandY).RGBA(); a < 32768 {
+			t.Errorf("%s misses grip at (%d,%d)", id, LegacyWearableSockets.HandX, LegacyWearableSockets.HandY)
 		}
 	})
 }
@@ -522,8 +697,8 @@ func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
 		t.Fatalf("iron_helm must use WearModeFullHelm with HideHeadBase & HideHair, got %+v", helm)
 	}
 	hat := LookupHeadWearable("wizard_hat")
-	if hat.Mode != WearModeCap || hat.ClipHairAbove != CanonicalSockets.BrowLineY {
-		t.Fatalf("wizard_hat must use WearModeCap clipping at BrowLineY, got %+v", hat)
+	if hat.Mode != WearModeCap || hat.ClipHairAbove != LegacyWearableSockets.BrowLineY {
+		t.Fatalf("wizard_hat must use WearModeCap clipping at LegacyWearableSockets.BrowLineY, got %+v", hat)
 	}
 	plate := LookupOutfitWearable("knight_plate")
 	if !plate.HideUnderwear {

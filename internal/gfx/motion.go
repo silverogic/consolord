@@ -368,8 +368,12 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 		rig.Weapon.DY = rig.RightArm.DY
 		rig.Weapon.Angle = -swing * .075
 		rig.Back.DX = -math.Cos(float64(phase)*math.Pi/4-math.Pi/7) * 1.5
+		// Decouple gait animation cadence from single-tile travel speed:
+		// 1 full left+right gait cycle spans 2 tile steps (50% slower cadence, 2x period:
+		// walk = 28 ticks/cycle, run = 18 ticks/cycle) while keeping move speed unchanged.
+		gaitPhase := int(((float64(m.steps%2) + prog) * 0.5) * 1000) % 1000
 		return MotionPose{
-			Action: m.State, Phase: int(prog * 1000), Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
+			Action: m.State, Phase: gaitPhase, Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
 			Rig:        rig,
 			OffsetX:    offX,
 			OffsetY:    offY,

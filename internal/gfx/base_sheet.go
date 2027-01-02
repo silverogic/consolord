@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"image"
 	"image/png"
-	"math"
 	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -91,17 +90,10 @@ func pullIndex(pose MotionPose) int {
 }
 
 // CreationPreviewScale is the nearest-neighbor factor drawCreation uses.
-// Base sheets stay at their authored size so an integer scale does not blur the face.
-func CreationPreviewScale(classID string, spriteH int) float64 {
+// All human sheets share the unified 128x160 standard so no per-class rescaling workaround is needed.
+func CreationPreviewScale(_ string, spriteH int) float64 {
 	if spriteH <= 0 {
 		return 1
-	}
-	if classID == "base" {
-		sc := math.Floor(400.0 / float64(spriteH))
-		if sc < 1 {
-			return 1
-		}
-		return sc
 	}
 	return 400.0 / float64(spriteH)
 }

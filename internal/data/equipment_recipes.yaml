@@ -1,0 +1,199 @@
+# Canonical YAML recipes for the 6 body-hugging procedural gear slots:
+#   top, bottom, full_body, gloves, shoes, cape
+# The 4 silhouette-distinct slots (hat, one_hand_weapon, two_hand_weapon, shield)
+# remain handcrafted 128x160 PNG assets anchored to CharacterSpec.Sockets.
+
+recipes:
+  # --- Knight (Split Top + Bottom + Plate Gauntlets + Plate Boots + Crimson Cloak) ---
+  - id: knight_plate
+    slot: top
+    thickness: 1.4
+    collar: high
+    sleeve: full
+    hem: tunic
+    belt: true
+    pauldrons: true
+    primary_ramp: [0x3C394E, 0x6F7694, 0xC6D2E2]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+    accent_ramp: [0x1F3560, 0x355C96, 0x5E88C4]
+
+  - id: knight_plate_bottom
+    slot: bottom
+    thickness: 1.2
+    hem: waist
+    primary_ramp: [0x2C2B3B, 0x4E536B, 0x8891AD]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: knight_gauntlets
+    slot: gloves
+    thickness: 1.0
+    primary_ramp: [0x414058, 0x858AA3, 0xDAE5ED]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: knight_boots
+    slot: shoes
+    thickness: 1.1
+    primary_ramp: [0x3C394E, 0x646783, 0xB9C1D1]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: crimson_cloak
+    slot: cape
+    thickness: 1.0
+    hem: coat
+    primary_ramp: [0x5A1C22, 0x9B2D30, 0xD14E4A]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  # --- Archer (Split Top + Bottom + Leather Gloves + Leather Boots + Green Cloak) ---
+  - id: archer_tunic
+    slot: top
+    thickness: 1.1
+    collar: vneck
+    sleeve: three_quarter
+    hem: tunic
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x234227, 0x3E6E3C, 0x6BA05B]
+    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
+    accent_ramp: [0x3B261C, 0x65412E, 0x946444]
+
+  - id: archer_tunic_bottom
+    slot: bottom
+    thickness: 1.0
+    hem: waist
+    primary_ramp: [0x382820, 0x5E4434, 0x8A684E]
+    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
+
+  - id: archer_gloves
+    slot: gloves
+    thickness: 0.9
+    primary_ramp: [0x583327, 0x9D5B32, 0xE29950]
+    trim_ramp: [0x3B261C, 0x65412E, 0x946444]
+
+  - id: archer_boots
+    slot: shoes
+    thickness: 1.0
+    primary_ramp: [0x512D29, 0x915339, 0xCD8050]
+    trim_ramp: [0x3B261C, 0x65412E, 0x946444]
+
+  - id: green_cloak
+    slot: cape
+    thickness: 1.0
+    hem: tunic
+    primary_ramp: [0x1D3822, 0x325E35, 0x578A52]
+    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
+
+  # --- Merchant (Split Coat Top + Trousers + Leather Gloves + Leather Boots + Pack) ---
+  - id: merchant_coat
+    slot: top
+    thickness: 1.2
+    collar: round
+    sleeve: full
+    hem: coat
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x5C2228, 0x94363C, 0xC45958]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+    accent_ramp: [0x3E2E26, 0x6B5242, 0x9C7C62]
+
+  - id: merchant_coat_bottom
+    slot: bottom
+    thickness: 1.0
+    hem: waist
+    primary_ramp: [0x2F2932, 0x504754, 0x7A7080]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: merchant_gloves
+    slot: gloves
+    thickness: 0.9
+    primary_ramp: [0x583327, 0x9D5B32, 0xE29950]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: merchant_boots
+    slot: shoes
+    thickness: 1.0
+    primary_ramp: [0x452A22, 0x784835, 0xAD7050]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: pack
+    slot: cape
+    thickness: 1.2
+    hem: waist
+    primary_ramp: [0x512D29, 0x8C5234, 0xC4814E]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  # --- Mage (Full-Body Robe Slot + Gloves + Boots + Blue Cloak) ---
+  - id: mage_robe
+    slot: full_body
+    thickness: 1.2
+    collar: high
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x202D56, 0x354F8C, 0x5D82C4]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+    accent_ramp: [0x1A2140, 0x2A386B, 0x4761A3]
+
+  - id: mage_gloves
+    slot: gloves
+    thickness: 0.8
+    primary_ramp: [0x202D56, 0x3E5CA0, 0x6F94D4]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: mage_boots
+    slot: shoes
+    thickness: 0.9
+    primary_ramp: [0x26243A, 0x444066, 0x6F6B99]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: blue_cloak
+    slot: cape
+    thickness: 1.0
+    hem: robe
+    primary_ramp: [0x18254A, 0x2B4482, 0x4C70B8]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  # --- NPC / Extra Outfits ---
+  - id: scholar_robe
+    slot: full_body
+    thickness: 1.2
+    collar: round
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x4A2B26, 0x7A473C, 0xAC6E5C]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: miller_tunic
+    slot: top
+    thickness: 1.1
+    collar: round
+    sleeve: three_quarter
+    hem: tunic
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x6E604B, 0xA89578, 0xD9C7A8]
+    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
+
+  - id: smith_apron
+    slot: top
+    thickness: 1.3
+    collar: round
+    sleeve: short
+    hem: coat
+    belt: true
+    pauldrons: false
+    primary_ramp: [0x44322A, 0x6E5042, 0x9C7560]
+    trim_ramp: [0x3C394E, 0x646783, 0xB9C1D1]
+
+  - id: captain_coat
+    slot: full_body
+    thickness: 1.3
+    collar: high
+    sleeve: full
+    hem: coat
+    belt: true
+    pauldrons: true
+    primary_ramp: [0x22334A, 0x3A557A, 0x6283AD]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]

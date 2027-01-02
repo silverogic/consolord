@@ -429,7 +429,7 @@ func TestSixSlotEquipmentAndLiveAvatarSync(t *testing.T) {
 	if !eng.UnequipSlot(SlotHead) {
 		t.Fatalf("expected UnequipSlot(SlotHead) to succeed")
 	}
-	if eng.Player.HeadID != "" || eng.Player.Inventory["straw_hat_gear"] != 1 || eng.Player.Avatar.Head != "short_cut" {
+	if eng.Player.HeadID != "" || eng.Player.Inventory["straw_hat_gear"] != 1 || eng.Player.Avatar.Head != "short_spiky" {
 		t.Fatalf("unexpected state after UnequipSlot(SlotHead): headID=%q inv=%d avatar=%q",
 			eng.Player.HeadID, eng.Player.Inventory["straw_hat_gear"], eng.Player.Avatar.Head)
 	}
