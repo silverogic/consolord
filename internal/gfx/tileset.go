@@ -148,6 +148,31 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 			ch := row[tx]
 			base := tm.BaseAt(tx, ty)
 
+			// D1 diagonal wall cells ('/' '\'): establish their ground/floor
+			// here; the wall bands are composited in a second pass below so
+			// connected-end overhang never gets covered by a later floor tile.
+			if game.IsDiagWallTile(base) {
+				if !land {
+					gkey := "cobble"
+					if isTavern {
+						gkey = "tavern_floor"
+					} else if isChapel {
+						gkey = "chapel_floor"
+					} else if isWilds {
+						gkey = "dirt_path"
+					} else if (tx+ty)%2 == 0 {
+						gkey = "plaza"
+					}
+					if gt := tiles[gkey]; gt != nil {
+						gop := newPixelDrawOptions()
+						gop.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
+						gop.ColorScale.Scale(cr, cg, cb, 1.0)
+						dst.DrawImage(gt, gop)
+					}
+				}
+				continue
+			}
+
 			var key string
 			switch {
 			case isTavern:
@@ -267,6 +292,29 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 				op.ColorScale.Scale(cr, cg, cb, 1.0)
 				dst.DrawImage(gt, op)
 			}
+		}
+	}
+
+	// D1 diagonal wall pass: 32x32 tiles embedded in a padded layer whose
+	// connected-end overhang fills the off-diagonal corner wedges, so 45-degree
+	// runs read as one continuous band over ground/floors and ortho walls.
+	pad := DiagWallOverhangPad
+	for ty := 0; ty < tm.Height; ty++ {
+		row := tm.Tiles[ty]
+		for tx := 0; tx < len(row); tx++ {
+			if !game.IsDiagWallTile(tm.BaseAt(tx, ty)) {
+				continue
+			}
+			dir, endMask, variant, ok := diagWallCellParams(tm, tx, ty)
+			if !ok {
+				continue
+			}
+			wt := defaultWallDoorCache.diagWallTile(dir, endMask, variant)
+			op := newPixelDrawOptions()
+			op.GeoM.Translate(float64(tx*HDTilePx-pad), float64(ty*HDTilePx-pad))
+			snapGeoMTranslation(&op.GeoM)
+			op.ColorScale.Scale(cr, cg, cb, 1.0)
+			dst.DrawImage(wt, op)
 		}
 	}
 }

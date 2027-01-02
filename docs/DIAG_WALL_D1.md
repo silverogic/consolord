@@ -83,11 +83,19 @@
 
 - 신규 CPU 렌더러: `RenderHDDiagonalWallRGBA(dir DiagDir, endMask int, variant int) *image.RGBA`
   (`internal/gfx/diag_wall.go`), 32×32 RGBA, 결정론적.
-- 캐시: `WallDoorCache.diagWalls map[int]*ebiten.Image` + `diagWallTile(dir, endMask, variant)`.
-- GPU 경로: `RenderHDTilemapGPU` 타일 루프에서 `base == '/' || base == '\\'`를 `#` 분기보다 먼저
-  처리한다. 지면 베이크(`land`)가 있으면 그 위에, 없으면 셀 지면 타일 위에 `Over` 합성하고
-  기존 시간대 틴트(`cr,cg,cb`)를 동일하게 적용한다. 대각 타일은 지형 레이어(`worldImg`)에 베이크되어
-  플레이어/엔티티 아래에 그려진다(기존 직교 벽과 동일한 z 순서).
+- 연속 코너 처짐 방지: 대각 체인의 셀은 모서리만 맞닿으므로 32×32 타일만으로는 셀 경계마다 띠가
+  모서리에서 1px로 조여 보인다. `RenderHDDiagonalWallLayerRGBA`가 32×32 타일을
+  `DiagWallOverhangPad(10px)` 패딩 레이어에 넣고, 연결된 `DiagRunA/B` 끝의 **비대각 인접 두 셀**
+  모서리 삼각형(오프셋 스트립)에만 띠를 확장해 45° 띠가 셀 경계를 넘어 연속으로 보이게 한다.
+  대각 연속 셀 자체는 각자 타일을 그리며, 자유 종단 캡은 셀 내부에 머문다. `RenderHDDiagonalWallRGBA`
+  32×32 계약/테스트는 그대로 유지한다.
+- 캐시: `WallDoorCache.diagWalls map[int]*ebiten.Image` + `diagWallTile(dir, endMask, variant)`
+  (패딩 레이어 이미지 캐시, 그리기 오프셋 `(-DiagWallOverhangPad, -DiagWallOverhangPad)`).
+- GPU 경로: `RenderHDTilemapGPU` 1차 타일 루프에서 `base == '/' || base == '\\'`를 `#`보다 먼저
+  처리해 지면/층 바닥만 깔고(지면 베이크 `land`가 있으면 생략), 지면·직교 벽·성문·접촉 그림자 뒤
+  2차 패스에서 대각 레이어를 `Over` 합성하며 기존 시간대 틴트(`cr,cg,cb`)를 동일하게 적용한다.
+  대각 타일은 지형 레이어(`worldImg`)에 베이크되어 플레이어/엔티티 아래에 그려진다
+  (기존 직교 벽과 동일한 z 순서). 오버행은 셀 지면/바닥 위에만 올라가며 나중 타일 바닥에 덮이지 않는다.
 - 레거시 폴백: `internal/ui/mapview.go`의 base 스위치에 `/`, `\` 분기를 추가하고
   `internal/ui/tileset.go`의 `DrawDiagonalWallTile`이 8×8 평면 대각 벽을 그린다(HD 미로드 시에도
   이동/도달성 동일, 크래시 없음).

@@ -154,6 +154,14 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 				DrawRoadTile(fb, px, py, tx, ty, tm)
 			}
 
+			// Legacy (non-HD) diagonal wall overlay: '/' and '\' markers sit on
+			// the road/base terrain drawn above and paint only their 45° band.
+			if ch == '/' {
+				DrawDiagonalWallTile(fb, px, py, true)
+			} else if ch == '\\' {
+				DrawDiagonalWallTile(fb, px, py, false)
+			}
+
 			// Buildings, props, and dynamic entities
 			ax, ay, ctx, cty := px, py, tx, ty
 			switch ch {
