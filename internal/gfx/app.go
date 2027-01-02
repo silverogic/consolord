@@ -1213,6 +1213,20 @@ func footBaseline(p MotionPose) float64 {
 	return 0
 }
 
+// seatedPlayerBob returns the explore bob offset for the player draw entry.
+// Chairs/standing keep the standard -4 (sprite box bottom 4px below groundY);
+// pew seats cancel it so the seated box bottom lands on the bench baseline and
+// the tucked feet stay hidden behind the pew back plinth while the (FootY,
+// layer) sort still slots the player between the back (-1) and front (+1)
+// layers.
+func seatedPlayerBob(pPose MotionPose, scale float64, seatedAtSeat bool, seat game.Seat) float64 {
+	bob := pPose.Bob*scale - footBaseline(pPose) - 4
+	if seatedAtSeat && seat.Kind == game.SeatPew {
+		bob += 4
+	}
+	return bob
+}
+
 // drawSortLess orders the explore draw list by (groundY, layer): world depth
 // first, then prop layer (-1 chair back, 0 actor, +1 chair front) at equal depth.
 func drawSortLess(groundYA float64, layerA int, groundYB float64, layerB int) bool {
@@ -1381,6 +1395,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				pFootX = float64(innerX) + seat.SitFootX - camX*ratio
 				pGroundY = float64(innerY) + seat.SitFootY - camY*ratio
 			}
+			// Standing/walking players draw their box bottom 4px below groundY
+			// (bob = -4). Pew seats sit on the bench baseline instead so tucked
+			// feet stay hidden behind the pew back plinth while the layer tie
+			// (back -1 < player 0 < front +1) still holds at FootY.
+			playerBob := seatedPlayerBob(pPose, scale, seatedAtSeat, seat)
 			drawList = append(drawList, drawEnt{
 				sp:      pSp,
 				targetH: 72,
@@ -1389,7 +1408,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				flip:    pPose.FacingLeft,
 				footX:   pFootX,
 				groundY: pGroundY,
-				bob:     pPose.Bob*scale - footBaseline(pPose) - 4,
+				bob:     playerBob,
 				nightFx: false,
 			})
 		}

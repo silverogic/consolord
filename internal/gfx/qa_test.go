@@ -455,7 +455,7 @@ func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
 		"tavern_chair_down_back", "tavern_chair_down_front",
 		"tavern_chair_up_back", "tavern_chair_up_front",
 		"tavern_chair_side_back", "tavern_chair_side_front",
-		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
+		"chapel_altar", "chapel_pew", "chapel_pew_up_back", "chapel_pew_up_front", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 	} {
 		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
 	}

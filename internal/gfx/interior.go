@@ -192,7 +192,7 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 				case 'T':
 					props = append(props, InteriorProp{ID: "chapel_pulpit", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 84, AnchorX: 0.5})
 				case 'p':
-					props = append(props, InteriorProp{ID: "chapel_pew", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 56, AnchorX: 0.5})
+					// Handled below as one multi-slot bench per contiguous 'p' run.
 				case 'L':
 					props = append(props, InteriorProp{ID: "chapel_candelabra", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 72, AnchorX: 0.5})
 				case 'f':
@@ -200,6 +200,29 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 					props = append(props, InteriorProp{ID: "chapel_font", TileX: x, TileY: y, FootX: cx, FootY: float64(y*HDTilePx + 24), TargetH: 60, AnchorX: 0.5})
 				}
 			}
+		}
+		// Chapel pews: each contiguous run of 'p' tiles (3 tiles wide, matching
+		// the 128x75 bench art's 3-tile footprint at TargetH 56) is one bench
+		// rendered as a back-view layer pair facing up toward the altar. The
+		// back layer (seat/far armrests, layer -1) sits behind the seated
+		// character while the front layer (backrest rear panel/legs, layer +1)
+		// occludes their lower body at the shared FootX/FootY baseline.
+		for _, run := range horizontalRuns(tm, 'p') {
+			cx := float64((run.x0+run.x1+1)*HDTilePx) / 2
+			baseY := float64(run.y0*HDTilePx + 30)
+			midTile := run.x0 + (run.x1-run.x0)/2
+			base := InteriorProp{
+				TileX: midTile, TileY: run.y0,
+				FootX: cx, FootY: baseY,
+				TargetH: 56, AnchorX: 0.5,
+			}
+			back := base
+			back.ID = "chapel_pew_up_back"
+			back.Layer = -1
+			front := base
+			front.ID = "chapel_pew_up_front"
+			front.Layer = 1
+			props = append(props, back, front)
 		}
 	}
 	// Chairs are single-source-of-truth game.Seat entries derived from 'h'
@@ -1307,6 +1330,9 @@ func softEllipseLight(img *image.RGBA, cx, cy float64, rx, ry float64, col color
 func interiorPropShadowFootprint(id string) (rx, ry, cyOff, strength float64) {
 	if strings.HasPrefix(id, "tavern_chair_") {
 		return 10, 4, -1, 0.36
+	}
+	if strings.HasPrefix(id, "chapel_pew") {
+		return 42, 8, -2, 0.40
 	}
 	switch id {
 	case "tavern_hearth":

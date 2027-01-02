@@ -69,7 +69,7 @@ prompt.near_counter: "주인장 카운터 앞입니다. [E] 음식 주문 / 시�
 prompt.near_altar: "성당 강단 앞입니다. [E] 주교님께 기도 및 치유 받기"
 prompt.near_bishop: "성당 강단 앞입니다. [E] 주교님께 기도 및 치유 받기"
 prompt.near_bed: "여관 침대 앞입니다. [E] 숙박하기 (20G, HP/기력 100%% 회복)"
-prompt.near_seat: "의자에 앉기 [E]"
+prompt.near_seat: "자리에 앉기 [E]"
 prompt.seated: "의자에 앉아 있습니다. [E] 또는 이동키로 일어서기"
 prompt.tavern_walk: "선술집 안입니다. 카운터에서 식사하거나 침대에서 쉴 수 있습니다."
 prompt.chapel_walk: "경건한 성당 안입니다. 북쪽 강단의 주교님께 기도하거나 치유를 받을 수 있습니다."
