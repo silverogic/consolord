@@ -1,0 +1,882 @@
+// World/map engine ported from internal/game/{tilemap.go,world.go,seat.go,tavern.go}.
+// Covers ASCII map parsing, collision/solidity, building footprints, zone
+// transitions/exits, movement + survival hunger tick, seating, and chapel/tavern
+// interactions that mutate the shared Engine state.
+namespace consolord.world
+
+pub const TAVERN_ROWS: [str; 14] = [
+    "############################       ",
+    "#..F.......................#       ",
+    "#.f......K..K............f.#       ",
+    "#..Oh....KKKK.........h....|-------",
+    "#..hth...CCCCCCCCC...hth...|..R...#",
+    "#...h....CCCChCCCC....h....|..R...#",
+    "#........CCChthCCC................#",
+    "#........CCCChCCCC.........|......#",
+    "#...h....CCCCCCCCC....h..O.|....f.#",
+    "#..hth...............hth...|-------",
+    "#...h.................h....#       ",
+    "#.O..........@.............#       ",
+    "#......f...........f.....O.#       ",
+    "############<<<#############       ",
+]
+
+pub const CHAPEL_ROWS: [str; 19] = [
+    "#############################",
+    "###########.......###########",
+    "#########...........#########",
+    "#######...............#######",
+    "#..........DDDBDDD..........#",
+    "#..........DDDTDDD..........#",
+    "#.........L.SSSSS.L.........#",
+    "#............CKC............#",
+    "#............CCC............#",
+    "#..ppp..ppp..CCC..ppp..ppp..#",
+    "#............CCC............#",
+    "#............CCC............#",
+    "#..ppp..ppp..CCC..ppp..ppp..#",
+    "#............CCC............#",
+    "#............CCC............#",
+    "#.........f..CCC..f.........#",
+    "#....L.......CCC.......L....#",
+    "#............C@C............#",
+    "#############<<<#############",
+]
+
+pub struct TileMap {
+    pub width: i64,
+    pub height: i64,
+    pub tiles: Vec<Vec<u8>>,
+    pub base_tiles: Vec<Vec<u8>>,
+    pub player_x: i64,
+    pub player_y: i64,
+    pub spawn_x: i64,
+    pub spawn_y: i64,
+    pub loaded: bool,
+}
+
+pub fn TileMap.empty() -> TileMap {
+    TileMap {
+        width: 0, height: 0, tiles: Vec.new(), base_tiles: Vec.new(),
+        player_x: 0, player_y: 0, spawn_x: 0, spawn_y: 0, loaded: false,
+    }
+}
+
+pub fn TileMap.base_at(m: TileMap, x: i64, y: i64) -> u8 {
+    if y < 0 || y >= m.base_tiles.len().to_i64() { return 46u8 }
+    let row = m.base_tiles[y.to_u64()]
+    if x < 0 || x >= row.len().to_i64() { return 46u8 }
+    row[x.to_u64()]
+}
+
+fn w_abs(v: i64) -> i64 { if v < 0 { -v } else { v } }
+fn w_imax(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn w_imin(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn w_clamp(v: i64, lo: i64, hi: i64) -> i64 { if v < lo { lo } else if v > hi { hi } else { v } }
+
+pub fn is_solid_tile(ch: u8) -> bool {
+    // '#', '/', '\\', ' ', '~', '^', '+', '-', '|', ':', 'W','L','H','O','F','t','h',
+    // 'D','V','U','c','x','y','P','I','r','u','X','E','Z','p','N','b','a'
+    match ch {
+        35u8 | 47u8 | 92u8 | 32u8 | 126u8 | 94u8 | 43u8 | 45u8 | 124u8 | 58u8
+        | 87u8 | 76u8 | 72u8 | 79u8 | 70u8 | 116u8 | 104u8 | 68u8 | 86u8 | 85u8
+        | 99u8 | 120u8 | 121u8 | 80u8 | 73u8 | 114u8 | 117u8 | 88u8 | 69u8 | 90u8
+        | 112u8 | 78u8 | 98u8 | 97u8 => true,
+        _ => false,
+    }
+}
+
+pub fn is_solid_tile_in_zone(ch: u8, zone: str) -> bool {
+    if is_solid_tile(ch) { return true }
+    if zone == "tavern" && ch == 75u8 { return true } // 'K' bar counter
+    if zone == "chapel" && (ch == 66u8 || ch == 84u8) { return true } // 'B' bishop, 'T' pulpit
+    false
+}
+
+pub fn is_diag_wall(ch: u8) -> bool { ch == 47u8 || ch == 92u8 }
+
+fn parse_map(rows: Vec<str>, zone: str) -> TileMap {
+    let h = rows.len().to_i64()
+    let w = if h > 0 { rows[0].len().to_i64() } else { 0 }
+    let tiles: Vec<Vec<u8>> = Vec.new()
+    let base_tiles: Vec<Vec<u8>> = Vec.new()
+    let mut_sx: i64 = 2
+    let mut_sy: i64 = 2
+    for y in 0..h {
+        let line = rows[y.to_u64()]
+        let rlen = line.len()
+        let row: Vec<u8> = Vec.with_capacity<u8>(rlen)
+        let brow: Vec<u8> = Vec.with_capacity<u8>(rlen)
+        let x: u64 = 0
+        while x < rlen {
+            let ch = line.byte(x)
+            if ch == 64u8 { // '@'
+                mut_sx = x.to_i64()
+                mut_sy = y
+                row.push(46u8)
+                brow.push(46u8)
+            } else {
+                row.push(ch)
+                brow.push(ch)
+            }
+            x += 1
+        }
+        tiles.push(row)
+        base_tiles.push(brow)
+    }
+    // Base terrain inference for dynamic entities/props (tilemap.go:104-130).
+    for y in 0..h {
+        let rowlen = tiles[y.to_u64()].len().to_i64()
+        for x in 0..rowlen {
+            let ch = tiles[y.to_u64()][x.to_u64()]
+            let skip = ch == 46u8 || ch == 44u8 || ch == 35u8 || ch == 47u8 || ch == 92u8
+                || ch == 126u8 || ch == 61u8 || ch == 58u8 || ch == 95u8 || ch == 34u8 || ch == 32u8
+                || ((zone == "tavern" || zone == "chapel")
+                    && (ch == 67u8 || ch == 83u8 || ch == 68u8 || ch == 84u8 || ch == 66u8
+                        || ch == 112u8 || ch == 76u8 || ch == 102u8))
+            if skip { continue }
+            let mut_g: i64 = 0
+            let mut_r: i64 = 0
+            let mut_d: i64 = 0
+            while mut_d < 4 {
+                let dx = if mut_d == 0 { 1 } else if mut_d == 1 { -1 } else { 0 }
+                let dy = if mut_d == 2 { 1 } else if mut_d == 3 { -1 } else { 0 }
+                let nx = x + dx
+                let ny = y + dy
+                if ny >= 0 && ny < h && nx >= 0 && nx < tiles[ny.to_u64()].len().to_i64() {
+                    let nb = tiles[ny.to_u64()][nx.to_u64()]
+                    if nb == 44u8 || nb == 94u8 || nb == 114u8 || nb == 117u8 { mut_g += 1 }
+                    else if nb == 46u8 || nb == 61u8 || nb == 60u8 || nb == 62u8 || nb == 95u8 { mut_r += 1 }
+                }
+                mut_d += 1
+            }
+            if ch == 94u8 || ch == 114u8 || ch == 117u8 || mut_g > mut_r
+                || (zone == "wilds" && mut_g >= 1 && mut_r == 0) {
+                base_tiles[y.to_u64()][x.to_u64()] = 44u8
+            } else {
+                base_tiles[y.to_u64()][x.to_u64()] = 46u8
+            }
+        }
+    }
+    TileMap {
+        width: w, height: h, tiles, base_tiles,
+        player_x: mut_sx, player_y: mut_sy, spawn_x: mut_sx, spawn_y: mut_sy, loaded: true,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Seating (seat.go)
+// ---------------------------------------------------------------------------
+
+pub struct Seat {
+    pub id: str,
+    pub zone: str,
+    pub tile_x: i64,
+    pub tile_y: i64,
+    pub foot_x: f64,
+    pub foot_y: f64,
+    pub sit_foot_x: f64,
+    pub sit_foot_y: f64,
+    pub facing: str,
+    pub kind: str,
+    pub prop_id: str,
+    pub variant: str,
+    pub flip: bool,
+    pub slot_index: i64,
+    pub anchor_dx: f64,
+    pub anchor_dy: f64,
+}
+
+pub struct SeatOccupant { pub seat_id: str, pub occupant: str }
+
+fn seat_facing_for_marker(tm: TileMap, x: i64, y: i64) -> str {
+    // Deterministic check order: up, down, left, right (toward table 't' or counter 'K').
+    let dirs = [0i64, 1i64, 2i64, 3i64]
+    for d in dirs {
+        let dx = if d == 2 { -1 } else if d == 3 { 1 } else { 0 }
+        let dy = if d == 0 { -1 } else if d == 1 { 1 } else { 0 }
+        let nx = x + dx
+        let ny = y + dy
+        if ny < 0 || ny >= tm.height || ny >= tm.tiles.len().to_i64() { continue }
+        if nx < 0 || nx >= tm.tiles[ny.to_u64()].len().to_i64() { continue }
+        let ch = tm.tiles[ny.to_u64()][nx.to_u64()]
+        if ch == 116u8 || ch == 75u8 {
+            if d == 0 { return "up".clone() }
+            if d == 1 { return "down".clone() }
+            if d == 2 { return "left".clone() }
+            return "right".clone()
+        }
+    }
+    "down".clone()
+}
+
+pub fn seats_for_map(tm: TileMap, zone: str) -> Vec<Seat> {
+    let seats: Vec<Seat> = Vec.new()
+    if !tm.loaded { return seats }
+    for y in 0..tm.height {
+        let row = tm.tiles[y.to_u64()]
+        let x: i64 = 0
+        while x < row.len().to_i64() {
+            let ch = row[x.to_u64()]
+            if zone == "chapel" && ch == 112u8 { // 'p' pew
+                let mut_x0 = x
+                while mut_x0 > 0 && row[(mut_x0 - 1).to_u64()] == 112u8 { mut_x0 -= 1 }
+                let mut_x1 = x
+                while mut_x1 + 1 < row.len().to_i64() && row[(mut_x1 + 1).to_u64()] == 112u8 { mut_x1 += 1 }
+                let block_foot_x = ((mut_x0 + mut_x1 + 1) * 32).to_f64() / 2.0
+                let fx = (x * 32 + 16).to_f64()
+                let fy = (y * 32 + 30).to_f64()
+                seats.push(Seat {
+                    id: "${zone}:${x},${y}",
+                    zone: zone.clone(),
+                    tile_x: x,
+                    tile_y: y,
+                    foot_x: fx,
+                    foot_y: fy,
+                    sit_foot_x: fx,
+                    sit_foot_y: fy,
+                    facing: "up".clone(),
+                    kind: "pew".clone(),
+                    prop_id: "chapel_pew".clone(),
+                    variant: "up".clone(),
+                    flip: false,
+                    slot_index: x - mut_x0,
+                    anchor_dx: fx - block_foot_x,
+                    anchor_dy: 0.0,
+                })
+                x += 1
+                continue
+            }
+            if ch != 104u8 { // 'h' chair
+                x += 1
+                continue
+            }
+            let facing = seat_facing_for_marker(tm, x, y)
+            let variant = if facing == "right" || facing == "left" { "side".clone() } else { facing.clone() }
+            let flip = facing == "left"
+            let fx = (x * 32 + 16).to_f64()
+            let fy = (y * 32 + 30).to_f64()
+            let sit_fx = if facing == "right" { fx - 2.5 } else if facing == "left" { fx + 2.5 } else { fx }
+            seats.push(Seat {
+                id: "${zone}:${x},${y}",
+                zone: zone.clone(),
+                tile_x: x,
+                tile_y: y,
+                foot_x: fx,
+                foot_y: fy,
+                sit_foot_x: sit_fx,
+                sit_foot_y: fy,
+                facing,
+                kind: "chair".clone(),
+                prop_id: "tavern_chair".clone(),
+                variant,
+                flip,
+                slot_index: 0,
+                anchor_dx: 0.0,
+                anchor_dy: 0.0,
+            })
+            x += 1
+        }
+    }
+    seats
+}
+
+// ---------------------------------------------------------------------------
+// Engine world methods
+// ---------------------------------------------------------------------------
+
+pub fn consolord.game.Engine.reset_seating(mut e: consolord.game.Engine) {
+    e.sitting_seat_id = "".clone()
+    e.seat_occupants.clear()
+    e.seats = seats_for_map(e.map, e.zone)
+}
+
+pub fn consolord.game.Engine.load_current_map(mut e: consolord.game.Engine) {
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    let rows: Vec<str> = Vec.new()
+    if e.zone == "wilds" {
+        for r in city.wilds_map { rows.push(r.clone()) }
+    } else if e.zone == "tavern" {
+        for i in 0..14 { rows.push(TAVERN_ROWS[i].clone()) }
+    } else if e.zone == "chapel" {
+        for i in 0..19 { rows.push(CHAPEL_ROWS[i].clone()) }
+    } else {
+        for r in city.town_map { rows.push(r.clone()) }
+    }
+    e.map = parse_map(rows, e.zone)
+    e.has_map = e.map.loaded
+    e.reset_seating()
+    e.npc_signature = "".clone()
+    e.npc_states.clear()
+    e.npc_synced = false
+    let _ = e.sync_npc_states()
+}
+
+pub fn consolord.game.Engine.is_blocked_by_building_wall(e: consolord.game.Engine, nx: i64, ny: i64) -> bool {
+    if e.zone != "town" || !e.has_map { return false }
+    if ny < 0 || ny >= e.map.tiles.len().to_i64() { return false }
+    if nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() { return false }
+    let cur = e.map.tiles[ny.to_u64()][nx.to_u64()]
+    if cur == 84u8 || cur == 65u8 || cur == 77u8 || cur == 66u8 || cur == 62u8 { return false }
+    for dy in 0..3i64 {
+        for dxi in 0..6i64 {
+            let dx = dxi - 3
+            if dx == 0 && dy == 0 { continue }
+            let bx = nx + dx
+            let by = ny + dy
+            if by < 0 || by >= e.map.height { continue }
+            if bx < 0 || bx >= e.map.tiles[by.to_u64()].len().to_i64() { continue }
+            let b = e.map.tiles[by.to_u64()][bx.to_u64()]
+            if b == 84u8 { // 'T'
+                if dx >= -3 && dx <= 1 { return true }
+            } else if b == 65u8 || b == 70u8 || b == 68u8 || b == 72u8 { // A F D H
+                if dx >= -2 && dx <= 2 { return true }
+            }
+        }
+    }
+    false
+}
+
+pub fn consolord.game.Engine.monster_symbol_at(e: consolord.game.Engine, ch: u8) -> Option<consolord.data.MonsterDef> {
+    for m in e.cat.monsters {
+        if !m.symbol.is_empty() && m.symbol.byte(0) == ch {
+            return .Some(m.clone())
+        }
+    }
+    .None
+}
+
+pub fn consolord.game.Engine.active_exits(e: consolord.game.Engine) -> Vec<consolord.data.ExitDef> {
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    if e.zone == "town" { city.town_exits }
+    else if e.zone == "wilds" { city.wilds_exits }
+    else { Vec.new() }
+}
+
+pub fn consolord.game.Engine.exit_for_tile(e: consolord.game.Engine, ch: u8) -> Option<consolord.data.ExitDef> {
+    for ex in e.active_exits() {
+        if !ex.tile.is_empty() && ex.tile.byte(0) == ch { return .Some(ex.clone()) }
+    }
+    .None
+}
+
+pub fn consolord.game.Engine.nearby_exit(e: consolord.game.Engine) -> Option<consolord.data.ExitDef> {
+    if !e.has_map { return .None }
+    if e.active_exits().len() == 0 { return .None }
+    for dyi in 0..5i64 {
+        for dxi in 0..5i64 {
+            let dy = dyi - 2
+            let dx = dxi - 2
+            let nx = e.map.player_x + dx
+            let ny = e.map.player_y + dy
+            if ny < 0 || ny >= e.map.height { continue }
+            if nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() { continue }
+            let ch = e.map.tiles[ny.to_u64()][nx.to_u64()]
+            if e.exit_for_tile(ch) is .Some(ex) { return .Some(ex) }
+        }
+    }
+    .None
+}
+
+pub fn consolord.game.Engine.chapel_pray(mut e: consolord.game.Engine) {
+    let hp_gain = w_imax(10, e.player.max_hp / 5)
+    let stm_gain = w_imax(15, e.player.max_stamina / 4)
+    e.player.hp = w_clamp(e.player.hp + hp_gain, 0, e.player.max_hp)
+    e.player.stamina = w_clamp(e.player.stamina + stm_gain, 0, e.player.max_stamina)
+    e.advance_minutes(15)
+    e.log_msg(e.bundle.pick("조용히 기도하며 마음이 평온해졌습니다. (체력·기력 회복)", "You offer a quiet prayer and feel renewed. (HP & STM restored)"))
+}
+
+pub fn consolord.game.Engine.chapel_heal(mut e: consolord.game.Engine) -> bool {
+    if e.player.gold < 15 {
+        e.log_msg(e.bundle.t_args("msg.not_enough_gold", ["15"]))
+        return false
+    }
+    e.player.gold -= 15
+    e.player.hp = e.player.max_hp
+    e.player.stamina = e.player.max_stamina
+    e.log_msg(e.bundle.pick("성당에 15G를 봉헌하고 주교의 축복으로 체력과 기력을 완전히 회복했습니다!", "Donated 15G at the pulpit. The bishop's blessing fully restores HP and Stamina!"))
+    true
+}
+
+pub fn consolord.game.Engine.enter_tavern(mut e: consolord.game.Engine) {
+    e.zone = "tavern".clone()
+    e.screen = "explore".clone()
+    e.load_current_map()
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    e.log_msg(e.bundle.pick("${city.tavern_name.ko}에 들어왔습니다.", "Entered ${city.tavern_name.en}."))
+}
+
+pub fn consolord.game.Engine.enter_chapel(mut e: consolord.game.Engine) {
+    e.zone = "chapel".clone()
+    e.screen = "explore".clone()
+    e.load_current_map()
+    e.log_msg(e.bundle.pick("성당 안으로 들어왔습니다. 스테인드글라스 사이로 평온한 빛이 비칩니다.", "Entered the Cathedral. Warm stained-glass light fills the nave."))
+}
+
+pub fn consolord.game.Engine.enter_wilds(mut e: consolord.game.Engine) {
+    if e.zone == "town" && e.has_map {
+        e.last_town_x = e.map.player_x
+        e.last_town_y = e.map.player_y
+        e.has_last_town_pos = true
+    }
+    e.zone = "wilds".clone()
+    e.screen = "explore".clone()
+    e.load_current_map()
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    let wname = city.wilds_name.get(e.bundle.lang())
+    e.log_msg(e.bundle.t_args("msg.entered_wilds", [wname]))
+}
+
+fn finish_return_to_town(mut e: consolord.game.Engine) {
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    let cname = city.name.get(e.bundle.lang())
+    e.region_banner = "${cname} · ${e.bundle.t("loc.town")}"
+    e.log_msg(e.bundle.t_args("msg.returned_town", [cname]))
+}
+
+pub fn consolord.game.Engine.return_to_town(mut e: consolord.game.Engine) {
+    let prev_zone = e.zone.clone()
+    e.zone = "town".clone()
+    e.screen = "explore".clone()
+    e.load_current_map()
+    if e.has_map {
+        let mut_placed = false
+        if prev_zone == "tavern" || prev_zone == "chapel" {
+            let door_sym: u8 = if prev_zone == "chapel" { 65u8 } else { 84u8 }
+            let y: i64 = 0
+            while y < e.map.height - 1 && !mut_placed {
+                let x: i64 = 0
+                while x < e.map.tiles[y.to_u64()].len().to_i64() {
+                    if e.map.tiles[y.to_u64()][x.to_u64()] == door_sym {
+                        e.map.player_x = x
+                        e.map.player_y = y + 1
+                        mut_placed = true
+                        break
+                    }
+                    x += 1
+                }
+                y += 1
+            }
+        } else if prev_zone == "wilds" {
+            if e.has_last_town_pos
+                && e.last_town_y >= 0 && e.last_town_y < e.map.height
+                && e.last_town_x >= 0 && e.last_town_x < e.map.tiles[e.last_town_y.to_u64()].len().to_i64() {
+                let tch = e.map.tiles[e.last_town_y.to_u64()][e.last_town_x.to_u64()]
+                if tch != 62u8 && !is_solid_tile(tch)
+                    && !e.is_blocked_by_building_wall(e.last_town_x, e.last_town_y) {
+                    e.map.player_x = e.last_town_x
+                    e.map.player_y = e.last_town_y
+                    mut_placed = true
+                }
+            }
+            if !mut_placed {
+                let y: i64 = 0
+                while y < e.map.height && !mut_placed {
+                    let x: i64 = 0
+                    while x < e.map.tiles[y.to_u64()].len().to_i64() && !mut_placed {
+                        if e.map.tiles[y.to_u64()][x.to_u64()] == 62u8 {
+                            for d in 0..4 {
+                                let dx = if d == 0 { -1 } else if d == 1 { 1 } else { 0 }
+                                let dy = if d == 2 { 1 } else if d == 3 { -1 } else { 0 }
+                                let nx = x + dx
+                                let ny = y + dy
+                                if ny >= 0 && ny < e.map.height && nx >= 0
+                                    && nx < e.map.tiles[ny.to_u64()].len().to_i64() {
+                                    let tch = e.map.tiles[ny.to_u64()][nx.to_u64()]
+                                    if !is_solid_tile(tch) && !e.is_blocked_by_building_wall(nx, ny) {
+                                        e.map.player_x = nx
+                                        e.map.player_y = ny
+                                        mut_placed = true
+                                        break
+                                    }
+                                }
+                            }
+                            if mut_placed { break }
+                        }
+                        x += 1
+                    }
+                    y += 1
+                }
+            }
+        }
+    }
+    finish_return_to_town(mut e)
+}
+
+pub fn consolord.game.Engine.step_through_exit(mut e: consolord.game.Engine, ex: consolord.data.ExitDef) {
+    let prev_city = e.city_id.clone()
+    if !ex.to_city.is_empty() { e.city_id = ex.to_city.clone() }
+    if ex.to_zone == "wilds" { e.zone = "wilds".clone() } else { e.zone = "town".clone() }
+    e.screen = "explore".clone()
+    if e.city_id != prev_city {
+        e.advance_minutes(25)
+        e.refresh_market()
+    }
+    e.load_current_map()
+    if e.has_map && !ex.spawn_tile.is_empty() {
+        let want = ex.spawn_tile.byte(0)
+        let mut_placed = false
+        let y: i64 = 0
+        while y < e.map.height && !mut_placed {
+            let x: i64 = 0
+            while x < e.map.tiles[y.to_u64()].len().to_i64() && !mut_placed {
+                if e.map.tiles[y.to_u64()][x.to_u64()] == want {
+                    for d in 0..4 {
+                        let dx = if d == 0 { -1 } else if d == 1 { 1 } else { 0 }
+                        let dy = if d == 2 { 1 } else if d == 3 { -1 } else { 0 }
+                        let nx = x + dx
+                        let ny = y + dy
+                        if ny >= 0 && ny < e.map.height && nx >= 0
+                            && nx < e.map.tiles[ny.to_u64()].len().to_i64() {
+                            let tch = e.map.tiles[ny.to_u64()][nx.to_u64()]
+                            if !is_solid_tile(tch) && !e.is_blocked_by_building_wall(nx, ny) {
+                                e.map.player_x = nx
+                                e.map.player_y = ny
+                                mut_placed = true
+                                break
+                            }
+                        }
+                    }
+                    if mut_placed { break }
+                }
+                x += 1
+            }
+            y += 1
+        }
+    }
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    let lang = e.bundle.lang()
+    if e.zone == "wilds" {
+        let wname = city.wilds_name.get(lang)
+        e.region_banner = "${wname} · ${city.name.get(lang)}"
+        e.log_msg(e.bundle.t_args("msg.entered_wilds", [wname]))
+    } else {
+        let cname = city.name.get(lang)
+        e.region_banner = "${cname} · ${city.desc.get(lang)}"
+        e.log_msg(e.bundle.t_args("msg.returned_town", [cname]))
+    }
+}
+
+fn apply_step_hunger(mut e: consolord.game.Engine) {
+    e.player.hunger = w_clamp(e.player.hunger - 3, 0, e.player.max_hunger)
+    if e.player.hunger == 0 {
+        e.player.hp = w_clamp(e.player.hp - 4, 1, e.player.max_hp)
+        e.log_msg(e.bundle.t("msg.starving"))
+    }
+}
+
+fn handle_forage(mut e: consolord.game.Engine) {
+    let cidx = e.cat.city_index(e.city_id) ?? 0u64
+    let city = e.cat.cities[cidx].clone()
+    if city.forage_items.len() == 0 { return }
+    let pick = e.rng.intn(city.forage_items.len().to_i64()).to_u64()
+    let item_id = city.forage_items[pick].clone()
+    if e.cat.item_index(item_id) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        if e.add_item(item_id, 1) {
+            let name = it.name.get(e.bundle.lang())
+            e.log_msg(e.bundle.t_args("msg.forage", [name]))
+        } else {
+            let used = e.used_carry()
+            let cap = e.max_carry()
+            e.log_msg(e.bundle.t_args("msg.bag_full", ["${used}", "${cap}"]))
+        }
+    }
+}
+
+pub fn consolord.game.Engine.step_move(mut e: consolord.game.Engine, dx: i64, dy: i64) {
+    if e.screen != "explore" || !e.has_map || e.is_sitting() { return }
+    let nx = e.map.player_x + dx
+    let ny = e.map.player_y + dy
+    if ny < 0 || ny >= e.map.height { return }
+    if nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() { return }
+    let target = e.map.tiles[ny.to_u64()][nx.to_u64()]
+    if is_solid_tile_in_zone(target, e.zone) || e.is_blocked_by_building_wall(nx, ny) { return }
+    if e.npc_at(nx, ny) is .Some(_) { return }
+
+    if e.zone == "town" {
+        if e.exit_for_tile(target) is .Some(ex) {
+            e.step_through_exit(ex)
+            return
+        }
+        if target == 84u8 { e.enter_tavern(); return }
+        if target == 65u8 { e.enter_chapel(); return }
+        if target == 77u8 { e.screen = "market".clone(); return }
+        if target == 66u8 { e.screen = "board".clone(); return }
+        if target == 62u8 { e.enter_wilds(); return }
+    }
+    if e.zone == "tavern" {
+        if target == 75u8 { e.screen = "tavern".clone(); return }
+        if target == 82u8 { e.rest_at_tavern(); return }
+        if target == 60u8 { e.return_to_town(); return }
+    }
+    if e.zone == "chapel" {
+        if target == 75u8 { e.screen = "chapel".clone(); return }
+        if target == 60u8 { e.return_to_town(); return }
+    }
+    if e.zone == "wilds" {
+        if e.exit_for_tile(target) is .Some(ex) {
+            e.step_through_exit(ex)
+            return
+        }
+        if target == 60u8 { e.return_to_town(); return }
+        if e.monster_symbol_at(target) is .Some(mon) {
+            let _ = e.start_combat(mon.id.clone(), nx, ny, true)
+            return
+        }
+        if target == 42u8 { // '*'
+            let base = e.map.base_at(nx, ny)
+            e.map.tiles[ny.to_u64()][nx.to_u64()] = base
+            e.map.player_x = nx
+            e.map.player_y = ny
+            handle_forage(mut e)
+            return
+        }
+        if target == 36u8 { // '$'
+            let base = e.map.base_at(nx, ny)
+            e.map.tiles[ny.to_u64()][nx.to_u64()] = base
+            e.map.player_x = nx
+            e.map.player_y = ny
+            let gold = 18 + e.rng.intn(28)
+            e.player.gold += gold
+            e.log_msg(e.bundle.t_args("msg.chest", ["${gold}"]))
+            return
+        }
+    }
+
+    e.map.player_x = nx
+    e.map.player_y = ny
+    e.step_counter += 1
+    if e.zone == "tavern" || e.zone == "chapel" { return }
+    let interval: i64 = if e.zone == "wilds" { 8 } else { 14 }
+    if e.step_counter % interval == 0 {
+        apply_step_hunger(mut e)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Facility scanning
+// ---------------------------------------------------------------------------
+
+pub fn facility_symbol_at(ch: u8, zone: str) -> u8 {
+    if zone == "town" {
+        if ch == 84u8 || ch == 65u8 || ch == 77u8 || ch == 66u8 || ch == 62u8 || ch == 78u8 { return ch }
+    } else if zone == "tavern" {
+        if ch == 75u8 || ch == 82u8 || ch == 60u8 { return ch }
+    } else if zone == "chapel" {
+        if ch == 75u8 || ch == 84u8 || ch == 66u8 || ch == 60u8 { return ch }
+    } else if zone == "wilds" {
+        if ch == 60u8 { return ch }
+    }
+    0u8
+}
+
+pub fn consolord.game.Engine.nearby_facility(e: consolord.game.Engine) -> u8 {
+    if !e.has_map || e.is_sitting() { return 0u8 }
+    for dyi in 0..5i64 {
+        for dxi in 0..5i64 {
+            let dy = dyi - 2
+            let dx = dxi - 2
+            if dx == 0 && dy == 0 { continue }
+            let nx = e.map.player_x + dx
+            let ny = e.map.player_y + dy
+            if ny < 0 || ny >= e.map.height { continue }
+            if nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() { continue }
+            let ch = e.map.tiles[ny.to_u64()][nx.to_u64()]
+            let f = facility_symbol_at(ch, e.zone)
+            if f != 0u8 { return f }
+        }
+    }
+    0u8
+}
+
+pub fn consolord.game.Engine.adjacent_facility(e: consolord.game.Engine) -> u8 {
+    if !e.has_map || e.is_sitting() { return 0u8 }
+    for dyi in 0..3i64 {
+        for dxi in 0..3i64 {
+            let dy = dyi - 1
+            let dx = dxi - 1
+            if dx == 0 && dy == 0 { continue }
+            let nx = e.map.player_x + dx
+            let ny = e.map.player_y + dy
+            if ny < 0 || ny >= e.map.height { continue }
+            if nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() { continue }
+            let ch = e.map.tiles[ny.to_u64()][nx.to_u64()]
+            let f = facility_symbol_at(ch, e.zone)
+            if f != 0u8 { return f }
+        }
+    }
+    0u8
+}
+
+// ---------------------------------------------------------------------------
+// Seating engine methods
+// ---------------------------------------------------------------------------
+
+pub fn consolord.game.Engine.seats(e: consolord.game.Engine) -> Vec<Seat> {
+    e.seats.clone()
+}
+
+pub fn consolord.game.Engine.seat_by_id(e: consolord.game.Engine, id: str) -> Option<Seat> {
+    for s in e.seats {
+        if s.id == id { return .Some(s.clone()) }
+    }
+    .None
+}
+
+pub fn consolord.game.Engine.is_sitting(e: consolord.game.Engine) -> bool {
+    !e.sitting_seat_id.is_empty()
+}
+
+pub fn consolord.game.Engine.seating_seat(e: consolord.game.Engine) -> Option<Seat> {
+    if e.sitting_seat_id.is_empty() { return .None }
+    e.seat_by_id(e.sitting_seat_id)
+}
+
+pub fn consolord.game.Engine.seat_occupant(e: consolord.game.Engine, seat_id: str) -> str {
+    for o in e.seat_occupants {
+        if o.seat_id == seat_id { return o.occupant.clone() }
+    }
+    "".clone()
+}
+
+pub fn consolord.game.Engine.can_sit(e: consolord.game.Engine, seat_id: str) -> bool {
+    if e.is_sitting() || e.screen != "explore" || !e.has_map { return false }
+    let seat = match e.seat_by_id(seat_id) {
+        .Some(s) => s,
+        .None => return false,
+    }
+    if !e.seat_occupant(seat_id).is_empty() { return false }
+    w_abs(seat.tile_x - e.map.player_x) <= 2 && w_abs(seat.tile_y - e.map.player_y) <= 2
+}
+
+pub fn consolord.game.Engine.sit(mut e: consolord.game.Engine, seat_id: str) -> bool {
+    if !e.can_sit(seat_id) { return false }
+    e.seat_occupants.push(SeatOccupant { seat_id: seat_id.clone(), occupant: "player".clone() })
+    e.sitting_seat_id = seat_id.clone()
+    true
+}
+
+pub fn consolord.game.Engine.stand_up(mut e: consolord.game.Engine) -> bool {
+    if e.sitting_seat_id.is_empty() { return false }
+    let cur = e.sitting_seat_id.clone()
+    let keep: Vec<SeatOccupant> = Vec.new()
+    for o in e.seat_occupants {
+        if o.seat_id != cur { keep.push(o.clone()) }
+    }
+    e.seat_occupants = keep
+    e.sitting_seat_id = "".clone()
+    true
+}
+
+pub fn consolord.game.Engine.clear_sitting(mut e: consolord.game.Engine) -> bool {
+    e.stand_up()
+}
+
+fn seat_facing_delta(facing: str) -> (i64, i64) {
+    let f = std.text.lower(facing.trim())
+    if f == "up" { (0, -1) }
+    else if f == "down" { (0, 1) }
+    else if f == "left" { (-1, 0) }
+    else if f == "right" { (1, 0) }
+    else { (0, 0) }
+}
+
+pub fn consolord.game.Engine.nearby_seat(e: consolord.game.Engine, facing: str) -> Option<Seat> {
+    if !e.has_map || e.is_sitting() { return .None }
+    let px = e.map.player_x
+    let py = e.map.player_y
+    let d = seat_facing_delta(facing)
+    let fdx = d.0
+    let fdy = d.1
+    let mut_best: i64 = -1
+    let mut_best_score: i64 = 1073741824
+    let n = e.seats.len().to_i64()
+    for i in 0..n {
+        let s = e.seats[i.to_u64()].clone()
+        if !e.seat_occupant(s.id).is_empty() { continue }
+        let dx = s.tile_x - px
+        let dy = s.tile_y - py
+        if dx == 0 && dy == 0 { continue }
+        if w_abs(dx) > 2 || w_abs(dy) > 2 { continue }
+        let mut_score = dx * dx + dy * dy
+        if dx == fdx && dy == fdy { mut_score -= 100 }
+        if mut_score < mut_best_score || (mut_score == mut_best_score && mut_best >= 0
+            && s.id < e.seats[mut_best.to_u64()].id) {
+            mut_best_score = mut_score
+            mut_best = i
+        }
+    }
+    if mut_best < 0 { return .None }
+    .Some(e.seats[mut_best.to_u64()].clone())
+}
+
+// ---------------------------------------------------------------------------
+// Tavern rest / eat
+// ---------------------------------------------------------------------------
+
+pub fn consolord.game.Engine.rest_at_tavern(mut e: consolord.game.Engine) {
+    if e.player.gold < 20 {
+        e.log_msg(e.bundle.t_args("msg.not_enough_gold", ["20"]))
+        return
+    }
+    e.player.gold -= 20
+    e.player.hp = e.player.max_hp
+    e.player.stamina = e.player.max_stamina
+    e.player.hunger = w_clamp(e.player.hunger - 10, 0, e.player.max_hunger)
+    e.player.drank_ale = false
+    e.day += 1
+    e.day_minutes = 7 * 60
+    e.time = "morning".clone()
+    e.refresh_market()
+    e.log_msg(e.bundle.t_args("msg.rested", ["${e.day}"]))
+}
+
+pub fn consolord.game.Engine.tavern_menu(e: consolord.game.Engine) -> Vec<consolord.data.ItemDef> {
+    let out: Vec<consolord.data.ItemDef> = Vec.new()
+    for it in e.cat.items {
+        if it.item_type == "food" { out.push(it.clone()) }
+    }
+    out
+}
+
+pub fn consolord.game.Engine.eat_item(mut e: consolord.game.Engine, item_id: str, buy_if_tavern: bool) {
+    let idx = match e.cat.item_index(item_id) {
+        .Some(i) => i,
+        .None => return,
+    }
+    let it = e.cat.items[idx].clone()
+    if it.hp == 0 && it.hunger == 0 && it.stamina == 0 { return }
+    if e.player.inv_qty(item_id) > 0 && !buy_if_tavern {
+        let _ = e.remove_item(item_id, 1)
+    } else if buy_if_tavern && (e.zone == "town" || e.zone == "tavern") {
+        let price = it.base_price
+        if e.player.gold < price {
+            e.log_msg(e.bundle.t_args("msg.not_enough_gold", ["${price}"]))
+            return
+        }
+        e.player.gold -= price
+    } else if e.player.inv_qty(item_id) > 0 {
+        let _ = e.remove_item(item_id, 1)
+    } else {
+        let nm = it.name.get(e.bundle.lang())
+        e.log_msg(e.bundle.t_args("msg.no_item", [nm]))
+        return
+    }
+    e.player.hunger = w_clamp(e.player.hunger + it.hunger, 0, e.player.max_hunger)
+    e.player.hp = w_clamp(e.player.hp + it.hp, 0, e.player.max_hp)
+    e.player.stamina = w_clamp(e.player.stamina + it.stamina, 0, e.player.max_stamina)
+    if it.atk_bonus > 0 && it.atk_bonus > e.player.temp_atk {
+        e.player.temp_atk = it.atk_bonus
+    }
+    if it.id == "honey_ale" { e.player.drank_ale = true }
+    let nm = it.name.get(e.bundle.lang())
+    e.log_msg(e.bundle.t_args("msg.ate", [nm, "${it.hunger}", "${it.hp}", "${it.stamina}"]))
+}

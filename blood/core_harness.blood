@@ -1,0 +1,523 @@
+// Golden-fixture runner harness: drives the Blood engine against the committed
+// golden JSON fixtures (tavern/town movement + catalog rules) and emits the
+// language-neutral results JSON expected by docs/BLOOD_PORT_SPECS/golden/verify.
+namespace consolord.core_harness
+
+pub struct StepState {
+    pub x: i64,
+    pub y: i64,
+    pub zone: str,
+    pub screen: str,
+    pub sitting: bool,
+    pub seat_id: str,
+    pub facing: str,
+    pub day: i64,
+    pub minutes: i64,
+    pub gold: i64,
+    pub hp: i64,
+    pub stamina: i64,
+    pub hunger: i64,
+    pub moved: bool,
+    pub blocked: bool,
+    pub note: str,
+}
+
+pub fn json_quote(s: str) -> str {
+    let out = "\"".clone()
+    let i: u64 = 0
+    while i < s.len() {
+        let ch = s.byte(i)
+        if ch == 34u8 { out.push("\\\"") }
+        else if ch == 92u8 { out.push("\\\\") }
+        else if ch == 10u8 { out.push("\\n") }
+        else if ch == 13u8 { out.push("\\r") }
+        else if ch == 9u8 { out.push("\\t") }
+        else { out.push(s[i..i + 1]) }
+        i += 1
+    }
+    out.push("\"")
+    out
+}
+
+pub fn fmt_round6(v: f64) -> str {
+    let scaled = (v * 1_000_000.0).round().to_i64()
+    let neg = scaled < 0
+    let a = if neg { -scaled } else { scaled }
+    let ip = a / 1_000_000
+    let fp = a % 1_000_000
+    if fp == 0 {
+        if neg { return "-${ip}" }
+        return "${ip}"
+    }
+    let frac = "${fp}"
+    let padded = "".clone()
+    let need = 6 - frac.len()
+    let i: u64 = 0
+    while i < need {
+        padded.push("0")
+        i += 1
+    }
+    padded.push(frac)
+    while padded.ends_with("0") {
+        padded = padded[0..padded.len() - 1].clone()
+    }
+    if neg { "-${ip}.${padded}" } else { "${ip}.${padded}" }
+}
+
+fn j_str(node: std.json.DocNode, key: str, fallback: str) -> str {
+    if node.get(key) is .Some(v) {
+        if v.as_str() is .Some(s) { return s }
+    }
+    fallback.clone()
+}
+
+fn j_i64(node: std.json.DocNode, key: str, fallback: i64) -> i64 {
+    if node.get(key) is .Some(v) {
+        if v.as_i64() is .Some(n) { return n }
+    }
+    fallback
+}
+
+fn j_bool(node: std.json.DocNode, key: str, fallback: bool) -> bool {
+    if node.get(key) is .Some(v) {
+        if v.as_bool() is .Some(b) { return b }
+    }
+    fallback
+}
+
+fn state_json(s: StepState) -> str {
+    let out = "{\"x\":${s.x},\"y\":${s.y},\"zone\":".clone()
+    out.push(json_quote(s.zone))
+    out.push(",\"screen\":")
+    out.push(json_quote(s.screen))
+    out.push(",\"sitting\":")
+    out.push(if s.sitting { "true" } else { "false" })
+    if !s.seat_id.is_empty() {
+        out.push(",\"seat_id\":")
+        out.push(json_quote(s.seat_id))
+    }
+    out.push(",\"facing\":")
+    out.push(json_quote(s.facing))
+    out.push(",\"day\":${s.day},\"minutes\":${s.minutes},\"gold\":${s.gold},\"hp\":${s.hp},\"stamina\":${s.stamina},\"hunger\":${s.hunger},\"moved\":")
+    out.push(if s.moved { "true" } else { "false" })
+    out.push(",\"blocked\":")
+    out.push(if s.blocked { "true" } else { "false" })
+    out.push(",\"note\":")
+    out.push(json_quote(s.note))
+    out.push("}")
+    out
+}
+
+fn snap(e: consolord.game.Engine, moved: bool, blocked: bool, note: str) -> StepState {
+    let seat_id = "".clone()
+    if e.seating_seat() is .Some(seat) { seat_id = seat.id.clone() }
+    StepState {
+        x: e.map.player_x, y: e.map.player_y,
+        zone: e.zone.clone(), screen: e.screen.clone(),
+        sitting: e.is_sitting(), seat_id,
+        facing: e.facing.clone(),
+        day: e.day, minutes: e.day_minutes,
+        gold: e.player.gold, hp: e.player.hp, stamina: e.player.stamina,
+        hunger: e.player.hunger,
+        moved, blocked, note: note.clone(),
+    }
+}
+
+fn vitals_changed(prev: StepState, e: consolord.game.Engine) -> bool {
+    e.day != prev.day || e.day_minutes != prev.minutes
+        || e.player.gold != prev.gold || e.player.hp != prev.hp
+        || e.player.stamina != prev.stamina || e.player.hunger != prev.hunger
+}
+
+fn dir_delta(dir: str) -> (i64, i64, bool) {
+    if dir == "up" { (0, -1, true) }
+    else if dir == "down" { (0, 1, true) }
+    else if dir == "left" { (-1, 0, true) }
+    else if dir == "right" { (1, 0, true) }
+    else { (0, 0, false) }
+}
+
+fn do_move(mut e: consolord.game.Engine, dir: str) -> StepState {
+    let prev = snap(e, false, false, "")
+    if e.screen != "explore" { return snap(e, false, false, "screen_locked") }
+    if e.is_sitting() {
+        let _ = e.stand_up()
+        return snap(e, false, false, "seated_stand")
+    }
+    let d = dir_delta(dir)
+    let dx = d.0
+    let dy = d.1
+    if !d.2 { return snap(e, false, false, "no_op") }
+    e.facing = dir.clone()
+    let nx = e.map.player_x + dx
+    let ny = e.map.player_y + dy
+    if ny < 0 || ny >= e.map.height || nx < 0 || nx >= e.map.tiles[ny.to_u64()].len().to_i64() {
+        return snap(e, false, true, "blocked:oob")
+    }
+    e.step_move(dx, dy)
+    let cur = snap(e, false, false, "")
+    let mut_out = cur.clone()
+    if cur.x != prev.x || cur.y != prev.y {
+        if cur.zone != prev.zone { mut_out.note = "trigger:zone:${cur.zone}" }
+        else if cur.screen != prev.screen { mut_out.note = "trigger:screen:${cur.screen}" }
+        else if vitals_changed(prev, e) { mut_out.note = "trigger:vitals" }
+        else { mut_out.note = "moved".clone() }
+        mut_out.moved = true
+        return mut_out
+    }
+    if cur.zone != prev.zone { mut_out.note = "trigger:zone:${cur.zone}" }
+    else if cur.screen != prev.screen { mut_out.note = "trigger:screen:${cur.screen}" }
+    else if vitals_changed(prev, e) { mut_out.note = "trigger:vitals" }
+    else { mut_out.note = "blocked".clone(); mut_out.blocked = true }
+    mut_out
+}
+
+fn snap_interact(prev: StepState, e: consolord.game.Engine) -> StepState {
+    let mut_out = snap(e, false, false, "")
+    if e.is_sitting() {
+        if e.seating_seat() is .Some(seat) { mut_out.note = "sit:${seat.id}" }
+    } else if e.screen == "dialogue" && !e.active_npc_id.is_empty() {
+        mut_out.note = "dialogue:${e.active_npc_id}"
+    } else if e.screen != prev.screen {
+        mut_out.note = "screen:${e.screen}"
+    } else if e.zone != prev.zone {
+        mut_out.note = "zone:${e.zone}"
+    } else if vitals_changed(prev, e) {
+        mut_out.note = "trigger:vitals"
+    } else {
+        mut_out.note = "none".clone()
+    }
+    mut_out
+}
+
+fn do_interact(mut e: consolord.game.Engine) -> StepState {
+    let prev = snap(e, false, false, "")
+    if e.is_sitting() {
+        let _ = e.stand_up()
+        return snap(e, false, false, "seated_stand")
+    }
+    if e.screen == "dialogue" {
+        e.advance_dialogue()
+        let note = if e.screen == "explore" { "dialogue_closed".clone() } else { "dialogue_advance".clone() }
+        return snap(e, false, false, note)
+    }
+    if e.screen != "explore" { return snap(e, false, false, "screen_locked") }
+    let inter = e.resolve_explore_interaction()
+    if inter.kind == 2 {
+        if e.start_dialogue_with_npc(inter.npc_id) {
+            return snap(e, false, false, "dialogue:${inter.npc_id}")
+        }
+        return snap(e, false, false, "none")
+    }
+    if inter.kind == 1 {
+        e.interact()
+        return snap_interact(prev, e)
+    }
+    if e.nearby_seat(e.facing) is .Some(seat) {
+        if e.sit(seat.id) {
+            e.facing = seat.facing.clone()
+            return snap(e, false, false, "sit:${seat.id}")
+        }
+    }
+    snap(e, false, false, "none")
+}
+
+fn do_dialogue_advance(mut e: consolord.game.Engine) -> StepState {
+    if e.screen != "dialogue" { return snap(e, false, false, "no_op") }
+    e.advance_dialogue()
+    let note = if e.screen == "explore" { "dialogue_closed".clone() } else { "dialogue_advance".clone() }
+    snap(e, false, false, note)
+}
+
+fn do_esc(mut e: consolord.game.Engine) -> StepState {
+    if e.screen == "dialogue" {
+        e.close_dialogue()
+        return snap(e, false, false, "dialogue_closed")
+    }
+    if e.screen != "explore" {
+        let prev_screen = e.screen.clone()
+        e.screen = "explore".clone()
+        return snap(e, false, false, "screen_closed:${prev_screen}")
+    }
+    snap(e, false, false, "no_op")
+}
+
+fn do_sit(mut e: consolord.game.Engine, seat_id: str) -> StepState {
+    if e.is_sitting() {
+        let _ = e.stand_up()
+        return snap(e, false, false, "seated_stand")
+    }
+    if !seat_id.is_empty() {
+        if e.sit(seat_id) {
+            if e.seat_by_id(seat_id) is .Some(seat) { e.facing = seat.facing.clone() }
+            return snap(e, false, false, "sit:${seat_id}")
+        }
+        return snap(e, false, false, "sit_fail:${seat_id}")
+    }
+    if e.nearby_seat(e.facing) is .Some(seat) {
+        if e.sit(seat.id) {
+            e.facing = seat.facing.clone()
+            return snap(e, false, false, "sit:${seat.id}")
+        }
+        return snap(e, false, false, "sit_fail:${seat.id}")
+    }
+    snap(e, false, false, "sit_fail:none")
+}
+
+fn do_stand(mut e: consolord.game.Engine) -> StepState {
+    if e.stand_up() { return snap(e, false, false, "stood") }
+    snap(e, false, false, "no_op")
+}
+
+fn run_movement_case(
+    cat: consolord.data.Catalog,
+    bundle: consolord.i18n.Bundle,
+    zone: str,
+    city_id: str,
+    case: std.json.DocNode,
+) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let setup = match case.get("setup") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    let start = match case.get("start") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    let class_id = j_str(setup, "class_id", "knight")
+    let day_minutes = j_i64(setup, "day_minutes", 540)
+    let start_x = j_i64(start, "x", 0)
+    let start_y = j_i64(start, "y", 0)
+    let start_facing = j_str(start, "facing", "down")
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, 20240) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    if !city_id.is_empty() { e.city_id = city_id.clone() }
+    e.day_minutes = day_minutes
+    e.time = consolord.game.time_of_day_from_minutes(day_minutes)
+    e.zone = zone.clone()
+    e.load_current_map()
+    e.map.player_x = start_x
+    e.map.player_y = start_y
+    e.screen = "explore".clone()
+    e.facing = start_facing
+    let _ = e.clear_sitting()
+
+    let steps_json = "".clone()
+    let states: Vec<str> = Vec.new()
+    let steps = case.get("steps")
+    let nsteps = match steps { .Some(s) => s.len(), .None => 0u64 }
+    let i: u64 = 0
+    while i < nsteps {
+        let step: Option<std.json.DocNode> = match steps { .Some(s) => s.at(i), .None => Option.None }
+        if step is .Some(st) {
+            let typ = j_str(st, "type", "")
+            let cur = if typ == "move" { do_move(mut e, j_str(st, "dir", "")) }
+                else if typ == "interact" { do_interact(mut e) }
+                else if typ == "dialogue_advance" { do_dialogue_advance(mut e) }
+                else if typ == "esc" { do_esc(mut e) }
+                else if typ == "sit" { do_sit(mut e, j_str(st, "seat_id", "")) }
+                else if typ == "stand" { do_stand(mut e) }
+                else { fail std.Malformed { at: 0 } }
+            states.push(state_json(cur))
+        }
+        i += 1
+    }
+    if states.len() == 0 {
+        states.push(state_json(snap(e, false, false, "spawn")))
+    }
+    let final_json = states[states.len() - 1].clone()
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"final\":")
+    out.push(final_json)
+    out.push(",\"steps\":[")
+    let k: u64 = 0
+    while k < states.len() {
+        if k > 0 { out.push(",") }
+        out.push(states[k].clone())
+        k += 1
+    }
+    out.push("]}}")
+    out
+}
+
+pub fn run_movement_results(fixture_json: str, zone: str, city_id: str) -> str fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let doc = std.json.Doc.parse(fixture_json) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let cases = match root.get("cases") { .Some(c) => c, .None => fail std.Malformed { at: 0 } }
+    let out = "{\"results\":[".clone()
+    let n = cases.len()
+    let i: u64 = 0
+    while i < n {
+        if i > 0 { out.push(",") }
+        if cases.at(i) is .Some(c) {
+            let r = run_movement_case(cat.clone(), bundle.clone(), zone, city_id, c)?
+            out.push(r)
+        }
+        i += 1
+    }
+    out.push("]}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// catalog_rules_cases.json
+// ---------------------------------------------------------------------------
+
+fn catalog_case_result(
+    cat: consolord.data.Catalog,
+    bundle: consolord.i18n.Bundle,
+    case: std.json.DocNode,
+) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let weapon_id = j_str(case, "weapon_id", "")
+    let armor_id = j_str(case, "armor_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    e.player.weapon_id = weapon_id.clone()
+    e.player.armor_id = armor_id.clone()
+    e.player.head_id = "".clone()
+    e.player.back_id = "".clone()
+    e.player.boots_id = "".clone()
+    e.player.accessory_id = "".clone()
+    e.player.bag_id = "".clone()
+
+    let wfit = e.weapon_fit_multiplier(weapon_id)
+    let afit = e.armor_fit_multiplier(armor_id)
+    let mut_watk: i64 = 0
+    let mut_wcontrib: i64 = 0
+    if e.cat.item_index(weapon_id) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        mut_watk = it.atk
+        mut_wcontrib = (it.atk.to_f64() * wfit).round().to_i64()
+    }
+    let mut_adef: i64 = 0
+    let mut_acontrib: i64 = 0
+    if e.cat.item_index(armor_id) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        mut_adef = it.def
+        mut_acontrib = (it.def.to_f64() * afit).round().to_i64()
+    }
+    let patk = e.player_atk()
+    let pdef = e.player_def()
+
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id.clone()))
+    out.push(",\"result\":{\"weapon_fit\":")
+    out.push(fmt_round6(wfit))
+    out.push(",\"armor_fit\":")
+    out.push(fmt_round6(afit))
+    out.push(",\"weapon_atk\":${mut_watk},\"weapon_atk_contrib\":${mut_wcontrib},\"armor_def\":${mut_adef},\"armor_def_contrib\":${mut_acontrib},\"player_atk\":${patk},\"player_def\":${pdef}")
+
+    // Skill execution when the fixture expected object includes a skill block.
+    let expected = match case.get("expected") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    if expected.get("skill") is .Some(_) {
+        let monster = match case.get("monster") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+        let mon_id = j_str(monster, "id", "rock_golem")
+        let skill = e.current_class().skill
+        let _ = e.start_combat(mon_id, 0, 0, false)
+        let enemy_before = e.combat.enemy_hp
+        let stamina_before = e.player.stamina
+        let mut_block = "none".clone()
+        if skill.magic && !e.equipped_weapon_magic_capable() { mut_block = "magic_weapon_required".clone() }
+        else if e.player.stamina < skill.stamina_cost { mut_block = "insufficient_stamina".clone() }
+        let allowed = e.combat_skill()
+        let effect_mult = e.skill_effect_multiplier()
+        let enemy_after = if e.combat.active { e.combat.enemy_hp } else { 0 }
+        let temp_def_buff = if e.combat.active { e.combat.temp_def_buff } else { 0 }
+        let dmg_dealt = enemy_before - enemy_after
+        let stamina_after = e.player.stamina
+        let hp_after = e.player.hp
+        let screen_after = e.screen.clone()
+        let fx_kind = e.attack_fx_kind()
+        let def_boost = (skill.def_boost.to_f64() * effect_mult).round().to_i64()
+        let raw_damage = (e.player_atk().to_f64() * skill.multiplier * effect_mult).round().to_i64()
+        let misfit = effect_mult < 1.0 - 1e-9
+        out.push(",\"skill\":{\"id\":")
+        out.push(json_quote(skill.id.clone()))
+        out.push(",\"magic\":")
+        out.push(if skill.magic { "true" } else { "false" })
+        out.push(",\"ignore_def\":")
+        out.push(if skill.ignore_def { "true" } else { "false" })
+        out.push(",\"stamina_cost\":${skill.stamina_cost},\"multiplier\":")
+        out.push(fmt_round6(skill.multiplier))
+        out.push(",\"allowed\":")
+        out.push(if allowed { "true" } else { "false" })
+        out.push(",\"block_reason\":")
+        out.push(json_quote(mut_block))
+        out.push(",\"effect_mult\":")
+        out.push(fmt_round6(effect_mult))
+        out.push(",\"def_boost\":${def_boost},\"raw_damage\":${raw_damage},\"damage_dealt\":${dmg_dealt},\"enemy_hp_before\":${enemy_before},\"enemy_hp_after\":${enemy_after},\"temp_def_buff\":${temp_def_buff},\"stamina_before\":${stamina_before},\"stamina_after\":${stamina_after},\"player_hp_after\":${hp_after},\"screen_after\":")
+        out.push(json_quote(screen_after))
+        out.push(",\"fx_kind\":")
+        out.push(json_quote(fx_kind))
+        out.push(",\"misfit_logged\":")
+        out.push(if misfit { "true" } else { "false" })
+        out.push("}")
+    }
+    out.push("}}")
+    out
+}
+
+pub fn run_catalog_rules_results(fixture_json: str) -> str fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let doc = std.json.Doc.parse(fixture_json) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let cases = match root.get("cases") { .Some(c) => c, .None => fail std.Malformed { at: 0 } }
+    let out = "{\"results\":[".clone()
+    let n = cases.len()
+    let i: u64 = 0
+    while i < n {
+        if i > 0 { out.push(",") }
+        if cases.at(i) is .Some(c) {
+            out.push(catalog_case_result(cat.clone(), bundle.clone(), c)?)
+        }
+        i += 1
+    }
+    out.push("]}")
+    out
+}
+
+pub fn run_all_golden() -> (str, str, str) fails { std.Malformed } {
+    let tavern = run_movement_results(consolord.embedded.tavern_movement_json(), "tavern", "")?
+    let town = run_movement_results(consolord.embedded.town_movement_json(), "town", "alderbury")?
+    let rules = run_catalog_rules_results(consolord.embedded.catalog_rules_json())?
+    (tavern, town, rules)
+}
+
+/// Lightweight scenario simulation for the CLI (`--simulate`): demonstrates
+/// town movement -> tavern -> dialogue -> seat -> save/load state output.
+pub fn simulate_demo() -> str fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let e = match consolord.game.new_engine(cat, bundle, "Sim", "knight", 42) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let out = "-- core simulation --\n".clone()
+    out.push("start: city=${e.city_id} zone=${e.zone} pos=(${e.map.player_x},${e.map.player_y}) facing=${e.facing} screen=${e.screen}\n")
+    e.enter_tavern()
+    out.push("tavern: zone=${e.zone} pos=(${e.map.player_x},${e.map.player_y}) seats=${e.seats.len()} npcs=${e.npc_states.len()}\n")
+    e.map.player_x = 10
+    e.map.player_y = 4
+    e.facing = "up".clone()
+    e.interact()
+    out.push("interact: screen=${e.screen} npc=${e.active_npc_id} line0=${e.current_dialogues()[0].en}\n")
+    e.close_dialogue()
+    e.map.player_x = 13
+    e.map.player_y = 4
+    e.facing = "down".clone()
+    if e.nearby_seat(e.facing) is .Some(seat) {
+        if e.sit(seat.id) {
+            e.facing = seat.facing.clone()
+            out.push("sit: ${seat.id} facing=${e.facing} sitting=${e.is_sitting()}\n")
+        }
+    }
+    let saved = e.save_to_json()
+    out.push("save: ${saved.len()} bytes, lang=${e.bundle.lang()}, quests=${e.quests.len()}, prices=${e.prices.len()}\n")
+    out
+}

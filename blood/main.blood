@@ -7,6 +7,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.I
     let player_name: str = "Aldric".clone()
     let out_path: str = "consolord-town.png".clone()
     let seed: i64 = 42
+    let golden_out: str = "".clone()
+    let simulate = false
     let i: u64 = 0
     while i < args.len() {
         let a = args[i]
@@ -20,8 +22,26 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.I
             out_path = args[i + 1].clone()
         } else if a == "--seed" && i + 1 < args.len() {
             seed = std.num.parse_i64(args[i + 1].trim()) ?? 42
+        } else if a == "--golden-out" && i + 1 < args.len() {
+            golden_out = args[i + 1].clone()
+        } else if a == "--simulate" {
+            simulate = true
         }
         i += 1
+    }
+
+    if simulate {
+        let sim = consolord.core_harness.simulate_demo()?
+        std.sys.Stdio.write_out(sim)?
+    }
+    if !golden_out.is_empty() {
+        std.sys.Fs.make_dir_all(golden_out)?
+        let (tavern, town, rules) = consolord.core_harness.run_all_golden()?
+        std.sys.write_text("${golden_out}/blood_tavern_results.json", tavern)?
+        std.sys.write_text("${golden_out}/blood_town_results.json", town)?
+        std.sys.write_text("${golden_out}/blood_catalog_rules_results.json", rules)?
+        let msg = "wrote golden results to ${golden_out} (tavern/town/catalog)\n"
+        std.sys.Stdio.write_out(msg)?
     }
 
     let cat = consolord.data.load_catalog()?

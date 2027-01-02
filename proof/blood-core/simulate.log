@@ -1,0 +1,18 @@
+﻿-- core simulation --
+start: city=alderbury zone=town pos=(22,12) facing=down screen=explore
+tavern: zone=tavern pos=(13,11) seats=20 npcs=1
+interact: screen=dialogue npc=tavern_keeper_alderbury line0=Welcome, traveler! The White Swan's stew and cold ale are still warm.
+sit: tavern:13,5 facing=down sitting=true
+save: 4416 bytes, lang=en, quests=0, prices=172
+== Consolord (Blood port) ==
+player: Aldric | class=knight | lv=1 | hp=119/120 | gold=67
+atk=15 def=15 carry=5/12 stamina=72
+screen=explore day=1 clock=9:15
+-- combat log --
+  Aldric the Knight begins their journey in Alderbury!
+  Encountered Meadow Slime (Lv.1)!
+  [Shield Bash] Dealt Meadow Slime damage to 25! (DEF UP)
+  Meadow Slime strikes for 1 damage!
+  Hit Meadow Slime for 16 damage!
+  Defeated Meadow Slime! (+18 EXP, +7G)
+wrote C:\Users\volta\AppData\Local\Temp\opencode\sim.png (960x448, 4432 bytes)

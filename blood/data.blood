@@ -146,12 +146,203 @@ pub struct QuestDef {
     pub reward_exp: i64,
 }
 
+pub struct NpcPoint { pub x: i64, pub y: i64 }
+
+pub struct NpcPlacement {
+    pub zone: str,
+    pub tile_symbol: str,
+    pub has_x: bool,
+    pub x: i64,
+    pub has_y: bool,
+    pub y: i64,
+    pub elevation_px: i64,
+    pub prop_id: str,
+    pub patrol: Vec<NpcPoint>,
+    pub wander_radius: i64,
+}
+
+pub fn NpcPlacement.none() -> NpcPlacement {
+    NpcPlacement {
+        zone: "", tile_symbol: "", has_x: false, x: 0, has_y: false, y: 0,
+        elevation_px: 0, prop_id: "", patrol: Vec.new(), wander_radius: 0,
+    }
+}
+
+pub struct NpcService { pub kind: str, pub ref_id: str }
+
+pub struct NpcScheduleEntry {
+    pub from: str,
+    pub to: str,
+    pub has_placement: bool,
+    pub placement: NpcPlacement,
+    pub dialogue_set: str,
+    pub idle_anim: str,
+    pub overlay_headgear: str,
+}
+
+pub struct NpcDialogueSet { pub name: str, pub lines: Vec<LocalizedText> }
+
+pub struct NpcSpec {
+    pub id: str,
+    pub city_id: str,
+    pub zone: str,
+    pub role_key: str,
+    pub preset: str,
+    pub seed: i64,
+    pub name: LocalizedText,
+    pub role: LocalizedText,
+    pub placement: NpcPlacement,
+    pub facing: str,
+    pub idle_anim: str,
+    pub schedule: Vec<NpcScheduleEntry>,
+    pub services: Vec<NpcService>,
+    pub dialogues: Vec<LocalizedText>,
+    pub dialogue_sets: Vec<NpcDialogueSet>,
+    pub portrait_id: str,
+}
+
+pub fn NpcSpec.has_service(s: NpcSpec, kind: str) -> bool {
+    for svc in s.services {
+        if svc.kind == kind { return true }
+    }
+    false
+}
+
+pub fn NpcSpec.service_ref(s: NpcSpec, kind: str) -> str {
+    for svc in s.services {
+        if svc.kind == kind { return svc.ref_id.clone() }
+    }
+    ""
+}
+
+pub struct OutfitBinding {
+    pub id: str,
+    pub slot: str,
+    pub bottom: str,
+    pub gloves: str,
+    pub shoes: str,
+    pub wearable: str,
+}
+
+pub struct AliasEntry { pub key: str, pub value: str }
+
+pub struct GearBindings {
+    pub outfits: Vec<OutfitBinding>,
+    pub back_aliases: Vec<AliasEntry>,
+    pub weapon_aliases: Vec<AliasEntry>,
+}
+
+pub fn GearBindings.back_alias(b: GearBindings, key: str) -> str {
+    for a in b.back_aliases {
+        if a.key == key { return a.value.clone() }
+    }
+    key.clone()
+}
+
+pub fn GearBindings.weapon_alias(b: GearBindings, key: str) -> str {
+    for a in b.weapon_aliases {
+        if a.key == key { return a.value.clone() }
+    }
+    key.clone()
+}
+
+pub struct MaterialSpec {
+    pub kind: str,
+    pub weave: str,
+    pub grain: f64,
+    pub sheen: f64,
+    pub links: i64,
+    pub weathering: bool,
+}
+
+pub fn MaterialSpec.empty() -> MaterialSpec {
+    MaterialSpec { kind: "", weave: "", grain: 0.0, sheen: 0.0, links: 0, weathering: false }
+}
+
+pub struct PatternSpec {
+    pub kind: str,
+    pub token: str,
+    pub scale: i64,
+    pub bands: Vec<f64>,
+    pub repeat: i64,
+    pub width: i64,
+    pub offset: f64,
+}
+
+pub struct FoldSpec { pub kind: str, pub count: i64, pub strength: f64, pub anchor: str }
+pub struct WearSpec { pub kind: str, pub amount: f64, pub seed: i64 }
+
+pub struct TrimSpec {
+    pub collar: bool,
+    pub cuffs: bool,
+    pub hem: bool,
+    pub belt: bool,
+    pub buckle: bool,
+    pub rivets: bool,
+    pub buttons: bool,
+    pub lacing: bool,
+    pub bib: bool,
+    pub straps: bool,
+    pub stole: bool,
+    pub pockets: bool,
+}
+
+pub struct RecipeVariant {
+    pub id: str,
+    pub primary_token: str,
+    pub trim_token: str,
+    pub accent_token: str,
+    pub pattern_token: str,
+    pub wear: str,
+    pub wear_amount: f64,
+    pub emblem: str,
+    pub tags: Vec<str>,
+}
+
+pub struct RecipeDef {
+    pub id: str,
+    pub slot: str,
+    pub version: i64,
+    pub thickness: f64,
+    pub collar: str,
+    pub sleeve: str,
+    pub hem: str,
+    pub belt: bool,
+    pub pauldrons: bool,
+    pub bib: bool,
+    pub straps: bool,
+    pub stole: bool,
+    pub primary_ramp: Vec<i64>,
+    pub trim_ramp: Vec<i64>,
+    pub accent_ramp: Vec<i64>,
+    pub primary_token: str,
+    pub trim_token: str,
+    pub accent_token: str,
+    pub material: MaterialSpec,
+    pub accent_material: MaterialSpec,
+    pub pattern: PatternSpec,
+    pub folds: FoldSpec,
+    pub wear: WearSpec,
+    pub trims: TrimSpec,
+    pub emblem: str,
+    pub back_detail: str,
+    pub variants: Vec<RecipeVariant>,
+    pub tags: Vec<str>,
+    pub base_id: str,
+    pub variant_id: str,
+    pub variant_tags: Vec<str>,
+}
+
 pub struct Catalog {
     pub classes: Vec<ClassDef>,
     pub items: Vec<ItemDef>,
     pub cities: Vec<CityDef>,
     pub monsters: Vec<MonsterDef>,
     pub quests: Vec<QuestDef>,
+    pub npcs: Vec<NpcSpec>,
+    pub roster: Vec<NpcSpec>,
+    pub bindings: GearBindings,
+    pub recipes: Vec<RecipeDef>,
 }
 
 pub fn Catalog.class_index(c: Catalog, id: str) -> Option<u64> {
@@ -467,6 +658,457 @@ fn parse_quests(raw: str) -> Vec<QuestDef> fails { std.Malformed } {
     out
 }
 
+pub fn Catalog.npc_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.npcs.len() {
+        if c.npcs[i].id == id { return .Some(i) }
+    }
+    for i in 0..c.roster.len() {
+        if c.roster[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Catalog.npc_by_id(c: Catalog, id: str) -> Option<NpcSpec> {
+    for n in c.npcs {
+        if n.id == id { return .Some(n.clone()) }
+    }
+    for n in c.roster {
+        if n.id == id { return .Some(n.clone()) }
+    }
+    .None
+}
+
+pub fn Catalog.legacy_npc_for_city(c: Catalog, city_id: str) -> Option<NpcSpec> {
+    for n in c.npcs {
+        if n.city_id == city_id { return .Some(n.clone()) }
+    }
+    .None
+}
+
+pub fn Catalog.roster_for_city(c: Catalog, city_id: str) -> Vec<NpcSpec> {
+    let out: Vec<NpcSpec> = Vec.new()
+    for n in c.roster {
+        if n.city_id == city_id { out.push(n.clone()) }
+    }
+    out
+}
+
+fn get_opt_i64(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Option<i64> {
+    if doc.get(node, key) is .Some(id) { .Some(doc.as_i64(id) ?? 0) } else { .None }
+}
+
+fn get_f64_list(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Vec<f64> {
+    let out: Vec<f64> = Vec.new()
+    if doc.get(node, key) is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(ci) {
+                    out.push(doc.as_f64(ci) ?? 0.0)
+                }
+            }
+        }
+    }
+    out
+}
+
+fn parse_loc_node(doc: yaml.Doc, node: yaml.NodeId) -> LocalizedText {
+    LocalizedText { ko: get_str(doc, node, "ko", ""), en: get_str(doc, node, "en", "") }
+}
+
+fn parse_loc_list(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Vec<LocalizedText> {
+    let out: Vec<LocalizedText> = Vec.new()
+    if doc.get(node, key) is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(ci) {
+                    if doc.kind(ci) == .Map { out.push(parse_loc_node(doc, ci)) }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn parse_placement(doc: yaml.Doc, node: yaml.NodeId) -> NpcPlacement {
+    let p = NpcPlacement.none()
+    p.zone = get_str(doc, node, "zone", "")
+    p.tile_symbol = get_str(doc, node, "tile_symbol", "")
+    if get_opt_i64(doc, node, "x") is .Some(v) { p.has_x = true; p.x = v }
+    if get_opt_i64(doc, node, "y") is .Some(v) { p.has_y = true; p.y = v }
+    p.elevation_px = get_i64(doc, node, "elevation_px", 0)
+    p.prop_id = get_str(doc, node, "prop_id", "")
+    p.wander_radius = get_i64(doc, node, "wander_radius", 0)
+    if doc.get(node, "patrol") is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(pn) {
+                    if doc.kind(pn) == .Map {
+                        p.patrol.push(NpcPoint {
+                            x: get_i64(doc, pn, "x", 0),
+                            y: get_i64(doc, pn, "y", 0),
+                        })
+                    }
+                }
+            }
+        }
+    }
+    p
+}
+
+fn parse_schedule_entry(doc: yaml.Doc, node: yaml.NodeId) -> NpcScheduleEntry {
+    let e = NpcScheduleEntry {
+        from: get_str(doc, node, "from", ""),
+        to: get_str(doc, node, "to", ""),
+        has_placement: false,
+        placement: NpcPlacement.none(),
+        dialogue_set: get_str(doc, node, "dialogue_set", ""),
+        idle_anim: get_str(doc, node, "idle_anim", ""),
+        overlay_headgear: "",
+    }
+    if doc.get(node, "placement") is .Some(pn) {
+        if doc.kind(pn) == .Map {
+            e.has_placement = true
+            e.placement = parse_placement(doc, pn)
+        }
+    }
+    if doc.get(node, "avatar_overlay") is .Some(ov) {
+        if doc.kind(ov) == .Map { e.overlay_headgear = get_str(doc, ov, "headgear", "") }
+    }
+    e
+}
+
+fn parse_npc_list(raw: str) -> Vec<NpcSpec> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<NpcSpec> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            if doc.kind(n) != .Map { continue }
+            let spec = NpcSpec {
+                id: get_str(doc, n, "id", ""),
+                city_id: get_str(doc, n, "city_id", ""),
+                zone: get_str(doc, n, "zone", ""),
+                role_key: get_str(doc, n, "role_key", ""),
+                preset: get_str(doc, n, "preset", ""),
+                seed: get_i64(doc, n, "seed", 0),
+                name: get_loc(doc, n, "name"),
+                role: get_loc(doc, n, "role"),
+                placement: NpcPlacement.none(),
+                facing: get_str(doc, n, "facing", ""),
+                idle_anim: get_str(doc, n, "idle_anim", ""),
+                schedule: Vec.new(),
+                services: Vec.new(),
+                dialogues: parse_loc_list(doc, n, "dialogues"),
+                dialogue_sets: Vec.new(),
+                portrait_id: get_str(doc, n, "portrait_id", ""),
+            }
+            if doc.get(n, "placement") is .Some(pn) {
+                if doc.kind(pn) == .Map { spec.placement = parse_placement(doc, pn) }
+            }
+            if doc.get(n, "schedule") is .Some(seq) {
+                if doc.kind(seq) == .Seq {
+                    for j in 0..doc.child_count(seq) {
+                        if doc.at(seq, j) is .Some(en) {
+                            if doc.kind(en) == .Map { spec.schedule.push(parse_schedule_entry(doc, en)) }
+                        }
+                    }
+                }
+            }
+            if doc.get(n, "services") is .Some(seq) {
+                if doc.kind(seq) == .Seq {
+                    for j in 0..doc.child_count(seq) {
+                        if doc.at(seq, j) is .Some(sn) {
+                            if doc.kind(sn) == .Map {
+                                spec.services.push(NpcService {
+                                    kind: get_str(doc, sn, "kind", ""),
+                                    ref_id: get_str(doc, sn, "ref", ""),
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+            if doc.get(n, "dialogue_sets") is .Some(ds) {
+                if doc.kind(ds) == .Map {
+                    for p in 0..doc.pair_count(ds) {
+                        if doc.at(ds, p * 2) is .Some(kn) {
+                            if doc.at(ds, p * 2 + 1) is .Some(ln) {
+                                let lines: Vec<LocalizedText> = Vec.new()
+                                if doc.kind(ln) == .Seq {
+                                    for q in 0..doc.child_count(ln) {
+                                        if doc.at(ln, q) is .Some(li) {
+                                            if doc.kind(li) == .Map { lines.push(parse_loc_node(doc, li)) }
+                                        }
+                                    }
+                                }
+                                spec.dialogue_sets.push(NpcDialogueSet {
+                                    name: doc.as_str(kn) ?? "",
+                                    lines,
+                                })
+                            }
+                        }
+                    }
+                }
+            }
+            out.push(spec)
+        }
+    }
+    out
+}
+
+fn parse_bindings(raw: str) -> GearBindings fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out = GearBindings { outfits: Vec.new(), back_aliases: Vec.new(), weapon_aliases: Vec.new() }
+    if doc.get(root, "outfits") is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(n) {
+                    if doc.kind(n) == .Map {
+                        out.outfits.push(OutfitBinding {
+                            id: get_str(doc, n, "id", ""),
+                            slot: get_str(doc, n, "slot", ""),
+                            bottom: get_str(doc, n, "bottom", ""),
+                            gloves: get_str(doc, n, "gloves", ""),
+                            shoes: get_str(doc, n, "shoes", ""),
+                            wearable: get_str(doc, n, "wearable", ""),
+                        })
+                    }
+                }
+            }
+        }
+    }
+    if doc.get(root, "back_aliases") is .Some(m) {
+        if doc.kind(m) == .Map {
+            for p in 0..doc.pair_count(m) {
+                if doc.at(m, p * 2) is .Some(kn) {
+                    if doc.at(m, p * 2 + 1) is .Some(vn) {
+                        out.back_aliases.push(AliasEntry { key: doc.as_str(kn) ?? "", value: doc.as_str(vn) ?? "" })
+                    }
+                }
+            }
+        }
+    }
+    if doc.get(root, "weapon_aliases") is .Some(m) {
+        if doc.kind(m) == .Map {
+            for p in 0..doc.pair_count(m) {
+                if doc.at(m, p * 2) is .Some(kn) {
+                    if doc.at(m, p * 2 + 1) is .Some(vn) {
+                        out.weapon_aliases.push(AliasEntry { key: doc.as_str(kn) ?? "", value: doc.as_str(vn) ?? "" })
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn parse_material(doc: yaml.Doc, node: yaml.NodeId, key: str) -> MaterialSpec {
+    if doc.get(node, key) is .Some(m) {
+        if doc.kind(m) == .Map {
+            return MaterialSpec {
+                kind: get_str(doc, m, "kind", ""),
+                weave: get_str(doc, m, "weave", ""),
+                grain: get_f64(doc, m, "grain", 0.0),
+                sheen: get_f64(doc, m, "sheen", 0.0),
+                links: get_i64(doc, m, "links", 0),
+                weathering: get_bool(doc, m, "weathering", false),
+            }
+        }
+    }
+    MaterialSpec.empty()
+}
+
+fn parse_pattern(doc: yaml.Doc, node: yaml.NodeId) -> PatternSpec {
+    if doc.get(node, "pattern") is .Some(m) {
+        if doc.kind(m) == .Map {
+            return PatternSpec {
+                kind: get_str(doc, m, "kind", ""),
+                token: get_str(doc, m, "token", ""),
+                scale: get_i64(doc, m, "scale", 0),
+                bands: get_f64_list(doc, m, "bands"),
+                repeat: get_i64(doc, m, "repeat", 0),
+                width: get_i64(doc, m, "width", 0),
+                offset: get_f64(doc, m, "offset", 0.0),
+            }
+        }
+    }
+    PatternSpec { kind: "", token: "", scale: 0, bands: Vec.new(), repeat: 0, width: 0, offset: 0.0 }
+}
+
+fn parse_folds(doc: yaml.Doc, node: yaml.NodeId) -> FoldSpec {
+    if doc.get(node, "folds") is .Some(m) {
+        if doc.kind(m) == .Map {
+            return FoldSpec {
+                kind: get_str(doc, m, "kind", ""),
+                count: get_i64(doc, m, "count", 0),
+                strength: get_f64(doc, m, "strength", 0.0),
+                anchor: get_str(doc, m, "anchor", ""),
+            }
+        }
+    }
+    FoldSpec { kind: "", count: 0, strength: 0.0, anchor: "" }
+}
+
+fn parse_wear(doc: yaml.Doc, node: yaml.NodeId) -> WearSpec {
+    if doc.get(node, "wear") is .Some(m) {
+        if doc.kind(m) == .Map {
+            return WearSpec {
+                kind: get_str(doc, m, "kind", ""),
+                amount: get_f64(doc, m, "amount", 0.0),
+                seed: get_i64(doc, m, "seed", 0),
+            }
+        }
+    }
+    WearSpec { kind: "", amount: 0.0, seed: 0 }
+}
+
+fn parse_trims(doc: yaml.Doc, node: yaml.NodeId) -> TrimSpec {
+    if doc.get(node, "trims") is .Some(m) {
+        if doc.kind(m) == .Map {
+            return TrimSpec {
+                collar: get_bool(doc, m, "collar", false),
+                cuffs: get_bool(doc, m, "cuffs", false),
+                hem: get_bool(doc, m, "hem", false),
+                belt: get_bool(doc, m, "belt", false),
+                buckle: get_bool(doc, m, "buckle", false),
+                rivets: get_bool(doc, m, "rivets", false),
+                buttons: get_bool(doc, m, "buttons", false),
+                lacing: get_bool(doc, m, "lacing", false),
+                bib: get_bool(doc, m, "bib", false),
+                straps: get_bool(doc, m, "straps", false),
+                stole: get_bool(doc, m, "stole", false),
+                pockets: get_bool(doc, m, "pockets", false),
+            }
+        }
+    }
+    TrimSpec {
+        collar: false, cuffs: false, hem: false, belt: false, buckle: false, rivets: false,
+        buttons: false, lacing: false, bib: false, straps: false, stole: false, pockets: false,
+    }
+}
+
+fn parse_recipe_variant(doc: yaml.Doc, node: yaml.NodeId) -> RecipeVariant {
+    let v = RecipeVariant {
+        id: get_str(doc, node, "id", ""),
+        primary_token: "", trim_token: "", accent_token: "", pattern_token: "",
+        wear: get_str(doc, node, "wear", ""),
+        wear_amount: get_f64(doc, node, "wear_amount", 0.0),
+        emblem: get_str(doc, node, "emblem", ""),
+        tags: get_str_list(doc, node, "tags"),
+    }
+    if doc.get(node, "tokens") is .Some(t) {
+        if doc.kind(t) == .Map {
+            v.primary_token = get_str(doc, t, "primary_token", "")
+            v.trim_token = get_str(doc, t, "trim_token", "")
+            v.accent_token = get_str(doc, t, "accent_token", "")
+            v.pattern_token = get_str(doc, t, "pattern_token", "")
+        }
+    }
+    v
+}
+
+fn parse_recipe(doc: yaml.Doc, n: yaml.NodeId) -> RecipeDef {
+    let r = RecipeDef {
+        id: get_str(doc, n, "id", ""),
+        slot: get_str(doc, n, "slot", ""),
+        version: get_i64(doc, n, "version", 0),
+        thickness: get_f64(doc, n, "thickness", 0.0),
+        collar: get_str(doc, n, "collar", ""),
+        sleeve: get_str(doc, n, "sleeve", ""),
+        hem: get_str(doc, n, "hem", ""),
+        belt: get_bool(doc, n, "belt", false),
+        pauldrons: get_bool(doc, n, "pauldrons", false),
+        bib: get_bool(doc, n, "bib", false),
+        straps: get_bool(doc, n, "straps", false),
+        stole: get_bool(doc, n, "stole", false),
+        primary_ramp: Vec.new(),
+        trim_ramp: Vec.new(),
+        accent_ramp: Vec.new(),
+        primary_token: get_str(doc, n, "primary_token", ""),
+        trim_token: get_str(doc, n, "trim_token", ""),
+        accent_token: get_str(doc, n, "accent_token", ""),
+        material: parse_material(doc, n, "material"),
+        accent_material: parse_material(doc, n, "accent_material"),
+        pattern: parse_pattern(doc, n),
+        folds: parse_folds(doc, n),
+        wear: parse_wear(doc, n),
+        trims: parse_trims(doc, n),
+        emblem: get_str(doc, n, "emblem", ""),
+        back_detail: get_str(doc, n, "back_detail", ""),
+        variants: Vec.new(),
+        tags: get_str_list(doc, n, "tags"),
+        base_id: "",
+        variant_id: "",
+        variant_tags: Vec.new(),
+    }
+    let pr = get_f64_list(doc, n, "primary_ramp")
+    for x in pr { r.primary_ramp.push(x.to_i64()) }
+    let tr = get_f64_list(doc, n, "trim_ramp")
+    for x in tr { r.trim_ramp.push(x.to_i64()) }
+    let ar = get_f64_list(doc, n, "accent_ramp")
+    for x in ar { r.accent_ramp.push(x.to_i64()) }
+    if doc.get(n, "variants") is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(vn) {
+                    if doc.kind(vn) == .Map { r.variants.push(parse_recipe_variant(doc, vn)) }
+                }
+            }
+        }
+    }
+    r
+}
+
+fn parse_recipes(raw: str) -> Vec<RecipeDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let base: Vec<RecipeDef> = Vec.new()
+    if doc.get(root, "recipes") is .Some(seq) {
+        if doc.kind(seq) == .Seq {
+            for i in 0..doc.child_count(seq) {
+                if doc.at(seq, i) is .Some(n) {
+                    if doc.kind(n) == .Map { base.push(parse_recipe(doc, n)) }
+                }
+            }
+        }
+    }
+    // Expand explicit variants deterministic base-then-variants order (recipes.go).
+    let out: Vec<RecipeDef> = Vec.new()
+    for b in base {
+        out.push(b.clone())
+        for v in b.variants {
+            let vr = b.clone()
+            vr.id = b.id.clone()
+            vr.id.push("_")
+            vr.id.push(v.id.clone())
+            vr.base_id = b.id.clone()
+            vr.variant_id = v.id.clone()
+            vr.variant_tags = v.tags.clone()
+            vr.variants = Vec.new()
+            let tags = b.tags.clone()
+            for t in v.tags { tags.push(t.clone()) }
+            vr.tags = tags
+            if !v.primary_token.is_empty() { vr.primary_token = v.primary_token.clone() }
+            if !v.trim_token.is_empty() { vr.trim_token = v.trim_token.clone() }
+            if !v.accent_token.is_empty() { vr.accent_token = v.accent_token.clone() }
+            if !v.pattern_token.is_empty() { vr.pattern.token = v.pattern_token.clone() }
+            if !v.wear.is_empty() {
+                vr.wear.kind = v.wear.clone()
+                if v.wear == "none" { vr.wear.amount = 0.0 }
+                else if vr.wear.amount <= 0.0 { vr.wear.amount = 0.35 }
+            }
+            if v.wear_amount > 0.0 {
+                vr.wear.amount = v.wear_amount
+                if vr.wear.kind.is_empty() || vr.wear.kind == "none" { vr.wear.kind = "stained".clone() }
+            }
+            if !v.emblem.is_empty() { vr.emblem = v.emblem.clone() }
+            out.push(vr)
+        }
+    }
+    out
+}
+
 pub fn load_catalog() -> Catalog fails { std.Malformed } {
     Catalog {
         classes: parse_classes(consolord.embedded.classes_yaml())?,
@@ -474,5 +1116,9 @@ pub fn load_catalog() -> Catalog fails { std.Malformed } {
         cities: parse_cities(consolord.embedded.world_yaml())?,
         monsters: parse_monsters(consolord.embedded.monsters_yaml())?,
         quests: parse_quests(consolord.embedded.quests_yaml())?,
+        npcs: parse_npc_list(consolord.embedded.npcs_yaml())?,
+        roster: parse_npc_list(consolord.embedded.npc_roster_yaml())?,
+        bindings: parse_bindings(consolord.embedded.equipment_bindings_yaml())?,
+        recipes: parse_recipes(consolord.embedded.equipment_recipes_yaml())?,
     }
 }

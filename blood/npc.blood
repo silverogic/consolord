@@ -1,0 +1,574 @@
+// NPC schedule, dialogue, roster runtime, interaction priority and facility
+// resolver ported from internal/data/{npc_schedule.go,npc_facility.go} and
+// internal/game/npc_runtime.go.
+namespace consolord.npc
+
+pub struct NpcState {
+    pub id: str,
+    pub zone: str,
+    pub tile_x: i64,
+    pub tile_y: i64,
+    pub facing: str,
+    pub idle_anim: str,
+    pub patrol: Vec<consolord.data.NpcPoint>,
+    pub patrol_idx: i64,
+}
+
+pub struct NpcMoveEvent {
+    pub npc_id: str,
+    pub from_x: i64,
+    pub from_y: i64,
+    pub to_x: i64,
+    pub to_y: i64,
+}
+
+pub struct ExploreInteraction {
+    pub kind: i64, // 0 none, 1 facility, 2 npc
+    pub facility: u8,
+    pub npc_id: str,
+}
+
+pub fn explore_interaction_none() -> ExploreInteraction {
+    ExploreInteraction { kind: 0, facility: 0u8, npc_id: "" }
+}
+
+// ---------------------------------------------------------------------------
+// Schedule helpers (npc_schedule.go)
+// ---------------------------------------------------------------------------
+
+pub fn schedule_time_value(raw: str) -> Option<i64> {
+    let s = std.text.lower(raw.trim())
+    if s == "morning" { return .Some(6 * 60) }
+    if s == "noon" { return .Some(9 * 60) }
+    if s == "evening" { return .Some(17 * 60) }
+    if s == "night" { return .Some(21 * 60) }
+    if s.is_empty() { return .None }
+    let parts = s.split(":")
+    if parts.len() == 1 {
+        let h = std.num.parse_i64(parts[0]) ?? -1
+        if h < 0 || h > 23 { return .None }
+        return .Some(h * 60)
+    }
+    if parts.len() != 2 { return .None }
+    let h = std.num.parse_i64(parts[0]) ?? -1
+    let m = std.num.parse_i64(parts[1]) ?? -1
+    if h < 0 || h > 23 || m < 0 || m > 59 { return .None }
+    .Some(h * 60 + m)
+}
+
+fn normalize_minutes(minutes: i64) -> i64 {
+    let m = minutes % 1440
+    if m < 0 { m + 1440 } else { m }
+}
+
+pub fn schedule_range_matches(from_raw: str, to_raw: str, minute: i64) -> bool {
+    let from_opt = schedule_time_value(from_raw)
+    let to_opt = schedule_time_value(to_raw)
+    let ok_from = from_opt is .Some(_)
+    let ok_to = to_opt is .Some(_)
+    if !ok_from && !ok_to {
+        return from_raw.trim().is_empty() && to_raw.trim().is_empty()
+    }
+    let from = from_opt ?? 0
+    let to = to_opt ?? 1440
+    if from == to { return true }
+    let m = normalize_minutes(minute)
+    if from < to { return m >= from && m < to }
+    m >= from || m < to
+}
+
+pub fn schedule_index(spec: consolord.data.NpcSpec, day_minutes: i64) -> i64 {
+    for i in 0..spec.schedule.len() {
+        let e = spec.schedule[i]
+        if schedule_range_matches(e.from, e.to, day_minutes) {
+            return i.to_i64()
+        }
+    }
+    -1
+}
+
+pub fn placement_at(spec: consolord.data.NpcSpec, day_minutes: i64) -> (consolord.data.NpcPlacement, str) {
+    let placement = spec.placement.clone()
+    let idle_anim = spec.idle_anim.clone()
+    let idx = schedule_index(spec, day_minutes)
+    if idx >= 0 {
+        let e = spec.schedule[idx.to_u64()]
+        if e.has_placement { placement = e.placement.clone() }
+        if !e.idle_anim.is_empty() { idle_anim = e.idle_anim.clone() }
+    }
+    (placement, idle_anim)
+}
+
+pub fn time_of_day_key(day_minutes: i64) -> str {
+    let h = (normalize_minutes(day_minutes) / 60) % 24
+    if h >= 5 && h < 9 { "morning".clone() }
+    else if h >= 9 && h < 17 { "noon".clone() }
+    else if h >= 17 && h < 21 { "evening".clone() }
+    else { "night".clone() }
+}
+
+fn find_dialogue_set(spec: consolord.data.NpcSpec, name: str) -> Option<i64> {
+    for i in 0..spec.dialogue_sets.len() {
+        if spec.dialogue_sets[i].name == name { return .Some(i.to_i64()) }
+    }
+    .None
+}
+
+pub fn dialogue_set_name(spec: consolord.data.NpcSpec, day_minutes: i64) -> Option<str> {
+    let idx = schedule_index(spec, day_minutes)
+    if idx >= 0 {
+        let name = spec.schedule[idx.to_u64()].dialogue_set.trim()
+        if !name.is_empty() {
+            if find_dialogue_set(spec, name) is .Some(_) { return .Some(name.clone()) }
+        }
+    }
+    let key = time_of_day_key(day_minutes)
+    if find_dialogue_set(spec, key) is .Some(_) { return .Some(key) }
+    .None
+}
+
+pub fn dialogues_at(spec: consolord.data.NpcSpec, day_minutes: i64) -> Vec<consolord.data.LocalizedText> {
+    if dialogue_set_name(spec, day_minutes) is .Some(name) {
+        if find_dialogue_set(spec, name) is .Some(i) {
+            let lines = spec.dialogue_sets[i.to_u64()].lines.clone()
+            if lines.len() > 0 { return lines }
+        }
+    }
+    spec.dialogues.clone()
+}
+
+// ---------------------------------------------------------------------------
+// Runtime placement (npc_runtime.go)
+// ---------------------------------------------------------------------------
+
+fn npc_placement_zone(p: consolord.data.NpcPlacement, spec: consolord.data.NpcSpec) -> str {
+    let z = p.zone.clone()
+    if z.is_empty() { z = spec.zone.clone() }
+    if z.is_empty() { z = "town".clone() }
+    z
+}
+
+fn npc_placement_allowed(p: consolord.data.NpcPlacement, spec: consolord.data.NpcSpec) -> bool {
+    if !p.has_x || !p.has_y { return false }
+    if p.zone.is_empty() && spec.zone.is_empty() && p.tile_symbol.is_empty() && p.patrol.len() == 0 {
+        return false
+    }
+    true
+}
+
+pub fn consolord.game.Engine.npc_signature(e: consolord.game.Engine) -> str {
+    let mut_s = e.city_id.clone()
+    mut_s.push("|")
+    mut_s.push(e.zone.clone())
+    mut_s.push("|")
+    mut_s.push(time_of_day_key(e.day_minutes))
+    mut_s.push("|")
+    for spec in e.cat.roster_for_city(e.city_id) {
+        mut_s.push(spec.id.clone())
+        mut_s.push(":")
+        let idx = schedule_index(spec, e.day_minutes)
+        if idx < 0 { mut_s.push("-1") }
+        else { mut_s.push("${idx % 10}") }
+        mut_s.push(";")
+    }
+    mut_s
+}
+
+pub fn consolord.game.Engine.sync_npc_states(mut e: consolord.game.Engine) -> bool {
+    let sig = e.npc_signature()
+    if e.npc_synced && e.npc_signature == sig { return false }
+    let states: Vec<NpcState> = Vec.new()
+    for spec in e.cat.roster_for_city(e.city_id) {
+        let (placement, idle_anim) = placement_at(spec, e.day_minutes)
+        if !npc_placement_allowed(placement, spec) { continue }
+        let zone = npc_placement_zone(placement, spec)
+        if zone != e.zone { continue }
+        let x = placement.x
+        let y = placement.y
+        if e.has_map {
+            if y < 0 || y >= e.map.height { continue }
+            if x < 0 || x >= e.map.tiles[y.to_u64()].len().to_i64() { continue }
+        }
+        let facing = if spec.facing.is_empty() { "down".clone() } else { spec.facing.clone() }
+        states.push(NpcState {
+            id: spec.id.clone(),
+            zone,
+            tile_x: x,
+            tile_y: y,
+            facing,
+            idle_anim,
+            patrol: placement.patrol.clone(),
+            patrol_idx: 0,
+        })
+    }
+    // Sort by ID ascending for deterministic runtime order.
+    let n = states.len().to_i64()
+    for i in 1..n {
+        let j = i
+        while j > 0 && states[(j - 1).to_u64()].id > states[j.to_u64()].id {
+            let tmp = states[(j - 1).to_u64()].clone()
+            states[(j - 1).to_u64()] = states[j.to_u64()].clone()
+            states[j.to_u64()] = tmp
+            j -= 1
+        }
+    }
+    e.npc_states = states
+    e.npc_signature = sig
+    e.npc_synced = true
+    true
+}
+
+pub fn consolord.game.Engine.npc_states_in_current_zone(mut e: consolord.game.Engine) -> Vec<NpcState> {
+    e.sync_npc_states()
+    let out: Vec<NpcState> = Vec.new()
+    for st in e.npc_states {
+        if st.zone == e.zone { out.push(st.clone()) }
+    }
+    out
+}
+
+pub fn consolord.game.Engine.npcs_specs_in_current_zone(mut e: consolord.game.Engine) -> Vec<consolord.data.NpcSpec> {
+    e.sync_npc_states()
+    let out: Vec<consolord.data.NpcSpec> = Vec.new()
+    for spec in e.cat.roster_for_city(e.city_id) {
+        for st in e.npc_states {
+            if st.id == spec.id { out.push(spec.clone()); break }
+        }
+    }
+    out
+}
+
+pub fn consolord.game.Engine.npc_at(mut e: consolord.game.Engine, tx: i64, ty: i64) -> Option<NpcState> {
+    e.sync_npc_states()
+    for st in e.npc_states {
+        if st.zone == e.zone && st.tile_x == tx && st.tile_y == ty {
+            return .Some(st.clone())
+        }
+    }
+    .None
+}
+
+fn npc_occupied_by_other(e: consolord.game.Engine, tx: i64, ty: i64, own_id: str) -> bool {
+    for st in e.npc_states {
+        if st.zone == e.zone && st.tile_x == tx && st.tile_y == ty && st.id != own_id {
+            return true
+        }
+    }
+    false
+}
+
+pub fn consolord.game.Engine.step_npcs(mut e: consolord.game.Engine) -> Vec<NpcMoveEvent> {
+    let events: Vec<NpcMoveEvent> = Vec.new()
+    if e.screen != "explore" || !e.has_map { return events }
+    e.sync_npc_states()
+    if e.npc_states.len() == 0 { return events }
+    let n = e.npc_states.len().to_i64()
+    for i in 0..n {
+        let st = e.npc_states[i.to_u64()].clone()
+        if st.zone != e.zone || st.patrol.len() < 2 { continue }
+        let next_idx = (st.patrol_idx + 1) % st.patrol.len().to_i64()
+        let target = st.patrol[next_idx.to_u64()]
+        if target.x == st.tile_x && target.y == st.tile_y {
+            e.npc_states[i.to_u64()].patrol_idx = next_idx
+            continue
+        }
+        // Walkability check (player tile, solid/building wall, other NPC).
+        let mut_ok = true
+        if target.y < 0 || target.y >= e.map.height { mut_ok = false }
+        else if target.x < 0 || target.x >= e.map.tiles[target.y.to_u64()].len().to_i64() { mut_ok = false }
+        else {
+            let tch = e.map.tiles[target.y.to_u64()][target.x.to_u64()]
+            if consolord.world.is_solid_tile_in_zone(tch, e.zone)
+                || e.is_blocked_by_building_wall(target.x, target.y) { mut_ok = false }
+            if e.map.player_x == target.x && e.map.player_y == target.y { mut_ok = false }
+            if npc_occupied_by_other(e, target.x, target.y, st.id) { mut_ok = false }
+        }
+        if !mut_ok { continue }
+        events.push(NpcMoveEvent {
+            npc_id: st.id.clone(),
+            from_x: st.tile_x, from_y: st.tile_y,
+            to_x: target.x, to_y: target.y,
+        })
+        e.npc_states[i.to_u64()].tile_x = target.x
+        e.npc_states[i.to_u64()].tile_y = target.y
+        e.npc_states[i.to_u64()].patrol_idx = next_idx
+    }
+    events
+}
+
+// ---------------------------------------------------------------------------
+// Interaction priority & dialogue
+// ---------------------------------------------------------------------------
+
+pub fn consolord.game.Engine.nearby_npc(mut e: consolord.game.Engine) -> Option<consolord.data.NpcSpec> {
+    if !e.has_map || e.is_sitting() { return .None }
+    e.sync_npc_states()
+    let px = e.map.player_x
+    let py = e.map.player_y
+    let mut_best_dist: i64 = 99
+    let mut_best_man: i64 = 99
+    let mut_best_id = "".clone()
+    for st in e.npc_states {
+        if st.zone != e.zone { continue }
+        let dx = if st.tile_x - px < 0 { -(st.tile_x - px) } else { st.tile_x - px }
+        let dy = if st.tile_y - py < 0 { -(st.tile_y - py) } else { st.tile_y - py }
+        let cheb = if dx > dy { dx } else { dy }
+        if cheb == 0 || cheb > 2 { continue }
+        let man = dx + dy
+        if cheb < mut_best_dist
+            || (cheb == mut_best_dist && (man < mut_best_man
+                || (man == mut_best_man && (mut_best_id.is_empty() || st.id < mut_best_id)))) {
+            mut_best_dist = cheb
+            mut_best_man = man
+            mut_best_id = st.id.clone()
+        }
+    }
+    if mut_best_id.is_empty() { return .None }
+    e.cat.npc_by_id(mut_best_id)
+}
+
+pub fn consolord.game.Engine.resolve_explore_interaction(mut e: consolord.game.Engine) -> ExploreInteraction {
+    if !e.has_map || e.is_sitting() { return explore_interaction_none() }
+    if e.nearby_npc() is .Some(npc) {
+        return ExploreInteraction { kind: 2, facility: 0u8, npc_id: npc.id.clone() }
+    }
+    let adj = e.adjacent_facility()
+    if adj != 0u8 {
+        return ExploreInteraction { kind: 1, facility: adj, npc_id: "" }
+    }
+    let near = e.nearby_facility()
+    if near != 0u8 {
+        return ExploreInteraction { kind: 1, facility: near, npc_id: "" }
+    }
+    explore_interaction_none()
+}
+
+pub fn consolord.game.Engine.interact(mut e: consolord.game.Engine) {
+    if e.screen != "explore" || e.is_sitting() { return }
+    let inter = e.resolve_explore_interaction()
+    if inter.kind == 2 {
+        let _ = e.start_dialogue_with_npc(inter.npc_id)
+        return
+    }
+    if inter.kind != 1 { return }
+    let f = inter.facility
+    if f == 84u8 { // T
+        if e.zone == "chapel" { e.screen = "chapel".clone() } else { e.enter_tavern() }
+    } else if f == 65u8 { // A
+        e.enter_chapel()
+    } else if f == 77u8 { // M
+        e.screen = "market".clone()
+    } else if f == 66u8 { // B
+        if e.zone == "chapel" { e.screen = "chapel".clone() } else { e.screen = "board".clone() }
+    } else if f == 78u8 { // N
+        let _ = e.start_dialogue()
+    } else if f == 62u8 { // >
+        e.enter_wilds()
+    } else if f == 60u8 { // <
+        e.return_to_town()
+    } else if f == 75u8 { // K
+        if e.zone == "chapel" { e.screen = "chapel".clone() } else { e.screen = "tavern".clone() }
+    } else if f == 82u8 { // R
+        e.rest_at_tavern()
+    }
+}
+
+pub fn consolord.game.Engine.interact_explore(mut e: consolord.game.Engine) -> bool {
+    if e.screen != "explore" || e.is_sitting() { return false }
+    let inter = e.resolve_explore_interaction()
+    if inter.kind == 2 {
+        return e.start_dialogue_with_npc(inter.npc_id)
+    }
+    if inter.kind == 1 {
+        e.interact()
+        return true
+    }
+    false
+}
+
+pub fn consolord.game.Engine.start_dialogue_with_npc(mut e: consolord.game.Engine, id: str) -> bool {
+    if id.is_empty() { return false }
+    let npc = match e.cat.npc_by_id(id) {
+        .Some(n) => n,
+        .None => return false,
+    }
+    if dialogues_at(npc, e.day_minutes).len() == 0 { return false }
+    e.active_npc_id = id.clone()
+    e.dialogue_idx = 0
+    e.screen = "dialogue".clone()
+    true
+}
+
+pub fn consolord.game.Engine.start_dialogue(mut e: consolord.game.Engine) -> bool {
+    let npc = match e.cat.legacy_npc_for_city(e.city_id) {
+        .Some(n) => n,
+        .None => return false,
+    }
+    if npc.dialogues.len() == 0 { return false }
+    e.start_dialogue_with_npc(npc.id)
+}
+
+pub fn consolord.game.Engine.current_npc(e: consolord.game.Engine) -> Option<consolord.data.NpcSpec> {
+    if e.active_npc_id.is_empty() { return .None }
+    e.cat.npc_by_id(e.active_npc_id)
+}
+
+pub fn consolord.game.Engine.close_dialogue(mut e: consolord.game.Engine) {
+    e.active_npc_id = "".clone()
+    e.dialogue_idx = 0
+    if e.screen == "dialogue" { e.screen = "explore".clone() }
+}
+
+pub fn consolord.game.Engine.current_dialogues(e: consolord.game.Engine) -> Vec<consolord.data.LocalizedText> {
+    let npc = match e.current_npc() {
+        .Some(n) => n,
+        .None => return Vec.new(),
+    }
+    let lines = dialogues_at(npc, e.day_minutes)
+    if lines.len() == 0 { return npc.dialogues }
+    lines
+}
+
+pub fn consolord.game.Engine.advance_dialogue(mut e: consolord.game.Engine) {
+    if e.current_npc() is .None {
+        e.screen = "explore".clone()
+        return
+    }
+    e.dialogue_idx += 1
+    if e.dialogue_idx >= e.current_dialogues().len().to_i64() {
+        e.active_npc_id = "".clone()
+        e.dialogue_idx = 0
+        e.screen = "explore".clone()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Facility service resolver + canonical fallbacks (npc_facility.go)
+// ---------------------------------------------------------------------------
+
+fn fallback_city_label(cat: consolord.data.Catalog, city_id: str) -> consolord.data.LocalizedText {
+    for c in cat.cities {
+        if c.id == city_id { return c.name.clone() }
+    }
+    consolord.data.LocalizedText { ko: "여행자", en: "Traveler" }
+}
+
+fn fallback_loc(ko: str, en: str) -> consolord.data.LocalizedText {
+    consolord.data.LocalizedText { ko: ko.clone(), en: en.clone() }
+}
+
+fn fallback_spec(cat: consolord.data.Catalog, city_id: str, kind: str) -> Option<consolord.data.NpcSpec> {
+    let city = fallback_city_label(cat, city_id)
+    let p = consolord.data.NpcPlacement.none()
+    if kind == "tavern" {
+        let s = consolord.data.NpcSpec {
+            id: "tavern_keeper_${city_id}", city_id: city_id.clone(), zone: "tavern".clone(),
+            role_key: "tavern_keeper".clone(), preset: "tavern_keeper".clone(), seed: 424242,
+            name: fallback_loc("여관 주인", "Innkeeper"),
+            role: fallback_loc("${city.ko} 여관 주인", "${city.en} Innkeeper"),
+            placement: p, facing: "down".clone(), idle_anim: "work".clone(),
+            schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+            dialogue_sets: Vec.new(), portrait_id: "",
+        }
+        s.services.push(consolord.data.NpcService { kind: "tavern".clone(), ref_id: "" })
+        s.dialogues.push(fallback_loc("어서 오세요! 따뜻한 스튜와 시원한 에일이 준비되어 있습니다.", "Welcome in! Hot stew and cold ale are ready for you."))
+        s.dialogues.push(fallback_loc("여관에서 하룻밤 쉬면 체력과 기력이 완전히 회복됩니다.", "A night at the inn restores your health and stamina in full."))
+        return .Some(s)
+    }
+    if kind == "market" {
+        p.zone = "town".clone(); p.has_x = true; p.x = 25; p.has_y = true; p.y = 9
+        let s = consolord.data.NpcSpec {
+            id: "merchant_${city_id}", city_id: city_id.clone(), zone: "town".clone(),
+            role_key: "merchant".clone(), preset: "merchant".clone(), seed: 0,
+            name: fallback_loc("상인", "Merchant"),
+            role: fallback_loc("${city.ko} 시장 상인", "${city.en} Market Merchant"),
+            placement: p, facing: "left".clone(), idle_anim: "trade".clone(),
+            schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+            dialogue_sets: Vec.new(), portrait_id: "",
+        }
+        s.services.push(consolord.data.NpcService { kind: "market".clone(), ref_id: "" })
+        s.services.push(consolord.data.NpcService { kind: "shop".clone(), ref_id: "" })
+        s.dialogues.push(fallback_loc("어서 오세요! 오늘 시장 물가는 아주 좋습니다.", "Welcome! Today's market prices are looking fine."))
+        return .Some(s)
+    }
+    if kind == "chapel" {
+        p.zone = "town".clone(); p.has_x = true; p.x = 39; p.has_y = true; p.y = 9
+        if city_id == "winchester" {
+            let s = consolord.data.NpcSpec {
+                id: "bishop_winchester".clone(), city_id: city_id.clone(), zone: "town".clone(),
+                role_key: "bishop".clone(), preset: "bishop".clone(), seed: 515151,
+                name: fallback_loc("주교 세베리누스", "Bishop Severinus"),
+                role: fallback_loc("${city.ko} 성당 주교", "Bishop of ${city.en} Cathedral"),
+                placement: p, facing: "left".clone(), idle_anim: "preach".clone(),
+                schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+                dialogue_sets: Vec.new(), portrait_id: "npc_bishop".clone(),
+            }
+            s.services.push(consolord.data.NpcService { kind: "chapel".clone(), ref_id: "" })
+            s.dialogues.push(fallback_loc("빛이 그대의 길을 비추기를, 여행자여. 이 성당은 언제나 열려 있네.", "May the light guide your path, traveler. This cathedral is always open to you."))
+            return .Some(s)
+        }
+        let s = consolord.data.NpcSpec {
+            id: "priest_${city_id}", city_id: city_id.clone(), zone: "town".clone(),
+            role_key: "priest".clone(), preset: "priest".clone(), seed: 0,
+            name: fallback_loc("사제", "Priest"),
+            role: fallback_loc("${city.ko} 예배당 사제", "${city.en} Chapel Priest"),
+            placement: p, facing: "left".clone(), idle_anim: "preach".clone(),
+            schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+            dialogue_sets: Vec.new(), portrait_id: "",
+        }
+        s.services.push(consolord.data.NpcService { kind: "chapel".clone(), ref_id: "" })
+        s.dialogues.push(fallback_loc("평안하시길, 여행자여. 예배당 문은 언제나 열려 있습니다.", "Peace be with you, traveler. The chapel doors are always open."))
+        return .Some(s)
+    }
+    if kind == "quests" || kind == "board" {
+        p.zone = "town".clone(); p.has_x = true; p.x = 34; p.has_y = true; p.y = 9
+        let s = consolord.data.NpcSpec {
+            id: "noble_${city_id}", city_id: city_id.clone(), zone: "town".clone(),
+            role_key: "noble".clone(), preset: "noble".clone(), seed: 0,
+            name: fallback_loc("길드 원로", "Guild Patron"),
+            role: fallback_loc("${city.ko} 의뢰 게시판 관리인", "${city.en} Quest Board Patron"),
+            placement: p, facing: "left".clone(), idle_anim: "read".clone(),
+            schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+            dialogue_sets: Vec.new(), portrait_id: "",
+        }
+        s.services.push(consolord.data.NpcService { kind: "quests".clone(), ref_id: "" })
+        s.services.push(consolord.data.NpcService { kind: "dialogue".clone(), ref_id: "" })
+        s.dialogues.push(fallback_loc("의뢰 게시판을 살펴보게. ${city.ko}에는 할 일이 걸려 있네.", "Have a look at the quest board. ${city.en} has work waiting."))
+        return .Some(s)
+    }
+    if kind == "travel" {
+        p.zone = "town".clone(); p.has_x = true; p.x = 44; p.has_y = true; p.y = 11
+        let s = consolord.data.NpcSpec {
+            id: "coachman_${city_id}", city_id: city_id.clone(), zone: "town".clone(),
+            role_key: "coachman".clone(), preset: "coachman".clone(), seed: 0,
+            name: fallback_loc("마부", "Coachman"),
+            role: fallback_loc("${city.ko} 도시간 마부", "${city.en} Coachman"),
+            placement: p, facing: "right".clone(), idle_anim: "idle".clone(),
+            schedule: Vec.new(), services: Vec.new(), dialogues: Vec.new(),
+            dialogue_sets: Vec.new(), portrait_id: "",
+        }
+        s.services.push(consolord.data.NpcService { kind: "travel".clone(), ref_id: "" })
+        s.dialogues.push(fallback_loc("말들은 준비되어 있네. 성문 길을 따라 다음 마을로 이어지지.", "The horses are ready. Follow the gate road to the next town."))
+        return .Some(s)
+    }
+    .None
+}
+
+/// FacilityNpcSpec fallback for service kinds tavern/market/chapel/quests/travel.
+pub fn facility_npc_spec(cat: consolord.data.Catalog, city_id: str, kind: str) -> Option<consolord.data.NpcSpec> {
+    fallback_spec(cat, city_id, kind)
+}
+
+/// NPCForService: roster/legacy NPCs with the service win; otherwise canonical fallback.
+pub fn npc_for_service(cat: consolord.data.Catalog, city_id: str, kind: str) -> Option<consolord.data.NpcSpec> {
+    let want = if kind == "board" { "quests".clone() } else { kind.clone() }
+    for n in cat.roster {
+        if n.city_id == city_id && n.has_service(want) { return .Some(n.clone()) }
+    }
+    for n in cat.npcs {
+        if (n.city_id == city_id || n.city_id.is_empty()) && n.has_service(want) {
+            return .Some(n.clone())
+        }
+    }
+    fallback_spec(cat, city_id, want)
+}

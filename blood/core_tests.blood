@@ -1,0 +1,875 @@
+namespace consolord.core_tests
+
+fn make_engine(class_id: str, seed: i64) -> consolord.game.Engine fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let opt = consolord.game.new_engine(cat, bundle, "Tester", class_id, seed)
+    let .Some(e) = opt else { fail std.Malformed { at: 0 } }
+    e
+}
+
+fn must_node(node: std.json.DocNode, key: str) -> std.json.DocNode fails { std.Malformed } {
+    match node.get(key) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+}
+
+fn must_str(node: std.json.DocNode) -> str fails { std.Malformed } {
+    match node.as_str() {
+        .Some(s) => s,
+        .None => fail std.Malformed { at: 0 },
+    }
+}
+
+fn assert_export_ids(ids: Vec<str>, root: std.json.DocNode, key: str) -> bool fails { std.Malformed } {
+    let arr = must_node(root, key)?
+    assert arr.len() == ids.len()
+    let i: u64 = 0
+    while i < ids.len() {
+        let n = match arr.at(i) { .Some(v) => v, .None => fail std.Malformed { at: 0 } }
+        let id = must_str(must_node(n, "id")?)?
+        assert id == ids[i]
+        i += 1
+    }
+    true
+}
+
+fn seat_face_ok(e: consolord.game.Engine, id: str, face: str) -> bool {
+    if e.seat_by_id(id) is .Some(s) { s.facing == face } else { false }
+}
+
+fn load_zone(mut e: consolord.game.Engine, city_id: str, zone: str, minutes: i64) {
+    e.city_id = city_id.clone()
+    e.zone = zone.clone()
+    e.day_minutes = minutes
+    e.time = consolord.game.time_of_day_from_minutes(minutes)
+    e.screen = "explore".clone()
+    let _ = e.clear_sitting()
+    e.load_current_map()
+}
+
+fn count_contains(hay: str, needle: str) -> i64 {
+    let count: i64 = 0
+    let mut_s = hay.clone()
+    let mut_found = true
+    while mut_found {
+        let idx = std.text.find_sub_in(mut_s, 0, mut_s.len(), needle)
+        if idx is .Some(pos) {
+            count += 1
+            let start = pos + needle.len()
+            mut_s = mut_s[start..].clone()
+        } else {
+            mut_found = false
+        }
+    }
+    count
+}
+
+// ---------------------------------------------------------------------------
+// 1. Data layer
+// ---------------------------------------------------------------------------
+
+test "core rng matches Go math/rand stream" {
+    let r = consolord.game.Rng.new(777)
+    assert r.intn(4) == 2
+    assert r.intn(4) == 1
+    assert r.intn(4) == 3
+    assert r.intn(4) == 1
+    let r2 = consolord.game.Rng.new(777)
+    let f1 = r2.next_f64()
+    let f2 = r2.next_f64()
+    let f3 = r2.next_f64()
+    assert f1 > 0.2852195 && f1 < 0.2852196
+    assert f2 > 0.2994392 && f2 < 0.2994393
+    assert f3 > 0.1002902 && f3 < 0.1002903
+    let r3 = consolord.game.Rng.new(777)
+    let p = r3.perm(4)
+    assert p[0] == 0 && p[1] == 3 && p[2] == 1 && p[3] == 2
+    let r4 = consolord.game.Rng.new(777)
+    assert r4.intn(13) == 12
+    assert r4.intn(13) == 5
+    assert r4.intn(13) == 12
+    let r5 = consolord.game.Rng.new(42)
+    assert r5.intn(4) == 1
+    assert r5.intn(4) == 3
+    let f4 = r5.next_f64()
+    assert f4 > 0.6040938 && f4 < 0.6040939
+    assert r5.intn(3) == 0
+}
+
+test "core data layer loads all YAML catalogs and matches catalog_export" {
+    let cat = consolord.data.load_catalog()?
+    let doc = std.json.Doc.parse(consolord.embedded.catalog_export_json()) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+
+    assert cat.classes.len() == 5
+    let class_ids: Vec<str> = Vec.new()
+    for c in cat.classes { class_ids.push(c.id.clone()) }
+    let _ = assert_export_ids(class_ids, root, "classes")?
+
+    assert cat.items.len() == 43
+    let item_ids: Vec<str> = Vec.new()
+    for it in cat.items { item_ids.push(it.id.clone()) }
+    let _ = assert_export_ids(item_ids, root, "items")?
+
+    assert cat.cities.len() == 4
+    let city_ids: Vec<str> = Vec.new()
+    for c in cat.cities { city_ids.push(c.id.clone()) }
+    let _ = assert_export_ids(city_ids, root, "cities")?
+
+    assert cat.monsters.len() == 9
+    let monster_ids: Vec<str> = Vec.new()
+    for m in cat.monsters { monster_ids.push(m.id.clone()) }
+    let _ = assert_export_ids(monster_ids, root, "monsters")?
+
+    assert cat.quests.len() == 8
+    let quest_ids: Vec<str> = Vec.new()
+    for q in cat.quests { quest_ids.push(q.id.clone()) }
+    let _ = assert_export_ids(quest_ids, root, "quests")?
+
+    assert cat.npcs.len() == 4
+    let npc_ids: Vec<str> = Vec.new()
+    for n in cat.npcs { npc_ids.push(n.id.clone()) }
+    let _ = assert_export_ids(npc_ids, root, "npcs")?
+
+    assert cat.roster.len() == 12
+    let roster_ids: Vec<str> = Vec.new()
+    for n in cat.roster { roster_ids.push(n.id.clone()) }
+    let _ = assert_export_ids(roster_ids, root, "npc_roster")?
+
+    // 3 roster NPCs per city, unique IDs across files.
+    for city in cat.cities {
+        let count = cat.roster_for_city(city.id).len()
+        assert count == 3
+    }
+    let all_ids: Vec<str> = Vec.new()
+    for n in cat.npcs { all_ids.push(n.id.clone()) }
+    for n in cat.roster {
+        for prev in all_ids { assert prev != n.id }
+        all_ids.push(n.id.clone())
+    }
+    assert all_ids.len() == 16
+
+    // All NPC dialogue lines and names/roles are bilingual (ko + en).
+    for n in cat.roster {
+        assert !n.name.ko.is_empty() && !n.name.en.is_empty()
+        assert !n.role.ko.is_empty() && !n.role.en.is_empty()
+        assert n.placement.has_x && n.placement.has_y
+        assert n.schedule.len() >= 2
+        assert n.dialogues.len() >= 1
+        for line in n.dialogues {
+            assert !line.ko.is_empty() && !line.en.is_empty()
+        }
+        for ds in n.dialogue_sets {
+            for line in ds.lines {
+                assert !line.ko.is_empty() && !line.en.is_empty()
+            }
+        }
+    }
+
+    // Equipment recipes: expanded base + explicit variants = 44, matching export.
+    assert cat.recipes.len() == 44
+    let recipe_ids: Vec<str> = Vec.new()
+    for r in cat.recipes { recipe_ids.push(r.id.clone()) }
+    let _ = assert_export_ids(recipe_ids, root, "equipment_recipes")?
+    assert cat.recipes[0].id == "knight_plate"
+    assert cat.recipes[1].id == "knight_plate_gold"
+    assert cat.recipes[1].base_id == "knight_plate"
+    assert cat.recipes[1].variant_id == "gold"
+    assert cat.recipes[44 - 1].id == "guard_uniform_winchester"
+    assert cat.recipes[0].slot == "top"
+    assert cat.recipes[0].primary_token == "steel_plate"
+    assert cat.recipes[0].material.kind == "steel"
+    assert cat.recipes[0].material.sheen > 0.8
+    assert cat.recipes[0].pattern.kind == "rivets"
+    assert cat.recipes[0].trims.collar == true
+    assert cat.recipes[0].variants.len() == 4
+    assert cat.recipes[0].tags.len() == 3
+    for r in cat.recipes {
+        assert !r.id.is_empty()
+        assert r.slot == "top" || r.slot == "bottom" || r.slot == "full_body"
+            || r.slot == "gloves" || r.slot == "shoes" || r.slot == "cape"
+    }
+
+    // Bindings: 11 outfits + back/weapon aliases.
+    assert cat.bindings.outfits.len() == 11
+    assert cat.bindings.back_aliases.len() == 3
+    assert cat.bindings.weapon_aliases.len() == 1
+    assert cat.bindings.back_alias("knight_cape") == "crimson_cloak"
+    assert cat.bindings.back_alias("unknown") == "unknown"
+    assert cat.bindings.weapon_alias("walking_cane") == "walking_cane"
+    let mut_knight_binding = false
+    for o in cat.bindings.outfits {
+        if o.id == "knight_plate" {
+            mut_knight_binding = true
+            assert o.slot == "top"
+            assert o.bottom == "knight_plate_bottom"
+            assert o.gloves == "knight_gauntlets"
+            assert o.shoes == "knight_boots"
+            assert o.wearable == "tunic"
+        }
+    }
+    assert mut_knight_binding
+
+    // Map rows are rectangular per map and non-empty (variable dimensions per city).
+    for c in cat.cities {
+        assert c.town_map.len() > 0 && c.wilds_map.len() > 0
+        let tw = c.town_map[0].len()
+        for row in c.town_map { assert row.len() == tw }
+        let ww = c.wilds_map[0].len()
+        for row in c.wilds_map { assert row.len() == ww }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 2. World/map/seating
+// ---------------------------------------------------------------------------
+
+test "core tilemap parsing collision and building footprints" {
+    let e = make_engine("knight", 42)?
+    assert e.has_map
+    assert e.zone == "town"
+    let cidx = e.cat.city_index("alderbury") ?? 99u64
+    assert cidx != 99u64
+    assert e.map.width == e.cat.cities[cidx].town_map[0].len().to_i64()
+    assert e.map.height == e.cat.cities[cidx].town_map.len().to_i64()
+    assert e.map.player_x == 22 && e.map.player_y == 12
+    assert e.map.tiles[12][22] == 46u8
+    assert consolord.world.is_solid_tile(35u8) == true // #
+    assert consolord.world.is_solid_tile(47u8) == true // /
+    assert consolord.world.is_solid_tile(92u8) == true // \
+    assert consolord.world.is_solid_tile(32u8) == true // space
+    assert consolord.world.is_solid_tile(75u8) == false // K only tavern-solid
+    assert consolord.world.is_solid_tile(102u8) == false // f planter walkable
+    assert consolord.world.is_solid_tile(112u8) == true // p pew solid
+    assert consolord.world.is_solid_tile(97u8) == true // a anvil solid
+    assert consolord.world.is_solid_tile_in_zone(75u8, "tavern") == true
+    assert consolord.world.is_solid_tile_in_zone(75u8, "chapel") == false
+    assert consolord.world.is_solid_tile_in_zone(66u8, "chapel") == true // B
+    assert consolord.world.is_solid_tile_in_zone(84u8, "chapel") == true // T
+    assert consolord.world.is_solid_tile_in_zone(66u8, "town") == false
+
+    // Invisible 5x3 tavern building footprint: (17,8) is '.' yet blocked; door (16,8) open.
+    assert e.map.tiles[8][17] == 46u8
+    assert e.is_blocked_by_building_wall(17, 8)
+    assert e.is_blocked_by_building_wall(16, 8) == false
+    assert e.is_blocked_by_building_wall(17, 9) == false // outside footprint (south of door row)
+
+    e.enter_tavern()
+    assert e.zone == "tavern" && e.has_map
+    assert e.map.width == 35 && e.map.height == 14
+    assert e.map.player_x == 13 && e.map.player_y == 11
+    assert e.seats.len() == 20
+    e.enter_chapel()
+    assert e.zone == "chapel"
+    assert e.map.width == 29 && e.map.height == 19
+    assert e.map.player_x == 14 && e.map.player_y == 17
+    assert e.seats.len() == 24
+    for s in e.seats {
+        assert s.facing == "up"
+        assert s.kind == "pew"
+        assert s.prop_id == "chapel_pew"
+    }
+    assert consolord.world.is_solid_tile_in_zone(e.map.tiles[7][14], "chapel") == false // K approach tile
+}
+
+test "core seating layout sit stand and nearby selection" {
+    let e = make_engine("knight", 42)?
+    e.enter_tavern()
+    assert e.zone == "tavern"
+    let facings: Vec<str> = Vec.new()
+    for s in e.seats { facings.push(s.facing.clone()) }
+    // Spot-check derived facings from adjacent tables.
+    assert seat_face_ok(e, "tavern:4,3", "down")
+    assert seat_face_ok(e, "tavern:4,5", "up")
+    assert seat_face_ok(e, "tavern:3,4", "right")
+    assert seat_face_ok(e, "tavern:5,4", "left")
+    assert seat_face_ok(e, "tavern:13,5", "down")
+    assert seat_face_ok(e, "tavern:13,7", "up")
+    assert seat_face_ok(e, "tavern:12,6", "right")
+    assert seat_face_ok(e, "tavern:14,6", "left")
+    assert seat_face_ok(e, "tavern:22,3", "down")
+    assert seat_face_ok(e, "tavern:22,5", "up")
+    assert seat_face_ok(e, "tavern:21,4", "right")
+    assert seat_face_ok(e, "tavern:23,4", "left")
+    assert seat_face_ok(e, "tavern:4,8", "down")
+    assert seat_face_ok(e, "tavern:4,10", "up")
+    assert seat_face_ok(e, "tavern:22,8", "down")
+    assert seat_face_ok(e, "tavern:22,10", "up")
+
+    e.map.player_x = 13
+    e.map.player_y = 4
+    let seat = match e.nearby_seat("down") { .Some(s) => s, .None => fail std.Malformed { at: 0 } }
+    assert seat.id == "tavern:13,5"
+    assert e.can_sit(seat.id)
+    assert e.sit(seat.id)
+    assert e.is_sitting()
+    assert e.seat_occupant(seat.id) == "player"
+    e.facing = seat.facing.clone()
+    let sitting = match e.seating_seat() { .Some(s) => s, .None => fail std.Malformed { at: 0 } }
+    assert sitting.id == seat.id
+    assert e.can_sit(seat.id) == false // occupied / sitting
+    // Movement and interaction locked while seated.
+    let px = e.map.player_x
+    let py = e.map.player_y
+    e.step_move(0, 1)
+    e.interact()
+    assert e.map.player_x == px && e.map.player_y == py
+    assert e.is_sitting()
+    // Another seat out of range fails; explicit sit stands up first when seated.
+    assert e.sit("tavern:22,5") == false
+    assert e.stand_up() == true
+    assert e.is_sitting() == false
+    assert e.seat_occupant(seat.id) == ""
+    assert e.stand_up() == false
+    // Sit on exact facing seat at (3,6) -> chair (4,5)? nearby up seat is tavern:4,5.
+    e.map.player_x = 4
+    e.map.player_y = 6
+    assert e.sit("tavern:4,5")
+    assert e.stand_up()
+    // Out-of-range explicit seat fails.
+    e.map.player_x = 13
+    e.map.player_y = 11
+    assert e.sit("tavern:13,5") == false
+}
+
+test "core hunger tick rest and tavern eat" {
+    let e = make_engine("knight", 7)?
+    assert e.player.hunger == 100
+    // Alternate on two open town tiles (22,12) <-> (23,12) for 14 successful moves.
+    e.map.player_x = 22
+    e.map.player_y = 12
+    let i: i64 = 0
+    while i < 14 {
+        if i % 2 == 0 { e.step_move(1, 0) } else { e.step_move(-1, 0) }
+        i += 1
+    }
+    assert e.step_counter == 14
+    assert e.player.hunger == 97
+    // Wilds tick every 8 steps.
+    e.enter_wilds()
+    e.map.player_x = 10
+    e.map.player_y = 10
+    let h0 = e.player.hunger
+    let j: i64 = 0
+    while j < 8 {
+        if j % 2 == 0 { e.step_move(1, 0) } else { e.step_move(-1, 0) }
+        j += 1
+    }
+    assert e.player.hunger == h0 - 3
+    // Indoors no hunger tick.
+    e.enter_tavern()
+    let h1 = e.player.hunger
+    let k: i64 = 0
+    while k < 20 {
+        if k % 2 == 0 { e.step_move(1, 0) } else { e.step_move(-1, 0) }
+        k += 1
+    }
+    assert e.player.hunger == h1
+
+    // Rest at tavern: costs 20G, advances day, morning 07:00, restores HP/STM.
+    e.player.gold = 100
+    e.player.hp = 1
+    e.player.stamina = 1
+    e.player.hunger = 80
+    let day0 = e.day
+    e.player.drank_ale = true
+    e.rest_at_tavern()
+    assert e.player.gold == 80
+    assert e.day == day0 + 1
+    assert e.day_minutes == 420
+    assert e.time == "morning"
+    assert e.player.hp == e.player.max_hp && e.player.stamina == e.player.max_stamina
+    assert e.player.hunger == 70
+    assert e.player.drank_ale == false
+    // Not enough gold -> no-op.
+    e.player.gold = 5
+    let day1 = e.day
+    e.rest_at_tavern()
+    assert e.player.gold == 5 && e.day == day1
+
+    // Eat mutton stew bought at tavern (base price 15): hunger +40, hp +25.
+    let e2 = make_engine("merchant", 7)?
+    e2.enter_tavern()
+    e2.player.hunger = 40
+    e2.player.hp = 50
+    let gold0 = e2.player.gold
+    e2.eat_item("mutton_stew", true)
+    assert e2.player.hunger == 80 || e2.player.hunger == 100
+    assert e2.player.hp == 75
+    assert e2.player.gold == gold0 - 15
+}
+
+// ---------------------------------------------------------------------------
+// 3. NPC / dialogue / interaction / facility resolver
+// ---------------------------------------------------------------------------
+
+test "core npc roster schedules patrol and dialogue sets" {
+    let e = make_engine("knight", 42)?
+    // Day: 2 town NPCs + 1 tavern keeper per city, 12 distinct roster IDs overall.
+    let seen: Vec<str> = Vec.new()
+    for c in e.cat.cities {
+        load_zone(mut e, c.id, "town", 10 * 60)
+        let states = e.npc_states_in_current_zone()
+        assert states.len() == 2
+        for st in states {
+            if e.cat.npc_by_id(st.id) is .Some(spec) {
+                if spec.has_service("tavern") { assert false } // keeper stays in tavern
+            }
+            let mut_seen = false
+            for p in seen { if p == st.id { mut_seen = true } }
+            if !mut_seen { seen.push(st.id.clone()) }
+        }
+        load_zone(mut e, c.id, "tavern", 10 * 60)
+        let ts = e.npc_states_in_current_zone()
+        assert ts.len() == 1
+        for st in ts {
+            let mut_seen = false
+            for p in seen { if p == st.id { mut_seen = true } }
+            if !mut_seen { seen.push(st.id.clone()) }
+        }
+    }
+    assert seen.len() == 12
+
+    // Specific placements day/night.
+    load_zone(mut e, "alderbury", "town", 10 * 60)
+    assert e.npc_at(20, 14) is .Some(_) // farmer day
+    assert e.npc_at(24, 11) is .Some(_) // merchant day
+    load_zone(mut e, "alderbury", "town", 22 * 60)
+    assert e.npc_at(20, 14) is .None
+    assert e.npc_at(18, 11) is .Some(_) // farmer night
+    assert e.npc_at(20, 11) is .Some(_) // merchant night
+    load_zone(mut e, "alderbury", "tavern", 10 * 60)
+    assert e.npc_at(10, 2) is .Some(_) // keeper day
+    load_zone(mut e, "alderbury", "tavern", 22 * 60)
+    assert e.npc_at(11, 2) is .Some(_) // keeper night
+
+    // Night eisenberg guard post + 4-waypoint patrol loops deterministically.
+    load_zone(mut e, "eisenberg", "town", 22 * 60)
+    assert e.npc_at(48, 12) is .Some(_)
+    load_zone(mut e, "eisenberg", "town", 10 * 60)
+    let mut_guard_id = "town_guard_eisenberg"
+    let est = match e.npc_at(35, 12) { .Some(st) => st, .None => fail std.Malformed { at: 0 } }
+    assert est.id == mut_guard_id && est.patrol.len() == 4
+    let mut_events_with_guard: i64 = 0
+    for i in 0..4 {
+        let evs = e.step_npcs()
+        let mut_found = false
+        for ev in evs {
+            if ev.npc_id == mut_guard_id { mut_found = true }
+        }
+        if mut_found { mut_events_with_guard += 1 }
+    }
+    assert mut_events_with_guard == 4
+    let back = match e.npc_at(35, 12) { .Some(st) => st, .None => fail std.Malformed { at: 0 } }
+    assert back.patrol_idx == 0
+
+    // Dialogue sets and bilingual lines.
+    let keeper = match e.cat.npc_by_id("tavern_keeper_alderbury") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    let day_lines = consolord.npc.dialogues_at(keeper, 10 * 60)
+    let night_lines = consolord.npc.dialogues_at(keeper, 22 * 60)
+    assert day_lines.len() == 3
+    assert night_lines.len() == 2
+    assert day_lines[0].ko != night_lines[0].ko
+    assert !day_lines[0].en.is_empty() && !night_lines[0].en.is_empty()
+    // NPC with dialogue_sets using avatar_overlay etc parsed; schedule helper edge cases.
+    assert consolord.npc.schedule_range_matches("18:00", "06:00", 22 * 60)
+    assert consolord.npc.schedule_range_matches("18:00", "06:00", 2 * 60)
+    assert consolord.npc.schedule_range_matches("18:00", "06:00", 12 * 60) == false
+    assert consolord.npc.schedule_time_value("morning") is .Some(360)
+    assert consolord.npc.schedule_time_value("night") is .Some(1260)
+    assert consolord.npc.schedule_time_value("06") is .Some(360)
+    assert consolord.npc.schedule_time_value("bad") is .None
+}
+
+test "core npc interaction priority dialogue and facility resolver" {
+    let e = make_engine("knight", 42)?
+    // Keeper across solid counter wins over adjacent K facility.
+    load_zone(mut e, "alderbury", "tavern", 10 * 60)
+    e.map.player_x = 10
+    e.map.player_y = 4
+    e.facing = "up".clone()
+    assert e.adjacent_facility() == 75u8 // K
+    let inter = e.resolve_explore_interaction()
+    assert inter.kind == 2 && inter.npc_id == "tavern_keeper_alderbury"
+    assert e.interact_explore()
+    assert e.screen == "dialogue" && e.active_npc_id == "tavern_keeper_alderbury"
+    let lines = e.current_dialogues()
+    assert lines.len() == 3
+    e.advance_dialogue()
+    assert e.dialogue_idx == 1 && e.screen == "dialogue"
+    // Movement locked while dialogue open.
+    let px = e.map.player_x
+    let py = e.map.player_y
+    e.step_move(0, 1)
+    assert e.map.player_x == px && e.map.player_y == py
+    e.close_dialogue()
+    assert e.screen == "explore" && e.active_npc_id.is_empty() && e.dialogue_idx == 0
+
+    // Away from NPC (>2 tiles), K opens tavern facility screen.
+    e.map.player_x = 13
+    e.map.player_y = 2
+    assert e.nearby_npc() is .None
+    let inter2 = e.resolve_explore_interaction()
+    assert inter2.kind == 1 && inter2.facility == 75u8
+    e.interact()
+    assert e.screen == "tavern"
+    e.screen = "explore".clone()
+
+    // Town merchant 2-tile range boundary and priority over door.
+    load_zone(mut e, "alderbury", "town", 10 * 60)
+    e.map.player_x = 22
+    e.map.player_y = 11
+    let near = match e.nearby_npc() { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert near.id == "merchant_alderbury"
+    e.map.player_x = 21
+    e.map.player_y = 11
+    assert e.nearby_npc() is .None
+    // Adjacent town door T triggers facility.
+    e.map.player_x = 17
+    e.map.player_y = 8
+    assert e.adjacent_facility() == 84u8
+    let inter3 = e.resolve_explore_interaction()
+    assert inter3.kind == 1 && inter3.facility == 84u8
+    // Legacy N tile: StartDialogue opens legacy NPC; 3 lines; esc closes.
+    e.map.player_x = 27
+    e.map.player_y = 12
+    assert e.start_dialogue()
+    assert e.active_npc_id == "miller_thomas"
+    assert e.current_dialogues().len() == 3
+    e.close_dialogue()
+    assert e.screen == "explore"
+
+    // Facility service resolver: roster first, canonical fallback otherwise.
+    let cat = e.cat
+    let t = match consolord.npc.npc_for_service(cat, "alderbury", "tavern") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert t.id == "tavern_keeper_alderbury"
+    let m = match consolord.npc.npc_for_service(cat, "alderbury", "market") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert m.id == "merchant_alderbury"
+    let c = match consolord.npc.npc_for_service(cat, "alderbury", "chapel") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert c.id == "priest_alderbury"
+    assert !c.name.ko.is_empty() && !c.name.en.is_empty()
+    let cw = match consolord.npc.npc_for_service(cat, "winchester", "chapel") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert cw.id == "bishop_winchester"
+    let b = match consolord.npc.npc_for_service(cat, "alderbury", "board") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert b.id == "noble_alderbury"
+    let q = match consolord.npc.npc_for_service(cat, "winchester", "quests") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert q.id == "noble_winchester"
+    let tr = match consolord.npc.npc_for_service(cat, "bruges", "travel") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    assert tr.id == "coachman_bruges"
+    assert consolord.npc.npc_for_service(cat, "alderbury", "bogus") is .None
+}
+
+// ---------------------------------------------------------------------------
+// 4. Quests
+// ---------------------------------------------------------------------------
+
+test "core quests accept hunt delivery and rewards" {
+    let e = make_engine("knight", 42)?
+    let quests = e.city_quests()
+    assert quests.len() == 2
+    let mut_hunt: Option<consolord.data.QuestDef> = .None
+    let mut_deliver: Option<consolord.data.QuestDef> = .None
+    for q in quests {
+        if q.quest_type == "hunt" { mut_hunt = .Some(q.clone()) }
+        if q.quest_type == "deliver" { mut_deliver = .Some(q.clone()) }
+    }
+    let hunt = match mut_hunt { .Some(q) => q, .None => fail std.Malformed { at: 0 } }
+    let deliver = match mut_deliver { .Some(q) => q, .None => fail std.Malformed { at: 0 } }
+
+    // Deliver: accept, then deliver 2 wolf pelts.
+    e.interact_quest(deliver)
+    assert e.quest_state_index(deliver.id) is .Some(_)
+    assert e.is_quest_ready(deliver) == false
+    assert e.add_item(deliver.target_id, 2)
+    assert e.is_quest_ready(deliver)
+    let gold0 = e.player.gold
+    let exp0 = e.player.exp
+    e.interact_quest(deliver)
+    assert e.player.inv_qty(deliver.target_id) == 0
+    assert e.player.gold == gold0 + deliver.reward_gold
+    assert e.player.exp == exp0 + deliver.reward_exp
+    let dstate = e.quests[match e.quest_state_index(deliver.id) { .Some(i) => i, .None => 0u64 }]
+    assert dstate.accepted && dstate.completed
+    // Repeat interact does nothing.
+    let gold1 = e.player.gold
+    e.interact_quest(deliver)
+    assert e.player.gold == gold1
+
+    // Hunt: accept slime bounty, kill one slime via combat.
+    e.interact_quest(hunt)
+    assert e.quest_state_index(hunt.id) is .Some(_)
+    assert e.start_combat("slime", 0, 0, false)
+    e.combat.enemy_hp = 1
+    let _ = e.combat_attack()
+    assert e.combat.active == false
+    let hstate = e.quests[match e.quest_state_index(hunt.id) { .Some(i) => i, .None => 0u64 }]
+    assert hstate.accepted && hstate.kills == 1 && hstate.completed == false
+    // Complete directly once kills reach required.
+    e.quests[match e.quest_state_index(hunt.id) { .Some(i) => i, .None => 0u64 }].kills = hunt.required
+    assert e.is_quest_ready(hunt)
+    let gold2 = e.player.gold
+    e.interact_quest(hunt)
+    assert e.player.gold == gold2 + hunt.reward_gold
+    assert e.quests[match e.quest_state_index(hunt.id) { .Some(i) => i, .None => 0u64 }].completed
+}
+
+// ---------------------------------------------------------------------------
+// 5. Combat / economy extra flows
+// ---------------------------------------------------------------------------
+
+test "core combat defend heal defeat victory-on-map and economy" {
+    // Economy: buy/sell and trade bonus.
+    let em = make_engine("merchant", 42)?
+    let gold0 = em.player.gold
+    em.buy_item("wheat", 2)
+    assert em.player.inv_qty("wheat") == 2
+    assert em.player.gold < gold0
+    let gold1 = em.player.gold
+    em.sell_item("wheat", 2)
+    assert em.player.inv_qty("wheat") == 0
+    assert em.player.gold > gold1
+    assert em.market_items().len() > 0
+    em.hear_rumor()
+    assert em.log.len() > 0
+
+    // Defend restores stamina +12 and enemy turn runs.
+    let e = make_engine("knight", 42)?
+    e.start_combat("wolf", 0, 0, false)
+    e.player.stamina = 10
+    let hp0 = e.player.hp
+    e.combat_defend()
+    assert e.player.stamina == 22
+    assert e.player.hp <= hp0
+    assert e.combat.defending
+
+    // Healing item consumes potion and advances enemy turn.
+    let e2 = make_engine("knight", 42)?
+    e2.start_combat("wolf", 0, 0, false)
+    e2.player.hp = 30
+    let pots = e2.player.inv_qty("healing_potion")
+    e2.combat_use_healing_item()
+    assert e2.player.inv_qty("healing_potion") == pots - 1
+    assert e2.player.hp >= 30 // healed then possibly damaged
+
+    // Victory from map monster restores tile and moves player onto it.
+    let e3 = make_engine("knight", 42)?
+    e3.enter_wilds()
+    let mut_mx: i64 = -1
+    let mut_my: i64 = -1
+    let mut_found = false
+    for y in 0..e3.map.height {
+        for x in 0..e3.map.tiles[y.to_u64()].len().to_i64() {
+            if e3.map.tiles[y.to_u64()][x.to_u64()] == 115u8 && !mut_found { // 's' slime
+                mut_mx = x
+                mut_my = y
+                mut_found = true
+            }
+        }
+    }
+    assert mut_found
+    assert e3.start_combat("slime", mut_mx, mut_my, true)
+    assert e3.combat.active
+    e3.combat.enemy_hp = 1
+    let mins0 = e3.day_minutes
+    let _ = e3.combat_attack()
+    assert e3.combat.active == false
+    assert e3.screen == "explore"
+    assert e3.map.player_x == mut_mx && e3.map.player_y == mut_my
+    assert e3.map.tiles[mut_my.to_u64()][mut_mx.to_u64()] != 115u8
+    assert e3.day_minutes == mins0 + 15
+
+    // Defeat: penalty, respawn in town/tavern screen, map loaded.
+    let e4 = make_engine("knight", 99)?
+    e4.player.gold = 100
+    e4.start_combat("dark_knight", 0, 0, false)
+    e4.player.hp = 1
+    let mut_rounds: i64 = 0
+    while e4.combat.active && mut_rounds < 40 {
+        e4.combat_defend()
+        mut_rounds += 1
+    }
+    assert e4.combat.active == false
+    assert e4.player.gold == 75
+    assert e4.player.hp == 60 // max(15, 120/2)
+    assert e4.player.stamina == 45
+    assert e4.zone == "town" && e4.screen == "tavern"
+    assert e4.has_map && e4.zone == "town"
+    // Flee: merchant has high flee chance; force via loop? Just ensure call runs.
+    let e5 = make_engine("merchant", 42)?
+    e5.start_combat("slime", 0, 0, false)
+    e5.combat_flee()
+    assert e5.log.len() > 0
+
+    // Loot drop: force deterministic drop chance 1.0 and kill a slime.
+    let e6 = make_engine("knight", 42)?
+    let sidx = e6.cat.monster_index("slime") ?? 0u64
+    assert e6.cat.monsters[sidx].drops.len() == 1
+    e6.cat.monsters[sidx].drops[0].chance = 1.0
+    let herb0 = e6.player.inv_qty("wild_herb")
+    e6.start_combat("slime", 0, 0, false)
+    e6.combat.enemy_hp = 1
+    let _ = e6.combat_attack()
+    assert e6.player.inv_qty("wild_herb") == herb0 + 1
+}
+
+// ---------------------------------------------------------------------------
+// 6. Save / load
+// ---------------------------------------------------------------------------
+
+test "core save load roundtrip preserves mutable state" {
+    let e = make_engine("archer", 123)?
+    // Mutate broad state.
+    e.player.name = "볼트".clone()
+    e.player.level = 3
+    e.player.exp = 17
+    e.player.next_exp = 105
+    e.player.hp = 77
+    e.player.max_hp = 130
+    e.player.hunger = 64
+    e.player.stamina = 55
+    e.player.max_stamina = 112
+    e.player.gold = 321
+    e.player.stats.strength = 12
+    e.player.stats.agility = 15
+    e.player.stats.vitality = 9
+    e.player.stats.intellect = 5
+    e.player.stats.charisma = 8
+    e.player.weapon_id = "hunter_bow".clone()
+    e.player.armor_id = "leather_vest".clone()
+    e.player.head_id = "ranger_hood_gear".clone()
+    e.player.back_id = "".clone()
+    e.player.boots_id = "leather_boots_gear".clone()
+    e.player.accessory_id = "".clone()
+    e.player.bag_id = "traveler_pack".clone()
+    e.player.set_qty("rye_bread", 4)
+    e.player.set_qty("healing_potion", 2)
+    e.player.set_qty("wheat", 3)
+    e.player.temp_atk = 2
+    e.player.drank_ale = true
+    e.day = 4
+    e.day_minutes = 22 * 60 + 15
+    e.time = "night".clone()
+    e.city_id = "eisenberg".clone()
+    e.zone = "town".clone()
+    load_zone(mut e, "eisenberg", "town", 22 * 60 + 15)
+    e.map.player_x = 34
+    e.map.player_y = 11
+    e.facing = "left".clone()
+    e.screen = "explore".clone()
+    e.step_counter = 77
+    e.last_town_x = 12
+    e.last_town_y = 8
+    e.has_last_town_pos = true
+    e.region_banner = "Eisenberg · night".clone()
+    e.active_npc_id = "merchant_alderbury".clone()
+    e.dialogue_idx = 1
+    e.set_lang("ko")
+    e.mute = true
+    // Quest progress and prices/boom.
+    let quests = e.city_quests()
+    assert quests.len() == 2
+    e.interact_quest(quests[0])
+    // Sit on a seat? Town has none; switch to tavern to seat then save.
+    let e2 = make_engine("knight", 5)?
+    e2.enter_tavern()
+    e2.day_minutes = 10 * 60
+    e2.city_id = "alderbury".clone()
+    e2.load_current_map()
+    e2.map.player_x = 13
+    e2.map.player_y = 4
+    e2.facing = "down".clone()
+    assert e2.sit("tavern:13,5")
+    e2.set_lang("ko")
+    e2.mute = true
+    e2.buy_item("healing_potion", 1) // mutation
+    let json = e2.save_to_json()
+    let json2 = e2.save_to_json()
+    assert json == json2 // deterministic
+    // Reload through load_save (fresh engine) and check state.
+    let loaded = consolord.save.load_save(e2.cat.clone(), e2.bundle.clone(), json)?
+    assert loaded.player.name == e2.player.name
+    assert loaded.player.gold == e2.player.gold
+    assert loaded.player.hp == e2.player.hp
+    assert loaded.player.inv_qty("healing_potion") == e2.player.inv_qty("healing_potion")
+    assert loaded.day == e2.day && loaded.day_minutes == e2.day_minutes && loaded.time == e2.time
+    assert loaded.city_id == e2.city_id && loaded.zone == e2.zone
+    assert loaded.screen == e2.screen && loaded.facing == e2.facing
+    assert loaded.map.player_x == e2.map.player_x && loaded.map.player_y == e2.map.player_y
+    assert loaded.is_sitting() && loaded.sitting_seat_id == "tavern:13,5"
+    assert loaded.seat_occupant("tavern:13,5") == "player"
+    assert loaded.bundle.lang() == "ko"
+    assert loaded.mute == true
+    assert loaded.npc_states.len() == e2.npc_states.len()
+    assert loaded.prices.len() == e2.prices.len()
+    assert loaded.boom_city == e2.boom_city && loaded.boom_item == e2.boom_item
+    // Same-seed state equality on next save.
+    assert loaded.save_to_json() == json
+
+    // Full non-sitting engine roundtrip (equipment/stats/quests/world fields).
+    let json_e = e.save_to_json()
+    let loaded_e = consolord.save.load_save(e.cat.clone(), e.bundle.clone(), json_e)?
+    assert loaded_e.player.name == "볼트"
+    assert loaded_e.player.level == 3 && loaded_e.player.exp == 17 && loaded_e.player.next_exp == 105
+    assert loaded_e.player.hp == 77 && loaded_e.player.max_hp == 130
+    assert loaded_e.player.hunger == 64 && loaded_e.player.stamina == 55 && loaded_e.player.max_stamina == 112
+    assert loaded_e.player.gold == 321
+    assert loaded_e.player.stats.strength == 12 && loaded_e.player.stats.agility == 15
+    assert loaded_e.player.stats.vitality == 9 && loaded_e.player.stats.intellect == 5 && loaded_e.player.stats.charisma == 8
+    assert loaded_e.player.weapon_id == "hunter_bow" && loaded_e.player.armor_id == "leather_vest"
+    assert loaded_e.player.head_id == "ranger_hood_gear" && loaded_e.player.boots_id == "leather_boots_gear"
+    assert loaded_e.player.bag_id == "traveler_pack"
+    assert loaded_e.player.inv_qty("rye_bread") == 4 && loaded_e.player.inv_qty("wheat") == 3
+    assert loaded_e.player.temp_atk == 2 && loaded_e.player.drank_ale == true
+    assert loaded_e.day == 4 && loaded_e.day_minutes == 22 * 60 + 15 && loaded_e.time == "night"
+    assert loaded_e.city_id == "eisenberg" && loaded_e.zone == "town"
+    assert loaded_e.map.player_x == 34 && loaded_e.map.player_y == 11
+    assert loaded_e.facing == "left" && loaded_e.step_counter == 77
+    assert loaded_e.last_town_x == 12 && loaded_e.last_town_y == 8 && loaded_e.has_last_town_pos
+    assert loaded_e.region_banner == "Eisenberg · night"
+    assert loaded_e.active_npc_id == "merchant_alderbury" && loaded_e.dialogue_idx == 1
+    assert loaded_e.bundle.lang() == "ko" && loaded_e.mute
+    assert loaded_e.quests.len() == e.quests.len()
+    assert loaded_e.quests[0].accepted == true
+    assert loaded_e.save_to_json() == json_e
+
+    // Legacy save tolerance: missing day_minutes falls back by time bucket,
+    // empty head_id backfills class start head, legacy city id migrates.
+    let legacy = "{\"lang\":\"en\",\"player\":{\"name\":\"Old\",\"class_id\":\"knight\",\"level\":1,\"exp\":0,\"next_exp\":50,\"hp\":120,\"max_hp\":120,\"hunger\":100,\"max_hunger\":100,\"stamina\":90,\"max_stamina\":90,\"gold\":60,\"stats\":{\"str\":9,\"agi\":5,\"vit\":9,\"int\":3,\"cha\":5},\"weapon_id\":\"iron_sword\",\"armor_id\":\"chainmail\",\"head_id\":\"\",\"inventory\":{\"rye_bread\":1}},\"day\":2,\"time\":\"morning\",\"city_id\":\"oakhaven\",\"zone\":\"town\",\"daily_prices\":{},\"boom\":{\"city_id\":\"\",\"item_id\":\"\"},\"quests\":{}}"
+    let old = consolord.save.load_save(e.cat.clone(), e.bundle.clone(), legacy)?
+    assert old.player.name == "Old"
+    assert old.player.head_id == "iron_helm_gear"
+    assert old.day == 2 && old.day_minutes == 7 * 60 && old.time == "morning"
+    assert old.city_id == "alderbury"
+    assert old.player.inv_qty("rye_bread") == 1
+    assert old.screen == "explore"
+}
+
+// ---------------------------------------------------------------------------
+// 7. Golden fixture harness (results JSON; full verifier run in proof/)
+// ---------------------------------------------------------------------------
+
+test "core golden fixtures produce results for every case" {
+    let (tavern, town, rules) = consolord.core_harness.run_all_golden()?
+    assert count_contains(tavern, "\"case_id\"") == 11
+    assert count_contains(town, "\"case_id\"") == 1
+    assert count_contains(rules, "\"case_id\"") == 47
+    // Spot-check critical semantic outcomes against the committed expectations.
+    assert tavern.contains("\"note\":\"dialogue:tavern_keeper_alderbury\"")
+    assert tavern.contains("\"note\":\"sit:tavern:4,5\"")
+    assert tavern.contains("\"note\":\"trigger:zone:town\"")
+    assert tavern.contains("\"note\":\"trigger:vitals\"")
+    assert tavern.contains("\"note\":\"blocked:oob\"") == false
+    assert town.contains("\"note\":\"trigger:zone:tavern\"")
+    assert town.contains("\"note\":\"trigger:vitals\"")
+    assert town.contains("\"hunger\":97")
+    assert rules.contains("\"case_id\":\"skill_mage_sword_blocked\"")
+    assert rules.contains("\"block_reason\":\"magic_weapon_required\"")
+    assert rules.contains("\"effect_mult\":0.74375")
+    assert rules.contains("\"misfit_logged\":true")
+    // Ensure outputs are valid JSON documents.
+    let _d1 = std.json.Doc.parse(tavern) catch { _ => fail std.Malformed { at: 0 } }
+    let _d2 = std.json.Doc.parse(town) catch { _ => fail std.Malformed { at: 0 } }
+    let _d3 = std.json.Doc.parse(rules) catch { _ => fail std.Malformed { at: 0 } }
+}
