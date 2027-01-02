@@ -160,6 +160,15 @@ watchtower 0.488, smithy/market/dock_warehouse 0.5). `hdBuildingAnchorX`·`light
 `tilemap.go` 주석에 문서화. 정합 테스트 `internal/gfx/building_meta_test.go`,
 proofgen 건물 시트에 문 앵커 마커 추가(`proof/buildings_grounding.png`).
 
+P3 완료 — `internal/gfx/shadow_engine.go`에 시간대별 투영 그림자 엔진 포팅
+(`ShadowLight`/`DayLight`/`ProjectShadow`/`DrawGroundShadow`). `DayLight`는
+4시점(아침 긴/부드러운, 정오 짧고 진한, 저녁 서쪽으로 긴, 밤 짧고 푸른) 지원.
+건물은 기존 `BakeBuildingShadowRGBA` 콘택트 섀도를 유지하고 `DrawCastShadow`로
+방향성 캐스트 섀도만 추가(이중 드로잉 방지), 캐릭터/NPC/몬스터/소품은 기존 평면
+타원을 `DrawGroundShadow`(콘택트 드롭 + 투영 실루엣)로 대체. 라이트성/평면 소품은
+`noGroundShadow`로 제외. 프리뷰는 `gfx.WriteShadowPreview` + `go run ./cmd/proofgen -shadow`로
+`proof/shadows_dayphases.png` 생성(실시간 렌더 경로와 동일).
+
 **권장 순서**: P0 → P3(병렬 가능) → P1 → P2 → P4 → P5.
 P0은 다른 모든 단계의 좌표계 기반이므로 최우선. P3는 에셋과 무관해 바로 착수 가능.
 

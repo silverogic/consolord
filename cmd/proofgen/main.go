@@ -4,6 +4,7 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"image"
 	"image/color"
@@ -79,12 +80,25 @@ func hdBuildingHeight(id string) float64 {
 }
 
 func main() {
+	shadow := flag.Bool("shadow", false, "also render the time-of-day shadow sheet (opens a brief Ebiten preview window)")
+	flag.Parse()
 	outDir := "proof"
-	if len(os.Args) > 1 {
-		outDir = os.Args[1]
+	args := flag.Args()
+	if len(args) > 0 {
+		outDir = args[0]
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		panic(err)
+	}
+	if *shadow {
+		assets, err := gfx.LoadAssets()
+		if err != nil {
+			panic(err)
+		}
+		if err := gfx.WriteShadowPreview(filepath.Join(outDir, "shadows_dayphases.png"), assets); err != nil {
+			panic(err)
+		}
+		fmt.Println("wrote", filepath.Join(outDir, "shadows_dayphases.png"))
 	}
 
 	grass := loadPNG("internal/gfx/assets/tiles/grass.png")
