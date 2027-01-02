@@ -1153,15 +1153,17 @@ type doorCacheKey struct {
 
 // WallDoorCache caches GPU ebiten.Image variants of HD autotiled walls, gates, and doors.
 type WallDoorCache struct {
-	walls map[int]*ebiten.Image // key = (diagMask<<6) | (mask<<2) | variant
-	gateH *ebiten.Image
-	gateV *ebiten.Image
-	doors map[doorCacheKey][12]*ebiten.Image // (style, glow) -> 12 smooth animation frames
+	walls     map[int]*ebiten.Image // key = (diagMask<<6) | (mask<<2) | variant
+	diagWalls map[int]*ebiten.Image // D1 diagonal walls: (dir<<10) | (endMask<<2) | variant
+	gateH     *ebiten.Image
+	gateV     *ebiten.Image
+	doors     map[doorCacheKey][12]*ebiten.Image // (style, glow) -> 12 smooth animation frames
 }
 
 var defaultWallDoorCache = &WallDoorCache{
-	walls: make(map[int]*ebiten.Image),
-	doors: make(map[doorCacheKey][12]*ebiten.Image),
+	walls:     make(map[int]*ebiten.Image),
+	diagWalls: make(map[int]*ebiten.Image),
+	doors:     make(map[doorCacheKey][12]*ebiten.Image),
 }
 
 func (c *WallDoorCache) wallTile(mask, diagMask, variant int) *ebiten.Image {
