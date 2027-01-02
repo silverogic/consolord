@@ -376,7 +376,26 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 			} else if headWear.Mode == WearModeHood {
 				drawLayerScaled(headImg, 0, fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, color.RGBA{}, false, true)
 			} else if headWear.Mode == WearModeHair {
-				drawLayerScaled(headImg, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, hairTint, hasHair, true)
+				if headImg == nil && spec.Head != "" && spec.Head != "bald" {
+					// Engine fallback: no legacy PNG for this style ID, so render the
+					// procedural hair layer (already 128x160 socket-aligned, no rescale/tint).
+					engDir := dir
+					if engDir == DirLeft {
+						engDir = DirRight // callers flip DirLeft horizontally at draw time
+					}
+					engPose := pose
+					engPose.Facing = engDir
+					engPose.FacingLeft = false
+					engKey := fmt.Sprintf("enghair|%s|%s|%s|%d|%d|%d", spec.Head, spec.HairColor, charSpec.BodyType, int(engDir), int(pose.Action), pose.Phase)
+					engHair, ok := p.cache[engKey]
+					if !ok {
+						engHair = ebiten.NewImageFromImage(RenderHairLayerCPU(spec.Head, spec.HairColor, engPose, charSpec, false))
+						p.cache[engKey] = engHair
+					}
+					drawLayerAt(engHair, 0, 0, pose.Rig.Head, color.RGBA{}, false)
+				} else {
+					drawLayerScaled(headImg, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, hairTint, hasHair, true)
+				}
 			} else {
 				drawLayerScaled(headImg, 0, fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), pose.Rig.Head, color.RGBA{}, false, false)
 			}

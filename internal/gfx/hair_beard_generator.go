@@ -12,8 +12,29 @@ import (
 	"github.com/silverogic/consolord/internal/ui"
 )
 
-// AllHairStyles lists all supported procedural hairstyle IDs.
-var AllHairStyles = []string{"short_spiky", "long_wavy", "curly_messy", "slicked_back", "bald"}
+// AllHairStyles lists all supported procedural hairstyle IDs (canonical + legacy aliases).
+var AllHairStyles = []string{
+	"short_spiky", "short", "short_cut", "short_brown",
+	"long_wavy", "long_wave",
+	"curly_messy", "curly",
+	"slicked_back", "parted", "ponytail",
+	"bald",
+}
+
+// CanonicalHairStyle maps legacy/alias hairstyle IDs to the canonical engine ID.
+// Unknown IDs pass through unchanged so forward-compatible styles still render the base dome.
+func CanonicalHairStyle(id string) string {
+	switch id {
+	case "short", "short_cut", "short_brown":
+		return "short"
+	case "long_wave":
+		return "long_wavy"
+	case "curly":
+		return "curly_messy"
+	default:
+		return id
+	}
+}
 
 // AllBeardStyles lists all supported procedural beard/facial-hair IDs.
 var AllBeardStyles = []string{"mustache", "brown_beard", "white_beard", "full", "long", "sideburns"}
@@ -96,6 +117,7 @@ func RenderHairLayerCPU(styleID, hairColor string, pose MotionPose, spec Charact
 	if styleID == "short_brown" && hairColor == "" {
 		hairColor = "brown"
 	}
+	styleID = CanonicalHairStyle(styleID)
 	ramp := hairRampNRGBA(hairColor)
 	dir := pose.Facing
 	side := dir == DirRight || dir == DirLeft
@@ -256,12 +278,65 @@ func RenderHairLayerCPU(styleID, hairColor string, pose MotionPose, spec Charact
 		} else {
 			for ly := cy - 10; ly <= cy+8; ly++ {
 				wave := int(math.Round(math.Sin(float64(ly-cy)*0.5) * 1.5))
-				for lx := cx - 12 + wave; lx <= cx-7; lx++ {
+				for lx := cx - 12 + wave; lx <= cx-8; lx++ {
 					setLogical2(out, lx, ly, shadeHair(lx, ly))
 				}
-				for lx := cx + 7 + wave; lx <= cx+12; lx++ {
+				for lx := cx + 8 + wave; lx <= cx+12; lx++ {
 					setLogical2(out, lx, ly, shadeHair(lx, ly))
 				}
+			}
+		}
+	case "parted":
+		// Neat side-parted cut: short swept fringe, deepens the dome parting notch.
+		if !clipForHat {
+			for ly := cy - 6; ly <= cy+1; ly++ {
+				shift := (ly - (cy - 6)) / 3
+				for lx := cx - 11; lx <= cx-2+shift; lx++ {
+					setLogical2(out, lx, ly, shadeHair(lx, ly))
+				}
+			}
+		}
+	case "ponytail":
+		// Short neat crown (dome) + tied tail. The tail hangs below the brim line,
+		// so it is kept even when clipForHat removes the crown.
+		tieCol := ramp[0]
+		if rear {
+			for ly := cy - 2; ly <= cy+16; ly++ {
+				prog := float64(ly-(cy-2)) / 18.0
+				hw := 3
+				if prog > 0.5 {
+					hw = 2
+				}
+				wave := int(math.Round(math.Sin(float64(ly-cy)*0.55) * 1.0))
+				for lx := cx - hw + wave; lx <= cx+hw+wave; lx++ {
+					setLogical2(out, lx, ly, shadeHair(lx, ly))
+				}
+			}
+			for lx := cx - 2; lx <= cx+2; lx++ {
+				setLogical2(out, lx, cy-1, tieCol)
+			}
+		} else if side {
+			for ly := cy - 4; ly <= cy+13; ly++ {
+				wave := int(math.Round(math.Sin(float64(ly-cy)*0.55) * 1.0))
+				for lx := cx - 12 + wave; lx <= cx-8+wave; lx++ {
+					setLogical2(out, lx, ly, shadeHair(lx, ly))
+				}
+			}
+			for ly := cy - 3; ly <= cy-2; ly++ {
+				for lx := cx - 11; lx <= cx-9; lx++ {
+					setLogical2(out, lx, ly, tieCol)
+				}
+			}
+		} else {
+			// Tail falls over the character's left shoulder (right side of the frame).
+			for ly := cy - 2; ly <= cy+14; ly++ {
+				wave := int(math.Round(math.Sin(float64(ly-cy)*0.55) * 1.0))
+				for lx := cx + 9 + wave; lx <= cx+12+wave; lx++ {
+					setLogical2(out, lx, ly, shadeHair(lx, ly))
+				}
+			}
+			for lx := cx + 9; lx <= cx + 12; lx++ {
+				setLogical2(out, lx, cy-1, tieCol)
 			}
 		}
 	}

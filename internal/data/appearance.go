@@ -37,8 +37,14 @@ func (s AvatarSpec) Appearance() AvatarSpec {
 	if s.HairStyle == "" {
 		s.HairStyle = "short_spiky"
 		switch s.Head {
-		case "long_wavy", "curly_messy", "bald", "slicked_back", "short_spiky":
+		case "long_wavy", "curly_messy", "bald", "slicked_back", "short_spiky", "ponytail", "parted", "short":
 			s.HairStyle = s.Head
+		case "long_wave":
+			s.HairStyle = "long_wavy"
+		case "curly":
+			s.HairStyle = "curly_messy"
+		case "short_cut", "short_brown":
+			s.HairStyle = "short"
 		}
 	}
 	if s.Headgear == "" {
