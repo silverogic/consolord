@@ -1,0 +1,393 @@
+﻿// Equipped character composition over the procedural body pose (port of
+// internal/gfx/gear_generator.go and internal/gfx/wearable.go bindings logic).
+namespace consolord.gear
+
+pub struct Loadout {
+    pub cape: str,
+    pub top: str,
+    pub bottom: str,
+    pub full_body: str,
+    pub gloves: str,
+    pub shoes: str,
+    pub hat: str,
+    pub one_hand_weapon: str,
+    pub two_hand_weapon: str,
+    pub shield: str,
+}
+
+pub fn loadout_new() -> Loadout {
+    Loadout {
+        cape: "", top: "", bottom: "", full_body: "", gloves: "", shoes: "",
+        hat: "", one_hand_weapon: "", two_hand_weapon: "", shield: "",
+    }.with_empty_strings()
+}
+
+fn Loadout.with_empty_strings(l: Loadout) -> Loadout {
+    let out = Loadout {
+        cape: "".clone(), top: "".clone(), bottom: "".clone(), full_body: "".clone(),
+        gloves: "".clone(), shoes: "".clone(), hat: "".clone(),
+        one_hand_weapon: "".clone(), two_hand_weapon: "".clone(), shield: "".clone(),
+    }
+    let _ = l
+    out
+}
+
+fn loadout_clear(mut l: Loadout, slot: str) {
+    if slot == "cape" { l.cape = "".clone() }
+    else if slot == "top" { l.top = "".clone() }
+    else if slot == "bottom" { l.bottom = "".clone() }
+    else if slot == "full_body" { l.full_body = "".clone() }
+    else if slot == "gloves" { l.gloves = "".clone() }
+    else if slot == "shoes" { l.shoes = "".clone() }
+    else if slot == "hat" { l.hat = "".clone() }
+    else if slot == "one_hand_weapon" { l.one_hand_weapon = "".clone() }
+    else if slot == "two_hand_weapon" { l.two_hand_weapon = "".clone() }
+    else if slot == "shield" { l.shield = "".clone() }
+}
+
+fn loadout_set(mut l: Loadout, slot: str, item_id: str) {
+    if slot == "cape" { l.cape = item_id.clone() }
+    else if slot == "top" { l.top = item_id.clone() }
+    else if slot == "bottom" { l.bottom = item_id.clone() }
+    else if slot == "full_body" { l.full_body = item_id.clone() }
+    else if slot == "gloves" { l.gloves = item_id.clone() }
+    else if slot == "shoes" { l.shoes = item_id.clone() }
+    else if slot == "hat" { l.hat = item_id.clone() }
+    else if slot == "one_hand_weapon" { l.one_hand_weapon = item_id.clone() }
+    else if slot == "two_hand_weapon" { l.two_hand_weapon = item_id.clone() }
+    else if slot == "shield" { l.shield = item_id.clone() }
+}
+
+fn loadout_equip(mut l: Loadout, slot: str, item_id: str) {
+    if item_id.is_empty() {
+        loadout_clear(mut l, slot)
+        return
+    }
+    if slot == "full_body" {
+        loadout_clear(mut l, "top")
+        loadout_clear(mut l, "bottom")
+    } else if slot == "top" || slot == "bottom" {
+        loadout_clear(mut l, "full_body")
+    } else if slot == "two_hand_weapon" {
+        loadout_clear(mut l, "shield")
+    } else if slot == "shield" {
+        loadout_clear(mut l, "two_hand_weapon")
+    }
+    loadout_set(mut l, slot, item_id)
+}
+
+fn loadout_get(l: Loadout, slot: str) -> str {
+    if slot == "cape" { return l.cape.clone() }
+    if slot == "top" { return l.top.clone() }
+    if slot == "bottom" { return l.bottom.clone() }
+    if slot == "full_body" { return l.full_body.clone() }
+    if slot == "gloves" { return l.gloves.clone() }
+    if slot == "shoes" { return l.shoes.clone() }
+    if slot == "hat" { return l.hat.clone() }
+    if slot == "one_hand_weapon" { return l.one_hand_weapon.clone() }
+    if slot == "two_hand_weapon" { return l.two_hand_weapon.clone() }
+    if slot == "shield" { return l.shield.clone() }
+    "".clone()
+}
+
+fn head_wear_mode(id: str) -> u32 {
+    if id == "iron_helm" { return 3u32 }
+    if id == "ranger_hood" { return 2u32 }
+    if id == "wizard_hat" || id == "straw_hat" || id == "tricorn_hat" || id == "scholar_cap" || id == "bishop_mitre" { return 1u32 }
+    0u32
+}
+
+pub fn lookup_outfit_binding(id: str) -> Option<consolord.data.OutfitBinding> {
+    if id.is_empty() { return Option.None }
+    let b = consolord.gear_tokens_and_data.bindings_data()
+    for ob in b.outfits {
+        if ob.id == id { return Option.Some(ob.clone()) }
+    }
+    // Variant recipe IDs inherit the companion bindings of their canonical base.
+    match consolord.gear_tokens_and_data.recipe_by_id(id) {
+        .Some(r) => {
+            if r.base_id != "" && r.base_id != id {
+                let base = r.base_id.clone()
+                for ob in b.outfits {
+                    if ob.id == base { return Option.Some(ob.clone()) }
+                }
+            }
+        },
+        .None => (),
+    }
+    Option.None
+}
+
+pub fn lookup_outfit_slot(outfit_id: str) -> str {
+    if outfit_id.is_empty() { return "".clone() }
+    match lookup_outfit_binding(outfit_id) {
+        .Some(ob) => {
+            if !ob.slot.is_empty() { return ob.slot.clone() }
+        },
+        .None => (),
+    }
+    match consolord.gear_tokens_and_data.recipe_by_id(outfit_id) {
+        .Some(r) => {
+            if !r.slot.is_empty() { return r.slot.clone() }
+        },
+        .None => (),
+    }
+    "top".clone()
+}
+
+fn lookup_weapon_slot(weapon_id: str) -> str {
+    if weapon_id == "archer_bow" || weapon_id == "mage_staff" { return "two_hand_weapon".clone() }
+    if weapon_id.is_empty() { return "".clone() }
+    "one_hand_weapon".clone()
+}
+
+fn normalize_back_id(id: str) -> str {
+    if id.is_empty() { return id.clone() }
+    let b = consolord.gear_tokens_and_data.bindings_data()
+    for a in b.back_aliases {
+        if a.key == id { return a.value.clone() }
+    }
+    id.clone()
+}
+
+pub fn resolve_loadout(back: str, outfit: str, boots: str, head: str, headgear: str, weapon: str) -> Loadout {
+    let l = loadout_new()
+    if !back.is_empty() {
+        let back_id = normalize_back_id(back)
+        loadout_equip(mut l, "cape", back_id)
+    }
+    if !outfit.is_empty() {
+        let slot = lookup_outfit_slot(outfit)
+        loadout_equip(mut l, slot.clone(), outfit.clone())
+        match lookup_outfit_binding(outfit) {
+            .Some(ob) => {
+                if !ob.bottom.is_empty() { loadout_equip(mut l, "bottom", ob.bottom.clone()) }
+                if !ob.gloves.is_empty() { loadout_equip(mut l, "gloves", ob.gloves.clone()) }
+                if !ob.shoes.is_empty() { loadout_equip(mut l, "shoes", ob.shoes.clone()) }
+            },
+            .None => {
+                if slot == "top" {
+                    let bid = outfit.clone()
+                    bid.push("_bottom")
+                    loadout_equip(mut l, "bottom", bid)
+                }
+            },
+        }
+    }
+    if !boots.is_empty() {
+        loadout_equip(mut l, "shoes", boots.clone())
+    }
+    let head_id = head.clone()
+    if head_id.is_empty() && !headgear.is_empty() && headgear != "none" {
+        head_id = headgear.clone()
+    }
+    if !head_id.is_empty() && head_id != "bald" && head_wear_mode(head_id) != 0u32 {
+        loadout_equip(mut l, "hat", head_id)
+    }
+    if !weapon.is_empty() {
+        let wslot = lookup_weapon_slot(weapon)
+        if !wslot.is_empty() { loadout_equip(mut l, wslot, weapon.clone()) }
+    }
+    if outfit == "knight_plate" {
+        if l.hat.is_empty() { loadout_equip(mut l, "hat", "iron_helm".clone()) }
+    }
+    l
+}
+
+pub struct EquippedRecipes {
+    pub cape: Option<consolord.data.RecipeDef>,
+    pub bottom: Option<consolord.data.RecipeDef>,
+    pub shoes: Option<consolord.data.RecipeDef>,
+    pub gloves: Option<consolord.data.RecipeDef>,
+    pub top: Option<consolord.data.RecipeDef>,
+    pub full_body: Option<consolord.data.RecipeDef>,
+}
+
+pub fn equipped_recipes_empty() -> EquippedRecipes {
+    EquippedRecipes { cape: Option.None, bottom: Option.None, shoes: Option.None, gloves: Option.None, top: Option.None, full_body: Option.None }
+}
+
+pub fn equipped_has_any(e: EquippedRecipes) -> bool {
+    e.cape.is_some() || e.bottom.is_some() || e.shoes.is_some() || e.gloves.is_some() || e.top.is_some() || e.full_body.is_some()
+}
+
+fn equipped_set(mut e: EquippedRecipes, slot: str, r: consolord.data.RecipeDef) {
+    if slot == "cape" { e.cape = Option.Some(r.clone()) }
+    else if slot == "bottom" { e.bottom = Option.Some(r.clone()) }
+    else if slot == "shoes" { e.shoes = Option.Some(r.clone()) }
+    else if slot == "gloves" { e.gloves = Option.Some(r.clone()) }
+    else if slot == "top" { e.top = Option.Some(r.clone()) }
+    else if slot == "full_body" { e.full_body = Option.Some(r.clone()) }
+}
+
+fn lookup_recipe_into(mut e: EquippedRecipes, slot: str, id: str) -> bool {
+    if id.is_empty() { return false }
+    match consolord.gear_tokens_and_data.recipe_by_id(id) {
+        .Some(r) => { equipped_set(mut e, slot, r); true },
+        .None => false,
+    }
+}
+
+pub fn resolve_equipped(back: str, outfit: str, boots: str, head: str, headgear: str, weapon: str) -> EquippedRecipes {
+    let loadout = resolve_loadout(back, outfit, boots, head, headgear, weapon)
+    let out = equipped_recipes_empty()
+    let _ = lookup_recipe_into(mut out, "cape", loadout.cape.clone())
+    if !loadout.full_body.is_empty() {
+        let _ = lookup_recipe_into(mut out, "full_body", loadout.full_body.clone())
+    } else {
+        let _ = lookup_recipe_into(mut out, "top", loadout.top.clone())
+        let _ = lookup_recipe_into(mut out, "bottom", loadout.bottom.clone())
+    }
+    let _ = lookup_recipe_into(mut out, "gloves", loadout.gloves.clone())
+    if !boots.is_empty() {
+        if lookup_recipe_into(mut out, "shoes", boots.clone()) { return out }
+    }
+    let _ = lookup_recipe_into(mut out, "shoes", loadout.shoes.clone())
+    out
+}
+
+// ---------------------------------------------------------------------------
+// RenderEquippedBodyCPU
+// ---------------------------------------------------------------------------
+
+pub fn render_equipped_body(
+    back: str, outfit: str, boots: str, head: str, headgear: str, weapon: str,
+    pose: consolord.char_core.MotionPose,
+    spec: consolord.body_pose.CharSpec,
+    hide_head: bool,
+    atlas: consolord.body_pose.HeadAtlas,
+) -> consolord.body_pose.Canvas {
+    let recipes = resolve_equipped(back, outfit, boots, head, headgear, weapon)
+    if !equipped_has_any(recipes) {
+        return consolord.body_pose.base_frame_for_spec(pose, spec, atlas)
+    }
+    let b = consolord.body_pose.solve_body_for_pose(pose, spec)
+    let dir = pose.facing
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let scale = consolord.char_core.imax(1i64, spec.canvas_width / 64i64)
+    let c = consolord.body_pose.Canvas.new(spec.canvas_width, spec.canvas_height)
+    let chest = consolord.body_pose.project(b, b.chest, dir)
+    let neck_j = consolord.body_pose.j_blend(b.chest, b.head, 0.35)
+    let neck_pt = consolord.body_pose.project(b, neck_j, dir)
+    let hip_pt = consolord.body_pose.project(b, b.hip, dir)
+    let r_delta = spec.limb_radius_delta
+    let flesh = consolord.body_pose.flesh_pal()
+    let shorts = consolord.body_pose.shorts_pal()
+
+    let torso_rec: Option<consolord.data.RecipeDef> = if recipes.full_body.is_some() { recipes.full_body.clone() } else { recipes.top.clone() }
+    let has_cape = recipes.cape.is_some()
+    let has_bottom = recipes.bottom.is_some()
+    let has_shoes = recipes.shoes.is_some()
+    let has_gloves = recipes.gloves.is_some()
+    let has_torso = torso_rec.is_some()
+
+    if has_cape && dir != consolord.char_core.DIR_UP {
+        match recipes.cape {
+            .Some(rec) => draw_gear_cape(mut c, scale, rec, dir, neck_pt, hip_pt, spec.torso_width_scale),
+            .None => (),
+        }
+    }
+
+    // back arm(0)
+    draw_equipped_arm(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 0i64, recipes.gloves.clone(), torso_rec.clone())
+    if dir == consolord.char_core.DIR_UP {
+        draw_equipped_arm(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 1i64, recipes.gloves.clone(), torso_rec.clone())
+    }
+    // legs
+    draw_equipped_leg(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 0i64, recipes.bottom.clone(), recipes.shoes.clone())
+    draw_equipped_leg(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 1i64, recipes.bottom.clone(), recipes.shoes.clone())
+    // torso + shorts + garment
+    c.draw_organic_torso(neck_pt, chest, hip_pt, side, dir, spec.torso_width_scale, flesh)
+    if !has_bottom && !has_torso {
+        let p0 = consolord.body_pose.project(b, b.pelvis[0], dir)
+        let p1 = consolord.body_pose.project(b, b.pelvis[1], dir)
+        c.draw_organic_shorts(hip_pt, p0, p1, side, spec.torso_width_scale, shorts)
+    }
+    if has_torso {
+        match torso_rec {
+            .Some(rec) => draw_gear_torso(mut c, scale, rec, dir, neck_pt, hip_pt, spec.torso_width_scale),
+            .None => (),
+        }
+    }
+    if dir == consolord.char_core.DIR_DOWN {
+        draw_equipped_arm(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 0i64, recipes.gloves.clone(), torso_rec.clone())
+    }
+    if dir != consolord.char_core.DIR_UP {
+        draw_equipped_arm(mut c, scale, dir, side, pose, b, spec, r_delta, flesh, 1i64, recipes.gloves.clone(), torso_rec.clone())
+    }
+    if !hide_head {
+        let hp = consolord.body_pose.project(b, b.head, dir)
+        c.draw_head(consolord.body_pose.pt(hp.x * scale, hp.y * scale), dir, b, pose.rig.blink, atlas)
+    }
+    if has_cape && dir == consolord.char_core.DIR_UP {
+        match recipes.cape {
+            .Some(rec) => draw_gear_cape(mut c, scale, rec, dir, neck_pt, hip_pt, spec.torso_width_scale),
+            .None => (),
+        }
+    }
+    c.drop_orphans()
+    c.paint_outer_ring(scale, ink_col())
+    c
+}
+
+fn draw_equipped_leg(
+    mut c: consolord.body_pose.Canvas, scale: i64, dir: u32, side: bool,
+    pose: consolord.char_core.MotionPose, b: consolord.body_pose.BodyPose, spec: consolord.body_pose.CharSpec,
+    r_delta: f64, flesh: [consolord.char_core.Col; 4], i: i64,
+    bottom_rec: Option<consolord.data.RecipeDef>, shoes_rec: Option<consolord.data.RecipeDef>,
+) {
+    let a = consolord.body_pose.project(b, b.pelvis[i.to_u64()], dir)
+    let k0 = consolord.body_pose.project(b, b.knee[i.to_u64()], dir)
+    let f0 = consolord.body_pose.project(b, b.ankle[i.to_u64()], dir)
+    let kn = consolord.body_pose.knee_nudge(pose, i, side)
+    let sn = consolord.body_pose.step_nudge(pose, i, side)
+    let k = consolord.body_pose.p_add(k0, kn)
+    let f = consolord.body_pose.p_add(f0, sn)
+    let leg_seam = flesh[1]
+    c.draw_rounded_limb(a, k, consolord.char_core.fmax(2.2f64, 3.3 + r_delta), consolord.char_core.fmax(2.1f64, 3.1 + r_delta), flesh, leg_seam)
+    c.draw_rounded_limb(k, f, consolord.char_core.fmax(2.1f64, 3.1 + r_delta), consolord.char_core.fmax(2.0f64, 3.0 + r_delta), flesh, leg_seam)
+    let toe = if side { consolord.body_pose.pt(2i64, 0i64) } else { consolord.body_pose.pt(0i64, 1i64) }
+    let f2 = consolord.body_pose.p_add(f, toe)
+    c.draw_rounded_limb(f, f2, consolord.char_core.fmax(2.0f64, 3.0 + r_delta), consolord.char_core.fmax(1.9f64, 2.9 + r_delta), flesh, leg_seam)
+    match bottom_rec {
+        .Some(rec) => draw_gear_bottom(mut c, scale, rec, dir, a, k, f, r_delta),
+        .None => (),
+    }
+    match shoes_rec {
+        .Some(rec) => draw_gear_shoes(mut c, scale, rec, dir, k, f, r_delta),
+        .None => (),
+    }
+}
+
+fn draw_equipped_arm(
+    mut c: consolord.body_pose.Canvas, scale: i64, dir: u32, side: bool,
+    pose: consolord.char_core.MotionPose, b: consolord.body_pose.BodyPose, spec: consolord.body_pose.CharSpec,
+    r_delta: f64, flesh: [consolord.char_core.Col; 4], i: i64,
+    gloves_rec: Option<consolord.data.RecipeDef>, torso_rec: Option<consolord.data.RecipeDef>,
+) {
+    let _ = spec
+    let a = consolord.body_pose.project(b, b.shoulder[i.to_u64()], dir)
+    let e0 = consolord.body_pose.project(b, b.elbow[i.to_u64()], dir)
+    let h0 = consolord.body_pose.project(b, b.fist[i.to_u64()], dir)
+    let nudge = consolord.body_pose.arm_nudge(pose, i, side)
+    let h = consolord.body_pose.p_add(h0, nudge)
+    let seam = flesh[1]
+    if side && i == 1i64 { seam = consolord.char_core.col_hex(0x7c3e26) }
+    let e = e0
+    if pose.action == consolord.char_core.ACT_RUN {
+        let np = consolord.body_pose.pt(consolord.char_core.idiv(nudge.x, 3i64), consolord.char_core.idiv(nudge.y, 3i64))
+        e = consolord.body_pose.p_add(e0, np)
+        c.draw_rounded_limb(a, e, consolord.char_core.fmax(2.2f64, 3.1 + r_delta), consolord.char_core.fmax(2.1f64, 2.9 + r_delta), flesh, seam)
+        c.draw_rounded_limb(e, h, consolord.char_core.fmax(2.1f64, 2.9 + r_delta), consolord.char_core.fmax(2.0f64, 2.7 + r_delta), flesh, seam)
+    } else {
+        c.draw_rounded_limb(a, h, consolord.char_core.fmax(2.2f64, 3.1 + r_delta), consolord.char_core.fmax(2.0f64, 2.8 + r_delta), flesh, seam)
+    }
+    match torso_rec {
+        .Some(rec) => draw_gear_sleeve(mut c, scale, rec, dir, a, e, h, pose.action == consolord.char_core.ACT_RUN, r_delta),
+        .None => (),
+    }
+    match gloves_rec {
+        .Some(rec) => draw_gear_gloves(mut c, scale, rec, dir, a, h, r_delta),
+        .None => (),
+    }
+}
