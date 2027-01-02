@@ -547,10 +547,7 @@ func (a *App) updateGame() error {
 				dx := a.engine.Map.PlayerX - prevX
 				dy := a.engine.Map.PlayerY - prevY
 				if dx != 0 || dy != 0 {
-					movement := MotionWalk
-					if a.engine.Player.ClassID == "base" && (ebiten.IsKeyPressed(ebiten.KeyShift) || ebiten.IsKeyPressed(ebiten.KeyF)) {
-						movement = MotionRun
-					}
+					movement := playerMoveState(a.engine.Player.ClassID, a.engine.Zone, ebiten.IsKeyPressed(ebiten.KeyF))
 					a.playerMotion.Trigger(movement, float64(dx), float64(dy))
 					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
@@ -1131,8 +1128,15 @@ func (a *App) drawGame(screen *ebiten.Image) {
 			hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
 				"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
 		} else if e.Screen == game.ScreenExplore {
-			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [F] 달리기   [C/J/K/L/P] 동작   [F11] 전체화면   [:] 명령어",
-				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [F] Run   [C/J/K/L/P] Actions   [F11] Fullscreen   [:] Command")
+			runHint := ""
+			if playerCanRun(e.Player.ClassID, e.Zone) {
+				runHint = a.i18n.Pick("[F] 달리기   ", "[F] Run   ")
+			}
+			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   ",
+				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   ") +
+				runHint +
+				a.i18n.Pick("[C/J/K/L/P] 동작   [F11] 전체화면   [:] 명령어",
+					"[C/J/K/L/P] Actions   [F11] Fullscreen   [:] Command")
 		}
 		a.drawTextClipped(screen, hintText, 24, barY+8, ScreenW-48, 14, colCream)
 	}
