@@ -334,8 +334,18 @@ func TestNpcServicesSchemaAndFacilityLinking(t *testing.T) {
 		}
 	}
 
-	if _, ok := cat.NPCForService("alderbury", "market"); ok {
-		t.Error("market service should have no P1 facility spec yet")
+	for _, kind := range []string{"market", "chapel", "quests", "travel"} {
+		spec, ok := cat.NPCForService("alderbury", kind)
+		if !ok {
+			t.Errorf("P2 facility service %s missing for alderbury", kind)
+			continue
+		}
+		if !spec.HasService(kind) || spec.CityID != "alderbury" {
+			t.Errorf("facility service %s spec mismatch: %+v", kind, spec)
+		}
+		if _, err := ResolveNpcSpec(spec); err != nil {
+			t.Errorf("facility service %s spec fails resolve: %v", kind, err)
+		}
 	}
 	if _, ok := FacilityNpcSpec("alderbury", "unknown"); ok {
 		t.Error("unknown facility kind should not resolve")

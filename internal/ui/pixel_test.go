@@ -48,8 +48,17 @@ func TestWorldSceneRGBAAllCitiesAndZones(t *testing.T) {
 
 	eng.EnterTavern()
 	tImg, tEnts := RenderWorldSceneRGBA(eng, 240, 160, 1)
-	if tImg.Bounds().Dx() != 240 || len(tEnts) != 1 {
-		t.Fatalf("walkable tavern expected 240x160 and 1 player entity, got %v / %d", tImg.Bounds(), len(tEnts))
+	playerEnts, npcEnts := 0, 0
+	for _, ent := range tEnts {
+		switch ent.Kind {
+		case "player":
+			playerEnts++
+		case "npc":
+			npcEnts++
+		}
+	}
+	if tImg.Bounds().Dx() != 240 || playerEnts != 1 || npcEnts < 1 {
+		t.Fatalf("walkable tavern expected 240x160, 1 player + >=1 roster NPC entity, got %v / players=%d npcs=%d all=%d", tImg.Bounds(), playerEnts, npcEnts, len(tEnts))
 	}
 
 	fullTavern, _ := RenderFullMapRGBA(eng, 1)

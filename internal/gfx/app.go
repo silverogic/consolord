@@ -260,6 +260,16 @@ func (a *App) Update() error {
 		// 1 in-game minute every 20 frames (0.33s) -> 3 mins/sec -> 1 full 24h day = 8 real play minutes
 		a.engine.AdvanceMinutes(1)
 	}
+	// P2-2: advance deterministic NPC patrol waypoints and refresh the cached
+	// world entities when any roster NPC moved.
+	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.tick%70 == 0 {
+		if evs := a.engine.StepNPCs(); len(evs) > 0 {
+			for _, ev := range evs {
+				a.triggerNpcWalk(ev)
+			}
+			a.monRev++
+		}
+	}
 	// Periodically move wilds monsters via MotionController interface
 	if !a.creating && a.engine != nil && a.engine.Screen == game.ScreenExplore && a.engine.Zone == game.ZoneWilds && a.tick%54 == 0 {
 		evs := a.engine.StepMonsters()
@@ -1372,10 +1382,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Add monsters, NPCs, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
 	for _, ent := range a.cachedEntities {
-		if useHDTiles && interior {
+		if useHDTiles && interior && ent.Kind != "npc" {
 			// HD interiors use InteriorProps below instead of the legacy
 			// mapview prop entities, so furniture is never drawn twice.
-			break
+			// Roster NPC actors still render from cached entities.
+			continue
 		}
 		switch ent.Kind {
 		case "player":
@@ -1410,8 +1421,13 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			// night tint via the shared nightFx draw pass.
 			sys := a.npcSys()
 			resolved := sys.resolve(npc)
-			pose := sys.explorePose(npc, ent.TileX, ent.TileY, e.Map.PlayerX, e.Map.PlayerY, a.tick)
-			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: resolved.Avatar}
+			avatar := data.NpcAvatarAt(resolved.Avatar, npc, e.DayMinutes)
+			idleAnim := npc.IdleAnim
+			if st, ok := e.NPCStates[ent.ID]; ok && st.IdleAnim != "" {
+				idleAnim = st.IdleAnim
+			}
+			pose := sys.explorePoseWithAnim(npc, ent.TileX, ent.TileY, e.Map.PlayerX, e.Map.PlayerY, a.tick, idleAnim)
+			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: avatar}
 			sp := npcRend.Render(pose)
 			if sp == nil {
 				continue
@@ -1685,8 +1701,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	if e.Zone == game.ZoneTown || e.Zone == game.ZoneWilds {
 		drawMotes(vp, a.tick, e.Time == game.TimeNight)
 	}
-	// Floating talk bubble above town NPC when player is nearby
-	if e.Zone == game.ZoneTown && e.Screen == game.ScreenExplore {
+	// Floating talk bubble above NPCs when player is nearby (town + interiors)
+	if e.Screen == game.ScreenExplore {
 		for _, ent := range a.cachedEntities {
 			if ent.Kind != "npc" {
 				continue
@@ -1767,6 +1783,10 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	} else if near == 'N' {
 		if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
+			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
+		}
+	} else if near == 0 {
+		if npc, ok := e.NearbyNPC(); ok {
 			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
 		}
 	} else if near == 'K' {
@@ -1912,12 +1932,13 @@ func (a *App) tryDoorStep(nx, ny int) bool {
 // with the NPC's 2D dot-art portrait, name/role badge, page counter, and wrapped bilingual lines.
 func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
 	npc, ok := a.engine.CurrentNPC()
-	if !ok || len(npc.Dialogues) == 0 {
+	lines := a.engine.CurrentDialogues()
+	if !ok || len(lines) == 0 {
 		return
 	}
 	lang := a.i18n.Lang()
 	idx := a.engine.DialogueIdx
-	if idx < 0 || idx >= len(npc.Dialogues) {
+	if idx < 0 || idx >= len(lines) {
 		idx = 0
 	}
 
@@ -1936,16 +1957,16 @@ func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
 	// NPC Name & Role header + page counter
 	title := fmt.Sprintf("%s  ·  %s", npc.Name.Get(lang), npc.Role.Get(lang))
 	a.drawTextClipped(screen, title, textX, by+18, textW-70, 18, colGold)
-	pageTxt := fmt.Sprintf("(%d/%d)", idx+1, len(npc.Dialogues))
+	pageTxt := fmt.Sprintf("(%d/%d)", idx+1, len(lines))
 	pw := a.measureWidth(pageTxt, 14)
 	a.drawText(screen, pageTxt, bx+bw-22-int(pw), by+20, 14, colMuted)
 
 	// Wrapped dialogue text
-	a.drawTextWrapped(screen, npc.Dialogues[idx].Get(lang), textX, by+52, textW, 16, 24, colCream)
+	a.drawTextWrapped(screen, lines[idx].Get(lang), textX, by+52, textW, 16, 24, colCream)
 
 	// Blinking next prompt
 	nextLabel := a.i18n.Pick("[E / Space] 다음 ▶", "[E / Space] Next ▶")
-	if idx == len(npc.Dialogues)-1 {
+	if idx == len(lines)-1 {
 		nextLabel = a.i18n.Pick("[E / Space] 대화 마치기 ■", "[E / Space] Finish ■")
 	}
 	if (a.tick/20)%2 == 0 {
@@ -2242,16 +2263,42 @@ func (a *App) drawChapel(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	a.drawTextClipped(screen, a.i18n.T("chapel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
-	a.drawTextWrapped(screen, a.i18n.T("chapel.greeting"), x+24, y+54, w-48, 16, 22, colCream)
-
-	// Bishop 2D dot-art portrait (npc_bishop generated from the P0 bishop
-	// preset) + sanctuary badge, with legacy npc_priest fallback.
-	if key := chapelPortraitID(a.assets); key != "" {
-		a.drawPortraitBox(screen, a.assets.Portraits[key], x+24, y+112, 160, 160)
+	// P2-3: bind ScreenChapel to the city's chapel service NPC (priest, or the
+	// bishop preset in Winchester), preserving the i18n/static fallback.
+	chapelSpec, hasChapelSpec := a.facilityNpcFor(e.CityID, "chapel")
+	var chapelDisp facilityNpcDisplay
+	if hasChapelSpec {
+		chapelDisp = facilityNpcDisplayFor(chapelSpec, lang)
 	}
-	a.drawTextClipped(screen, a.i18n.T("chapel.bishop_name"), x+24, y+284, 164, 16, colGold)
-	a.drawTextWrapped(screen, a.i18n.T("chapel.bishop_motto"), x+24, y+308, 180, 14, 20, colMuted)
+	greeting := a.i18n.T("chapel.greeting")
+	if hasChapelSpec && chapelDisp.Greeting != "" {
+		greeting = fmt.Sprintf("%s: \"%s\"", chapelDisp.Name, chapelDisp.Greeting)
+	}
+	a.drawTextClipped(screen, a.i18n.T("chapel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
+	a.drawTextClipped(screen, greeting, x+24, y+54, w-48, 16, colCream)
+
+	// Service portrait first (generated or spec static), then legacy HD asset fallback.
+	fallbackPortrait := chapelPortraitID(a.assets)
+	if port := a.servicePortrait(e.CityID, "chapel", fallbackPortrait, 160); port != nil {
+		a.drawPortraitBox(screen, port, x+24, y+112, 160, 160)
+	}
+	name := a.i18n.T("chapel.bishop_name")
+	role := ""
+	line := a.i18n.T("chapel.bishop_motto")
+	if hasChapelSpec {
+		if chapelDisp.Name != "" {
+			name = chapelDisp.Name
+		}
+		role = chapelDisp.Role
+		if chapelDisp.Line != "" {
+			line = chapelDisp.Line
+		}
+	}
+	a.drawTextClipped(screen, name, x+24, y+284, 180, 16, colGold)
+	if role != "" {
+		a.drawTextClipped(screen, role, x+24, y+302, 180, 12, colMuted)
+	}
+	a.drawTextWrapped(screen, line, x+24, y+320, 180, 13, 18, colMuted)
 
 	mx := x + 228
 	maxMenuW := (x + w) - mx - 24
@@ -2281,6 +2328,18 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 		titleMaxW = w - 124
 	}
 	a.drawTextClipped(screen, a.i18n.T("market.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
+	// P2-3: city merchant service NPC name/role/greeting injected below title.
+	if merchSpec, ok := a.facilityNpcFor(e.CityID, "market"); ok {
+		disp := facilityNpcDisplayFor(merchSpec, lang)
+		sub := disp.Name
+		if disp.Role != "" {
+			sub += " · " + disp.Role
+		}
+		if disp.Greeting != "" {
+			sub += ": \"" + disp.Greeting + "\""
+		}
+		a.drawTextClipped(screen, sub, x+24, y+44, titleMaxW, 13, colMuted)
+	}
 	// Fixed pixel columns so Korean/English never misaligns
 	colItemX := x + 36
 	colBuyX := x + 420
@@ -2288,11 +2347,11 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	colOwnX := x + 660
 	colTagX := x + 750
 
-	a.drawText(screen, a.i18n.T("market.col_item"), colItemX, y+58, 15, colMuted)
-	a.drawText(screen, a.i18n.T("market.col_buy"), colBuyX, y+58, 15, colMuted)
-	a.drawText(screen, a.i18n.T("market.col_sell"), colSellX, y+58, 15, colMuted)
-	a.drawText(screen, a.i18n.T("market.col_own"), colOwnX, y+58, 15, colMuted)
-	a.drawText(screen, a.i18n.T("market.col_tag"), colTagX, y+58, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_item"), colItemX, y+68, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_buy"), colBuyX, y+68, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_sell"), colSellX, y+68, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_own"), colOwnX, y+68, 15, colMuted)
+	a.drawText(screen, a.i18n.T("market.col_tag"), colTagX, y+68, 15, colMuted)
 
 	start := 0
 	maxRows := 13
@@ -2302,7 +2361,7 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	end := min(len(items), start+maxRows)
 	for i := start; i < end; i++ {
 		it := items[i]
-		ry := y + 88 + (i-start)*32
+		ry := y + 98 + (i-start)*32
 		if i == a.marketCursor {
 			drawBox(screen, x+20, ry-4, w-40, 28, colSelectBg, colGold)
 		}
@@ -2338,6 +2397,18 @@ func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
 		titleMaxW = w - 120
 	}
 	a.drawTextClipped(screen, a.i18n.T("board.title", e.CurrentCity().Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
+	// P2-3: board patron service NPC injected name/role/greeting.
+	if boardSpec, ok := a.facilityNpcFor(e.CityID, "quests"); ok {
+		disp := facilityNpcDisplayFor(boardSpec, lang)
+		line := disp.Name
+		if disp.Role != "" {
+			line += " · " + disp.Role
+		}
+		a.drawTextClipped(screen, line, x+24, y+44, titleMaxW, 13, colMuted)
+		if disp.Greeting != "" {
+			a.drawTextClipped(screen, "\""+disp.Greeting+"\"", x+24, y+h-30, w-48, 13, colCream)
+		}
+	}
 	for i, q := range quests {
 		qy := y + 72 + i*124
 		drawBox(screen, x+24, qy, w-48, 108, colPromptBg, colBorder)

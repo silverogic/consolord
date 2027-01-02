@@ -57,3 +57,9 @@ go run ./cmd/previewproof -out proof/gear-p1/previewproof -preset gear -fail-on-
 `go run ./cmd/previewproof -preset full -out proof/wp2 -fail-on-anomaly`
 
 게임의 `gfx.RenderAvatarCPU`로 렌더링한다. 불투명 픽셀이 경계에 닿으면 잘림 가능성을 경고한다. 발 위치는 장비를 포함한 실루엣의 최하단으로 추정한다. 대기 자세의 128×160 중앙값에서 4px을 초과하면 실패하며 확대 화면에는 (높이−1)/159 비율을 적용한다. 72px에서는 2px을 초과하면 실패한다. 경고만 있으면 종료 코드는 0이다.
+
+## NPC P2 Role Roster (`-preset npc`)
+
+- `go run ./cmd/previewproof -out proof/npc-p2 -preset npc -fail-on-anomaly`
+- Renders `viewport_npc_p2_sheet.png`: 9 P2 roles (`blacksmith`, `merchant`, `priest`, `town_guard`, `villager`, `farmer`, `noble`, `fisher`, `beggar`) x 4 body types (`balanced`, `compact`, `broad`, `tall`) = 36 normal cases, plus the same 36 cases in a **BALD** cut (no hair, no headgear, no beard) per the owner verification rule.
+- Rows are role-major; columns 1-4 are normal BALANCED/COMPACT/BROAD/TALL and columns 5-8 are the same four body types in BALD. Every cell uses the 240px card viewport; `qa-report.json` / `qa-report.md` contain the standard viewport QA checks.

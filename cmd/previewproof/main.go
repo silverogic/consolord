@@ -52,7 +52,7 @@ func main() {
 
 	flag.StringVar(&cfg.OutDir, "out", "proof/viewport-preview", "output directory for 5-stage viewport preview PNGs and QA reports")
 	flag.Var(&qaFlag, "qa-report", "QA report mode or path: both (default), json, md, none/false, or explicit .json/.md path")
-	flag.StringVar(&cfg.Preset, "preset", "standard", "combination preset: standard, full, or gear")
+	flag.StringVar(&cfg.Preset, "preset", "standard", "combination preset: standard, full, gear, or npc (P2 role roster)")
 	flag.BoolVar(&cfg.FailOnAnomaly, "fail-on-anomaly", false, "exit non-zero if any combination has QA status=fail")
 	flag.Parse()
 
@@ -91,6 +91,9 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	}
 	if cfg.Preset == "" {
 		cfg.Preset = "standard"
+	}
+	if isNpcP2Preset(cfg.Preset) {
+		return runNpcP2PreviewProof(cfg)
 	}
 	if err := os.MkdirAll(cfg.OutDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create output dir: %w", err)

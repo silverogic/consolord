@@ -1,0 +1,1309 @@
+# Consolord P2 NPC role roster (deterministic, one city row per role).
+# Loaded into Catalog.RosterNPCs / NPCsByCity; the legacy npcs.yaml 4 NPCs
+# remain the single N-tile story NPCs and NPCByCity fallback.
+
+- id: tavern_keeper_alderbury
+  city_id: alderbury
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인", en: "Innkeeper" }
+  role: { ko: "알더베리 여관 주인", en: "Alderbury Innkeeper" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 갓 끓인 스튜와 시원한 에일이 준비돼 있지."
+      en: "Welcome in! Hot stew and cold ale are ready for you."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "알더베리의 이야기를 나누고 싶다면 카운터로 오게."
+      en: "Come to the counter if you want to hear news of Alderbury."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 따뜻한 스튜와 등불이 아직 남아 있다네."
+        en: "It is late. Warm stew and a lantern are still waiting for you."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: merchant_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: merchant
+  preset: merchant
+  name: { ko: "상인", en: "Merchant" }
+  role: { ko: "알더베리 시장 상인", en: "Alderbury Market Merchant" }
+  placement:
+    zone: town
+    x: 25
+    y: 9
+  facing: left
+  idle_anim: trade
+  services: [{ kind: market }, { kind: shop }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오세요! 오늘 시장 물가는 아주 좋습니다."
+      en: "Welcome! Today's market prices are looking fine."
+    - ko: "알더베리의 특산품과 필요한 장비를 둘러보세요."
+      en: "Browse Alderbury's specialties and the gear you need."
+  dialogue_sets:
+    night:
+      - ko: "시장은 문을 닫았지만 필요한 이야기는 아직 나눌 수 있지요."
+        en: "The stalls are closed, but I can still share a word or two."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 25, y: 9}
+      idle_anim: trade
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: priest_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: priest
+  preset: priest
+  name: { ko: "사제", en: "Priest" }
+  role: { ko: "알더베리 예배당 사제", en: "Alderbury Chapel Priest" }
+  placement:
+    zone: town
+    x: 39
+    y: 9
+  facing: left
+  idle_anim: preach
+  services: [{ kind: chapel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "평안하시길, 여행자여. 예배당 문은 언제나 열려 있습니다."
+      en: "Peace be with you, traveler. The chapel doors are always open."
+    - ko: "지친 몸과 마음을 강단 앞에서 쉬게 하소서."
+      en: "Let your weary body and spirit rest before the pulpit."
+  dialogue_sets:
+    night:
+      - ko: "밤에도 기도와 축복의 등불은 꺼지지 않습니다."
+        en: "Even at night, the lamps of prayer and blessing stay lit."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 39, y: 9}
+      idle_anim: preach
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 39, y: 10}
+      idle_anim: preach
+      dialogue_set: night
+
+- id: noble_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: noble
+  preset: noble
+  name: { ko: "원로 귀족", en: "Guild Patron" }
+  role: { ko: "알더베리 의뢰 게시판 후원자", en: "Alderbury Quest Board Patron" }
+  placement:
+    zone: town
+    x: 34
+    y: 9
+  facing: left
+  idle_anim: read
+  services: [{ kind: quests }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "의뢰 게시판을 살펴보게. 알더베리에 필요한 일들이 걸려 있네."
+      en: "Have a look at the quest board. Alderbury has work waiting."
+    - ko: "공을 세우면 명예와 보상이 함께 따를 걸세."
+      en: "Render service and both honor and reward will follow."
+  dialogue_sets:
+    night:
+      - ko: "해가 진 뒤에는 게시판의 의뢰도 한가해 보이는군."
+        en: "After sunset, even the quest board seems quieter."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 34, y: 9}
+      idle_anim: read
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: coachman_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: coachman
+  preset: coachman
+  name: { ko: "마부", en: "Coachman" }
+  role: { ko: "알더베리 역마차 마부", en: "Alderbury Coachman" }
+  placement:
+    zone: town
+    x: 44
+    y: 11
+  facing: right
+  idle_anim: idle
+  services: [{ kind: travel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "말들은 준비되어 있네. 성문 길을 따라 다음 마을로 갈 수 있지."
+      en: "The horses are ready. Follow the gate road to the next town."
+    - ko: "동쪽 성문으로 나가면 황야와 이웃 마을로 이어지네."
+      en: "Past the east gate lie the wilds and the roads to neighboring towns."
+  dialogue_sets:
+    night:
+      - ko: "밤길은 위험하니 성문이 열릴 때까지 기다리는 게 좋네."
+        en: "Night roads are risky; wait for the gate to open at dawn."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 44, y: 11}
+      idle_anim: idle
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 44, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: town_guard_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: town_guard
+  preset: town_guard
+  name: { ko: "경비병", en: "Town Guard" }
+  role: { ko: "알더베리 성문 경비대", en: "Alderbury Gate Watch" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+    patrol:
+      - { x: 35, y: 12 }
+      - { x: 36, y: 12 }
+      - { x: 36, y: 11 }
+      - { x: 35, y: 11 }
+  facing: right
+  idle_anim: guard
+  services: [{ kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "이 마을의 치안은 우리 경비대가 지키고 있네."
+      en: "Our watch keeps the peace in this town."
+    - ko: "해가 지면 성문 쪽을 순찰하니 무슨 일이 있으면 찾아오게."
+      en: "After dark I patrol by the gate; come find me if you need help."
+  dialogue_sets:
+    night:
+      - ko: "밤 순찰 중이네. 성문 밖은 어둡고 위험하니 조심하게."
+        en: "Night watch in progress. Stay clear of the dark roads outside the gate."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12, patrol: [{ x: 35, y: 12 }, { x: 36, y: 12 }, { x: 36, y: 11 }, { x: 35, y: 11 }]}
+      idle_anim: guard
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 48, y: 12}
+      idle_anim: guard
+      dialogue_set: night
+
+- id: villager_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: villager
+  preset: villager
+  name: { ko: "주민", en: "Villager" }
+  role: { ko: "알더베리 마을 주민", en: "Alderbury Townsfolk" }
+  placement:
+    zone: town
+    x: 20
+    y: 11
+  facing: down
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "좋은 하루입니다, 여행자님. 알더베리 생활은 평화롭지요."
+      en: "Good day, traveler. Life in Alderbury is peaceful."
+    - ko: "장날이면 시장이 북적이고 저녁에는 여관에 사람이 모입니다."
+      en: "Market days are busy, and the inn fills up in the evening."
+  dialogue_sets:
+    night:
+      - ko: "해가 지고 등불이 켜지면 마을도 천천히 잠이 듭니다."
+        en: "As the lamps are lit, the town slowly settles down."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 11}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: beggar_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: beggar
+  preset: beggar
+  name: { ko: "거지", en: "Beggar" }
+  role: { ko: "알더베리 성문 밖 거지", en: "Alderbury Gate Beggar" }
+  placement:
+    zone: town
+    x: 49
+    y: 10
+  facing: left
+  idle_anim: beg
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "한 닢만 나눠 주시면 알더베리 소식이라도 알려 드리겠습니다."
+      en: "Spare a coin, and I will share some news of Alderbury."
+    - ko: "부유한 귀족과 상인들은 해가 지면 불빛 아래로 모이지요."
+      en: "The rich nobles and merchants gather under the lamps after dark."
+  dialogue_sets:
+    night:
+      - ko: "밤바람이 차네요. 따뜻한 등불 곁이 그립습니다."
+        en: "The night wind is cold. I miss the warmth of a lantern."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 49, y: 10}
+      idle_anim: beg
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 49, y: 11}
+      idle_anim: beg
+      dialogue_set: night
+
+- id: farmer_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: farmer
+  preset: farmer
+  name: { ko: "농부", en: "Farmer" }
+  role: { ko: "알더베리 밀밭 농부", en: "Alderbury Wheat Farmer" }
+  placement:
+    zone: town
+    x: 20
+    y: 14
+  facing: up
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "올해 밀 이삭이 유난히 굵게 여물었지요."
+      en: "This year's wheat ears have ripened thick and golden."
+    - ko: "해가 지면 밭일을 접고 여관 앞으로 가서 이야기를 나눕니다."
+      en: "When the sun sets I leave the field and chat by the inn."
+  dialogue_sets:
+    night:
+      - ko: "낮의 밭일은 끝났습니다. 모자 벗고 쉬는 시간이지요."
+        en: "Field work is done for the day. Time to take off the hat and rest."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 14}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 11}
+      idle_anim: idle
+      dialogue_set: night
+      avatar_overlay:
+        headgear: none
+
+- id: tavern_keeper_eisenberg
+  city_id: eisenberg
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인", en: "Innkeeper" }
+  role: { ko: "아이젠베르크 여관 주인", en: "Eisenberg Innkeeper" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 갓 끓인 스튜와 시원한 에일이 준비돼 있지."
+      en: "Welcome in! Hot stew and cold ale are ready for you."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "아이젠베르크의 이야기를 나누고 싶다면 카운터로 오게."
+      en: "Come to the counter if you want to hear news of Eisenberg."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 따뜻한 스튜와 등불이 아직 남아 있다네."
+        en: "It is late. Warm stew and a lantern are still waiting for you."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: merchant_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: merchant
+  preset: merchant
+  name: { ko: "상인", en: "Merchant" }
+  role: { ko: "아이젠베르크 시장 상인", en: "Eisenberg Market Merchant" }
+  placement:
+    zone: town
+    x: 25
+    y: 9
+  facing: left
+  idle_anim: trade
+  services: [{ kind: market }, { kind: shop }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오세요! 오늘 시장 물가는 아주 좋습니다."
+      en: "Welcome! Today's market prices are looking fine."
+    - ko: "아이젠베르크의 특산품과 필요한 장비를 둘러보세요."
+      en: "Browse Eisenberg's specialties and the gear you need."
+  dialogue_sets:
+    night:
+      - ko: "시장은 문을 닫았지만 필요한 이야기는 아직 나눌 수 있지요."
+        en: "The stalls are closed, but I can still share a word or two."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 25, y: 9}
+      idle_anim: trade
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: priest_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: priest
+  preset: priest
+  name: { ko: "사제", en: "Priest" }
+  role: { ko: "아이젠베르크 예배당 사제", en: "Eisenberg Chapel Priest" }
+  placement:
+    zone: town
+    x: 39
+    y: 9
+  facing: left
+  idle_anim: preach
+  services: [{ kind: chapel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "평안하시길, 여행자여. 예배당 문은 언제나 열려 있습니다."
+      en: "Peace be with you, traveler. The chapel doors are always open."
+    - ko: "지친 몸과 마음을 강단 앞에서 쉬게 하소서."
+      en: "Let your weary body and spirit rest before the pulpit."
+  dialogue_sets:
+    night:
+      - ko: "밤에도 기도와 축복의 등불은 꺼지지 않습니다."
+        en: "Even at night, the lamps of prayer and blessing stay lit."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 39, y: 9}
+      idle_anim: preach
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 39, y: 10}
+      idle_anim: preach
+      dialogue_set: night
+
+- id: noble_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: noble
+  preset: noble
+  name: { ko: "원로 귀족", en: "Guild Patron" }
+  role: { ko: "아이젠베르크 의뢰 게시판 후원자", en: "Eisenberg Quest Board Patron" }
+  placement:
+    zone: town
+    x: 34
+    y: 9
+  facing: left
+  idle_anim: read
+  services: [{ kind: quests }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "의뢰 게시판을 살펴보게. 아이젠베르크에 필요한 일들이 걸려 있네."
+      en: "Have a look at the quest board. Eisenberg has work waiting."
+    - ko: "공을 세우면 명예와 보상이 함께 따를 걸세."
+      en: "Render service and both honor and reward will follow."
+  dialogue_sets:
+    night:
+      - ko: "해가 진 뒤에는 게시판의 의뢰도 한가해 보이는군."
+        en: "After sunset, even the quest board seems quieter."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 34, y: 9}
+      idle_anim: read
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: coachman_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: coachman
+  preset: coachman
+  name: { ko: "마부", en: "Coachman" }
+  role: { ko: "아이젠베르크 역마차 마부", en: "Eisenberg Coachman" }
+  placement:
+    zone: town
+    x: 44
+    y: 11
+  facing: right
+  idle_anim: idle
+  services: [{ kind: travel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "말들은 준비되어 있네. 성문 길을 따라 다음 마을로 갈 수 있지."
+      en: "The horses are ready. Follow the gate road to the next town."
+    - ko: "동쪽 성문으로 나가면 황야와 이웃 마을로 이어지네."
+      en: "Past the east gate lie the wilds and the roads to neighboring towns."
+  dialogue_sets:
+    night:
+      - ko: "밤길은 위험하니 성문이 열릴 때까지 기다리는 게 좋네."
+        en: "Night roads are risky; wait for the gate to open at dawn."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 44, y: 11}
+      idle_anim: idle
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 44, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: town_guard_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: town_guard
+  preset: town_guard
+  name: { ko: "경비병", en: "Town Guard" }
+  role: { ko: "아이젠베르크 성문 경비대", en: "Eisenberg Gate Watch" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+    patrol:
+      - { x: 35, y: 12 }
+      - { x: 36, y: 12 }
+      - { x: 36, y: 11 }
+      - { x: 35, y: 11 }
+  facing: right
+  idle_anim: guard
+  services: [{ kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "이 마을의 치안은 우리 경비대가 지키고 있네."
+      en: "Our watch keeps the peace in this town."
+    - ko: "해가 지면 성문 쪽을 순찰하니 무슨 일이 있으면 찾아오게."
+      en: "After dark I patrol by the gate; come find me if you need help."
+  dialogue_sets:
+    night:
+      - ko: "밤 순찰 중이네. 성문 밖은 어둡고 위험하니 조심하게."
+        en: "Night watch in progress. Stay clear of the dark roads outside the gate."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12, patrol: [{ x: 35, y: 12 }, { x: 36, y: 12 }, { x: 36, y: 11 }, { x: 35, y: 11 }]}
+      idle_anim: guard
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 48, y: 12}
+      idle_anim: guard
+      dialogue_set: night
+
+- id: villager_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: villager
+  preset: villager
+  name: { ko: "주민", en: "Villager" }
+  role: { ko: "아이젠베르크 마을 주민", en: "Eisenberg Townsfolk" }
+  placement:
+    zone: town
+    x: 20
+    y: 11
+  facing: down
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "좋은 하루입니다, 여행자님. 아이젠베르크 생활은 평화롭지요."
+      en: "Good day, traveler. Life in Eisenberg is peaceful."
+    - ko: "장날이면 시장이 북적이고 저녁에는 여관에 사람이 모입니다."
+      en: "Market days are busy, and the inn fills up in the evening."
+  dialogue_sets:
+    night:
+      - ko: "해가 지고 등불이 켜지면 마을도 천천히 잠이 듭니다."
+        en: "As the lamps are lit, the town slowly settles down."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 11}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: beggar_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: beggar
+  preset: beggar
+  name: { ko: "거지", en: "Beggar" }
+  role: { ko: "아이젠베르크 성문 밖 거지", en: "Eisenberg Gate Beggar" }
+  placement:
+    zone: town
+    x: 49
+    y: 10
+  facing: left
+  idle_anim: beg
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "한 닢만 나눠 주시면 아이젠베르크 소식이라도 알려 드리겠습니다."
+      en: "Spare a coin, and I will share some news of Eisenberg."
+    - ko: "부유한 귀족과 상인들은 해가 지면 불빛 아래로 모이지요."
+      en: "The rich nobles and merchants gather under the lamps after dark."
+  dialogue_sets:
+    night:
+      - ko: "밤바람이 차네요. 따뜻한 등불 곁이 그립습니다."
+        en: "The night wind is cold. I miss the warmth of a lantern."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 49, y: 10}
+      idle_anim: beg
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 49, y: 11}
+      idle_anim: beg
+      dialogue_set: night
+
+- id: blacksmith_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: blacksmith
+  preset: blacksmith
+  name: { ko: "대장장이", en: "Blacksmith" }
+  role: { ko: "아이젠베르크 대장간 장인", en: "Eisenberg Forge Master" }
+  placement:
+    zone: town
+    x: 17
+    y: 18
+  facing: up
+  idle_anim: hammer
+  services: [{ kind: smith }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "쇠를 두드리는 소리에 놀라지 말게. 여긴 최고의 철광석이 나는 곳이라네."
+      en: "Don't mind the hammering. Finest iron ore in the realm comes from here."
+    - ko: "무기가 필요하면 대장간 앞에서 말을 걸게."
+      en: "If you need a blade, speak to me by the smithy."
+  dialogue_sets:
+    night:
+      - ko: "화덕 불은 꺼졌지만 쇠는 내일 다시 달궈지지."
+        en: "The forge is banked for the night; the steel will glow again tomorrow."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 17, y: 18}
+      idle_anim: hammer
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: tavern_keeper_bruges
+  city_id: bruges
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인", en: "Innkeeper" }
+  role: { ko: "브뤼허 여관 주인", en: "Bruges Innkeeper" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 갓 끓인 스튜와 시원한 에일이 준비돼 있지."
+      en: "Welcome in! Hot stew and cold ale are ready for you."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "브뤼허의 이야기를 나누고 싶다면 카운터로 오게."
+      en: "Come to the counter if you want to hear news of Bruges."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 따뜻한 스튜와 등불이 아직 남아 있다네."
+        en: "It is late. Warm stew and a lantern are still waiting for you."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: merchant_bruges
+  city_id: bruges
+  zone: town
+  role_key: merchant
+  preset: merchant
+  name: { ko: "상인", en: "Merchant" }
+  role: { ko: "브뤼허 시장 상인", en: "Bruges Market Merchant" }
+  placement:
+    zone: town
+    x: 25
+    y: 9
+  facing: left
+  idle_anim: trade
+  services: [{ kind: market }, { kind: shop }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오세요! 오늘 시장 물가는 아주 좋습니다."
+      en: "Welcome! Today's market prices are looking fine."
+    - ko: "브뤼허의 특산품과 필요한 장비를 둘러보세요."
+      en: "Browse Bruges's specialties and the gear you need."
+  dialogue_sets:
+    night:
+      - ko: "시장은 문을 닫았지만 필요한 이야기는 아직 나눌 수 있지요."
+        en: "The stalls are closed, but I can still share a word or two."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 25, y: 9}
+      idle_anim: trade
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: priest_bruges
+  city_id: bruges
+  zone: town
+  role_key: priest
+  preset: priest
+  name: { ko: "사제", en: "Priest" }
+  role: { ko: "브뤼허 예배당 사제", en: "Bruges Chapel Priest" }
+  placement:
+    zone: town
+    x: 39
+    y: 9
+  facing: left
+  idle_anim: preach
+  services: [{ kind: chapel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "평안하시길, 여행자여. 예배당 문은 언제나 열려 있습니다."
+      en: "Peace be with you, traveler. The chapel doors are always open."
+    - ko: "지친 몸과 마음을 강단 앞에서 쉬게 하소서."
+      en: "Let your weary body and spirit rest before the pulpit."
+  dialogue_sets:
+    night:
+      - ko: "밤에도 기도와 축복의 등불은 꺼지지 않습니다."
+        en: "Even at night, the lamps of prayer and blessing stay lit."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 39, y: 9}
+      idle_anim: preach
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 39, y: 10}
+      idle_anim: preach
+      dialogue_set: night
+
+- id: noble_bruges
+  city_id: bruges
+  zone: town
+  role_key: noble
+  preset: noble
+  name: { ko: "원로 귀족", en: "Guild Patron" }
+  role: { ko: "브뤼허 의뢰 게시판 후원자", en: "Bruges Quest Board Patron" }
+  placement:
+    zone: town
+    x: 34
+    y: 9
+  facing: left
+  idle_anim: read
+  services: [{ kind: quests }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "의뢰 게시판을 살펴보게. 브뤼허에 필요한 일들이 걸려 있네."
+      en: "Have a look at the quest board. Bruges has work waiting."
+    - ko: "공을 세우면 명예와 보상이 함께 따를 걸세."
+      en: "Render service and both honor and reward will follow."
+  dialogue_sets:
+    night:
+      - ko: "해가 진 뒤에는 게시판의 의뢰도 한가해 보이는군."
+        en: "After sunset, even the quest board seems quieter."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 34, y: 9}
+      idle_anim: read
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: coachman_bruges
+  city_id: bruges
+  zone: town
+  role_key: coachman
+  preset: coachman
+  name: { ko: "마부", en: "Coachman" }
+  role: { ko: "브뤼허 역마차 마부", en: "Bruges Coachman" }
+  placement:
+    zone: town
+    x: 44
+    y: 11
+  facing: right
+  idle_anim: idle
+  services: [{ kind: travel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "말들은 준비되어 있네. 성문 길을 따라 다음 마을로 갈 수 있지."
+      en: "The horses are ready. Follow the gate road to the next town."
+    - ko: "동쪽 성문으로 나가면 황야와 이웃 마을로 이어지네."
+      en: "Past the east gate lie the wilds and the roads to neighboring towns."
+  dialogue_sets:
+    night:
+      - ko: "밤길은 위험하니 성문이 열릴 때까지 기다리는 게 좋네."
+        en: "Night roads are risky; wait for the gate to open at dawn."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 44, y: 11}
+      idle_anim: idle
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 44, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: town_guard_bruges
+  city_id: bruges
+  zone: town
+  role_key: town_guard
+  preset: town_guard
+  name: { ko: "경비병", en: "Town Guard" }
+  role: { ko: "브뤼허 성문 경비대", en: "Bruges Gate Watch" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+    patrol:
+      - { x: 35, y: 12 }
+      - { x: 36, y: 12 }
+      - { x: 36, y: 11 }
+      - { x: 35, y: 11 }
+  facing: right
+  idle_anim: guard
+  services: [{ kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "이 마을의 치안은 우리 경비대가 지키고 있네."
+      en: "Our watch keeps the peace in this town."
+    - ko: "해가 지면 성문 쪽을 순찰하니 무슨 일이 있으면 찾아오게."
+      en: "After dark I patrol by the gate; come find me if you need help."
+  dialogue_sets:
+    night:
+      - ko: "밤 순찰 중이네. 성문 밖은 어둡고 위험하니 조심하게."
+        en: "Night watch in progress. Stay clear of the dark roads outside the gate."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12, patrol: [{ x: 35, y: 12 }, { x: 36, y: 12 }, { x: 36, y: 11 }, { x: 35, y: 11 }]}
+      idle_anim: guard
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 48, y: 12}
+      idle_anim: guard
+      dialogue_set: night
+
+- id: villager_bruges
+  city_id: bruges
+  zone: town
+  role_key: villager
+  preset: villager
+  name: { ko: "주민", en: "Villager" }
+  role: { ko: "브뤼허 마을 주민", en: "Bruges Townsfolk" }
+  placement:
+    zone: town
+    x: 20
+    y: 11
+  facing: down
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "좋은 하루입니다, 여행자님. 브뤼허 생활은 평화롭지요."
+      en: "Good day, traveler. Life in Bruges is peaceful."
+    - ko: "장날이면 시장이 북적이고 저녁에는 여관에 사람이 모입니다."
+      en: "Market days are busy, and the inn fills up in the evening."
+  dialogue_sets:
+    night:
+      - ko: "해가 지고 등불이 켜지면 마을도 천천히 잠이 듭니다."
+        en: "As the lamps are lit, the town slowly settles down."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 11}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: beggar_bruges
+  city_id: bruges
+  zone: town
+  role_key: beggar
+  preset: beggar
+  name: { ko: "거지", en: "Beggar" }
+  role: { ko: "브뤼허 성문 밖 거지", en: "Bruges Gate Beggar" }
+  placement:
+    zone: town
+    x: 49
+    y: 10
+  facing: left
+  idle_anim: beg
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "한 닢만 나눠 주시면 브뤼허 소식이라도 알려 드리겠습니다."
+      en: "Spare a coin, and I will share some news of Bruges."
+    - ko: "부유한 귀족과 상인들은 해가 지면 불빛 아래로 모이지요."
+      en: "The rich nobles and merchants gather under the lamps after dark."
+  dialogue_sets:
+    night:
+      - ko: "밤바람이 차네요. 따뜻한 등불 곁이 그립습니다."
+        en: "The night wind is cold. I miss the warmth of a lantern."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 49, y: 10}
+      idle_anim: beg
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 49, y: 11}
+      idle_anim: beg
+      dialogue_set: night
+
+- id: fisher_bruges
+  city_id: bruges
+  zone: town
+  role_key: fisher
+  preset: fisher
+  name: { ko: "어부", en: "Fisher" }
+  role: { ko: "브뤼허 항구 어부", en: "Bruges Harbor Fisher" }
+  placement:
+    zone: town
+    x: 20
+    y: 16
+  facing: down
+  idle_anim: fish
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "밀물을 타고 고기 떼가 들어오고 있지요."
+      en: "The tide is bringing in a fine shoal of fish."
+    - ko: "해가 지면 그물을 말고 여관 앞에서 소식을 나눕니다."
+      en: "At sunset I dry the nets and trade news by the inn."
+  dialogue_sets:
+    night:
+      - ko: "밤바다 바람이 차니 후드를 둘러쓰고 불 곁에 앉았지요."
+        en: "The night sea wind bites; I've pulled up my hood by the fire."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 16}
+      idle_anim: fish
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+      avatar_overlay:
+        headgear: ranger_hood
+
+- id: tavern_keeper_winchester
+  city_id: winchester
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인", en: "Innkeeper" }
+  role: { ko: "윈체스터 여관 주인", en: "Winchester Innkeeper" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 갓 끓인 스튜와 시원한 에일이 준비돼 있지."
+      en: "Welcome in! Hot stew and cold ale are ready for you."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "윈체스터의 이야기를 나누고 싶다면 카운터로 오게."
+      en: "Come to the counter if you want to hear news of Winchester."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 따뜻한 스튜와 등불이 아직 남아 있다네."
+        en: "It is late. Warm stew and a lantern are still waiting for you."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: merchant_winchester
+  city_id: winchester
+  zone: town
+  role_key: merchant
+  preset: merchant
+  name: { ko: "상인", en: "Merchant" }
+  role: { ko: "윈체스터 시장 상인", en: "Winchester Market Merchant" }
+  placement:
+    zone: town
+    x: 25
+    y: 9
+  facing: left
+  idle_anim: trade
+  services: [{ kind: market }, { kind: shop }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오세요! 오늘 시장 물가는 아주 좋습니다."
+      en: "Welcome! Today's market prices are looking fine."
+    - ko: "윈체스터의 특산품과 필요한 장비를 둘러보세요."
+      en: "Browse Winchester's specialties and the gear you need."
+  dialogue_sets:
+    night:
+      - ko: "시장은 문을 닫았지만 필요한 이야기는 아직 나눌 수 있지요."
+        en: "The stalls are closed, but I can still share a word or two."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 25, y: 9}
+      idle_anim: trade
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: bishop_winchester
+  city_id: winchester
+  zone: town
+  role_key: bishop
+  preset: bishop
+  seed: 515151
+  name: { ko: "주교 세베리누스", en: "Bishop Severinus" }
+  role: { ko: "윈체스터 대성당 주교", en: "Bishop of Winchester Cathedral" }
+  placement:
+    zone: town
+    x: 39
+    y: 9
+  facing: left
+  idle_anim: preach
+  services: [{ kind: chapel }]
+  portrait_id: npc_bishop
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "빛이 그대의 길을 비추기를, 여행자여. 이 성당은 언제나 열려 있네."
+      en: "May the light guide your path, traveler. This cathedral is always open to you."
+    - ko: "긴 여정에 지쳤거든 제단 앞에서 기도하거나 봉헌으로 축복을 받게."
+      en: "When the road wearies you, pray at the altar or offer alms for a blessing."
+  dialogue_sets:
+    night:
+      - ko: "밤의 성당에도 촛불은 꺼지지 않으니 마음 편히 머물게."
+        en: "The candles of the cathedral stay lit through the night; rest here in peace."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 39, y: 9}
+      idle_anim: preach
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 39, y: 10}
+      idle_anim: preach
+      dialogue_set: night
+
+- id: noble_winchester
+  city_id: winchester
+  zone: town
+  role_key: noble
+  preset: noble
+  name: { ko: "원로 귀족", en: "Guild Patron" }
+  role: { ko: "윈체스터 의뢰 게시판 후원자", en: "Winchester Quest Board Patron" }
+  placement:
+    zone: town
+    x: 34
+    y: 9
+  facing: left
+  idle_anim: read
+  services: [{ kind: quests }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "의뢰 게시판을 살펴보게. 윈체스터에 필요한 일들이 걸려 있네."
+      en: "Have a look at the quest board. Winchester has work waiting."
+    - ko: "공을 세우면 명예와 보상이 함께 따를 걸세."
+      en: "Render service and both honor and reward will follow."
+  dialogue_sets:
+    night:
+      - ko: "해가 진 뒤에는 게시판의 의뢰도 한가해 보이는군."
+        en: "After sunset, even the quest board seems quieter."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 34, y: 9}
+      idle_anim: read
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: coachman_winchester
+  city_id: winchester
+  zone: town
+  role_key: coachman
+  preset: coachman
+  name: { ko: "마부", en: "Coachman" }
+  role: { ko: "윈체스터 역마차 마부", en: "Winchester Coachman" }
+  placement:
+    zone: town
+    x: 44
+    y: 11
+  facing: right
+  idle_anim: idle
+  services: [{ kind: travel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "말들은 준비되어 있네. 성문 길을 따라 다음 마을로 갈 수 있지."
+      en: "The horses are ready. Follow the gate road to the next town."
+    - ko: "동쪽 성문으로 나가면 황야와 이웃 마을로 이어지네."
+      en: "Past the east gate lie the wilds and the roads to neighboring towns."
+  dialogue_sets:
+    night:
+      - ko: "밤길은 위험하니 성문이 열릴 때까지 기다리는 게 좋네."
+        en: "Night roads are risky; wait for the gate to open at dawn."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 44, y: 11}
+      idle_anim: idle
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 44, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: town_guard_winchester
+  city_id: winchester
+  zone: town
+  role_key: town_guard
+  preset: town_guard
+  name: { ko: "경비병", en: "Town Guard" }
+  role: { ko: "윈체스터 성문 경비대", en: "Winchester Gate Watch" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+    patrol:
+      - { x: 35, y: 12 }
+      - { x: 36, y: 12 }
+      - { x: 36, y: 11 }
+      - { x: 35, y: 11 }
+  facing: right
+  idle_anim: guard
+  services: [{ kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "이 마을의 치안은 우리 경비대가 지키고 있네."
+      en: "Our watch keeps the peace in this town."
+    - ko: "해가 지면 성문 쪽을 순찰하니 무슨 일이 있으면 찾아오게."
+      en: "After dark I patrol by the gate; come find me if you need help."
+  dialogue_sets:
+    night:
+      - ko: "밤 순찰 중이네. 성문 밖은 어둡고 위험하니 조심하게."
+        en: "Night watch in progress. Stay clear of the dark roads outside the gate."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12, patrol: [{ x: 35, y: 12 }, { x: 36, y: 12 }, { x: 36, y: 11 }, { x: 35, y: 11 }]}
+      idle_anim: guard
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 48, y: 12}
+      idle_anim: guard
+      dialogue_set: night
+
+- id: villager_winchester
+  city_id: winchester
+  zone: town
+  role_key: villager
+  preset: villager
+  name: { ko: "주민", en: "Villager" }
+  role: { ko: "윈체스터 마을 주민", en: "Winchester Townsfolk" }
+  placement:
+    zone: town
+    x: 20
+    y: 11
+  facing: down
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "좋은 하루입니다, 여행자님. 윈체스터 생활은 평화롭지요."
+      en: "Good day, traveler. Life in Winchester is peaceful."
+    - ko: "장날이면 시장이 북적이고 저녁에는 여관에 사람이 모입니다."
+      en: "Market days are busy, and the inn fills up in the evening."
+  dialogue_sets:
+    night:
+      - ko: "해가 지고 등불이 켜지면 마을도 천천히 잠이 듭니다."
+        en: "As the lamps are lit, the town slowly settles down."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 11}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: beggar_winchester
+  city_id: winchester
+  zone: town
+  role_key: beggar
+  preset: beggar
+  name: { ko: "거지", en: "Beggar" }
+  role: { ko: "윈체스터 성문 밖 거지", en: "Winchester Gate Beggar" }
+  placement:
+    zone: town
+    x: 49
+    y: 10
+  facing: left
+  idle_anim: beg
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "한 닢만 나눠 주시면 윈체스터 소식이라도 알려 드리겠습니다."
+      en: "Spare a coin, and I will share some news of Winchester."
+    - ko: "부유한 귀족과 상인들은 해가 지면 불빛 아래로 모이지요."
+      en: "The rich nobles and merchants gather under the lamps after dark."
+  dialogue_sets:
+    night:
+      - ko: "밤바람이 차네요. 따뜻한 등불 곁이 그립습니다."
+        en: "The night wind is cold. I miss the warmth of a lantern."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 49, y: 10}
+      idle_anim: beg
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 49, y: 11}
+      idle_anim: beg
+      dialogue_set: night
+
+- id: blacksmith_winchester
+  city_id: winchester
+  zone: town
+  role_key: blacksmith
+  preset: blacksmith
+  name: { ko: "궁정 대장장이", en: "Royal Armorer" }
+  role: { ko: "윈체스터 궁정 대장간 장인", en: "Winchester Royal Armorer" }
+  placement:
+    zone: town
+    x: 18
+    y: 16
+  facing: left
+  idle_anim: hammer
+  services: [{ kind: smith }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "왕실 기사단의 갑옷도 이 화덕에서 벼려졌지요."
+      en: "Even the royal knights' armor was forged at this hearth."
+    - ko: "해가 지면 대장간 불을 낮추고 광장으로 나옵니다."
+      en: "After dusk I bank the forge fire and step out to the square."
+  dialogue_sets:
+    night:
+      - ko: "밤에는 화덕 대신 광장의 등불이 일을 대신하지요."
+        en: "At night the square lamps take over from the forge fire."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 18, y: 16}
+      idle_anim: hammer
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night

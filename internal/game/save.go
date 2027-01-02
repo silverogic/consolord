@@ -12,6 +12,7 @@ type SaveSnapshot struct {
 	Lang        i18n.Lang                 `json:"lang"`
 	Player      Player                    `json:"player"`
 	Day         int                       `json:"day"`
+	DayMinutes  int                       `json:"day_minutes,omitempty"`
 	Time        TimeOfDay                 `json:"time"`
 	CityID      string                    `json:"city_id"`
 	Zone        ZoneType                  `json:"zone"`
@@ -33,6 +34,7 @@ func (e *Engine) SaveToFile(path string) error {
 		Lang:        e.I18n.Lang(),
 		Player:      e.Player,
 		Day:         e.Day,
+		DayMinutes:  e.DayMinutes,
 		Time:        e.Time,
 		CityID:      e.CityID,
 		Zone:        e.Zone,
@@ -70,6 +72,24 @@ func (e *Engine) LoadFromFile(path string) error {
 	}
 	e.Day = snap.Day
 	e.Time = snap.Time
+	if snap.DayMinutes > 0 && snap.DayMinutes < 24*60 {
+		e.DayMinutes = snap.DayMinutes
+		e.Time = timeOfDayFromMinutes(e.DayMinutes)
+	} else {
+		// Legacy saves lacked day_minutes: pick a representative minute inside
+		// the saved TimeOfDay bucket so NPC schedules stay coherent after load.
+		switch snap.Time {
+		case TimeMorning:
+			e.DayMinutes = 7 * 60
+		case TimeNoon:
+			e.DayMinutes = 12 * 60
+		case TimeEvening:
+			e.DayMinutes = 18 * 60
+		default:
+			e.DayMinutes = 22 * 60
+		}
+		e.Time = snap.Time
+	}
 	e.CityID = migrateLegacyCityID(snap.CityID)
 	e.Zone = snap.Zone
 	e.Screen = ScreenExplore
