@@ -286,7 +286,7 @@ func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
 	for _, id := range []string{
 		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board",
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
-		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
+		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 	} {
 		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
 	}

@@ -1682,6 +1682,8 @@ func hdPropHeight(id string) float64 {
 		return 72
 	case "chapel_font":
 		return 60
+	case "chapel_pulpit":
+		return 84
 	case "statue":
 		return 100
 	case "stall":

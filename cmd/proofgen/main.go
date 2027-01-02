@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"sort"
 
+	"github.com/silverogic/consolord/internal/data"
 	"github.com/silverogic/consolord/internal/game"
 	"github.com/silverogic/consolord/internal/gfx"
 )
@@ -395,18 +396,45 @@ func main() {
 	player := func(tx, ty int) *proofPlayer { return &proofPlayer{tileX: tx, tileY: ty, sprite: playerImg} }
 	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
 	tavernBedroom := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(30, 6))
-	chapelAltar := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(11, 2))
+	chapelSteps := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 6))
 	savePNG(filepath.Join(outDir, "composite_player_tavern.png"), tavernFront)
 	savePNG(filepath.Join(outDir, "composite_player_tavern_bedroom.png"), tavernBedroom)
-	savePNG(filepath.Join(outDir, "composite_player_chapel.png"), chapelAltar)
+	savePNG(filepath.Join(outDir, "composite_player_chapel.png"), chapelSteps)
+
+	// Owner validation rule: always include a bald character (HairStyle "bald",
+	// Headgear "none") in proof cuts so silhouette and face visibility are
+	// checked without hair/hat coverage.
+	baldSpec := data.AvatarSpec{
+		BodyType: "balanced", FaceShape: "oval", Eyes: "normal", Brows: "normal",
+		Expression: "calm", Beard: "none", HairStyle: "bald", Headgear: "none",
+		Skin: "warm", Outfit: "miller_tunic",
+	}
+	baldSprite := gfx.RenderAvatarStillRGBA(baldSpec, gfx.DirDown)
+	if baldSprite == nil {
+		panic("failed to render bald validation avatar")
+	}
+	savePNG(filepath.Join(outDir, "bald_idle_down.png"), baldSprite)
+	chapelBald := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, &proofPlayer{tileX: 14, tileY: 6, sprite: baldSprite})
+	savePNG(filepath.Join(outDir, "composite_player_chapel_bald.png"), chapelBald)
+	// Four-direction bald sheet against the dark proof matte for silhouette checks.
+	baldSheet := image.NewRGBA(image.Rect(0, 0, 4*128+pad*5, 160+pad*2))
+	draw.Draw(baldSheet, baldSheet.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
+	for i, dir := range []gfx.FacingDir{gfx.DirDown, gfx.DirLeft, gfx.DirRight, gfx.DirUp} {
+		still := gfx.RenderAvatarStillRGBA(baldSpec, dir)
+		if still == nil {
+			panic("failed to render bald validation avatar direction")
+		}
+		blit(baldSheet, still, pad+i*(128+pad), pad)
+	}
+	savePNG(filepath.Join(outDir, "bald_character_sheet.png"), baldSheet)
 
 	// Layering sheets: same room with the player behind vs in front of furniture.
 	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 5))
 	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
 	savePNG(filepath.Join(outDir, "layering_tavern.png"), sideBySide(tavernBehind, tavernInFront, pad))
 
-	chapelBehind := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(5, 3))
-	chapelInFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(5, 7))
+	chapelBehind := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(10, 8))
+	chapelInFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(10, 10))
 	savePNG(filepath.Join(outDir, "layering_chapel.png"), sideBySide(chapelBehind, chapelInFront, pad))
 }
 

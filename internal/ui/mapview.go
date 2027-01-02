@@ -452,6 +452,14 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 		}
 	}
 
+	cx := tm.Width / 2
+	isDais := func(ch rune) bool { return ch == 'D' || ch == 'B' || ch == 'T' }
+	tileAt := func(x, y int) rune {
+		if y < 0 || y >= tm.Height || y >= len(tm.Tiles) || x < 0 || x >= len(tm.Tiles[y]) {
+			return 0
+		}
+		return tm.Tiles[y][x]
+	}
 	for ty := 0; ty < tm.Height; ty++ {
 		row := tm.Tiles[ty]
 		for tx := 0; tx < len(row); tx++ {
@@ -459,52 +467,117 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 			px := tx*TileSize - camX
 			py := ty*TileSize - camY
 
-			switch ch {
-			case '#':
-				if ty == 0 {
-					// 2.5D Gothic ashlar stone north wall with stained-glass rose/lancet windows
+			switch {
+			case ch == '#':
+				northFace := ty+1 < tm.Height && tileAt(tx, ty+1) != '#'
+				southFace := ty > 0 && tileAt(tx, ty-1) != '#'
+				if northFace {
+					// 2.5D Gothic ashlar stone wall face (apse + nave north wall)
 					fb.FillRect(px, py, TileSize, TileSize, ColStoneMid)
 					fb.FillRect(px, py, TileSize, 1, ColStoneDark)
 					fb.FillRect(px, py+5, TileSize, 2, ColStoneDark)
-					fb.FillRect(px, py+7, TileSize, 1, ColInk)
-					fb.FillRect(px, py+8, TileSize, 2, ColShadow)
-					if tx%3 == 0 {
-						fb.FillRect(px, py, 2, TileSize, ColStoneLight) // fluted stone buttress
-					}
-					if tx == 4 || tx == 11 || tx == 18 {
-						// Stained-glass Gothic window (cobalt, gold, crimson)
-						fb.FillRect(px+1, py+1, 6, 5, ColInk)
-						fb.FillRect(px+2, py+2, 2, 3, ColArcane)
-						fb.FillRect(px+4, py+2, 2, 3, ColGoldBright)
-						fb.SetEmissivePixel(px+3, py+2, ColRose)
-						fb.SetEmissivePixel(px+4, py+3, ColCream)
+					fb.FillRect(px, py+6, TileSize, 1, ColInk)
+					fb.FillRect(px, py+7, TileSize, 1, ColShadow)
+					if ty == 0 && (tx == cx-3 || tx == cx+3) {
+						// Stained-glass lancet (cobalt/gold/crimson).
+						fb.FillRect(px+1, py+1, 6, 6, ColInk)
+						fb.FillRect(px+2, py+2, 2, 4, ColArcane)
+						fb.FillRect(px+4, py+2, 2, 4, ColGoldBright)
+						fb.SetEmissivePixel(px+3, py+3, ColRose)
+						fb.SetEmissivePixel(px+3, py+2, ColCream)
 						fb.AddLight(float64(px+4), float64(py+10), 34.0, 0.85)
+					} else if ty == 0 && tx >= cx-1 && tx <= cx+1 {
+						// Rose window: 3-tile stained-glass composition.
+						fb.FillRect(px, py+1, TileSize, 6, ColInk)
+						dx := tx - cx
+						if dx == 0 {
+							fb.FillRect(px+2, py+2, 4, 4, ColGoldBright)
+							fb.SetPixel(px+3, py+2, ColArcane)
+							fb.SetPixel(px+4, py+2, ColRose)
+							fb.SetPixel(px+3, py+4, ColCrimson)
+							fb.SetPixel(px+4, py+4, ColArcane)
+							fb.SetEmissivePixel(px+4, py+3, ColCream)
+							fb.AddLight(float64(px+4), float64(py+12), 54.0, 0.95)
+						} else if dx < 0 {
+							fb.FillRect(px+3, py+2, 3, 4, ColArcane)
+							fb.SetPixel(px+3, py+3, ColGoldBright)
+						} else {
+							fb.FillRect(px+2, py+2, 3, 4, ColCrimson)
+							fb.SetPixel(px+4, py+3, ColGoldBright)
+						}
+					} else if ty == 0 && (tx == cx-2 || tx == cx+2) {
+						fb.FillRect(px+2, py, 4, TileSize, ColStoneLight)
+						fb.FillRect(px+5, py, 1, TileSize, ColStoneDark)
+					} else if ty == 3 && (tx == cx-9 || tx == cx+9) {
+						// Hanging banner.
+						fb.FillRect(px+1, py+1, TileSize-2, 1, ColStoneDark)
+						fb.FillRect(px+2, py+2, TileSize-4, 5, ColCrimson)
+						fb.FillRect(px+2, py+2, TileSize-4, 1, ColGoldBright)
+						fb.FillRect(px+4, py+3, 1, 3, ColGoldBright)
+					} else if ty == 3 && (tx == cx-12 || tx == cx+12) {
+						// Saint niche.
+						fb.FillRect(px+2, py+1, 4, 6, ColStoneDark)
+						fb.FillRect(px+3, py+2, 2, 4, ColStoneLight)
+						fb.SetPixel(px+4, py+2, ColGoldBright)
 					}
-				} else {
-					// Side & south cut-stone chapel walls
+				} else if southFace {
+					// Inner face of the south wall.
 					fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
 					fb.FillRect(px, py, TileSize, 2, ColInk)
 					fb.FillRect(px+1, py+2, TileSize-2, 4, ColStoneMid)
 					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+				} else {
+					// Side wall / thick apse masonry.
+					fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
+					fb.FillRect(px+1, py+1, TileSize-2, 2, ColStoneMid)
+					fb.FillRect(px+1, py+4, TileSize-2, 2, ColShadow)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
 				}
-			case '<':
-				// South stone exit threshold mat
+			case ch == '<':
 				fb.FillRect(px, py, TileSize, TileSize, ColStoneDark)
 				fb.FillRect(px+1, py+1, TileSize-2, TileSize-2, ColGoldDark)
 				fb.FillRect(px+2, py+2, TileSize-4, TileSize-4, ColCream)
-			case 'C':
-				// Royal crimson-and-gold nave runner carpet
+			case ch == 'C' || ch == 'K':
+				// Royal crimson-and-gold nave runner carpet.
 				fb.FillRect(px, py, TileSize, TileSize, ColCrimsonDrk)
 				fb.FillRect(px+1, py, TileSize-2, TileSize, ColCrimson)
-				if tx == 9 {
+				if tx == cx-1 {
 					fb.FillRect(px, py, 1, TileSize, ColGoldBright)
 				}
-				if tx == 13 {
-					fb.FillRect(px+7, py, 1, TileSize, ColGoldBright)
+				if tx == cx+1 {
+					fb.FillRect(px+TileSize-1, py, 1, TileSize, ColGoldBright)
 				}
 				if (tx+ty)%2 == 0 {
 					fb.SetPixel(px+3, py+3, ColGoldDark)
 					fb.SetPixel(px+4, py+4, ColGoldBright)
+				}
+			case isDais(ch):
+				// Raised marble dais (dais/bishop/pulpit tiles).
+				if (tx+ty)%2 == 0 {
+					fb.FillRect(px, py, TileSize, TileSize, ColCobbleLight)
+				} else {
+					fb.FillRect(px, py, TileSize, TileSize, ColCobbleMid)
+				}
+				if !isDais(tileAt(tx, ty-1)) {
+					fb.FillRect(px, py, TileSize, 1, ColGoldBright)
+				}
+				if !isDais(tileAt(tx-1, ty)) {
+					fb.FillRect(px, py, 1, TileSize, ColGoldBright)
+				}
+				if !isDais(tileAt(tx+1, ty)) {
+					fb.FillRect(px+TileSize-1, py, 1, TileSize, ColGoldBright)
+				}
+				if !isDais(tileAt(tx, ty+1)) {
+					fb.FillRect(px, py+TileSize-3, TileSize, 3, ColStoneDark)
+					fb.FillRect(px, py+TileSize-3, TileSize, 1, ColGoldDark)
+				}
+			case ch == 'S':
+				// Three-step marble stair run.
+				fb.FillRect(px, py, TileSize, TileSize, ColCobbleLight)
+				fb.FillRect(px, py+2, TileSize, 1, ColStoneDark)
+				fb.FillRect(px, py+5, TileSize, 1, ColStoneDark)
+				if tx == cx-2 || tx == cx+2 {
+					fb.FillRect(px, py, 1, TileSize, ColStoneDark)
 				}
 			default:
 				// Checkered pale limestone & marble sanctuary flagstones
@@ -518,18 +591,18 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 				fb.FillRect(px+7, py, 1, TileSize, ColStoneDark)
 			}
 
-			// Interior sanctuary furniture & interactive altar
+			// Interior sanctuary furniture & interactive markers
 			ax, ay := px, py
 			switch ch {
-			case 'K':
-				if tx == 11 {
-					fb.AddLight(float64(px+4), float64(py+6), 56.0, 1.0)
-					emitChapelProp("chapel_altar", tx, ty, px, py, func() {
-						fb.FillRect(ax-6, ay, 20, 8, ColInk)
-						fb.FillRect(ax-5, ay+1, 18, 6, ColCream)
-						fb.FillRect(ax-3, ay+1, 14, 2, ColGoldBright)
-					})
-				}
+			case 'T':
+				emitChapelProp("chapel_pulpit", tx, ty, px, py, func() {
+					fb.FillRect(ax+1, ay+1, 6, 6, ColInk)
+					fb.FillRect(ax+2, ay+2, 4, 4, ColWoodMid)
+					fb.FillRect(ax+2, ay+2, 4, 1, ColWoodHi)
+					fb.FillRect(ax+3, ay, 2, 2, ColCream)
+					fb.SetEmissivePixel(ax+4, ay, ColGoldBright)
+					fb.AddLight(float64(px+4), float64(py+2), 28.0, 0.8)
+				})
 			case 'p':
 				emitChapelProp("chapel_pew", tx, ty, px, py, func() {
 					fb.FillRect(ax, ay+2, TileSize, 5, ColInk)
