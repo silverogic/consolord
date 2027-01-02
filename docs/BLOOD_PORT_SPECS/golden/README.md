@@ -9,7 +9,9 @@ hand-computed.
 |---|---|---|
 | `tavern_movement_cases.json` | Tavern interior ASCII map + movement/interaction step cases | 11 |
 | `town_movement_cases.json` | Alderbury town ASCII map + one town collision/transition sample | 1 |
+| `town_interaction_cases.json` | All-city spawn routes, zone transitions, diag walls, NPC talk, seating, interaction priority | 35 |
 | `catalog_rules_cases.json` | Weapon/armor class-fit, ATK/DEF rounding, skill gating & misfit effect | 47 |
+| `rules_cases_extended.json` | Multi-turn combat, skills, loot/XP/levels, shop prices/tx, quests, save round-trip | 17 |
 | `catalog_export.json` | Go-loader JSON export of all static game data (no YAML needed) | — |
 | `gen/main.go` | Regenerator: drives `internal/game` and dumps the case fixtures | — |
 | `export/main.go` | Exporter: dumps `data.LoadCatalog`/gear bindings/recipes to JSON | — |
@@ -70,6 +72,9 @@ it is already replaced by `.` in `Tiles` and reported via `map.spawn`.
 NPC schedule (keeper placement/dialogue set) exactly like the live game.
 `start` places the player directly (the engine's `Map.PlayerX/Y` are set
 after `LoadCurrentMap`); `start.facing` is the initial 4-direction facing.
+Fixtures with per-case maps (`town_interaction_cases.json`) may also set
+`start.city_id` and `start.zone` (`town`/`wilds`/`tavern`/`chapel`) to pick
+the start city/zone; both are omitted when they match the fixture default.
 
 ### Step vocabulary (mirrors `internal/gfx/app.go` explore input)
 
@@ -86,6 +91,7 @@ after `LoadCurrentMap`); `start.facing` is the initial 4-direction facing.
 
 ```json
 {
+  "city": "alderbury",            // city_id (multi-city fixtures)
   "x": 13, "y": 10,               // player tile
   "zone": "tavern",               // town|wilds|tavern|chapel
   "screen": "explore",            // explore|tavern|chapel|market|board|combat|dialogue|inventory
@@ -166,6 +172,60 @@ The single case `town_spawn_walk_doors_npc` covers town-only rules:
 - the town survival tick: every 14 `StepCounter` increments apply
   `Hunger -= 3` (`tilemap.go:327-346`) — visible as `hunger: 100 → 97` and
   `note: "trigger:vitals"` mid-case.
+
+## 1c. `town_interaction_cases.json`
+
+Same case envelope and per-step state schema as the tavern fixture (state
+objects now also carry `city`), but the fixture is **multi-map**:
+
+```json
+{
+  "fixture": "town_interaction_cases", "version": 1, "source": {...},
+  "step_vocabulary": { "...": "..." },
+  "maps": {
+    "alderbury.town":  { "zone": "town",  "width": 60, "height": 28, "rows": [...], "spawn": {"x":22,"y":12} },
+    "alderbury.wilds": { "zone": "wilds", "width": 62, "height": 32, "rows": [...], "spawn": {"x":10,"y":10} },
+    "eisenberg.town":  { ... }, "eisenberg.wilds": { ... },
+    "bruges.town":     { ... }, "bruges.wilds":    { ... },
+    "winchester.town": { ... }, "winchester.wilds": { ... },
+    "interior.tavern": { "zone": "tavern",  ... },   // shared interior maps (alderbury rows)
+    "interior.chapel": { "zone": "chapel", ... }
+  },
+  "cases": [ ... ]
+}
+```
+
+Each case's `start.city_id`/`start.zone` selects which map block applies;
+`maps` keys are `<city>.<zone>` for world zones and `interior.<zone>` for the
+two shared interiors. Step semantics are identical to §1 — transitions just
+change `city`/`zone`/`x`/`y` mid-case.
+
+Case groups (35 total):
+
+- **Spawn routes** (`<city>_spawn_to_<dest>`, 20): BFS-computed paths from
+  each city town spawn to the tavern `T` door, chapel `A` door, smithy `F`
+  front, well `W`/fountain `U` prop adjacency (+ a probe step into the solid
+  prop → `blocked:true`), and the `>` wilds gate (lands in that city's
+  wilds). Per city: alderbury 6, eisenberg 5, bruges 4, winchester 4
+  (props included only where the city map has the marker).
+- **Zone round trips** (4): town→tavern→town, town→chapel→town (with pew
+  sit/stand en route), town→wilds→town via `StepThroughExit`, and an
+  inter-city wilds gate `1` alderbury→eisenberg (+25 min city-change rule,
+  `world.go:203-206`).
+- **Interactions** (8): keeper dialogue across the solid `K` counter
+  (Chebyshev 2, day + night schedule positions), facility-beats-seat
+  priority then auto-sit, chapel pew `SeatPew` sit/stand (incl. the
+  stand-before-distance-check quirk), chapel `K` approach screen, market `M`
+  + board `B` screens, and legacy `N` vs roster NPC dialogue priority.
+- **Diagonal walls** (3): `#68` `/` `\` tiles are solid (`IsDiagWallTile`);
+  approach + probe cases on the alderbury manor (town), alderbury wilds
+  garden ruin, and winchester wilds crypt ruin — every probe records
+  `blocked:true`.
+
+Route steps were computed by a BFS replica of the engine passability rules
+(`isSolidTile`, `isBlockedByBuildingWall`, NPC occupancy, zone triggers,
+exit `spawn_tile` resolution) inside `gen/interaction.go`; expected states
+are still captured from the real Engine, never assumed.
 
 ## 2. `catalog_rules_cases.json`
 
@@ -254,6 +314,56 @@ loaders — the Blood side can parse actual game data without YAML:
 
 Field names are the YAML keys (snake_case); maps have sorted keys; output is
 stable across runs. Regenerate with `go run ./docs/BLOOD_PORT_SPECS/golden/export`.
+
+---
+
+## 2c. `rules_cases_extended.json`
+
+Runtime-rules cases driven through the real Engine (fixed seeds), complementing
+the static catalog fixture. `kind` selects the expected shape:
+
+```json
+{ "case_id": "...", "kind": "combat|combat_grind|economy_prices|economy_tx|quest|save",
+  "class_id": "...", "seed": 777, "...": "...", "expected": { ... } }
+```
+
+- **`combat`** (9 cases): `actions` is a cyclic script of
+  `attack|skill|defend|heal|flee` replayed vs `monster_id` (rock_golem hp 85)
+  until combat ends or `max_actions`. Each `expected.turns[i]` records
+  `enemy_hp_before/after`, `damage_dealt`, `player_hp`, `stamina`,
+  `stamina_before`, `gold/level/exp/next_exp`, `screen`, `combat_active`,
+  per-action `allowed`+`block_reason` (`magic_weapon_required`,
+  `insufficient_stamina` — gate order mirrors `internal/game/combat.go:76-84`),
+  `victory` on the turn, and `logs` = the delta of the engine's 30-line log
+  ring for that action. Block-level `victory`/`fled`/`defeat` classify the
+  end state (victory = `Defeated` log + EXP/gold; flee = `Escaped safely`;
+  defeat → `screen: "tavern"`). Covers all five classes' skills, the mage
+  magic-weapon gate, low-stamina gating, and flee success/failure
+  (`combat_archer_flee_fail_then_attack` uses a gen-scanned seed).
+- **`combat_grind`** (1): knight vs slime repeated until level 3 — per-combat
+  turn transcripts plus post-combat `level/exp/next_exp/gold/inventory`
+  (level-up thresholds, `GrantEXP` ×1.45 growth, `combat.go:181-226`).
+- **`economy_prices`** (2): per-city `daily_price`/`buy`/`sell`/`market_tag`
+  for 11 items × 4 cities, knight vs merchant (trade bonus). Formulas:
+  `RefreshMarket` jitter × specialty/demand/boom, `BuyPrice` trade discount,
+  `SellPrice` 0.88/0.55 ratios — `internal/game/economy.go`.
+- **`economy_tx`** (2): scripted `buy|sell|eat` ops with per-op gold/item
+  deltas, ok flags, vitals before/after, and log lines; `give` items are
+  applied via `AddItem` at setup (merchant + knight across two cities).
+- **`quest`** (2): `accept|turnin|give:<item>:<qty>|kill:<monster>` ops —
+  `oak_slime_hunt` (hunt: accept → kills → premature turn-in no-op →
+  completion) and `oak_wolf_pelt` (deliver: gated turn-in → give → turn-in).
+  Each event snapshots quest `{accepted,completed,kills}` + rewards; kill ops
+  embed a full combat transcript.
+- **`save`** (1): `save_ops` mutate the engine, `save` is the verbatim
+  `SaveSnapshot` JSON written by `SaveToFile`, and `expected` is the state
+  after `LoadFromFile` into a **different-seed** engine (player, day/clock,
+  city/zone, daily prices, market boom, quests, derived ATK/DEF; map position
+  is not saved — respawns at the zone `@`, screen forced to explore,
+  `internal/game/save.go`).
+
+All RNG is pinned by `seed`; JSON keys are sorted; `gen/rules.go` documents
+each formula's source lines in the fixture `notes`.
 
 ---
 

@@ -3,7 +3,7 @@
   "version": 1,
   "source": {
     "repo": "consolord",
-    "commit": "7aa9c2221c501e99a3c9bade3cb07959a68a5096",
+    "commit": "3612de637113515e68594727696e31c61b4abee1",
     "generated_by": "docs/BLOOD_PORT_SPECS/golden/gen"
   },
   "map": {
@@ -108,6 +108,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 12,
           "y": 10,
           "zone": "tavern",
@@ -126,6 +127,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 13,
             "y": 10,
             "zone": "tavern",
@@ -143,6 +145,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 13,
             "y": 9,
             "zone": "tavern",
@@ -160,6 +163,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 13,
             "y": 8,
             "zone": "tavern",
@@ -177,6 +181,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 13,
             "y": 8,
             "zone": "tavern",
@@ -194,6 +199,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 12,
             "y": 8,
             "zone": "tavern",
@@ -211,6 +217,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 8,
             "zone": "tavern",
@@ -228,6 +235,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 8,
             "zone": "tavern",
@@ -245,6 +253,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 9,
             "y": 8,
             "zone": "tavern",
@@ -262,6 +271,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 9,
             "y": 9,
             "zone": "tavern",
@@ -279,6 +289,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 9,
             "y": 10,
             "zone": "tavern",
@@ -296,6 +307,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 10,
             "zone": "tavern",
@@ -313,6 +325,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 10,
             "zone": "tavern",
@@ -330,6 +343,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 12,
             "y": 10,
             "zone": "tavern",
@@ -397,6 +411,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 22,
           "y": 6,
           "zone": "tavern",
@@ -415,6 +430,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 22,
             "y": 6,
             "zone": "tavern",
@@ -432,6 +448,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 21,
             "y": 6,
             "zone": "tavern",
@@ -449,6 +466,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 6,
             "zone": "tavern",
@@ -466,6 +484,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 7,
             "zone": "tavern",
@@ -483,6 +502,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 6,
             "zone": "tavern",
@@ -500,6 +520,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 6,
             "zone": "tavern",
@@ -517,6 +538,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 21,
             "y": 6,
             "zone": "tavern",
@@ -534,6 +556,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 6,
             "zone": "tavern",
@@ -613,6 +636,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 10,
           "y": 1,
           "zone": "tavern",
@@ -631,6 +655,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 10,
             "y": 1,
             "zone": "tavern",
@@ -648,6 +673,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 1,
             "zone": "tavern",
@@ -665,6 +691,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 2,
             "zone": "tavern",
@@ -682,6 +709,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 2,
             "zone": "tavern",
@@ -699,6 +727,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 2,
             "zone": "tavern",
@@ -716,6 +745,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 1,
             "zone": "tavern",
@@ -733,6 +763,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 1,
             "zone": "tavern",
@@ -750,6 +781,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 1,
             "zone": "tavern",
@@ -767,6 +799,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 11,
             "y": 1,
             "zone": "tavern",
@@ -784,6 +817,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 1,
             "zone": "tavern",
@@ -801,6 +835,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 1,
             "zone": "tavern",
@@ -866,6 +901,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 10,
           "y": 5,
           "zone": "tavern",
@@ -884,6 +920,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -901,6 +938,7 @@
             "note": "dialogue:tavern_keeper_alderbury"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -918,6 +956,7 @@
             "note": "screen_locked"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -935,6 +974,7 @@
             "note": "dialogue_advance"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -952,6 +992,7 @@
             "note": "dialogue_advance"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -969,6 +1010,7 @@
             "note": "dialogue_closed"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -986,6 +1028,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -1003,6 +1046,7 @@
             "note": "dialogue:tavern_keeper_alderbury"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 4,
             "zone": "tavern",
@@ -1020,6 +1064,7 @@
             "note": "dialogue_closed"
           },
           {
+            "city": "alderbury",
             "x": 10,
             "y": 5,
             "zone": "tavern",
@@ -1085,6 +1130,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 7,
           "y": 4,
           "zone": "tavern",
@@ -1103,6 +1149,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1120,6 +1167,7 @@
             "note": "screen:tavern"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1137,6 +1185,7 @@
             "note": "screen_locked"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1154,6 +1203,7 @@
             "note": "screen_closed:tavern"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 4,
             "zone": "tavern",
@@ -1171,6 +1221,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 4,
             "zone": "tavern",
@@ -1188,6 +1239,7 @@
             "note": "dialogue:tavern_keeper_alderbury"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 4,
             "zone": "tavern",
@@ -1205,6 +1257,7 @@
             "note": "dialogue_closed"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1222,6 +1275,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1239,6 +1293,7 @@
             "note": "screen:tavern"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 4,
             "zone": "tavern",
@@ -1314,6 +1369,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 3,
           "y": 7,
           "zone": "tavern",
@@ -1332,6 +1388,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 3,
             "y": 6,
             "zone": "tavern",
@@ -1350,6 +1407,7 @@
             "note": "sit:tavern:4,5"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 6,
             "zone": "tavern",
@@ -1367,6 +1425,7 @@
             "note": "seated_stand"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1384,6 +1443,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1402,6 +1462,7 @@
             "note": "sit:tavern:4,5"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1419,6 +1480,7 @@
             "note": "seated_stand"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1436,6 +1498,7 @@
             "note": "no_op"
           },
           {
+            "city": "alderbury",
             "x": 2,
             "y": 7,
             "zone": "tavern",
@@ -1453,6 +1516,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1470,6 +1534,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1487,6 +1552,7 @@
             "note": "sit_fail:tavern:22,5"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1505,6 +1571,7 @@
             "note": "sit:tavern:4,8"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 7,
             "zone": "tavern",
@@ -1612,6 +1679,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 32,
           "y": 6,
           "zone": "tavern",
@@ -1630,6 +1698,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 27,
             "y": 6,
             "zone": "tavern",
@@ -1647,6 +1716,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 28,
             "y": 6,
             "zone": "tavern",
@@ -1664,6 +1734,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 29,
             "y": 6,
             "zone": "tavern",
@@ -1681,6 +1752,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 30,
             "y": 6,
             "zone": "tavern",
@@ -1698,6 +1770,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 30,
             "y": 6,
             "zone": "tavern",
@@ -1715,6 +1788,7 @@
             "note": "trigger:vitals"
           },
           {
+            "city": "alderbury",
             "x": 30,
             "y": 6,
             "zone": "tavern",
@@ -1732,6 +1806,7 @@
             "note": "trigger:vitals"
           },
           {
+            "city": "alderbury",
             "x": 31,
             "y": 6,
             "zone": "tavern",
@@ -1749,6 +1824,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 31,
             "y": 5,
             "zone": "tavern",
@@ -1766,6 +1842,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 32,
             "y": 5,
             "zone": "tavern",
@@ -1783,6 +1860,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 5,
             "zone": "tavern",
@@ -1800,6 +1878,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 5,
             "zone": "tavern",
@@ -1817,6 +1896,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 6,
             "zone": "tavern",
@@ -1834,6 +1914,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 7,
             "zone": "tavern",
@@ -1851,6 +1932,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 8,
             "zone": "tavern",
@@ -1868,6 +1950,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 8,
             "zone": "tavern",
@@ -1885,6 +1968,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 33,
             "y": 7,
             "zone": "tavern",
@@ -1902,6 +1986,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 32,
             "y": 7,
             "zone": "tavern",
@@ -1919,6 +2004,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 32,
             "y": 6,
             "zone": "tavern",
@@ -1994,6 +2080,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 26,
           "y": 6,
           "zone": "tavern",
@@ -2012,6 +2099,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 26,
             "y": 4,
             "zone": "tavern",
@@ -2029,6 +2117,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 5,
             "zone": "tavern",
@@ -2046,6 +2135,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 6,
             "zone": "tavern",
@@ -2063,6 +2153,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 27,
             "y": 6,
             "zone": "tavern",
@@ -2080,6 +2171,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 6,
             "zone": "tavern",
@@ -2097,6 +2189,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 7,
             "zone": "tavern",
@@ -2114,6 +2207,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 8,
             "zone": "tavern",
@@ -2131,6 +2225,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 8,
             "zone": "tavern",
@@ -2148,6 +2243,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 7,
             "zone": "tavern",
@@ -2165,6 +2261,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 26,
             "y": 6,
             "zone": "tavern",
@@ -2212,6 +2309,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 15,
           "y": 10,
           "zone": "town",
@@ -2230,6 +2328,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 16,
             "y": 9,
             "zone": "town",
@@ -2247,6 +2346,7 @@
             "note": "trigger:zone:town"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 10,
             "zone": "town",
@@ -2264,6 +2364,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 15,
             "y": 10,
             "zone": "town",
@@ -2363,6 +2464,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 1,
           "y": 12,
           "zone": "tavern",
@@ -2381,6 +2483,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 7,
             "y": 12,
             "zone": "tavern",
@@ -2398,6 +2501,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 12,
             "zone": "tavern",
@@ -2415,6 +2519,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 11,
             "zone": "tavern",
@@ -2432,6 +2537,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 11,
             "zone": "tavern",
@@ -2449,6 +2555,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 12,
             "zone": "tavern",
@@ -2466,6 +2573,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 9,
             "y": 12,
             "zone": "tavern",
@@ -2483,6 +2591,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 9,
             "y": 12,
             "zone": "tavern",
@@ -2500,6 +2609,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 8,
             "y": 12,
             "zone": "tavern",
@@ -2517,6 +2627,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 7,
             "y": 12,
             "zone": "tavern",
@@ -2534,6 +2645,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 6,
             "y": 12,
             "zone": "tavern",
@@ -2551,6 +2663,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 5,
             "y": 12,
             "zone": "tavern",
@@ -2568,6 +2681,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 12,
             "zone": "tavern",
@@ -2585,6 +2699,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 12,
             "zone": "tavern",
@@ -2602,6 +2717,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 2,
             "y": 12,
             "zone": "tavern",
@@ -2619,6 +2735,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 1,
             "y": 12,
             "zone": "tavern",
@@ -2636,6 +2753,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 1,
             "y": 12,
             "zone": "tavern",
@@ -2707,6 +2825,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 3,
           "y": 2,
           "zone": "tavern",
@@ -2725,6 +2844,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 4,
             "y": 1,
             "zone": "tavern",
@@ -2742,6 +2862,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 1,
             "zone": "tavern",
@@ -2759,6 +2880,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 2,
             "zone": "tavern",
@@ -2776,6 +2898,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 2,
             "zone": "tavern",
@@ -2793,6 +2916,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 2,
             "zone": "tavern",
@@ -2810,6 +2934,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 2,
             "zone": "tavern",
@@ -2827,6 +2952,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 4,
             "y": 2,
             "zone": "tavern",
@@ -2844,6 +2970,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 2,
             "zone": "tavern",
@@ -2861,6 +2988,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 3,
             "y": 2,
             "zone": "tavern",
