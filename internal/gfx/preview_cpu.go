@@ -251,7 +251,7 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 
 	backImg := resolveDirectionalCPU(parts.backs, spec.Back, dir)
 	outfitImg := resolveDirectionalCPU(parts.outfits, spec.Outfit, dir)
-	headImg := resolveDirectionalCPU(parts.heads, headID, dir)
+	headImg := resolveHeadDirectionalCPU(parts.heads, headID, dir)
 	weaponImg := resolveDirectionalCPU(parts.weapons, spec.Weapon, dir)
 	grip := "grip"
 	if spec.Outfit == "knight_plate" {
