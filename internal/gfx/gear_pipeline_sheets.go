@@ -340,6 +340,38 @@ func buildGearContactSheets(baseRecipes, recipes []data.GearRecipe, opts GearPip
 	return sheets, nil
 }
 
+// buildGearIconSheet lays out the generated 32x32 item icons at 2x (64px
+// cells, 8 per row). The first cell is a BALD character reference to satisfy
+// the proof-sheet owner rule (every proof sheet includes a bald character).
+func buildGearIconSheet(icons map[string]*image.NRGBA) *image.NRGBA {
+	keys := make([]string, 0, len(icons))
+	for k := range icons {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var cells []*image.NRGBA
+	if im, err := renderBaldGearAvatar("knight_plate", "balanced", DirDown, 2); err == nil {
+		cells = append(cells, cropAndFitIcon(im, 64))
+	}
+	for _, k := range keys {
+		im := icons[k]
+		cells = append(cells, scaleNRGBANearest(im, 64, 64))
+	}
+	const perRow = 8
+	var rows [][]*image.NRGBA
+	for i := 0; i < len(cells); i += perRow {
+		end := i + perRow
+		if end > len(cells) {
+			end = len(cells)
+		}
+		rows = append(rows, cells[i:end])
+	}
+	if len(rows) == 0 {
+		return image.NewNRGBA(image.Rect(0, 0, 1, 1))
+	}
+	return buildGearGridSheet(rows, 64, 64, 4, 10)
+}
+
 // GearSheetLayoutDoc returns a deterministic human description of sheet row order.
 func GearSheetLayoutDoc() string {
 	var ids []string

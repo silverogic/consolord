@@ -411,6 +411,8 @@ type GearCatalog struct {
 	Variants        []GearRecipeCatalogEntry `json:"variants,omitempty"`
 	QAChecklist     []string                 `json:"qa_checklist"`
 	QA              GearQASummary            `json:"qa"`
+	IconCount       int                      `json:"icon_count"`
+	Icons           []GearIconCatalogEntry   `json:"icons,omitempty"`
 	Sheets          []string                 `json:"sheets"`
 	Tests           []string                 `json:"tests"`
 }
@@ -437,6 +439,7 @@ func GearQAChecklist() []string {
 type GearPipelineResult struct {
 	Options     GearPipelineOptions
 	Layers      []GearLayerOutput
+	Icons       map[string]*image.NRGBA
 	Sheets      map[string]*image.NRGBA
 	Catalog     GearCatalog
 	CatalogJSON []byte
@@ -905,9 +908,20 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	// P2-5 inventory icon prototype: bbox-cropped gear layers + embedded parts.
+	icons, iconEntries, err := buildGearIcons()
+	if err != nil {
+		return nil, err
+	}
+	res.Icons = icons
+	if len(icons) > 0 {
+		sheets["sheets/gear_icons.png"] = buildGearIconSheet(icons)
+	}
 	res.Sheets = sheets
 
 	catalog := buildGearCatalog(recipes, res.Options, layerByKey, res.QA, sheets)
+	catalog.Icons = iconEntries
+	catalog.IconCount = len(iconEntries)
 	res.Catalog = catalog
 	catalogJSON, err := json.MarshalIndent(catalog, "", "  ")
 	if err != nil {
@@ -920,6 +934,13 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 	files := map[string][]byte{}
 	for _, l := range res.Layers {
 		files[l.RelPath] = l.PNG
+	}
+	for rel, im := range res.Icons {
+		raw, err := encodeNRGBA(im)
+		if err != nil {
+			return nil, err
+		}
+		files[rel] = raw
 	}
 	for name, im := range res.Sheets {
 		raw, err := encodeNRGBA(im)
@@ -1023,6 +1044,8 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 		"TestGearProceduralPaletteAndFringe",
 		"TestGearSilhouetteReadability72px",
 		"TestGearLegacyPNGMigrationPolicy",
+		"TestGearItemIconsPrototype",
+		"TestGearPipelineEmitsIconsAndSheet",
 	}
 
 	for _, name := range ui.GearTokenNames() {
@@ -1265,6 +1288,23 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	}
 	sb.WriteString("\n")
 
+	sb.WriteString("## Item Icons (P2-5 Prototype)\n\n")
+	sb.WriteString("Inventory icons are generated at runtime (`gfx.RenderItemIcon`, 32x32) from each item's gear layer bbox crop or embedded head/weapon PNG. Items without a resolvable visual (consumables, accessories, missing mapping such as `chainmail`) return `ok=false` so the inventory keeps its text-tag fallback.\n\n")
+	if len(cat.Icons) == 0 {
+		sb.WriteString("_No icons generated._\n\n")
+	} else {
+		sb.WriteString("| Item | Type | Avatar Part | Recipe / Source | Icon | Opaque |\n|---|---|---|---|---|---|\n")
+		for _, ic := range cat.Icons {
+			recipe := orDash(ic.RecipeID)
+			if ic.Source == "embedded_png" {
+				recipe = "embedded_png:" + ic.AvatarPart
+			}
+			sb.WriteString(fmt.Sprintf("| `%s` | %s | `%s` | %s | `%s` | %d |\n",
+				ic.ItemID, ic.Type, ic.AvatarPart, recipe, ic.RelPath, ic.OpaquePixels))
+		}
+		sb.WriteString("\n")
+	}
+
 	sb.WriteString("## Gear Palette Tokens\n\n")
 	sb.WriteString("All recipe colors resolve from `internal/ui/material.go` + `internal/data/gear_tokens.go`; token initial ramps equal the legacy raw hex values so P0 migration is visually neutral.\n\n")
 	sb.WriteString("| Token | Kind | Outline | Shadow | Mid | Highlight | Specular |\n|---|---|---|---|---|---|---|\n")
@@ -1293,7 +1333,8 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("| `internal/gfx/gear_pipeline.go` | deterministic matrix render, variant expansion/selection, full QA, contact sheets, catalog.json/md, sha256 manifest |\n")
 	sb.WriteString("| `cmd/generate-gear/main.go` | CLI (`-all`, `-check`, `-out`, `-bodytypes`, `-dirs`, `-variants`, `-update-golden`) |\n")
 	sb.WriteString("| `cmd/verify-assets/main.go` | calls `gfx.VerifyGearPipeline()` (QA + golden + asset policy) |\n")
-	sb.WriteString("| `cmd/previewproof/gear_cases.go` | `-preset gear` case composition |\n\n")
+	sb.WriteString("| `cmd/previewproof/gear_cases.go` | `-preset gear` case composition (incl. variants + bald cases) |\n")
+	sb.WriteString("| `internal/gfx/gear_icons.go` | P2-5 item icon prototype (`RenderGearIcon`/`RenderItemIcon` bbox-crop runtime icons) |\n\n")
 
 	sb.WriteString("## Automated Tests\n\n")
 	for _, name := range cat.Tests {
@@ -1308,6 +1349,7 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("- `sheets/gear_npc_p0_bald.png` — P0 NPC presets (tavern keeper, bishop) in preset + balanced body, bald/no-headgear verification cuts.\n")
 	sb.WriteString("- `sheets/gear_materials.png` — 2x zoomed material/fold/weave detail rows for representative recipes in down/right/up.\n")
 	sb.WriteString("- `sheets/gear_variants.png` — every explicit variant group rendered as a bald (no hair/headgear/beard) character, base then variants, 2x zoom.\n")
+	sb.WriteString("- `sheets/gear_icons.png` — P2-5 item icon prototype grid (64px cells = 32x32 icons at 2x); first cell is a bald character reference.\n")
 	sb.WriteString("\n")
 
 	sb.WriteString("## Golden / Verification Commands\n\n")
@@ -1352,6 +1394,20 @@ func WriteGearPipeline(outDir string, res *GearPipelineResult) error {
 	}
 	for _, l := range res.Layers {
 		if err := write(l.RelPath, l.PNG); err != nil {
+			return err
+		}
+	}
+	iconNames := make([]string, 0, len(res.Icons))
+	for name := range res.Icons {
+		iconNames = append(iconNames, name)
+	}
+	sort.Strings(iconNames)
+	for _, name := range iconNames {
+		raw, err := encodeNRGBA(res.Icons[name])
+		if err != nil {
+			return err
+		}
+		if err := write(name, raw); err != nil {
 			return err
 		}
 	}
