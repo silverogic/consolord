@@ -1,0 +1,1118 @@
+// Blood port of the 128x160 procedural character body renderer
+// (internal/gfx/body_pose.go, character_spec.go, attack_motion.go).
+// Produces the canonical 128x160 RGBA frame for any MotionPose / body type.
+namespace consolord.body_pose
+
+// ---------------------------------------------------------------------------
+// Canvas: raw RGBA8 image buffer with logical (2x2) and pixel setters.
+// ---------------------------------------------------------------------------
+
+pub struct Canvas {
+    pub w: i64,
+    pub h: i64,
+    pub pixels: Vec<u8>,
+}
+
+pub fn Canvas.new(w: i64, h: i64) -> Canvas {
+    Canvas { w, h, pixels: Vec.filled((w * h).to_u64() * 4u64, 0u8) }
+}
+
+pub fn Canvas.set_rgba(mut c: Canvas, x: i64, y: i64, col: consolord.char_core.Col) {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h { return }
+    let i = (y.to_u64() * c.w.to_u64() + x.to_u64()) * 4u64
+    c.pixels[i] = col.r
+    c.pixels[i + 1u64] = col.g
+    c.pixels[i + 2u64] = col.b
+    c.pixels[i + 3u64] = col.a
+}
+
+pub fn Canvas.get_rgba(c: Canvas, x: i64, y: i64) -> consolord.char_core.Col {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h { return consolord.char_core.col_transparent() }
+    let i = (y.to_u64() * c.w.to_u64() + x.to_u64()) * 4u64
+    consolord.char_core.Col { r: c.pixels[i], g: c.pixels[i + 1u64], b: c.pixels[i + 2u64], a: c.pixels[i + 3u64] }
+}
+
+/// portrait.SetNRGBA equivalent: writes a 2x2 logical pixel block.
+pub fn Canvas.set_logical(mut c: Canvas, lx: i64, ly: i64, col: consolord.char_core.Col) {
+    let px = lx * 2i64
+    let py = ly * 2i64
+    if px >= 0i64 && py >= 0i64 && px + 1i64 < c.w && py + 1i64 < c.h {
+        let w = c.w.to_u64()
+        let i0 = (py.to_u64() * w + px.to_u64()) * 4u64
+        let i1 = i0 + 4u64
+        let i2 = i0 + w * 4u64
+        let i3 = i2 + 4u64
+        c.pixels[i0] = col.r
+        c.pixels[i0 + 1u64] = col.g
+        c.pixels[i0 + 2u64] = col.b
+        c.pixels[i0 + 3u64] = col.a
+        c.pixels[i1] = col.r
+        c.pixels[i1 + 1u64] = col.g
+        c.pixels[i1 + 2u64] = col.b
+        c.pixels[i1 + 3u64] = col.a
+        c.pixels[i2] = col.r
+        c.pixels[i2 + 1u64] = col.g
+        c.pixels[i2 + 2u64] = col.b
+        c.pixels[i2 + 3u64] = col.a
+        c.pixels[i3] = col.r
+        c.pixels[i3 + 1u64] = col.g
+        c.pixels[i3 + 2u64] = col.b
+        c.pixels[i3 + 3u64] = col.a
+        return
+    }
+    c.set_rgba(px, py, col)
+    c.set_rgba(px + 1i64, py, col)
+    c.set_rgba(px, py + 1i64, col)
+    c.set_rgba(px + 1i64, py + 1i64, col)
+}
+
+/// Alpha-blends `col` over the canvas at pixel (x,y) using straight alpha.
+pub fn Canvas.blend_rgba(mut c: Canvas, x: i64, y: i64, col: consolord.char_core.Col) {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h || col.a == 0u8 { return }
+    let i = (y.to_u64() * c.w.to_u64() + x.to_u64()) * 4u64
+    if col.a == 255u8 {
+        c.pixels[i] = col.r
+        c.pixels[i + 1u64] = col.g
+        c.pixels[i + 2u64] = col.b
+        c.pixels[i + 3u64] = 255u8
+        return
+    }
+    let a = col.a.to_u64()
+    let inv = 255u64 - a
+    let dr = c.pixels[i].to_u64()
+    let dg = c.pixels[i + 1u64].to_u64()
+    let db = c.pixels[i + 2u64].to_u64()
+    c.pixels[i] = ((col.r.to_u64() * a + dr * inv + 127u64) / 255u64).to_u8()
+    c.pixels[i + 1u64] = ((col.g.to_u64() * a + dg * inv + 127u64) / 255u64).to_u8()
+    c.pixels[i + 2u64] = ((col.b.to_u64() * a + db * inv + 127u64) / 255u64).to_u8()
+    c.pixels[i + 3u64] = 255u8
+}
+
+/// Same-format blit (alpha=0 skipped, opaque copy, translucent blend).
+pub fn Canvas.blit_rgba(mut c: Canvas, x: i64, y: i64, col: consolord.char_core.Col) {
+    if x < 0 || y < 0 || x >= c.w || y >= c.h || col.a == 0u8 { return }
+    if col.a == 255u8 {
+        c.set_rgba(x, y, col)
+    } else {
+        c.blend_rgba(x, y, col)
+    }
+}
+
+pub fn Canvas.to_sprite(move c: Canvas) -> consolord.render.Sprite {
+    let out = consolord.render.Sprite { w: c.w.to_u32(), h: c.h.to_u32(), pixels: Vec.new() }
+    out.pixels = c.pixels
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Geometry & body specs
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct Joint { pub x: f64, pub y: f64, pub z: f64 }
+
+pub fn joint(x: f64, y: f64, z: f64) -> Joint { Joint { x, y, z } }
+
+pub fn j_add(a: Joint, b: Joint) -> Joint { Joint { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z } }
+pub fn j_sub(a: Joint, b: Joint) -> Joint { Joint { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z } }
+pub fn j_mul(a: Joint, s: f64) -> Joint { Joint { x: a.x * s, y: a.y * s, z: a.z * s } }
+pub fn j_dot(a: Joint, b: Joint) -> f64 { a.x * b.x + a.y * b.y + a.z * b.z }
+pub fn j_length(a: Joint) -> f64 { j_dot(a, a).sqrt() }
+pub fn j_unit(a: Joint) -> Joint { j_mul(a, 1.0 / j_length(a).max(0.00001)) }
+pub fn j_blend(a: Joint, b: Joint, t: f64) -> Joint { j_add(a, j_mul(j_sub(b, a), t)) }
+
+@derive(Copy, Eq)
+pub struct Pt { pub x: i64, pub y: i64 }
+pub fn pt(x: i64, y: i64) -> Pt { Pt { x, y } }
+pub fn p_add(a: Pt, b: Pt) -> Pt { Pt { x: a.x + b.x, y: a.y + b.y } }
+pub fn p_sub(a: Pt, b: Pt) -> Pt { Pt { x: a.x - b.x, y: a.y - b.y } }
+pub fn p_mul(a: Pt, s: i64) -> Pt { Pt { x: a.x * s, y: a.y * s } }
+
+pub fn abs_i(v: i64) -> i64 { if v < 0 { -v } else { v } }
+
+pub struct BodySockets {
+    pub top_y: i64,
+    pub brow_line_y: i64,
+    pub neck_y: i64,
+    pub hip_y: i64,
+    pub hand_x: i64,
+    pub hand_y: i64,
+    pub off_hand_x: i64,
+    pub off_hand_y: i64,
+    pub foot_y: i64,
+    pub cape_neck_y: i64,
+}
+
+pub struct CharSpec {
+    pub body_type: str,
+    pub canvas_width: i64,
+    pub canvas_height: i64,
+    pub display_scale: i64,
+    pub head_height: i64,
+    pub torso_height: i64,
+    pub legs_height: i64,
+    pub total_body_height: i64,
+    pub head_width: i64,
+    pub body_ratio: f64,
+    pub torso_width_scale: f64,
+    pub shoulder_scale: f64,
+    pub torso_length_scale: f64,
+    pub leg_length_scale: f64,
+    pub head_scale: f64,
+    pub limb_radius_delta: f64,
+    pub sockets: BodySockets,
+}
+
+pub fn base_body_spec() -> CharSpec {
+    CharSpec {
+        body_type: "balanced".clone(), canvas_width: 128i64, canvas_height: 160i64,
+        display_scale: 2i64, head_height: 45i64, torso_height: 48i64, legs_height: 31i64,
+        total_body_height: 124i64, head_width: 46i64, body_ratio: 2.7,
+        torso_width_scale: 1.0, shoulder_scale: 1.0, torso_length_scale: 1.0,
+        leg_length_scale: 1.0, head_scale: 1.0, limb_radius_delta: 0.0,
+        sockets: BodySockets {
+            top_y: 27i64, brow_line_y: 48i64, neck_y: 72i64, hip_y: 116i64,
+            hand_x: 82i64, hand_y: 112i64, off_hand_x: 46i64, off_hand_y: 112i64,
+            foot_y: 155i64, cape_neck_y: 72i64,
+        },
+    }
+}
+
+fn apply_body_type_sockets(base: CharSpec, spec: CharSpec) -> BodySockets {
+    let b = base.sockets
+    let d_leg = spec.legs_height - base.legs_height
+    let d_torso = spec.torso_height - base.torso_height
+    let d_head = spec.head_height - base.head_height
+    let hip_y = b.hip_y - d_leg
+    let neck_y = b.neck_y - (d_leg + d_torso)
+    let top_y = b.top_y - (d_leg + d_torso + d_head)
+    // Go integer division dHead/2 truncates to 0 for all four builds.
+    let brow_y = b.brow_line_y - (d_leg + d_torso + consolord.char_core.idiv(d_head, 2i64))
+    let hand_dx = consolord.char_core.trunc_i64((spec.shoulder_scale - 1.0) * 18.0)
+    let hand_y = b.hand_y - (d_leg + consolord.char_core.idiv(d_torso, 2i64))
+    BodySockets {
+        top_y, brow_line_y: brow_y, neck_y, hip_y,
+        hand_x: b.hand_x + hand_dx, hand_y,
+        off_hand_x: b.off_hand_x - hand_dx, off_hand_y: hand_y,
+        foot_y: b.foot_y, cape_neck_y: neck_y,
+    }
+}
+
+pub fn compact_body_spec() -> CharSpec {
+    let base = base_body_spec()
+    let spec = base.clone()
+    spec.body_type = "compact".clone()
+    spec.head_height = 44i64
+    spec.torso_height = 42i64
+    spec.legs_height = 26i64
+    spec.total_body_height = 112i64
+    spec.body_ratio = 2.5
+    spec.torso_width_scale = 0.96
+    spec.shoulder_scale = 0.95
+    spec.torso_length_scale = 0.86
+    spec.leg_length_scale = 0.84
+    spec.head_scale = 1.0
+    spec.limb_radius_delta = -0.10
+    spec.sockets = apply_body_type_sockets(base, spec)
+    spec
+}
+
+pub fn broad_body_spec() -> CharSpec {
+    let base = base_body_spec()
+    let spec = base.clone()
+    spec.body_type = "broad".clone()
+    spec.head_height = 46i64
+    spec.torso_height = 50i64
+    spec.legs_height = 30i64
+    spec.total_body_height = 126i64
+    spec.head_width = 48i64
+    spec.body_ratio = 2.7
+    spec.torso_width_scale = 1.24
+    spec.shoulder_scale = 1.24
+    spec.torso_length_scale = 1.04
+    spec.leg_length_scale = 0.98
+    spec.head_scale = 1.0
+    spec.limb_radius_delta = 0.55
+    spec.sockets = apply_body_type_sockets(base, spec)
+    spec
+}
+
+pub fn tall_body_spec() -> CharSpec {
+    let base = base_body_spec()
+    let spec = base.clone()
+    spec.body_type = "tall".clone()
+    spec.head_height = 44i64
+    spec.torso_height = 54i64
+    spec.legs_height = 38i64
+    spec.total_body_height = 136i64
+    spec.head_width = 44i64
+    spec.body_ratio = 3.0
+    spec.torso_width_scale = 0.88
+    spec.shoulder_scale = 0.88
+    spec.torso_length_scale = 1.14
+    spec.leg_length_scale = 1.20
+    spec.head_scale = 0.96
+    spec.limb_radius_delta = -0.35
+    spec.sockets = apply_body_type_sockets(base, spec)
+    spec
+}
+
+pub fn spec_for_body_type(bt: str) -> CharSpec {
+    if bt == "compact" { return compact_body_spec() }
+    if bt == "broad" { return broad_body_spec() }
+    if bt == "tall" { return tall_body_spec() }
+    base_body_spec()
+}
+
+// ---------------------------------------------------------------------------
+// Body pose solver (solveBodySeated)
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct BodyPose {
+    pub hip: Joint,
+    pub chest: Joint,
+    pub head: Joint,
+    pub shoulder: [Joint; 2],
+    pub elbow: [Joint; 2],
+    pub fist: [Joint; 2],
+    pub pelvis: [Joint; 2],
+    pub knee: [Joint; 2],
+    pub ankle: [Joint; 2],
+    pub flat: f64,
+    pub tilt: f64,
+}
+
+const ARM_LINK: f64 = 8.5
+const LEG_LINK: f64 = 7.6
+const SPINE: f64 = 17.5
+const HEAD_LEN: f64 = 14.5
+const SIT_HIP_Y: f64 = 12.6
+const SIT_HIP_Z: f64 = -2.6
+const SIT_SPINE_FACTOR: f64 = 0.82
+const SIT_LEAN: f64 = 0.20
+const SIT_FOOT_Z: f64 = 5.5
+const SIT_FOOT_SPREAD: f64 = 4.2
+const SIT_HAND_DROP_Y: f64 = -12.6
+const SIT_HAND_FORWARD_Z: f64 = 3.4
+
+fn bend(root: Joint, goal: Joint, pole: Joint, l: f64) -> (Joint, Joint) {
+    let delta = j_sub(goal, root)
+    let axis = j_unit(delta)
+    if j_length(delta) < 0.001 {
+        axis = joint(0.0, -1.0, 0.0)
+    }
+    let half = l.min(j_length(delta) / 2.0)
+    let plane = j_sub(pole, j_mul(axis, j_dot(axis, pole)))
+    if j_length(plane) < 0.001 {
+        plane = j_sub(joint(1.0, 0.0, 0.0), j_mul(axis, axis.x))
+    }
+    let mid = j_add(j_add(root, j_mul(axis, half)), j_mul(j_unit(plane), (0.0f64).max(l * l - half * half).sqrt()))
+    let end = j_add(root, j_mul(axis, 2.0 * half))
+    (mid, end)
+}
+
+pub fn solve_body_for_spec(action: u32, t: f64, spec: CharSpec) -> BodyPose {
+    let sit = 0.0
+    if action == consolord.char_core.ACT_SIT || action == consolord.char_core.ACT_STAND {
+        sit = consolord.char_core.smooth_step(consolord.char_core.clamp01(t / 0.5))
+        // Go sitActionAmount: phase 0 -> standing, 0.5 -> seated, 1 -> standing.
+        if t > 0.5 {
+            sit = consolord.char_core.smooth_step(consolord.char_core.clamp01((1.0 - t) / 0.5))
+        }
+    }
+    solve_body_seated(action, t, sit, 2.0, spec)
+}
+
+pub fn solve_body_for_pose(pose: consolord.char_core.MotionPose, spec: CharSpec) -> BodyPose {
+    let dir = pose.facing
+    if dir == consolord.char_core.DIR_LEFT { dir = consolord.char_core.DIR_RIGHT }
+    let sit_foot_y = 2.0
+    if dir == consolord.char_core.DIR_DOWN {
+        sit_foot_y = 2.0 + 0.25 * SIT_FOOT_Z
+    } else if dir == consolord.char_core.DIR_UP {
+        sit_foot_y = 2.0 - 0.25 * SIT_FOOT_Z
+    } else if dir == consolord.char_core.DIR_RIGHT {
+        sit_foot_y = 2.0 - 0.25 * SIT_FOOT_Z * (0.06f64).sin()
+    }
+    let sit = 0.0
+    if pose.action == consolord.char_core.ACT_SIT || pose.action == consolord.char_core.ACT_STAND {
+        sit = consolord.char_core.clamp01(pose.sit)
+    }
+    let t = pose.phase.to_f64() / 1000.0
+    let b = solve_body_seated(pose.action, t, sit, sit_foot_y, spec)
+    if sit > 0.0 && pose.action == consolord.char_core.ACT_SIT {
+        let breath = (2.0 * 3.141592653589793 * t).sin() * 0.5 * sit
+        b.chest.y += breath
+        b.head.y += breath
+        for i in 0..2u64 {
+            b.shoulder[i].y += breath
+            b.elbow[i].y += breath
+            b.fist[i].y += breath
+        }
+    }
+    b
+}
+
+pub fn solve_body_seated(action: u32, t: f64, sit_in: f64, sit_foot_y: f64, spec: CharSpec) -> BodyPose {
+    let leg_scale = spec.leg_length_scale
+    if leg_scale <= 0.0 { leg_scale = 1.0 }
+    let torso_scale = spec.torso_length_scale
+    if torso_scale <= 0.0 { torso_scale = 1.0 }
+    let shoulder_scale = spec.shoulder_scale
+    if shoulder_scale <= 0.0 { shoulder_scale = 1.0 }
+    let torso_w_scale = spec.torso_width_scale
+    if torso_w_scale <= 0.0 { torso_w_scale = 1.0 }
+
+    let gait = action == consolord.char_core.ACT_WALK || action == consolord.char_core.ACT_RUN
+    let run = action == consolord.char_core.ACT_RUN
+    let amount = consolord.char_core.ramp(t, 0.0, 0.32) * (1.0 - consolord.char_core.ramp(t, 0.68, 1.0))
+    let base_hip = 2.0 + 14.5 * leg_scale
+    let lean = 0.0
+    let hip_height = base_hip
+    let shift = 0.0
+    let sway = 0.0
+    let sit = consolord.char_core.clamp01(sit_in)
+    let spine_factor = 1.0
+    let b = BodyPose {
+        hip: joint(0.0, 0.0, 0.0), chest: joint(0.0, 0.0, 0.0), head: joint(0.0, 0.0, 0.0),
+        shoulder: [joint(0.0, 0.0, 0.0); 2], elbow: [joint(0.0, 0.0, 0.0); 2], fist: [joint(0.0, 0.0, 0.0); 2],
+        pelvis: [joint(0.0, 0.0, 0.0); 2], knee: [joint(0.0, 0.0, 0.0); 2], ankle: [joint(0.0, 0.0, 0.0); 2],
+        flat: 0.0, tilt: 0.0,
+    }
+    let pi = 3.141592653589793
+    if action == consolord.char_core.ACT_WALK || action == consolord.char_core.ACT_RUN {
+        let theta = 2.0 * pi * consolord.char_core.fmod(t, 1.0)
+        let stride_amp = theta.sin().abs()
+        if run {
+            lean = 0.22 + 0.04 * stride_amp
+            hip_height = (base_hip - 0.2) + 1.1 * stride_amp
+        } else {
+            lean = 0.04 * stride_amp
+            hip_height = (base_hip - 0.1) + 0.5 * stride_amp
+        }
+    } else if action == consolord.char_core.ACT_ATTACK {
+        let k = consolord.char_core.attack_motion_at(t)
+        lean = k.lean
+        shift = k.shift
+        hip_height -= k.dip
+    } else if action == consolord.char_core.ACT_HURT {
+        let recoil = (pi * consolord.char_core.clamp01(t)).sin()
+        lean = -0.26 * recoil
+        shift = -2.4 * recoil
+        hip_height -= 0.7 * recoil
+    } else if action == consolord.char_core.ACT_TALK {
+        lean = 0.0
+    } else if action == consolord.char_core.ACT_BOW {
+        hip_height -= 1.5 * amount
+        lean = -0.1 * amount
+    } else if action == consolord.char_core.ACT_PULL {
+        let s = (pi * t).sin()
+        hip_height -= 2.2 * amount
+        lean = 0.19 * amount - 0.48 * s * s * s * s
+        shift = lean * 7.0
+    } else if action == consolord.char_core.ACT_SUPINE {
+        b.flat = amount
+        lean = -amount * 1.36
+        hip_height -= (base_hip - 7.0) * amount
+        shift = -lean.sin() * 4.0
+    }
+    if sit > 0.0 {
+        hip_height = base_hip + (SIT_HIP_Y - base_hip) * sit
+        shift = SIT_HIP_Z * sit
+        lean = SIT_LEAN * sit
+        spine_factor = 1.0 + (SIT_SPINE_FACTOR - 1.0) * sit
+    }
+    b.tilt = lean
+    b.hip = joint(sway, hip_height, shift)
+    let axis = joint(0.0, lean.cos(), lean.sin())
+    let scaled_spine = SPINE * torso_scale * spine_factor
+    let scaled_leg_link = LEG_LINK * leg_scale
+    let scaled_arm_link = ARM_LINK * (0.5 + 0.5 * torso_scale)
+    b.chest = j_add(b.hip, j_mul(axis, scaled_spine))
+    b.head = j_add(b.chest, j_mul(joint(0.0, (lean * 0.85).cos(), (lean * 0.85).sin()), HEAD_LEN))
+    if action == consolord.char_core.ACT_TALK {
+        let nod = (consolord.char_core.clamp01(t) * pi * 2.0).sin()
+        b.head = j_add(b.head, joint(0.0, -1.0 * nod, 0.8 * nod))
+    }
+    let pelvis_half = 4.2 * (0.45 + 0.55 * torso_w_scale)
+    let shoulder_half = 7.5 * shoulder_scale
+
+    for i in 0..2u64 {
+        let s: f64 = if i == 0u64 { -1.0 } else { 1.0 }
+        b.pelvis[i] = j_add(b.hip, joint(s * pelvis_half, 0.0, 0.0))
+        b.shoulder[i] = j_add(b.chest, joint(s * shoulder_half, -1.0, 0.0))
+        let foot = joint(b.pelvis[i].x, 2.0, 0.0)
+        let hand = j_add(b.shoulder[i], joint(s * 1.2, -14.5 * torso_scale, 0.3))
+        let pole = joint(s * 0.13, 0.0, -1.0)
+        if gait {
+            let theta = 2.0 * pi * consolord.char_core.fmod(t, 1.0)
+            let lead = -s * theta.sin()
+            let reach = if run { 1.05 } else { 0.55 }
+            foot = joint(b.pelvis[i].x, 2.0, b.hip.z + reach * lead)
+            if lead > 0.0 {
+                foot.y = 2.0 + 0.5 * lead
+                if run { foot.y = 2.0 + 1.2 * lead }
+            } else if run {
+                foot.y = 2.0 + 0.7 * (-lead)
+            }
+            let arm_sw = -lead
+            if run {
+                hand = j_add(b.shoulder[i], joint(
+                    s * (1.2 + 0.35 * arm_sw.abs()),
+                    -10.2 + 2.6 * arm_sw,
+                    1.6 + 4.2 * arm_sw,
+                ))
+                pole = joint(s * 0.16, -0.35, -1.0)
+            } else {
+                hand = j_add(b.shoulder[i], joint(
+                    s * (1.2 + 0.35 * arm_sw),
+                    -13.8 + 1.3 * arm_sw,
+                    0.3 + 2.0 * arm_sw,
+                ))
+                pole = joint(s * 0.12, -0.15, -1.0)
+            }
+        }
+        if action == consolord.char_core.ACT_ATTACK {
+            let k = consolord.char_core.attack_motion_at(t)
+            if i == 1u64 {
+                hand = j_add(b.shoulder[i], joint(k.wx, k.wy * torso_scale, k.wz))
+            } else {
+                hand = j_add(b.shoulder[i], joint(k.ox, k.oy * torso_scale, k.oz))
+            }
+        } else if action == consolord.char_core.ACT_HURT {
+            let recoil = (pi * consolord.char_core.clamp01(t)).sin()
+            if i == 1u64 {
+                hand = j_blend(hand, j_add(b.shoulder[i], joint(3.6, -6.5, -3.5)), recoil)
+            } else {
+                hand = j_blend(hand, j_add(b.shoulder[i], joint(-3.6, -5.5, -2.5)), recoil)
+            }
+        } else if action == consolord.char_core.ACT_BOW {
+            let draw = consolord.char_core.ramp(t, 0.23, 0.55) * (1.0 - consolord.char_core.ramp(t, 0.58, 0.70))
+            let target = joint(-0.7, 0.0, 11.6)
+            if i == 1u64 {
+                target = joint(-2.2, 0.7, 10.0 - 11.0 * draw)
+                pole = joint(1.0, 0.3, -1.0)
+            }
+            hand = j_blend(hand, j_add(b.shoulder[i], target), amount)
+        } else if action == consolord.char_core.ACT_PULL {
+            let pull = consolord.char_core.ramp(t, 0.28, 0.65)
+            hand = j_blend(hand, j_add(b.shoulder[i], joint(-s * 1.4, -1.4 - 3.6 * pull, 11.6 - 7.0 * pull + s * 1.4)), amount)
+        } else if action == consolord.char_core.ACT_SUPINE {
+            foot = j_blend(foot, joint(s * 4.2, 2.0, 16.0), amount)
+            hand = j_blend(hand, joint(s * 4.2, 3.0, 3.0), amount)
+            pole = joint(0.0, -0.2, -0.3)
+        }
+        if sit > 0.0 {
+            foot = j_blend(foot, joint(s * SIT_FOOT_SPREAD, sit_foot_y, SIT_FOOT_Z), sit)
+            hand = j_blend(hand, j_add(b.shoulder[i], joint(s * 1.2, SIT_HAND_DROP_Y, SIT_HAND_FORWARD_Z)), sit)
+            pole = joint(s * 0.12, -0.05, 0.0)
+        }
+        hand = j_add(b.shoulder[i], j_mul(j_sub(hand, b.shoulder[i]), 0.90))
+        let knee_pole = joint(0.0, 0.15, 1.0)
+        if gait { knee_pole = joint(0.0, 0.1, 1.0) }
+        if sit > 0.0 { knee_pole = joint(0.0, 0.9, 0.8) }
+        let leg_b = bend(b.pelvis[i], foot, knee_pole, scaled_leg_link)
+        b.knee[i] = leg_b.0
+        b.ankle[i] = leg_b.1
+        let arm_b = bend(b.shoulder[i], hand, pole, scaled_arm_link)
+        b.elbow[i] = arm_b.0
+        b.fist[i] = arm_b.1
+    }
+    b
+}
+
+pub fn project(b: BodyPose, v: Joint, dir: u32) -> Pt {
+    let x = v.x
+    let z = v.z
+    if dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT {
+        let angle: f64 = 0.06 + 0.77 * b.flat
+        let nx = v.z * angle.cos() + v.x * angle.sin()
+        let nz = v.x * angle.cos() - v.z * angle.sin()
+        x = nx
+        z = nz
+    } else {
+        let angle = 0.55 * b.flat
+        let nx = v.x * angle.cos() + v.z * angle.sin()
+        let nz = v.z * angle.cos() - v.x * angle.sin()
+        x = nx
+        z = nz
+        if dir == consolord.char_core.DIR_UP {
+            x = -x
+            z = -z
+        }
+    }
+    pt(
+        32i64 + consolord.char_core.round_i(x),
+        75i64 - consolord.char_core.round_i(v.y * (1.0 - 0.44 * b.flat) + 29.0 * b.flat - z * (0.25 + 0.62 * b.flat)),
+    )
+}
+
+// ---------------------------------------------------------------------------
+// Gait nudges (body_pose.go)
+// ---------------------------------------------------------------------------
+
+fn gait_sin(p: consolord.char_core.MotionPose) -> (f64, bool, bool) {
+    if p.action != consolord.char_core.ACT_WALK && p.action != consolord.char_core.ACT_RUN {
+        return (0.0, false, false)
+    }
+    let theta = 2.0 * 3.141592653589793 * consolord.char_core.fmod(p.phase.to_f64() / 1000.0, 1.0)
+    (theta.sin(), true, p.action == consolord.char_core.ACT_RUN)
+}
+
+pub fn step_nudge(p: consolord.char_core.MotionPose, leg: i64, side: bool) -> Pt {
+    let g = gait_sin(p)
+    if !g.1 { return pt(0, 0) }
+    let sin_t = g.0
+    let run = g.2
+    let s: f64 = if leg == 0i64 { -1.0 } else { 1.0 }
+    let lead = -s * sin_t
+    let forward_max: f64 = if run { 3.2 } else { 1.5 }
+    let along_max: f64 = if run { 5.2 } else { 2.5 }
+    if side {
+        let along = consolord.char_core.round_i(along_max * lead)
+        let lift = 0i64
+        if run { lift = -consolord.char_core.round_i(1.4 * lead.abs()) }
+        return pt(along, lift)
+    }
+    let fwd = consolord.char_core.round_i(forward_max * 0.0f64.max(lead))
+    if run && lead < 0.0 {
+        fwd = -consolord.char_core.round_i(1.0 * (-lead))
+    }
+    if p.facing == consolord.char_core.DIR_UP { return pt(0, -fwd) }
+    pt(0, fwd)
+}
+
+pub fn knee_nudge(p: consolord.char_core.MotionPose, leg: i64, side: bool) -> Pt {
+    let g = gait_sin(p)
+    if !g.1 { return pt(0, 0) }
+    let sin_t = g.0
+    let run = g.2
+    let s: f64 = if leg == 0i64 { -1.0 } else { 1.0 }
+    let lead = -s * sin_t
+    if lead <= 0.05 { return pt(0, 0) }
+    let lift_max: f64 = if run { 2.0 } else { 1.0 }
+    let along_max: f64 = if run { 2.6 } else { 1.2 }
+    let lift = consolord.char_core.round_i(lift_max * lead)
+    if side {
+        return pt(consolord.char_core.round_i(along_max * lead), -lift)
+    }
+    if p.facing == consolord.char_core.DIR_UP { return pt(0, lift) }
+    pt(0, -lift)
+}
+
+pub fn arm_nudge(p: consolord.char_core.MotionPose, leg: i64, side: bool) -> Pt {
+    let g = gait_sin(p)
+    if !g.1 { return pt(0, 0) }
+    let sin_t = g.0
+    let run = g.2
+    let s: f64 = if leg == 0i64 { -1.0 } else { 1.0 }
+    let swing = s * sin_t
+    if side {
+        let along_max: f64 = if run { 3.2 } else { 2.0 }
+        let up_max: f64 = if run { 1.6 } else { 0.8 }
+        return pt(
+            consolord.char_core.round_i(along_max * swing),
+            -consolord.char_core.round_i(up_max * 0.0f64.max(swing)),
+        )
+    }
+    let dy_max: f64 = if run { 3.0 } else { 2.0 }
+    let out_max: f64 = if run { 1.2 } else { 0.8 }
+    let dy = -consolord.char_core.round_i(dy_max * swing)
+    if p.facing == consolord.char_core.DIR_UP { dy = -dy }
+    pt(consolord.char_core.round_i(out_max * s * swing.abs()), dy)
+}
+
+// ---------------------------------------------------------------------------
+// Palette + drawing primitives
+// ---------------------------------------------------------------------------
+
+fn col_sprite_ink() -> consolord.char_core.Col { consolord.char_core.col_hex(0x311f27) }
+fn col_outline() -> consolord.char_core.Col { consolord.char_core.col_hex(0x311f27) }
+fn col_edge() -> consolord.char_core.Col { consolord.char_core.col_hex(0x000000) }
+
+fn colors_pal(a: u32, b: u32, d: u32) -> [consolord.char_core.Col; 4] {
+    [col_outline(), consolord.char_core.col_hex(a), consolord.char_core.col_hex(b), consolord.char_core.col_hex(d)]
+}
+
+pub fn flesh_pal() -> [consolord.char_core.Col; 4] { colors_pal(0xb45d3a, 0xf19b62, 0xffbe86) }
+pub fn shorts_pal() -> [consolord.char_core.Col; 4] { colors_pal(0x565260, 0x898996, 0xbabac4) }
+
+fn Canvas.draw_disc(mut c: Canvas, cx: i64, cy: i64, r: f64, col: consolord.char_core.Col) {
+    let ri = r.ceil().to_i64()
+    let r2 = (r + 0.25) * (r + 0.25)
+    let dy = -ri
+    while dy <= ri {
+        let dx = -ri
+        while dx <= ri {
+            if (dx * dx + dy * dy).to_f64() <= r2 {
+                c.set_logical(cx + dx, cy + dy, col)
+            }
+            dx += 1
+        }
+        dy += 1
+    }
+}
+
+pub fn Canvas.draw_rounded_limb(mut c: Canvas, a: Pt, b: Pt, r0: f64, r1: f64, p: [consolord.char_core.Col; 4], seam: consolord.char_core.Col) {
+    let dx = (b.x - a.x).to_f64()
+    let dy = (b.y - a.y).to_f64()
+    let steps = consolord.char_core.imax(1i64, (consolord.char_core.hypot(dx, dy) * 2.0).ceil().to_i64())
+    // Pass 1: outer seam/outline envelope
+    let i = 0i64
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let x = consolord.char_core.round_i(a.x.to_f64() + dx * t)
+        let y = consolord.char_core.round_i(a.y.to_f64() + dy * t)
+        let r = r0 + (r1 - r0) * t
+        c.draw_disc(x, y, r, seam)
+        i += 1
+    }
+    // Pass 2: 3-tone directional fill (light from top-left)
+    i = 0
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let cx = a.x.to_f64() + dx * t
+        let cy = a.y.to_f64() + dy * t
+        let r = 0.5f64.max((r0 + (r1 - r0) * t) - 0.9)
+        let ri = r.ceil().to_i64()
+        let r2 = (r + 0.2) * (r + 0.2)
+        let oy = -ri
+        while oy <= ri {
+            let ox = -ri
+            while ox <= ri {
+                if (ox * ox + oy * oy).to_f64() <= r2 {
+                    let nx = ox.to_f64() / 1.0f64.max(r)
+                    let ny = oy.to_f64() / 1.0f64.max(r)
+                    let lit = -nx * 0.65 - ny * 0.45 + (0.15 - t * 0.20)
+                    let col = p[2]
+                    if lit > 0.35 { col = p[3] } else if lit < -0.30 { col = p[1] }
+                    c.set_logical(consolord.char_core.round_i(cx) + ox, consolord.char_core.round_i(cy) + oy, col)
+                }
+                ox += 1
+            }
+            oy += 1
+        }
+        i += 1
+    }
+}
+
+@derive(Copy)
+pub struct ColPairTriple { pub x: f64, pub y: f64 }
+
+fn sample_knots(t: f64, knots: [ColPairTriple; 7], count: i64) -> f64 {
+    if t <= knots[0].x { return knots[0].y }
+    let last = count - 1i64
+    if t >= knots[last.to_u64()].x { return knots[last.to_u64()].y }
+    let i = 0i64
+    while i < last {
+        let t0 = knots[i.to_u64()].x
+        let v0 = knots[i.to_u64()].y
+        let t1 = knots[(i + 1i64).to_u64()].x
+        let v1 = knots[(i + 1i64).to_u64()].y
+        if t >= t0 && t <= t1 {
+            let u = (t - t0) / (t1 - t0).max(0.0001)
+            return v0 + (v1 - v0) * consolord.char_core.smooth_step(u)
+        }
+        i += 1
+    }
+    knots[last.to_u64()].y
+}
+
+fn knot(x: f64, y: f64) -> ColPairTriple { ColPairTriple { x, y } }
+
+pub fn Canvas.draw_organic_torso(mut c: Canvas, neck: Pt, chest: Pt, hip: Pt, side: bool, dir: u32, width_scale_in: f64, p: [consolord.char_core.Col; 4]) {
+    let _ = chest
+    let width_scale = width_scale_in
+    if width_scale <= 0.0 { width_scale = 1.0 }
+    let front_knots: [ColPairTriple; 7] = [
+        knot(0.00, 3.2), knot(0.14, 6.8), knot(0.28, 8.6), knot(0.50, 7.9),
+        knot(0.72, 7.0), knot(0.90, 7.8), knot(1.00, 8.0),
+    ]
+    let side_front_knots: [ColPairTriple; 7] = [
+        knot(0.00, 2.8), knot(0.16, 4.8), knot(0.34, 6.0), knot(0.58, 5.1),
+        knot(0.76, 4.7), knot(1.00, 5.0), knot(1.00, 5.0),
+    ]
+    let side_back_knots: [ColPairTriple; 7] = [
+        knot(0.00, 2.8), knot(0.18, 5.2), knot(0.38, 5.6), knot(0.62, 4.4),
+        knot(0.82, 4.9), knot(1.00, 5.6), knot(1.00, 5.6),
+    ]
+    let dx = (hip.x - neck.x).to_f64()
+    let dy = (hip.y - neck.y).to_f64()
+    let length = 1.0f64.max(consolord.char_core.hypot(dx, dy))
+    let px = dy / length
+    let py = -dx / length
+    let steps = (length * 2.5).ceil().to_i64()
+    let i = 0i64
+    while i <= steps {
+        let t = i.to_f64() / steps.to_f64()
+        let cx = neck.x.to_f64() + dx * t
+        let cy = neck.y.to_f64() + dy * t
+        let left_w = 0.0
+        let right_w = 0.0
+        if side {
+            left_w = sample_knots(t, side_back_knots, 6i64) * (0.5 + 0.5 * width_scale)
+            right_w = sample_knots(t, side_front_knots, 6i64) * (0.5 + 0.5 * width_scale)
+        } else {
+            let hw = sample_knots(t, front_knots, 7i64) * width_scale
+            left_w = hw
+            right_w = hw
+        }
+        let span = 1.0f64.max(left_w + right_w)
+        let start = -left_w.ceil().to_i64()
+        let end = right_w.ceil().to_i64()
+        let s = start
+        while s <= end {
+            let sf = s.to_f64()
+            if sf >= -left_w && sf <= right_w {
+                let x = consolord.char_core.round_i(cx + px * sf)
+                let y = consolord.char_core.round_i(cy + py * sf)
+                let u = (sf + left_w) / span * 2.0 - 1.0
+                let lit = -u * 0.70 + (0.30 - t * 0.35)
+                if dir == consolord.char_core.DIR_UP { lit -= 0.10 }
+                let col = p[2]
+                if t < 0.15 {
+                    col = p[1]
+                    if t > 0.08 && u < 0.15 { col = p[2] }
+                } else if lit > 0.32 {
+                    col = p[3]
+                } else if lit < -0.28 || sf > right_w - 1.2 || sf < -left_w + 0.9 {
+                    col = p[1]
+                }
+                c.set_logical(x, y, col)
+            }
+            s += 1
+        }
+        i += 1
+    }
+}
+
+pub fn Canvas.draw_organic_shorts(mut c: Canvas, hip: Pt, leg_l: Pt, leg_r: Pt, side: bool, width_scale_in: f64, p: [consolord.char_core.Col; 4]) {
+    let _ = leg_l
+    let _ = leg_r
+    let width_scale = width_scale_in
+    if width_scale <= 0.0 { width_scale = 1.0 }
+    let top_y = hip.y - 2i64
+    let bot_y = hip.y + 4i64
+    let rows = bot_y - top_y
+    let y = top_y
+    while y <= bot_y {
+        let t = (y - top_y).to_f64() / consolord.char_core.imax(1i64, rows).to_f64()
+        let left_w = 0.0
+        let right_w = 0.0
+        if side {
+            left_w = (5.4 + 0.4 * (t * 3.141592653589793).sin()) * (0.5 + 0.5 * width_scale)
+            right_w = (5.0 + 0.4 * (t * 3.141592653589793).sin()) * (0.5 + 0.5 * width_scale)
+        } else {
+            let hw = (7.6 + 0.8 * (t * 3.141592653589793 * 0.75).sin()) * width_scale
+            left_w = hw
+            right_w = hw
+        }
+        let start = -left_w.ceil().to_i64()
+        let end = right_w.ceil().to_i64()
+        let span = 1.0f64.max(left_w + right_w)
+        let s = start
+        while s <= end {
+            let sf = s.to_f64()
+            if sf >= -left_w && sf <= right_w {
+                let skip = false
+                if !side && y == bot_y && abs_i(s) <= 1i64 { skip = true }
+                if y == top_y && (sf < -left_w + 1.0 || sf > right_w - 1.0) { skip = true }
+                if !skip {
+                    let u = (sf + left_w) / span * 2.0 - 1.0
+                    let lit = -u * 0.65 + (0.28 - t * 0.45)
+                    let col = p[2]
+                    if y == top_y || y == bot_y || sf < -left_w + 1.0 || sf > right_w - 1.0 {
+                        col = p[1]
+                    } else if lit > 0.25 {
+                        col = p[3]
+                    } else if lit < -0.25 {
+                        col = p[1]
+                    }
+                    c.set_logical(hip.x + s, y, col)
+                }
+            }
+            s += 1
+        }
+        y += 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Head atlas + head drawing
+// ---------------------------------------------------------------------------
+
+pub struct HeadAtlas {
+    pub right_px: Vec<u8>,
+    pub down_px: Vec<u8>,
+    pub up_px: Vec<u8>,
+    pub left_px: Vec<u8>,
+}
+
+pub fn HeadAtlas.load() -> Option<HeadAtlas> {
+    let right = match consolord.render_assets.decode_asset("characters/head_atlas_right") { .Some(s) => s, .None => return .None }
+    let down = match consolord.render_assets.decode_asset("characters/head_atlas_down") { .Some(s) => s, .None => return .None }
+    let up = match consolord.render_assets.decode_asset("characters/head_atlas_up") { .Some(s) => s, .None => return .None }
+    let left = match consolord.render_assets.decode_asset("characters/head_atlas_left") { .Some(s) => s, .None => return .None }
+    Option.Some(HeadAtlas { right_px: right.pixels, down_px: down.pixels, up_px: up.pixels, left_px: left.pixels })
+}
+
+fn atlas_px(atlas: HeadAtlas, x: i64, y: i64, dir: u32) -> consolord.char_core.Col {
+    // atlas coords x in [-28,28), y in [-25,25) -> PNG (x+28, y+25) 56x50
+    if x < -28i64 || x >= 28i64 || y < -25i64 || y >= 25i64 { return consolord.char_core.col_transparent() }
+    let vx = x + 28i64
+    let vy = y + 25i64
+    let px = if dir == consolord.char_core.DIR_DOWN { atlas.down_px }
+        else if dir == consolord.char_core.DIR_UP { atlas.up_px }
+        else if dir == consolord.char_core.DIR_LEFT { atlas.left_px }
+        else { atlas.right_px }
+    let i = (vy.to_u64() * 56u64 + vx.to_u64()) * 4u64
+    consolord.char_core.Col { r: px[i], g: px[i + 1u64], b: px[i + 2u64], a: px[i + 3u64] }
+}
+
+const EYE_HALF_WIDTH: i64 = 2i64
+const EYE_TOP: i64 = 3i64
+const EYE_BOTTOM: i64 = 12i64
+const EYE_BLINK_TOP: i64 = 10i64
+const SIDE_EYE_CENTER: i64 = 10i64
+
+fn eye_offset(dir: u32, x: i64) -> (i64, bool) {
+    if dir == consolord.char_core.DIR_DOWN {
+        let h = abs_i(x) - 10i64
+        if abs_i(h) <= EYE_HALF_WIDTH { return (h, true) }
+    } else if dir == consolord.char_core.DIR_LEFT || dir == consolord.char_core.DIR_RIGHT {
+        let h = x - SIDE_EYE_CENTER
+        if abs_i(h) <= EYE_HALF_WIDTH { return (h, true) }
+    }
+    (0i64, false)
+}
+
+fn is_eye_pixel(dir: u32, x: i64, y: i64, blink: bool) -> bool {
+    let eo = eye_offset(dir, x)
+    if !eo.1 { return false }
+    let h = eo.0
+    let top = if blink { EYE_BLINK_TOP } else { EYE_TOP }
+    if y < top || y > EYE_BOTTOM { return false }
+    if abs_i(h) == EYE_HALF_WIDTH && (y == top || y == EYE_BOTTOM) { return false }
+    true
+}
+
+pub fn Canvas.draw_head(mut c: Canvas, center: Pt, dir_in: u32, b: BodyPose, blink: bool, atlas: HeadAtlas) {
+    let dir = dir_in
+    let angle = 0.0
+    if dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT {
+        angle = b.tilt * 0.55
+    }
+    if b.flat > 0.0 && (dir == consolord.char_core.DIR_UP || dir == consolord.char_core.DIR_DOWN) {
+        let sign: f64 = if dir == consolord.char_core.DIR_UP { -1.0 } else { 1.0 }
+        let sgn2: f64 = if b.tilt < 0.0 { -sign } else { sign }
+        angle = if sgn2 > 0.0 { 2.59 * b.flat } else { -0.55 * b.flat }
+    }
+    if b.flat > 0.75 && (dir == consolord.char_core.DIR_UP || dir == consolord.char_core.DIR_DOWN) {
+        if b.tilt > 0.0 { dir = consolord.char_core.DIR_UP } else { dir = consolord.char_core.DIR_DOWN }
+    }
+    let sn = angle.sin()
+    let cs = angle.cos()
+    let edge = col_edge()
+    let j = -32i64
+    while j <= 32 {
+        let i = -32i64
+        while i <= 32 {
+            let x = consolord.char_core.round_i(i.to_f64() * cs + j.to_f64() * sn)
+            let y = consolord.char_core.round_i(j.to_f64() * cs - i.to_f64() * sn)
+            let col = atlas_px(atlas, x, y, dir)
+            if col.a != 0u8 {
+                if is_eye_pixel(dir, x, y, blink) { col = edge }
+                c.set_rgba(center.x + i, center.y + j, col)
+            }
+            i += 1
+        }
+        j += 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Post passes: dropOrphans / paintOuterBlack
+// ---------------------------------------------------------------------------
+
+pub fn Canvas.drop_orphans(mut c: Canvas) {
+    let w = c.w
+    let h = c.h
+    let n = w * h
+    let seen = Vec.filled(n.to_u64(), 0u8)
+    let stack: Vec<i64> = Vec.new()
+    let cells: Vec<i64> = Vec.new()
+    let y = 0i64
+    while y < h {
+        let x = 0i64
+        while x < w {
+            let idx = y * w + x
+            if seen[idx.to_u64()] == 0u8 && c.get_rgba(x, y).a != 0u8 {
+                stack.clear()
+                cells.clear()
+                seen[idx.to_u64()] = 1u8
+                stack.push(idx)
+                while stack.len() > 0u64 {
+                    let nn = stack[stack.len() - 1u64]
+                    let _ = stack.pop() ?? 0i64
+                    cells.push(nn)
+                    let cx = nn % w
+                    let cy = nn / w
+                    // 4-neighbours: (1,0), (-1,0), (0,1), (0,-1)
+                    for d in 0..4u64 {
+                        let nx = cx
+                        let ny = cy
+                        if d == 0u64 { nx = cx + 1i64 }
+                        else if d == 1u64 { nx = cx - 1i64 }
+                        else if d == 2u64 { ny = cy + 1i64 }
+                        else { ny = cy - 1i64 }
+                        if nx < 0 || ny < 0 || nx >= w || ny >= h { continue }
+                        let j = ny * w + nx
+                        if seen[j.to_u64()] != 0u8 || c.get_rgba(nx, ny).a == 0u8 { continue }
+                        seen[j.to_u64()] = 1u8
+                        stack.push(j)
+                    }
+                }
+                if cells.len() <= 6u64 {
+                    for k in 0..cells.len() {
+                        let m = cells[k]
+                        let mx = m % w
+                        let my = m / w
+                        c.set_rgba(mx, my, consolord.char_core.col_transparent())
+                    }
+                }
+            }
+            x += 1
+        }
+        y += 1
+    }
+}
+
+pub fn Canvas.paint_outer_ring(mut c: Canvas, radius: i64, col: consolord.char_core.Col) {
+    let w = c.w
+    let h = c.h
+    let src = c.pixels.clone()
+    let y = 0i64
+    while y < h {
+        let x = 0i64
+        while x < w {
+            let i = (y * w + x) * 4i64
+            if src[i.to_u64() + 3u64] == 0u8 { x += 1; continue }
+            let edge_pix = false
+            let dy = -radius
+            while dy <= radius && !edge_pix {
+                let yy = y + dy
+                let dx = -radius
+                while dx <= radius {
+                    let xx = x + dx
+                    if xx < 0 || yy < 0 || xx >= w || yy >= h || src[((yy * w + xx) * 4i64 + 3i64).to_u64()] == 0u8 {
+                        edge_pix = true
+                        break
+                    }
+                    dx += 1
+                }
+                dy += 1
+            }
+            if edge_pix {
+                c.set_rgba(x, y, col)
+            }
+            x += 1
+        }
+        y += 1
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Base frame renderer (baseFrameForSpec)
+// ---------------------------------------------------------------------------
+
+fn round_i(v: f64) -> i64 { consolord.char_core.round_i(v) }
+
+pub fn base_frame_for_spec(p: consolord.char_core.MotionPose, spec: CharSpec, atlas: HeadAtlas) -> Canvas {
+    let b = solve_body_for_pose(p, spec)
+    let dir = p.facing
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let c = Canvas.new(spec.canvas_width, spec.canvas_height)
+    let scale = consolord.char_core.imax(1i64, spec.canvas_width / 64i64)
+    let chest = project(b, b.chest, dir)
+    let r_delta = spec.limb_radius_delta
+    let flesh = flesh_pal()
+    let shorts = shorts_pal()
+
+    // 1. Back arm
+    draw_arm(mut c, p, b, dir, side, r_delta, flesh, 0i64)
+    if dir == consolord.char_core.DIR_UP {
+        draw_arm(mut c, p, b, dir, side, r_delta, flesh, 1i64)
+    }
+
+    // 2. Legs
+    for li in 0..2i64 {
+        let a0 = project(b, b.pelvis[li.to_u64()], dir)
+        let k = project(b, b.knee[li.to_u64()], dir)
+        let f = project(b, b.ankle[li.to_u64()], dir)
+        k = p_add(k, knee_nudge(p, li, side))
+        f = p_add(f, step_nudge(p, li, side))
+        let leg_seam = flesh[1]
+        c.draw_rounded_limb(a0, k, 2.2f64.max(3.3 + r_delta), 2.1f64.max(3.1 + r_delta), flesh, leg_seam)
+        c.draw_rounded_limb(k, f, 2.1f64.max(3.1 + r_delta), 2.0f64.max(3.0 + r_delta), flesh, leg_seam)
+        let toe = if side { pt(2, 0) } else { pt(0, 1) }
+        c.draw_rounded_limb(f, p_add(f, toe), 2.0f64.max(3.0 + r_delta), 1.9f64.max(2.9 + r_delta), flesh, leg_seam)
+    }
+
+    // 3. Torso + shorts
+    let neck_pt = project(b, j_blend(b.chest, b.head, 0.35), dir)
+    let hip_pt = project(b, b.hip, dir)
+    c.draw_organic_torso(neck_pt, chest, hip_pt, side, dir, spec.torso_width_scale, flesh)
+    c.draw_organic_shorts(hip_pt, project(b, b.pelvis[0], dir), project(b, b.pelvis[1], dir), side, spec.torso_width_scale, shorts)
+
+    // 4. Front arm(s)
+    if dir == consolord.char_core.DIR_DOWN {
+        draw_arm(mut c, p, b, dir, side, r_delta, flesh, 0i64)
+    }
+    if dir != consolord.char_core.DIR_UP {
+        draw_arm(mut c, p, b, dir, side, r_delta, flesh, 1i64)
+    }
+
+    // 5. Head (pixel coords = logical * scale)
+    let head_pt = project(b, b.head, dir)
+    c.draw_head(pt(head_pt.x * scale, head_pt.y * scale), dir, b, p.rig.blink, atlas)
+    c.drop_orphans()
+    c.paint_outer_ring(scale, col_edge())
+    c
+}
+
+fn draw_arm(mut c: Canvas, p: consolord.char_core.MotionPose, b: BodyPose, dir: u32, side: bool, r_delta: f64, flesh: [consolord.char_core.Col; 4], i: i64) {
+    let _ = dir
+    let a0 = project(b, b.shoulder[i.to_u64()], dir)
+    let e = project(b, b.elbow[i.to_u64()], dir)
+    let h = project(b, b.fist[i.to_u64()], dir)
+    let nudge = arm_nudge(p, i, side)
+    h = p_add(h, nudge)
+    let seam = flesh[1]
+    if side && i == 1i64 { seam = consolord.char_core.col_hex(0x7c3e26) }
+    if p.action == consolord.char_core.ACT_RUN {
+        e = p_add(e, pt(consolord.char_core.idiv(nudge.x, 3i64), consolord.char_core.idiv(nudge.y, 3i64)))
+        c.draw_rounded_limb(a0, e, 2.2f64.max(3.1 + r_delta), 2.1f64.max(2.9 + r_delta), flesh, seam)
+        c.draw_rounded_limb(e, h, 2.1f64.max(2.9 + r_delta), 2.0f64.max(2.7 + r_delta), flesh, seam)
+    } else {
+        c.draw_rounded_limb(a0, h, 2.2f64.max(3.1 + r_delta), 2.0f64.max(2.8 + r_delta), flesh, seam)
+    }
+}
+
+pub fn base_frame_default(p: consolord.char_core.MotionPose, atlas: HeadAtlas) -> Canvas {
+    base_frame_for_spec(p, base_body_spec(), atlas)
+}
+
+pub fn head_center_for_pose(pose: consolord.char_core.MotionPose, spec: CharSpec) -> Pt {
+    let b = solve_body_for_pose(pose, spec)
+    let scale = consolord.char_core.imax(1i64, spec.canvas_width / 64i64)
+    let pt0 = project(b, b.head, pose.facing)
+    pt(pt0.x * scale, pt0.y * scale)
+}
+
+pub fn head_anchor_delta(pose: consolord.char_core.MotionPose, spec: CharSpec) -> Pt {
+    let cur = head_center_for_pose(pose, spec)
+    let idle_pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, "idle", pose.facing)
+    let idle = head_center_for_pose(idle_pose, spec)
+    p_sub(cur, idle)
+}

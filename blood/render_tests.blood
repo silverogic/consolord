@@ -23,9 +23,9 @@ fn avg_luma(f: consolord.render.Frame) -> u64 {
 // ---------------------------------------------------------------------------
 
 test "embedded render assets decode and cache" {
-    assert consolord.assets_gen.asset_count() == 142u64
+    assert consolord.assets_gen.asset_count() == 210u64
     let keys = consolord.assets_gen.all_keys()
-    assert keys.len() == 142u64
+    assert keys.len() == 210u64
     assert consolord.render_assets.decode_asset("does/not/exist").is_none()
 
     let store = consolord.render_assets.AssetStore.new()
