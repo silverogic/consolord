@@ -13,6 +13,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sort"
 
 	"github.com/silverogic/consolord/internal/game"
 	"github.com/silverogic/consolord/internal/gfx"
@@ -347,17 +348,125 @@ func main() {
 	savePNG(filepath.Join(outDir, "wall_door_preview.png"), preview)
 
 	// --- 4. HD building interiors -------------------------------------------
-	tavern := gfx.RenderHDInteriorRGBA(interiorMap(game.TavernInteriorRows()), game.ZoneTavern)
-	chapel := gfx.RenderHDInteriorRGBA(interiorMap(game.ChapelInteriorRows()), game.ZoneChapel)
+	// When rendering to a fresh proof folder, preserve the previous proof
+	// images as the "before" reference so the sheet is self-contained.
+	var beforeTavern, beforeChapel *image.RGBA
+	if outDir != "proof" {
+		for _, item := range []struct {
+			src string
+			dst string
+			im  **image.RGBA
+		}{
+			{"proof/interiors_tavern.png", "before_interiors_tavern.png", &beforeTavern},
+			{"proof/interiors_chapel.png", "before_interiors_chapel.png", &beforeChapel},
+		} {
+			if _, err := os.Stat(item.src); err == nil {
+				im := loadPNG(item.src)
+				savePNG(filepath.Join(outDir, item.dst), im)
+				*item.im = im
+			}
+		}
+	}
+	tavernMap := interiorMap(game.TavernInteriorRows())
+	chapelMap := interiorMap(game.ChapelInteriorRows())
+	tavern := gfx.RenderHDInteriorFurnishedRGBA(tavernMap, game.ZoneTavern)
+	chapel := gfx.RenderHDInteriorFurnishedRGBA(chapelMap, game.ZoneChapel)
 	savePNG(filepath.Join(outDir, "interiors_tavern.png"), tavern)
 	savePNG(filepath.Join(outDir, "interiors_chapel.png"), chapel)
-	// Side-by-side sheet
+	// Side-by-side sheet.
 	pad := 16
-	sheet := image.NewRGBA(image.Rect(0, 0, tavern.Bounds().Dx()+chapel.Bounds().Dx()+pad*3, tavern.Bounds().Dy()+pad*2))
-	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
-	blit(sheet, tavern, pad, pad)
-	blit(sheet, chapel, pad+tavern.Bounds().Dx()+pad, pad)
+	sheet := sideBySide(tavern, chapel, pad)
 	savePNG(filepath.Join(outDir, "interiors.png"), sheet)
+
+	// Before/after comparison sheet (2x2).
+	if beforeTavern != nil && beforeChapel != nil {
+		ba := sideBySide(beforeTavern, beforeChapel, pad)
+		afterRow := sideBySide(tavern, chapel, pad)
+		comb := image.NewRGBA(image.Rect(0, 0, ba.Bounds().Dx(), ba.Bounds().Dy()+afterRow.Bounds().Dy()+pad))
+		draw.Draw(comb, comb.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
+		blit(comb, ba, 0, 0)
+		blit(comb, afterRow, 0, ba.Bounds().Dy()+pad)
+		savePNG(filepath.Join(outDir, "interiors_before_after.png"), comb)
+	}
+
+	// Composite scenes with the player character layered against furniture.
+	playerImg := loadPNG("internal/gfx/assets/sprites/classes/knight.png")
+	propSprites := map[string]*image.RGBA{}
+	player := func(tx, ty int) *proofPlayer { return &proofPlayer{tileX: tx, tileY: ty, sprite: playerImg} }
+	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 6))
+	chapelAltar := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(11, 2))
+	savePNG(filepath.Join(outDir, "composite_player_tavern.png"), tavernFront)
+	savePNG(filepath.Join(outDir, "composite_player_chapel.png"), chapelAltar)
+
+	// Layering sheets: same room with the player behind vs in front of furniture.
+	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 4))
+	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 6))
+	savePNG(filepath.Join(outDir, "layering_tavern.png"), sideBySide(tavernBehind, tavernInFront, pad))
+
+	chapelBehind := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(5, 3))
+	chapelInFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(5, 7))
+	savePNG(filepath.Join(outDir, "layering_chapel.png"), sideBySide(chapelBehind, chapelInFront, pad))
+}
+
+type proofPlayer struct {
+	tileX, tileY int
+	sprite       *image.RGBA
+}
+
+type proofLayer struct {
+	sp      *image.RGBA
+	footX   float64
+	footY   float64
+	anchorX float64
+}
+
+func sideBySide(a, b *image.RGBA, pad int) *image.RGBA {
+	sheet := image.NewRGBA(image.Rect(0, 0, a.Bounds().Dx()+b.Bounds().Dx()+pad*3, a.Bounds().Dy()+pad*2))
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
+	blit(sheet, a, pad, pad)
+	blit(sheet, b, pad+a.Bounds().Dx()+pad, pad)
+	return sheet
+}
+
+// renderProofInterior replicates the live explore Y-sort: baked interior shell
+// first, then props + player ordered by HD foot baseline (FootY).
+func renderProofInterior(tm *game.TileMap, zone game.ZoneType, propCache map[string]*image.RGBA, p *proofPlayer) *image.RGBA {
+	img := gfx.RenderHDInteriorRGBA(tm, zone)
+	var layers []proofLayer
+	if p != nil && p.sprite != nil {
+		ph := 72.0
+		pw := int(math.Round(float64(p.sprite.Bounds().Dx()) * ph / float64(p.sprite.Bounds().Dy())))
+		ps := scaleNN(p.sprite, pw, int(ph))
+		layers = append(layers, proofLayer{
+			sp:      ps,
+			footX:   float64(p.tileX*32 + 16),
+			footY:   float64(p.tileY*32 + 30),
+			anchorX: 0.5,
+		})
+	}
+	for _, prop := range gfx.InteriorProps(tm, zone) {
+		sp := propCache[prop.ID]
+		if sp == nil {
+			sp = loadPNG(filepath.Join("internal/gfx/assets/sprites/props", prop.ID+".png"))
+			propCache[prop.ID] = sp
+		}
+		h := int(math.Round(prop.TargetH))
+		w := int(math.Round(float64(sp.Bounds().Dx()) * prop.TargetH / float64(sp.Bounds().Dy())))
+		ax := prop.AnchorX
+		if ax <= 0 {
+			ax = 0.5
+		}
+		layers = append(layers, proofLayer{
+			sp: scaleNN(sp, w, h), footX: prop.FootX, footY: prop.FootY, anchorX: ax,
+		})
+	}
+	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
+	for _, l := range layers {
+		x0 := int(math.Round(l.footX - float64(l.sp.Bounds().Dx())*l.anchorX))
+		y0 := int(math.Round(l.footY - float64(l.sp.Bounds().Dy())))
+		blit(img, l.sp, x0, y0)
+	}
+	return img
 }
 
 // interiorMap parses ASCII interior rows into a TileMap for proof rendering.
