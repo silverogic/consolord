@@ -94,6 +94,7 @@ func main() {
 	beforeDir := flag.String("bbefore", "", "directory with pre-R1 building PNGs for r1_roof_before_after.png")
 	bmeta := flag.Bool("bmeta", false, "regenerate internal/gfx/building_proto_meta.go from measured prototype anchors and exit")
 	diagwall := flag.Bool("diagwall", false, "render D1 diagonal wall proof sheets into the output dir and exit")
+	mapvariety := flag.Bool("mapvariety", false, "render full-map variety proof sheets (current maps) into the output dir and exit")
 	npcp2 := flag.Bool("npcp2", false, "render NPC P2 multi-NPC town/interior/schedule/facility proofs into outDir and exit")
 	tavernbar := flag.Bool("tavernbar", false, "render the tavern-bar rework proofs (before/after, U counter, kegs/mugs, bald day/night, dialogue) into outDir and exit")
 	flag.Parse()
@@ -173,6 +174,12 @@ func main() {
 	}
 	if *diagwall {
 		renderDiagWallProof(outDir)
+		return
+	}
+	if *mapvariety {
+		if err := renderMapVarietyFull(outDir); err != nil {
+			panic(err)
+		}
 		return
 	}
 	if *bmeta {

@@ -26,13 +26,14 @@ func TestAlderburyTownBenchMarkerAndCollision(t *testing.T) {
 	if alderbury == nil {
 		t.Fatal("alderbury not found in catalog")
 	}
-	if len(alderbury.TownMap) != 28 {
-		t.Fatalf("alderbury town_map height = %d, want 28", len(alderbury.TownMap))
+	wantW, wantH := expectedDims("alderbury", ZoneTown)
+	if len(alderbury.TownMap) != wantH {
+		t.Fatalf("alderbury town_map height = %d, want %d", len(alderbury.TownMap), wantH)
 	}
 	benchTiles := 0
 	for y, row := range alderbury.TownMap {
-		if len([]rune(row)) != 54 {
-			t.Fatalf("alderbury town_map row %d width = %d, want 54", y, len([]rune(row)))
+		if len([]rune(row)) != wantW {
+			t.Fatalf("alderbury town_map row %d width = %d, want %d", y, len([]rune(row)), wantW)
 		}
 		for x, ch := range []rune(row) {
 			if ch == 'b' {
