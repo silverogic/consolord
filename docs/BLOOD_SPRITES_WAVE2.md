@@ -87,20 +87,21 @@ blood build -o consolord-blood.exe
 blood run --release -- --proof-sprites ../proof/blood-sprites
 ```
 - `blood check`: ok
-- `blood test --engine vm`: 51/51 통과 (기존 43 + 신규 sprite 6 + 기존/통합 머지분 반영)
-- `blood test --engine native`: 51/51 통과
-- `blood run --release -- --proof-sprites`: 29 PNG + `parity_selfcheck passed=222 failed=0`
-- Go 테스트/코드: 수정 없음(임시 오라클 파일은 모두 제거 후 커밋).
-- 최종 머지 후 결과는 아래 "5. 머지 노트" 참조.
+- `blood test --engine vm`: **56/56 통과** (머지된 main 통합 테스트 + 신규 sprite 6 포함)
+- `blood test --engine native`: **56/56 통과**
+- `blood build -o <out>`: ok (native 바이너리 생성 확인)
+- `blood run --release -- --proof-sprites ../proof/blood-sprites`: 29 PNG + `parity_selfcheck passed=222 failed=0`, `total_ms=3533`, 240px 프레임 ~2.66ms(BALD)/3.51ms(KNIGHT)
+- Go `go test ./...`: 전체 통과 (Go 코드/테스트는 수정하지 않음; 임시 오라클 파일은 모두 제거 후 커밋)
+- 머지 후 최종 검증도 위와 동일하게 재실행해 통과했다.
 
 ## 5. 머지 노트 (`main 9746bae` 머지)
-- `main 9746bae`(wave2 통합: UiState/Engine, HD 씬, WASM, parity 111/111)를 본 브랜치에 머지했다.
-- 공유 파일 충돌 해결 원칙:
-  - `blood/main.blood`: 기존 통합 기능을 보존하고 `--proof-sprites <dir>` 분기만 추가했다(디버그용 `--raw-dump` 제거).
-  - `blood/assets_gen.blood` / `blood/assets/manifest.json`: 210개 에셋(기존 142 + 신규 68)을 단일 매니페스트로 재생성해 양쪽 키를 모두 유지했다.
-  - `blood/render_tests.blood`: 에셋 수 기대값을 210으로 갱신(다른 테스트는 유지).
-  - `blood/render_scene.blood` / `ui_screens.blood` / `embedded.blood`: 본 브랜치에서 수정하지 않아 main 변경을 그대로 받았다.
-- 새 모듈은 대부분 독립 파일(`char_core`, `body_pose`, `motion`, `render_char`, `sprite_entities`, `sprite_proof`, `sprite_parity*`, `sprite_tests`, `hair_art_data`, `npc_avatars_data`, `proof_font`)로 추가되어 다른 워커의 렌더러/UI 변경과 독립적이다.
+- `main 9746bae`(wave2 통합: UiState/Engine, HD 씬, WASM, parity 111/111)를 `cfe60fa`로 머지했다. **충돌 없이 자동 머지**됐고(`git merge main --no-edit`, ort 전략), 공유 파일은 `blood/main.blood` 한 곳만 자동 병합됐다.
+- 공유 파일 처리:
+  - `blood/main.blood`: main의 통합 변경을 보존하고 `--proof-sprites <dir>` 분기만 추가된 상태로 병합됐다(디버그용 `--raw-dump`는 커밋 전 제거).
+  - `blood/assets_gen.blood` / `blood/assets/manifest.json`: main은 142개 에셋 그대로였고 본 브랜치의 210개(기존 142 + 신규 68) 매니페스트가 유지됐다.
+  - `blood/render_tests.blood`: 에셋 수 기대값만 142→210으로 갱신(다른 테스트는 유지).
+  - `blood/render_scene.blood` / `ui_screens.blood` / `embedded.blood`: 본 브랜치에서 수정하지 않아 main 변경이 그대로 반영됐다.
+- 새 모듈은 독립 파일(`char_core`, `body_pose`, `motion`, `render_char`, `sprite_entities`, `sprite_proof`, `sprite_parity*`, `sprite_tests`, `hair_art_data`, `npc_avatars_data`, `proof_font`)로 추가되어 다른 워커의 렌더러/UI 변경과 독립적이다. `render_scene` 통합 워커는 `sprite_entities.*` / `render_char.draw_character` API를 바로 호출할 수 있다.
 
 ## 6. 주요 파일
 - `blood/char_core.blood`, `blood/body_pose.blood`, `blood/motion.blood`, `blood/render_char.blood`

@@ -1,6 +1,6 @@
 strips=29
-total_ms=3319
+total_ms=3533
 parity_passed=222
 parity_failed=0
-bald_240_idle_frame_ms=2.56669
-knight_240_attack_frame_ms=3.6237766666666666
+bald_240_idle_frame_ms=2.6557383333333333
+knight_240_attack_frame_ms=3.5110316666666668
