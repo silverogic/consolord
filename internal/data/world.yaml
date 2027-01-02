@@ -8,9 +8,6 @@
   gear_stock: [healing_potion, iron_sword, oak_bow, apprentice_staff, leather_vest, straw_hat_gear, ranger_hood_gear, leather_boots_gear, traveler_pack]
   monsters: [slime, wolf]
   forage_items: [wild_herb, timber]
-  routes:
-    - { to: eisenberg, turns: 2 }
-    - { to: bruges, turns: 2 }
   town_exits:
     - { tile: ">", to_city: alderbury, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 셔우드 숲 (사냥터)", en: "East Gate → Sherwood Wilds" } }
   wilds_exits:
@@ -86,9 +83,6 @@
   gear_stock: [healing_potion, iron_sword, chainmail, iron_helm_gear, steel_greaves_gear, knight_cape_gear, traveler_pack, knight_blade]
   monsters: [goblin, rock_golem]
   forage_items: [iron_ore, coal]
-  routes:
-    - { to: alderbury, turns: 2 }
-    - { to: winchester, turns: 3 }
   town_exits:
     - { tile: ">", to_city: eisenberg, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 하르츠 갱도 (사냥터)", en: "East Gate → Harz Mines" } }
     - { tile: "1", to_city: alderbury, to_zone: wilds, spawn_tile: "1", label: { ko: "남문 → 셔우드 숲 (알더베리 방면)", en: "South Gate → Sherwood Wilds (to Alderbury)" } }
@@ -164,9 +158,6 @@
   gear_stock: [healing_potion, hunter_bow, chainmail, tricorn_hat_gear, wizard_hat_gear, silver_ring_gear, traveler_pack, merchant_pack]
   monsters: [pirate, sea_serpent]
   forage_items: [salt, wild_herb]
-  routes:
-    - { to: alderbury, turns: 2 }
-    - { to: winchester, turns: 3 }
   town_exits:
     - { tile: ">", to_city: bruges, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 북해 해안 (사냥터)", en: "East Gate → North Sea Coast" } }
     - { tile: "1", to_city: alderbury, to_zone: wilds, spawn_tile: "2", label: { ko: "북문 → 셔우드 숲 (알더베리 방면)", en: "North Gate → Sherwood Wilds (to Alderbury)" } }
@@ -242,9 +233,6 @@
   gear_stock: [healing_potion, knight_blade, hunter_bow, arcane_staff, plate_armor, iron_helm_gear, wizard_hat_gear, knight_cape_gear, royal_signet_gear, merchant_pack]
   monsters: [skeleton, dark_knight]
   forage_items: [wild_herb, gems]
-  routes:
-    - { to: eisenberg, turns: 3 }
-    - { to: bruges, turns: 3 }
   town_exits:
     - { tile: ">", to_city: winchester, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 성 알반 지하묘지", en: "East Gate → St. Alban Catacombs" } }
     - { tile: "1", to_city: eisenberg, to_zone: wilds, spawn_tile: "1", label: { ko: "북문 → 하르츠 갱도 (아이젠베르크 방면)", en: "North Gate → Harz Mines (to Eisenberg)" } }

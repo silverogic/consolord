@@ -77,22 +77,37 @@ func TestTavernEatAndRest(t *testing.T) {
 	}
 }
 
-func TestEconomyBuySellAndTravel(t *testing.T) {
+func TestEconomyBuySellAndMapTravel(t *testing.T) {
 	eng := newTestEngine(t, "merchant")
 	eng.BuyItem("wheat", 2)
 	if eng.Player.Inventory["wheat"] != 2 {
 		t.Fatalf("expected 2 wheat, got %d", eng.Player.Inventory["wheat"])
 	}
 
-	eng.TravelTo("eisenberg")
-	if eng.CityID != "eisenberg" {
-		t.Fatalf("expected to arrive at eisenberg, got %s", eng.CityID)
+	// Direct travel commands should no longer teleport or open a travel menu
+	eng.ExecuteCommand("travel eisenberg")
+	if eng.CityID != "alderbury" || eng.Screen != ScreenExplore {
+		t.Fatalf("expected direct travel command to be removed, got city=%s screen=%s", eng.CityID, eng.Screen)
 	}
-	// Resolve bandit ambush if triggered
-	if eng.Screen == ScreenCombat {
-		eng.Combat = nil
-		eng.Screen = ScreenExplore
+
+	// Walk through town gate to wilds, then through north road exit to eisenberg
+	wildsExit, ok := eng.ExitForTile('>')
+	if !ok {
+		t.Fatalf("expected town gate exit '>' in alderbury")
 	}
+	eng.StepThroughExit(wildsExit)
+	if eng.Zone != ZoneWilds || eng.CityID != "alderbury" {
+		t.Fatalf("expected to enter alderbury wilds, got city=%s zone=%s", eng.CityID, eng.Zone)
+	}
+	roadExit, ok := eng.ExitForTile('1')
+	if !ok {
+		t.Fatalf("expected wilds exit '1' to eisenberg")
+	}
+	eng.StepThroughExit(roadExit)
+	if eng.CityID != "eisenberg" || eng.Zone != ZoneTown {
+		t.Fatalf("expected to arrive at eisenberg town via map exit, got city=%s zone=%s", eng.CityID, eng.Zone)
+	}
+
 	goldBefore := eng.Player.Gold
 	eng.SellItem("wheat", 2)
 	if eng.Player.Inventory["wheat"] != 0 || eng.Player.Gold <= goldBefore {

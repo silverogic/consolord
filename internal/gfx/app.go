@@ -599,10 +599,6 @@ func (a *App) updateGame() error {
 			a.hideSide = !a.hideSide
 			a.sound.PlaySFX("click")
 		}
-		if inpututil.IsKeyJustPressed(ebiten.KeyM) {
-			a.engine.Screen = game.ScreenTravel
-			a.sound.PlaySFX("click")
-		}
 
 	case game.ScreenDialogue:
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
@@ -757,19 +753,6 @@ func (a *App) updateGame() error {
 			} else {
 				a.sound.PlaySFX("coin")
 			}
-		}
-
-	case game.ScreenTravel:
-		routes := a.engine.CurrentCity().Routes
-		for i, k := range []ebiten.Key{ebiten.Key1, ebiten.Key2, ebiten.Key3, ebiten.Key4} {
-			if inpututil.IsKeyJustPressed(k) && i < len(routes) {
-				a.engine.TravelTo(routes[i].To)
-				a.sound.PlayFootstep(true, a.playerMotion.StepCount())
-			}
-		}
-		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-			a.engine.Screen = game.ScreenExplore
-			a.sound.PlaySFX("click")
 		}
 	}
 
@@ -994,8 +977,6 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		a.drawBoard(screen, mainX, mainY, mainW, mainH)
 	case game.ScreenCombat:
 		a.drawCombat(screen, mainX, mainY, mainW, mainH)
-	case game.ScreenTravel:
-		a.drawTravel(screen, mainX, mainY, mainW, mainH)
 	}
 
 	if !(a.hideSide && e.Screen == game.ScreenExplore) {
@@ -2277,29 +2258,6 @@ func (a *App) drawCombatWeaponFX(screen *ebiten.Image, hx, hy, ex, ey float32) {
 		}
 		a.drawText(screen, a.fx.DmgText, tx+2, ty+2, 24, color.RGBA{0x10, 0x0C, 0x0A, alpha})
 		a.drawText(screen, a.fx.DmgText, tx, ty, 24, color.RGBA{col.R, col.G, col.B, alpha})
-	}
-}
-
-func (a *App) drawTravel(screen *ebiten.Image, x, y, w, h int) {
-	e := a.engine
-	lang := a.i18n.Lang()
-	city := e.CurrentCity()
-
-	titleMaxW := w - 48
-	if coach := a.assets.Portraits["npc_coachman"]; coach != nil {
-		a.drawPortraitBox(screen, coach, x+w-92, y+12, 64, 64)
-		titleMaxW = w - 124
-	}
-	a.drawTextClipped(screen, a.i18n.T("travel.title", city.Name.Get(lang)), x+24, y+20, titleMaxW, 22, colGold)
-	a.drawTextWrapped(screen, a.i18n.T("travel.desc"), x+24, y+54, titleMaxW, 16, 22, colMuted)
-
-	for i, r := range city.Routes {
-		dest := e.Cat.CityByID[r.To]
-		ry := y + 100 + i*100
-		drawBox(screen, x+24, ry, w-48, 84, colPromptBg, colBorder)
-		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s   (%d turns, STM -%d)", i+1, dest.Name.Get(lang), r.Turns, r.Turns*10),
-			x+40, ry+14, w-80, 18, colGold)
-		a.drawTextWrapped(screen, dest.Desc.Get(lang), x+40, ry+46, w-80, 15, 20, colCream)
 	}
 }
 
