@@ -1835,6 +1835,8 @@ func hdPropHeight(id string) float64 {
 		return 88
 	case "well", "cart":
 		return 58
+	case "bench":
+		return 40
 	default:
 		return 40
 	}

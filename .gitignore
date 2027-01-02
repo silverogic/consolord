@@ -10,6 +10,9 @@
 *.save.json
 consolord_save.json
 
+# Local proof scratch output (town bench & friends)
+/proof/town-bench/
+
 # OS / IDE
 .DS_Store
 .idea/

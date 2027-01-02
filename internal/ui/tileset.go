@@ -441,6 +441,44 @@ func DrawBarrel(fb *Framebuffer, px, py int) {
 	fb.FillRect(px+2, py+5, 5, 1, ColStoneDark)
 }
 
+// DrawBench renders a 2-tile-wide oak bench with a slatted backrest, iron
+// armrests and a thick plank seat. It is the 16-bit fallback for bench.png and
+// spans x..x+15 (two 8px tiles) with its ground contact on py+7.
+func DrawBench(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+8, py+7, 7, 2)
+	// Back posts (warm lit left edge, shaded right edge)
+	fb.FillRect(px+1, py-3, 2, 7, ColInk)
+	fb.FillRect(px+13, py-3, 2, 7, ColInk)
+	fb.FillRect(px+1, py-3, 1, 6, ColWoodLight)
+	fb.FillRect(px+14, py-3, 1, 6, ColWoodMid)
+	// Top rail
+	fb.FillRect(px+2, py-3, 12, 2, ColInk)
+	fb.FillRect(px+2, py-3, 12, 1, ColWoodHi)
+	fb.FillRect(px+3, py-2, 10, 1, ColWoodMid)
+	// Vertical back slats over dark gaps
+	fb.FillRect(px+3, py-1, 10, 3, ColInk)
+	for i := 0; i < 5; i++ {
+		sx := px + 3 + i*2
+		fb.FillRect(sx, py-1, 1, 2, ColWoodLight)
+		fb.FillRect(sx, py, 1, 1, ColWoodMid)
+	}
+	// Iron armrests
+	fb.FillRect(px, py, 3, 2, ColInk)
+	fb.FillRect(px, py, 2, 1, ColStoneMid)
+	fb.FillRect(px+13, py, 3, 2, ColInk)
+	fb.FillRect(px+14, py, 2, 1, ColStoneMid)
+	// Thick seat plank
+	fb.FillRect(px, py+2, 16, 3, ColInk)
+	fb.FillRect(px+1, py+2, 14, 1, ColWoodHi)
+	fb.FillRect(px+1, py+3, 14, 1, ColWoodMid)
+	fb.FillRect(px+1, py+4, 14, 1, ColWoodDark)
+	// Front legs
+	fb.FillRect(px+2, py+5, 2, 2, ColInk)
+	fb.FillRect(px+12, py+5, 2, 2, ColInk)
+	fb.FillRect(px+2, py+5, 1, 2, ColWoodLight)
+	fb.FillRect(px+12, py+5, 1, 2, ColWoodMid)
+}
+
 // DrawFlowerBox renders a medieval wooden flower planter.
 func DrawFlowerBox(fb *Framebuffer, px, py int) {
 	fb.DrawContactShadow(px+4, py+7, 3, 1)

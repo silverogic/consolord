@@ -87,6 +87,7 @@ func main() {
 	before := flag.String("bcompare", "", "directory with 'before' building PNGs; renders <out>/buildings_p1_compare.png")
 	citySheet := flag.Bool("bcities", false, "render <out>/buildings_cities.png (4 cities x 7 buildings facade sheet)")
 	nightSheet := flag.Bool("bnight", false, "render <out>/buildings_night.png (day vs night window/forge/smoke/sign FX proof)")
+	bench := flag.Bool("bench", false, "render only the Alderbury town bench proof sheets into the output dir (e.g. -bench proof/town-bench)")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -126,6 +127,12 @@ func main() {
 	}
 	if *before != "" {
 		renderBuildingCompare(filepath.Join(outDir, "buildings_p1_compare.png"), *before)
+	}
+	if *bench {
+		if err := renderAlderburyBenchProof(outDir); err != nil {
+			panic(err)
+		}
+		return
 	}
 	if *shadow {
 		assets, err := gfx.LoadAssets()
