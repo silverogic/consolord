@@ -427,18 +427,30 @@ func measureGearImage(im *image.NRGBA) GearLayerMetric {
 
 func allowedGearColors(r data.GearRecipe) map[color.NRGBA]bool {
 	allowed := map[color.NRGBA]bool{}
-	addRamp := func(ramp [3]uint32) {
-		p := recipeRamp(ramp)
-		for _, c := range p {
+	addRamp := func(gr gearRamp) {
+		for _, c := range gr.stops() {
 			if c.A != 0 {
 				allowed[c] = true
 			}
 		}
 	}
-	addRamp(r.PrimaryRamp)
-	addRamp(r.TrimRamp)
-	if r.AccentRamp[0] != 0 || r.AccentRamp[1] != 0 || r.AccentRamp[2] != 0 {
-		addRamp(r.AccentRamp)
+	materialKind := r.Material.Kind
+	if materialKind == "none" {
+		materialKind = ""
+	}
+	addRamp(gearRampForRecipe(r.PrimaryToken, r.PrimaryRamp, materialKind))
+	addRamp(gearRampForRecipe(r.TrimToken, r.TrimRamp, ""))
+	if r.AccentToken != "" || r.AccentRamp[0] != 0 || r.AccentRamp[1] != 0 || r.AccentRamp[2] != 0 {
+		kind := r.AccentMat.Kind
+		if kind == "" {
+			kind = "cloth"
+		}
+		addRamp(gearRampForRecipe(r.AccentToken, r.AccentRamp, kind))
+	}
+	if r.Pattern.Token != "" {
+		if pr, ok := gearRampFromToken(r.Pattern.Token); ok {
+			addRamp(pr)
+		}
 	}
 	allowed[ui.ToNRGBA(ui.ColInk)] = true
 	allowed[ui.ToNRGBA(ui.ColSpriteInk)] = true
@@ -477,6 +489,7 @@ func checkGearLayerQA(recipe data.GearRecipe, im *image.NRGBA, m GearLayerMetric
 		})
 	}
 	outlineBad, alphaBad, paletteBad, fringeBad := 0, 0, 0, 0
+	used := map[color.NRGBA]bool{}
 	b := im.Bounds()
 	for y := b.Min.Y; y < b.Max.Y; y++ {
 		for x := b.Min.X; x < b.Max.X; x++ {
@@ -484,6 +497,7 @@ func checkGearLayerQA(recipe data.GearRecipe, im *image.NRGBA, m GearLayerMetric
 			if c.A == 0 {
 				continue
 			}
+			used[c] = true
 			if c.A < 255 {
 				alphaBad++
 			}
@@ -514,6 +528,25 @@ func checkGearLayerQA(recipe data.GearRecipe, im *image.NRGBA, m GearLayerMetric
 		add("coverage_empty", "fail", "rendered layer has zero opaque pixels")
 	} else if m.OpaquePixels < 20 {
 		add("coverage_low", "warn", fmt.Sprintf("only %d opaque pixels", m.OpaquePixels))
+	}
+	// P1 material identity: a recipe that opts into a material must actually
+	// render layered tones from that material ramp (cloth 3+ tones, metal
+	// includes its specular glint stop).
+	if recipe.Material.Kind != "" && recipe.Material.Kind != "none" {
+		matKind := recipe.Material.Kind
+		primary := gearRampForRecipe(recipe.PrimaryToken, recipe.PrimaryRamp, matKind)
+		rampHits := 0
+		for _, c := range []color.NRGBA{primary.deep, primary.shadow, primary.mid, primary.highlight} {
+			if used[c] {
+				rampHits++
+			}
+		}
+		needSpec := primary.hasSpec && (matKind == "steel" || matKind == "iron" || matKind == "brass" || matKind == "gold" || matKind == "chain")
+		specHit := !needSpec || used[primary.specular]
+		minHits := 2
+		if rampHits < minHits || !specHit {
+			add("material_missing", "fail", fmt.Sprintf("material %s tones=%d/%d specular=%v (want >=%d tones and specular for metals)", matKind, rampHits, 4, specHit, minHits))
+		}
 	}
 	return issues
 }
@@ -613,6 +646,41 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 		}
 	}
 	qa.Layers = len(res.Layers)
+	for i := range res.Layers {
+		layerByKey[res.Layers[i].RecipeID+"|"+res.Layers[i].BodyType+"|"+res.Layers[i].Direction] = &res.Layers[i]
+	}
+
+	// P1 direction similarity QA: torso garments need a distinct back design
+	// (>=20% down/up pixel diff or an explicit back_detail element).
+	refBody := bodyTypes[0]
+	for _, b := range bodyTypes {
+		if b == "balanced" {
+			refBody = b
+			break
+		}
+	}
+	for _, recipe := range recipes {
+		if recipe.Slot != "top" && recipe.Slot != "full_body" {
+			continue
+		}
+		down := layerByKey[recipe.ID+"|"+refBody+"|down"]
+		up := layerByKey[recipe.ID+"|"+refBody+"|up"]
+		if down == nil || up == nil {
+			continue
+		}
+		diff := pixelDiffPct(down.Image, up.Image)
+		if diff < 20.0 && (recipe.BackDetail == "" || recipe.BackDetail == "none") {
+			msg := fmt.Sprintf("down/up pixel diff %.1f%% < 20%% and no back_detail", diff)
+			issue := GearQAIssue{
+				Code: "direction_too_similar", Severity: "fail", Recipe: recipe.ID,
+				Slot: recipe.Slot, BodyType: refBody, Direction: "down/up", Message: msg,
+			}
+			qa.IssueCodeCount[issue.Code]++
+			qa.Failures++
+			qa.Issues = append(qa.Issues, issue)
+		}
+	}
+
 	for _, l := range res.Layers {
 		key := l.RecipeID + "|" + l.BodyType + "|" + l.Direction
 		if layerFailed[key] {
@@ -628,9 +696,6 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 		qa.IssueCodeCount = nil
 	}
 	res.QA = qa
-	for i := range res.Layers {
-		layerByKey[res.Layers[i].RecipeID+"|"+res.Layers[i].BodyType+"|"+res.Layers[i].Direction] = &res.Layers[i]
-	}
 
 	// Contact sheets are built from the already-rendered deterministic layers.
 	sheets, err := buildGearContactSheets(recipes, res.Options, layerByKey)
@@ -734,6 +799,12 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 		"TestGearPipelineQA",
 		"TestGearCatalogIncludesBaselineSections",
 		"TestGearPresetCasesAndQAPass",
+		"TestGearMaterialTextureSignatures",
+		"TestGearDirectionsDistinct",
+		"TestGearFitsAllBodyTypes",
+		"TestGearSocketAnchors",
+		"TestGearProceduralPaletteAndFringe",
+		"TestGearSilhouetteReadability72px",
 	}
 
 	for _, name := range ui.GearTokenNames() {
@@ -825,8 +896,8 @@ func markdownBool(v bool) string {
 
 func buildGearCatalogMarkdown(cat GearCatalog) string {
 	var sb strings.Builder
-	sb.WriteString("# Consolord Gear Asset Catalog (P0 Baseline)\n\n")
-	sb.WriteString("- **Generated by**: `go run ./cmd/generate-gear -out proof/gear-p0 -bodytypes all -dirs all`\n")
+	sb.WriteString("# Consolord Gear Asset Catalog (P1 Layered)\n\n")
+	sb.WriteString("- **Generated by**: `go run ./cmd/generate-gear -out proof/gear-p1 -bodytypes all -dirs all`\n")
 	sb.WriteString("- **Deterministic manifest**: setup uses `testdata/gear_manifest.sha256` (`-update-golden` to refresh)\n")
 	sb.WriteString(fmt.Sprintf("- **Canvas / motion**: %s, `%s`, `%s`\n", cat.Measurement.Canvas, cat.Measurement.Motion, cat.Measurement.Spec))
 	sb.WriteString(fmt.Sprintf("- **Body types**: %s\n", strings.Join(cat.Measurement.BodyTypes, ", ")))
@@ -934,7 +1005,11 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("| `internal/data/gear_tokens.go` | canonical raw gear token ramp table |\n")
 	sb.WriteString("| `internal/data/equipment_bindings.yaml` + `bindings.go` | data-driven outfit → bottom/gloves/shoes/wearable and back/weapon alias table |\n")
 	sb.WriteString("| `internal/ui/material.go` | `MaterialRamp`, `GearToken`, `GearPaletteEntries` public material library |\n")
-	sb.WriteString("| `internal/gfx/gear_generator.go` | 6-slot silhouette renderer and `RenderGearLayerCPU` / `RenderEquippedBodyCPU` |\n")
+	sb.WriteString("| `internal/gfx/gear_generator.go` | 6-slot entry points `RenderGearLayerCPU` / `RenderEquippedBodyCPU` |\n")
+	sb.WriteString("| `internal/gfx/gear_mask.go` | region-tagged logical mask + layered render orchestration |\n")
+	sb.WriteString("| `internal/gfx/gear_shading.go` | direction-aware multi-tone shading, folds, AO, warm outline |\n")
+	sb.WriteString("| `internal/gfx/gear_material.go` | material ramp resolution (deep/specular), weave/grain/chain/sheen/glint textures, wear |\n")
+	sb.WriteString("| `internal/gfx/gear_trim.go` | collar/cuffs/hem/belt/buckle/rivets/buttons/bib/straps/lacing/stole/pockets + patterns/emblems |\n")
 	sb.WriteString("| `internal/gfx/preview_cpu.go` + `paperdoll.go` + `wearable.go` | hybrid composition, legacy back preservation, binding resolution |\n")
 	sb.WriteString("| `internal/gfx/gear_pipeline.go` | deterministic matrix render, QA, contact sheets, catalog.json/md, sha256 manifest |\n")
 	sb.WriteString("| `cmd/generate-gear/main.go` | CLI (`-check`, `-out`, `-bodytypes`, `-dirs`, `-update-golden`) |\n")
@@ -952,13 +1027,14 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("- `sheets/gear_bodytypes.png` — every bound outfit across balanced/compact/broad/tall.\n")
 	sb.WriteString("- `sheets/gear_bald_verify.png` — bald (no hair, no headgear, no beard) character wearing every bound outfit in down/right/up/left order.\n")
 	sb.WriteString("- `sheets/gear_npc_p0_bald.png` — P0 NPC presets (tavern keeper, bishop) in preset + balanced body, bald/no-headgear verification cuts.\n")
+	sb.WriteString("- `sheets/gear_materials.png` — 2x zoomed material/fold/weave detail rows for representative recipes in down/right/up.\n")
 	sb.WriteString("\n")
 
 	sb.WriteString("## Golden / Verification Commands\n\n")
 	sb.WriteString("```powershell\n")
 	sb.WriteString("go run ./cmd/generate-gear -check\n")
-	sb.WriteString("go run ./cmd/generate-gear -out proof/gear-p0 -bodytypes all -dirs all -update-golden\n")
-	sb.WriteString("go run ./cmd/previewproof -out proof/gear-p0/previewproof -preset gear -fail-on-anomaly\n")
+	sb.WriteString("go run ./cmd/generate-gear -out proof/gear-p1 -bodytypes all -dirs all -update-golden\n")
+	sb.WriteString("go run ./cmd/previewproof -out proof/gear-p1/previewproof -preset gear -fail-on-anomaly\n")
 	sb.WriteString("go run ./cmd/verify-assets\n")
 	sb.WriteString("go test -count=1 ./...\n")
 	sb.WriteString("```\n")

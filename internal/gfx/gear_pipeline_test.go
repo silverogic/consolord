@@ -149,7 +149,7 @@ func TestGearCatalogIncludesBaselineSections(t *testing.T) {
 	}
 	md := string(res.CatalogMD)
 	for _, want := range []string{
-		"# Consolord Gear Asset Catalog (P0 Baseline)",
+		"# Consolord Gear Asset Catalog (P1 Layered)",
 		"## QA Summary",
 		"## Layers — Recipe / Tone / Direction / Fit Baseline",
 		"## Body-Type Fit Metrics",
