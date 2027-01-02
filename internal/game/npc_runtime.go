@@ -238,6 +238,127 @@ func (e *Engine) StepNPCs() []NPCMoveEvent {
 	return events
 }
 
+// NpcInteractRadiusTiles is the Chebyshev interaction range shared by roster
+// NPC dialogue and facility prompts.
+const NpcInteractRadiusTiles = 2
+
+// InteractionKind identifies the explore [E]/[Enter] target chosen by
+// ResolveExploreInteraction.
+type InteractionKind int
+
+const (
+	InteractionNone InteractionKind = iota
+	InteractionFacility
+	InteractionNPC
+)
+
+// ExploreInteraction is the deterministic result of explore interaction
+// priority resolution. Facility is set for InteractionFacility; NPC is set for
+// InteractionNPC.
+type ExploreInteraction struct {
+	Kind     InteractionKind
+	Facility rune
+	NPC      data.NpcSpec
+}
+
+// facilitySymbolAt returns the facility/door trigger rune represented by ch in
+// zone, mirroring NearbyFacility's trigger table.
+func facilitySymbolAt(ch rune, zone ZoneType) rune {
+	switch zone {
+	case ZoneTown:
+		switch ch {
+		case 'T', 'A', 'M', 'B', '>', 'N':
+			return ch
+		}
+	case ZoneTavern:
+		switch ch {
+		case 'K', 'R', '<':
+			return ch
+		}
+	case ZoneChapel:
+		switch ch {
+		case 'K', 'T', 'B', '<':
+			return ch
+		}
+	case ZoneWilds:
+		if ch == '<' {
+			return ch
+		}
+	}
+	return 0
+}
+
+// AdjacentFacility returns the first facility/door trigger rune within one
+// Chebyshev tile of the player (the tile the player is directly facing or
+// standing beside), or 0. This is the "facility/door on its tile" tier of the
+// interaction priority.
+func (e *Engine) AdjacentFacility() rune {
+	if e == nil || e.Map == nil || e.IsSitting() {
+		return 0
+	}
+	px, py := e.Map.PlayerX, e.Map.PlayerY
+	for dy := -1; dy <= 1; dy++ {
+		for dx := -1; dx <= 1; dx++ {
+			if dx == 0 && dy == 0 {
+				continue
+			}
+			nx, ny := px+dx, py+dy
+			if ny < 0 || ny >= e.Map.Height || nx < 0 || nx >= len(e.Map.Tiles[ny]) {
+				continue
+			}
+			if f := facilitySymbolAt(e.Map.Tiles[ny][nx], e.Zone); f != 0 {
+				return f
+			}
+		}
+	}
+	return 0
+}
+
+// ResolveExploreInteraction applies the explore interaction priority:
+//  1. nearest roster NPC within the 2-tile dialogue range — this wins even
+//     when a solid counter/bar tile sits in between (e.g. player south of the
+//     bar, keeper on the north/inside tile two tiles away), so counter service
+//     tiles never hijack NPC talk,
+//  2. facility/door directly on/adjacent to the player tile (Chebyshev <= 1),
+//  3. any facility/door within the wider 2-tile prompt radius,
+//  4. none (the UI may then fall back to seating / walk hints).
+//
+// Deterministic and side-effect free.
+func (e *Engine) ResolveExploreInteraction() ExploreInteraction {
+	if e == nil || e.Map == nil || e.IsSitting() {
+		return ExploreInteraction{}
+	}
+	if npc, ok := e.NearbyNPC(); ok {
+		return ExploreInteraction{Kind: InteractionNPC, NPC: npc}
+	}
+	if f := e.AdjacentFacility(); f != 0 {
+		return ExploreInteraction{Kind: InteractionFacility, Facility: f}
+	}
+	if f := e.NearbyFacility(); f != 0 {
+		return ExploreInteraction{Kind: InteractionFacility, Facility: f}
+	}
+	return ExploreInteraction{}
+}
+
+// InteractExplore executes the priority-resolved explore interaction and
+// reports whether it started a dialogue or facility/door interaction. It does
+// not handle seating (UI-owned); callers check NearbySeat when it returns false.
+func (e *Engine) InteractExplore() bool {
+	if e == nil || e.Screen != ScreenExplore || e.IsSitting() {
+		return false
+	}
+	inter := e.ResolveExploreInteraction()
+	switch inter.Kind {
+	case InteractionNPC:
+		return e.StartDialogueWithNPC(inter.NPC.ID)
+	case InteractionFacility:
+		e.Interact()
+		return true
+	default:
+		return false
+	}
+}
+
 // NearbyNPC returns the closest roster NPC within the 2-tile interaction
 // radius (Chebyshev, matching NearbyFacility). Ties resolve by Manhattan
 // distance then ID for determinism.
@@ -264,7 +385,7 @@ func (e *Engine) NearbyNPC() (data.NpcSpec, bool) {
 		if dy > cheb {
 			cheb = dy
 		}
-		if cheb == 0 || cheb > 2 {
+		if cheb == 0 || cheb > NpcInteractRadiusTiles {
 			continue
 		}
 		man := dx + dy
@@ -293,6 +414,19 @@ func (e *Engine) StartDialogueWithNPC(id string) bool {
 	e.DialogueIdx = 0
 	e.Screen = ScreenDialogue
 	return true
+}
+
+// CloseDialogue cleanly exits the dialogue screen and clears the active NPC
+// and line index. Safe to call when already closed.
+func (e *Engine) CloseDialogue() {
+	if e == nil {
+		return
+	}
+	e.ActiveNPCID = ""
+	e.DialogueIdx = 0
+	if e.Screen == ScreenDialogue {
+		e.Screen = ScreenExplore
+	}
 }
 
 // CurrentDialogues returns the active dialogue lines for the current NPC,
