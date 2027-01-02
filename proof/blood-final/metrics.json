@@ -1,0 +1,2050 @@
+{
+  "generatedAt": "2027-01-02T15:22:58.125Z",
+  "chrome": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "artifactSizes": {
+    "wasmUi": {
+      "file": "blood/dist/blood_ui.wasm",
+      "bytes": 8872014,
+      "sha256": "88386bdfce1ff0b3ef0e9c4440f689b4f61add0498cab2e057908d04367cf593"
+    },
+    "exe": {
+      "file": "blood/dist/consolord.exe",
+      "bytes": 11095040,
+      "sha256": "b511204a35046abd1bb7009f1436647076fd4aa3e2d143fd8aa10e527450122d"
+    },
+    "renderWasm": {
+      "file": "blood/dist/consolord_render.wasm",
+      "bytes": 6829877,
+      "sha256": "e8c3de0df23d38c079203c396d566b6c517922cc424f7dbeb2345e027de90bfc"
+    }
+  },
+  "wasmBytes": 8872014,
+  "startup": {
+    "audioDecodeMs": 63.5,
+    "audioFiles": 21,
+    "moduleFetchInstantiateMs": 54,
+    "atlasFetchDecodeMs": 61,
+    "imagesFetchDecodeMs": 20.5,
+    "timeToFirstFrameMs": 466.7,
+    "totalBootMs": 234.9
+  },
+  "atlas": {
+    "faces": [
+      {
+        "file": "atlas_16.png",
+        "idx": 0,
+        "pngBytes": 81870,
+        "decodeMs": 4.5
+      },
+      {
+        "file": "atlas_22.png",
+        "idx": 1,
+        "pngBytes": 262985,
+        "decodeMs": 13.8
+      },
+      {
+        "file": "atlas_30.png",
+        "idx": 2,
+        "pngBytes": 381927,
+        "decodeMs": 23.9
+      }
+    ],
+    "totalPngBytes": 726782,
+    "totalDecodeMs": 42.19999998807907
+  },
+  "atlasMetricsFile": "atlas_metrics.json",
+  "audioLoad": {
+    "decodeMs": 63.5,
+    "files": 21,
+    "bytes": 3980066,
+    "filesDetail": [
+      {
+        "kind": "bgm",
+        "id": 0,
+        "name": "town",
+        "url": "audio/bgm_town.wav",
+        "bytes": 592748,
+        "duration": 13.44,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 1,
+        "name": "eisenberg",
+        "url": "audio/bgm_eisenberg.wav",
+        "bytes": 366956,
+        "duration": 8.32,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 2,
+        "name": "bruges",
+        "url": "audio/bgm_bruges.wav",
+        "bytes": 423404,
+        "duration": 9.6,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 3,
+        "name": "winchester",
+        "url": "audio/bgm_winchester.wav",
+        "bytes": 352844,
+        "duration": 8,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 4,
+        "name": "tavern",
+        "url": "audio/bgm_tavern.wav",
+        "bytes": 359900,
+        "duration": 8.16,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 5,
+        "name": "chapel",
+        "url": "audio/bgm_chapel.wav",
+        "bytes": 564524,
+        "duration": 12.8,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 6,
+        "name": "wilds",
+        "url": "audio/bgm_wilds.wav",
+        "bytes": 479852,
+        "duration": 10.88,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 7,
+        "name": "combat",
+        "url": "audio/bgm_combat.wav",
+        "bytes": 239948,
+        "duration": 5.44,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "bgm",
+        "id": 8,
+        "name": "select",
+        "url": "audio/bgm_select.wav",
+        "bytes": 476322,
+        "duration": 10.8,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 0,
+        "name": "step_stone_l",
+        "url": "audio/sfx_step_stone_l.wav",
+        "bytes": 5116,
+        "duration": 0.115,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 1,
+        "name": "step_stone_r",
+        "url": "audio/sfx_step_stone_r.wav",
+        "bytes": 5116,
+        "duration": 0.115,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 2,
+        "name": "step_grass_l",
+        "url": "audio/sfx_step_grass_l.wav",
+        "bytes": 5116,
+        "duration": 0.115,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 3,
+        "name": "step_grass_r",
+        "url": "audio/sfx_step_grass_r.wav",
+        "bytes": 5116,
+        "duration": 0.115,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 4,
+        "name": "click",
+        "url": "audio/sfx_click.wav",
+        "bytes": 3130,
+        "duration": 0.07,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 5,
+        "name": "coin",
+        "url": "audio/sfx_coin.wav",
+        "bytes": 12392,
+        "duration": 0.28,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 6,
+        "name": "eat",
+        "url": "audio/sfx_eat.wav",
+        "bytes": 15920,
+        "duration": 0.36,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 7,
+        "name": "attack",
+        "url": "audio/sfx_attack.wav",
+        "bytes": 6218,
+        "duration": 0.14,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 8,
+        "name": "skill",
+        "url": "audio/sfx_skill.wav",
+        "bytes": 14156,
+        "duration": 0.32,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 9,
+        "name": "hit",
+        "url": "audio/sfx_hit.wav",
+        "bytes": 7100,
+        "duration": 0.16,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 10,
+        "name": "victory",
+        "url": "audio/sfx_victory.wav",
+        "bytes": 30032,
+        "duration": 0.68,
+        "channels": 1,
+        "sampleRate": 48000
+      },
+      {
+        "kind": "sfx",
+        "id": 11,
+        "name": "door",
+        "url": "audio/sfx_door.wav",
+        "bytes": 14156,
+        "duration": 0.32,
+        "channels": 1,
+        "sampleRate": 48000
+      }
+    ]
+  },
+  "images": [
+    {
+      "file": "slime.png",
+      "slot": 0,
+      "bytes": 13061,
+      "ok": true,
+      "decodeMs": 0.3
+    },
+    {
+      "file": "wolf.png",
+      "slot": 1,
+      "bytes": 10412,
+      "ok": true,
+      "decodeMs": 0.2
+    },
+    {
+      "file": "npc_innkeeper.png",
+      "slot": 2,
+      "bytes": 37532,
+      "ok": true,
+      "decodeMs": 0.3
+    },
+    {
+      "file": "npc_bishop.png",
+      "slot": 3,
+      "bytes": 6614,
+      "ok": true,
+      "decodeMs": 0.2
+    },
+    {
+      "file": "npc_merchant.png",
+      "slot": 4,
+      "bytes": 40393,
+      "ok": true,
+      "decodeMs": 0.4
+    },
+    {
+      "file": "npc_guildmaster.png",
+      "slot": 5,
+      "bytes": 37569,
+      "ok": true,
+      "decodeMs": 0.3
+    },
+    {
+      "file": "tavern_interior.png",
+      "slot": 6,
+      "bytes": 136750,
+      "ok": true,
+      "decodeMs": 1.6
+    }
+  ],
+  "tick": {
+    "frames": 44,
+    "avgMs": 12.155,
+    "p95Ms": 20.3,
+    "maxMs": 228.6
+  },
+  "render": {
+    "lastTickMs": 20,
+    "lastPutImageMs": 0.5,
+    "fbBytes": 3686400,
+    "width": 1280,
+    "height": 720
+  },
+  "perf": {
+    "creation": {
+      "hostTick": {
+        "frames": 48,
+        "avgMs": 16.837,
+        "p95Ms": 49.2,
+        "maxMs": 298.6
+      },
+      "rawTick": {
+        "avg": 9.41,
+        "p95": 9.1,
+        "max": 53.6,
+        "min": 6.1
+      },
+      "render": {
+        "lastTickMs": 49.2,
+        "lastPutImageMs": 0.4,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 30
+    },
+    "explore_town": {
+      "hostTick": {
+        "frames": 52,
+        "avgMs": 11.115,
+        "p95Ms": 19.4,
+        "maxMs": 235.7
+      },
+      "rawTick": {
+        "avg": 6.09,
+        "p95": 17.3,
+        "max": 18.3,
+        "min": 2.7
+      },
+      "render": {
+        "lastTickMs": 19.5,
+        "lastPutImageMs": 0.4,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 32
+    },
+    "inventory": {
+      "hostTick": {
+        "frames": 52,
+        "avgMs": 12.367,
+        "p95Ms": 24.7,
+        "maxMs": 205.5
+      },
+      "rawTick": {
+        "avg": 10.04,
+        "p95": 20.2,
+        "max": 26.6,
+        "min": 6.4
+      },
+      "render": {
+        "lastTickMs": 7.9,
+        "lastPutImageMs": 0.3,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 15
+    },
+    "market": {
+      "hostTick": {
+        "frames": 52,
+        "avgMs": 16,
+        "p95Ms": 16.3,
+        "maxMs": 414.3
+      },
+      "rawTick": {
+        "avg": 7.85,
+        "p95": 15.7,
+        "max": 16.9,
+        "min": 5.1
+      },
+      "render": {
+        "lastTickMs": 5.9,
+        "lastPutImageMs": 0.3,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 12
+    },
+    "board": {
+      "hostTick": {
+        "frames": 52,
+        "avgMs": 11.91,
+        "p95Ms": 14.8,
+        "maxMs": 234.6
+      },
+      "rawTick": {
+        "avg": 7.89,
+        "p95": 14.9,
+        "max": 16.8,
+        "min": 5.2
+      },
+      "render": {
+        "lastTickMs": 7.2,
+        "lastPutImageMs": 0.4,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 12
+    },
+    "tavern": {
+      "hostTick": {
+        "frames": 51,
+        "avgMs": 8.722,
+        "p95Ms": 21,
+        "maxMs": 126.2
+      },
+      "rawTick": {
+        "avg": 5.9,
+        "p95": 18.5,
+        "max": 20,
+        "min": 3.4
+      },
+      "render": {
+        "lastTickMs": 4.2,
+        "lastPutImageMs": 0.2,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 20
+    },
+    "chapel": {
+      "hostTick": {
+        "frames": 51,
+        "avgMs": 7.971,
+        "p95Ms": 13,
+        "maxMs": 113.3
+      },
+      "rawTick": {
+        "avg": 7.11,
+        "p95": 17.3,
+        "max": 17.9,
+        "min": 3.3
+      },
+      "render": {
+        "lastTickMs": 4.3,
+        "lastPutImageMs": 0.4,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 21
+    },
+    "combat": {
+      "hostTick": {
+        "frames": 88,
+        "avgMs": 15.524,
+        "p95Ms": 24,
+        "maxMs": 269.6
+      },
+      "rawTick": {
+        "avg": 7.62,
+        "p95": 8.7,
+        "max": 13.1,
+        "min": 6.6
+      },
+      "render": {
+        "lastTickMs": 13.4,
+        "lastPutImageMs": 0.3,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 20
+    },
+    "wilds": {
+      "hostTick": {
+        "frames": 69,
+        "avgMs": 16.287,
+        "p95Ms": 21.2,
+        "maxMs": 268.1
+      },
+      "rawTick": {
+        "avg": 9.43,
+        "p95": 17.8,
+        "max": 19.2,
+        "min": 6.6
+      },
+      "render": {
+        "lastTickMs": 8.8,
+        "lastPutImageMs": 0.5,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 14
+    },
+    "explore_bald": {
+      "hostTick": {
+        "frames": 72,
+        "avgMs": 10.186,
+        "p95Ms": 20.5,
+        "maxMs": 242
+      },
+      "rawTick": {
+        "avg": 7.66,
+        "p95": 23.2,
+        "max": 26.4,
+        "min": 3.2
+      },
+      "render": {
+        "lastTickMs": 11.1,
+        "lastPutImageMs": 0.4,
+        "fbBytes": 3686400,
+        "width": 1280,
+        "height": 720
+      },
+      "cacheLen": 36
+    },
+    "walk_hold_d": {
+      "hostTick": {
+        "frames": 87,
+        "avgMs": 10.214,
+        "p95Ms": 22,
+        "maxMs": 237.4
+      }
+    },
+    "run_hold_shift_d": {
+      "hostTick": {
+        "frames": 143,
+        "avgMs": 6.137,
+        "p95Ms": 17.6,
+        "maxMs": 23.2
+      }
+    },
+    "scale_1600x900": {
+      "hostTick": {
+        "frames": 43,
+        "avgMs": 11.972,
+        "p95Ms": 20.3,
+        "maxMs": 228.6
+      },
+      "scaleInfo": {
+        "innerW": 1600,
+        "innerH": 900,
+        "cssW": "1600px",
+        "cssH": "900px",
+        "canvasW": 1280,
+        "canvasH": 720
+      }
+    }
+  },
+  "walkthroughs": {
+    "en_knight": {
+      "dir": "walkthrough/en",
+      "lang": "en",
+      "bald": false,
+      "ok": true,
+      "checks": [
+        {
+          "label": "creation: text input forwarded to Blood name field",
+          "ok": true,
+          "detail": {
+            "ti0": 0,
+            "ti1": 2
+          }
+        },
+        {
+          "label": "creation: Enter starts explore town at spawn",
+          "ok": true,
+          "detail": {
+            "x": 22,
+            "y": 12,
+            "zone": 0,
+            "city": 0,
+            "gold": 60,
+            "hp": 120,
+            "level": 1,
+            "exp": 0,
+            "day": 1,
+            "minutes": 540,
+            "hasSave": 0,
+            "track": "town",
+            "screen": 1,
+            "classIdx": 1,
+            "lang": "en"
+          }
+        },
+        {
+          "label": "audio: creation select -> town BGM switch",
+          "ok": true,
+          "detail": {
+            "track": "town"
+          }
+        },
+        {
+          "label": "persistence: F5 save stored in localStorage with schema",
+          "ok": true,
+          "detail": {
+            "keys": [
+              "lang",
+              "mute",
+              "player",
+              "day",
+              "day_minutes",
+              "time",
+              "city_id",
+              "zone",
+              "daily_prices",
+              "boom",
+              "quests",
+              "settings",
+              "world"
+            ],
+            "world": {
+              "x": 22,
+              "y": 12
+            }
+          }
+        },
+        {
+          "label": "animation: walk triggers stride motion state + distinct frames",
+          "ok": true,
+          "detail": {
+            "animState": 1,
+            "timer": 10,
+            "distinct": 3
+          }
+        },
+        {
+          "label": "collision: diagonal wall tile blocks movement",
+          "ok": true,
+          "detail": {
+            "before": 53,
+            "after": 53,
+            "y": 2
+          }
+        },
+        {
+          "label": "day/night: night time renders different scene + clock",
+          "ok": true,
+          "detail": {
+            "day": "bc24347c61d8",
+            "night": "1f38c8292d6e",
+            "minutes": 1320
+          }
+        },
+        {
+          "label": "door: walk onto tavern door enters tavern with 36t/12-frame transition",
+          "ok": true,
+          "detail": {
+            "doorFrames": [
+              {
+                "active": 1,
+                "elapsed": 11,
+                "frame": 9,
+                "open": 848
+              },
+              {
+                "active": 1,
+                "elapsed": 22,
+                "frame": 11,
+                "open": 1000
+              },
+              {
+                "active": 0,
+                "elapsed": -1,
+                "frame": -1,
+                "open": -1
+              }
+            ],
+            "zone": 2
+          }
+        },
+        {
+          "label": "audio: tavern BGM active",
+          "ok": true,
+          "detail": {
+            "track": "tavern"
+          }
+        },
+        {
+          "label": "dialogue: E across counter opens keeper dialogue and advances pages",
+          "ok": true,
+          "detail": {
+            "screen1": 9,
+            "screen2": 9,
+            "animBlink": true
+          }
+        },
+        {
+          "label": "tavern: T opens menu screen and Esc returns",
+          "ok": true,
+          "detail": {
+            "screen": 4,
+            "zone": 2
+          }
+        },
+        {
+          "label": "town: G loop returns from tavern to town",
+          "ok": true,
+          "detail": {
+            "zone": 0,
+            "track": "town"
+          }
+        },
+        {
+          "label": "market: B buy reduces gold, X sell increases gold",
+          "ok": true,
+          "detail": {
+            "before": 60,
+            "afterBuy": 50,
+            "afterSell": 59
+          }
+        },
+        {
+          "label": "chapel: pray advances time, heal restores HP",
+          "ok": true,
+          "detail": {
+            "screen": 6,
+            "minutes": [
+              540,
+              555
+            ],
+            "hp": [
+              120,
+              120,
+              120
+            ],
+            "track": "chapel"
+          }
+        },
+        {
+          "label": "chapel: exit door returns to town",
+          "ok": true,
+          "detail": {
+            "zone": 0
+          }
+        },
+        {
+          "label": "wilds: G enters wilds with wilds BGM",
+          "ok": true,
+          "detail": {
+            "zone": 1,
+            "track": "wilds"
+          }
+        },
+        {
+          "label": "combat: F starts real slime combat + combat BGM",
+          "ok": true,
+          "detail": {
+            "screen": 2,
+            "enemyHp": 28,
+            "track": "combat"
+          }
+        },
+        {
+          "label": "combat: attack (1) starts 20-tick attack animation and damages enemy",
+          "ok": true,
+          "detail": {
+            "timer": 17,
+            "enemyHp": 15,
+            "shotTimer": 11
+          }
+        },
+        {
+          "label": "combat: skill (2) resolves through core",
+          "ok": true,
+          "detail": {
+            "before": 15,
+            "after": 0
+          }
+        },
+        {
+          "label": "combat: attacks defeat first slime",
+          "ok": true,
+          "detail": {
+            "enemyHp": 0,
+            "exp": 18,
+            "level": 1,
+            "gold": 51
+          }
+        },
+        {
+          "label": "combat: Enter returns to explore with EXP",
+          "ok": true,
+          "detail": {
+            "screen": 1,
+            "exp": 18
+          }
+        },
+        {
+          "label": "progression: level up reached",
+          "ok": true,
+          "detail": {
+            "level": 2,
+            "exp": 4,
+            "fights": 3
+          }
+        },
+        {
+          "label": "progression: loot drop obtained from monsters",
+          "ok": true,
+          "detail": {
+            "item": "wild_herb",
+            "before": 0,
+            "after": 1
+          }
+        },
+        {
+          "label": "combat: flee (5) eventually returns to explore wilds",
+          "ok": true,
+          "detail": {
+            "attempts": 4,
+            "screen": 1,
+            "zone": 1
+          }
+        },
+        {
+          "label": "inventory: unequip slot clears head, equip straw hat sets head, unequip clears again",
+          "ok": true,
+          "detail": {
+            "before": "iron_helm_gear",
+            "unequipped": "",
+            "equipped": "straw_hat_gear",
+            "final": ""
+          }
+        },
+        {
+          "label": "persistence: F9 restores saved position/economy after mutation",
+          "ok": true,
+          "detail": {
+            "saved": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 65,
+              "hp": 136,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 1,
+              "lang": "en"
+            },
+            "moved": {
+              "x": 40,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 65,
+              "hp": 136,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 1,
+              "lang": "en"
+            },
+            "restored": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 65,
+              "hp": 136,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 1,
+              "lang": "en"
+            }
+          }
+        },
+        {
+          "label": "persistence: page reload imports save and F9 restores full state",
+          "ok": true,
+          "detail": {
+            "boot": {
+              "saveImported": true,
+              "hasSave": 1
+            },
+            "saved": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 65,
+              "hp": 136,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 1,
+              "lang": "en"
+            },
+            "reload": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 65,
+              "hp": 136,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 1,
+              "lang": "en"
+            }
+          }
+        },
+        {
+          "label": "persistence: save schema has player/world/daily_prices/quests",
+          "ok": true,
+          "detail": {
+            "top": [
+              "lang",
+              "mute",
+              "player",
+              "day",
+              "day_minutes",
+              "time",
+              "city_id",
+              "zone",
+              "daily_prices",
+              "boom",
+              "quests",
+              "settings",
+              "world"
+            ]
+          }
+        },
+        {
+          "label": "audio: F8 mute zeros master gain/stops source and unmute restores",
+          "ok": true,
+          "detail": {
+            "muteOn": {
+              "muted": true,
+              "master": 0,
+              "hasSource": false
+            },
+            "muteOff": {
+              "muted": false,
+              "master": 1,
+              "hasSource": true
+            }
+          }
+        },
+        {
+          "label": "audio: walkthrough triggered BGM switches and SFX",
+          "ok": true,
+          "detail": {
+            "bgmOrder": [
+              "select",
+              "town",
+              "tavern",
+              "wilds",
+              "chapel",
+              "combat"
+            ],
+            "sfxNames": [
+              "click",
+              "step_stone_r",
+              "step_stone_l",
+              "door",
+              "coin",
+              "skill",
+              "victory",
+              "attack",
+              "hit"
+            ]
+          }
+        }
+      ],
+      "passed": 30,
+      "total": 30,
+      "doorFrames": [
+        {
+          "active": 1,
+          "elapsed": 11,
+          "frame": 9,
+          "open": 848,
+          "zone": 2
+        },
+        {
+          "active": 1,
+          "elapsed": 22,
+          "frame": 11,
+          "open": 1000,
+          "zone": 2
+        },
+        {
+          "active": 0,
+          "elapsed": -1,
+          "frame": -1,
+          "open": -1,
+          "zone": 2
+        }
+      ],
+      "fights": 3,
+      "lootDetails": {
+        "item": "wild_herb",
+        "before": 0,
+        "after": 1
+      },
+      "level": 2,
+      "exp": 4,
+      "inventory": {
+        "before": "iron_helm_gear",
+        "unequipped": "",
+        "equipped": "straw_hat_gear",
+        "final": ""
+      },
+      "saved": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      },
+      "restored": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      },
+      "reload": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 65,
+        "hp": 136,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 1,
+        "lang": "en"
+      },
+      "persistence": {
+        "schemaKeys": [
+          "lang",
+          "mute",
+          "player",
+          "day",
+          "day_minutes",
+          "time",
+          "city_id",
+          "zone",
+          "daily_prices",
+          "boom",
+          "quests",
+          "settings",
+          "world"
+        ],
+        "schemaOk": true,
+        "f9Ok": true,
+        "reloadOk": true,
+        "boot": {
+          "storage": true,
+          "optionsRestored": false,
+          "saveImported": true,
+          "savePersisted": false,
+          "saveBytes": 4583,
+          "saveUpdatedAt": null
+        },
+        "bytes": 4582
+      },
+      "audio": {
+        "bgmOrder": [
+          "select",
+          "town",
+          "tavern",
+          "wilds",
+          "chapel",
+          "combat"
+        ],
+        "sfxNames": [
+          "click",
+          "step_stone_r",
+          "step_stone_l",
+          "door",
+          "coin",
+          "skill",
+          "victory",
+          "attack",
+          "hit"
+        ],
+        "muteOn": {
+          "muted": true,
+          "master": 0,
+          "hasSource": false
+        },
+        "muteOff": {
+          "muted": false,
+          "master": 1,
+          "hasSource": true
+        }
+      }
+    },
+    "ko_bald": {
+      "dir": "walkthrough/ko_bald",
+      "lang": "ko",
+      "bald": true,
+      "ok": true,
+      "checks": [
+        {
+          "label": "creation: text input forwarded to Blood name field",
+          "ok": true,
+          "detail": {
+            "ti0": 1,
+            "ti1": 3
+          }
+        },
+        {
+          "label": "creation: Enter starts explore town at spawn",
+          "ok": true,
+          "detail": {
+            "x": 22,
+            "y": 12,
+            "zone": 0,
+            "city": 0,
+            "gold": 50,
+            "hp": 100,
+            "level": 1,
+            "exp": 0,
+            "day": 1,
+            "minutes": 540,
+            "hasSave": 0,
+            "track": "town",
+            "screen": 1,
+            "classIdx": 0,
+            "lang": "ko"
+          }
+        },
+        {
+          "label": "audio: creation select -> town BGM switch",
+          "ok": true,
+          "detail": {
+            "track": "town"
+          }
+        },
+        {
+          "label": "persistence: F5 save stored in localStorage with schema",
+          "ok": true,
+          "detail": {
+            "keys": [
+              "lang",
+              "mute",
+              "player",
+              "day",
+              "day_minutes",
+              "time",
+              "city_id",
+              "zone",
+              "daily_prices",
+              "boom",
+              "quests",
+              "settings",
+              "world"
+            ],
+            "world": {
+              "x": 22,
+              "y": 12
+            }
+          }
+        },
+        {
+          "label": "animation: walk triggers stride motion state + distinct frames",
+          "ok": true,
+          "detail": {
+            "animState": 1,
+            "timer": 11,
+            "distinct": 3
+          }
+        },
+        {
+          "label": "collision: diagonal wall tile blocks movement",
+          "ok": true,
+          "detail": {
+            "before": 53,
+            "after": 53,
+            "y": 2
+          }
+        },
+        {
+          "label": "day/night: night time renders different scene + clock",
+          "ok": true,
+          "detail": {
+            "day": "57f595e6b135",
+            "night": "7ebe2f3f8ce6",
+            "minutes": 1320
+          }
+        },
+        {
+          "label": "door: walk onto tavern door enters tavern with 36t/12-frame transition",
+          "ok": true,
+          "detail": {
+            "doorFrames": [
+              {
+                "active": 1,
+                "elapsed": 10,
+                "frame": 8,
+                "open": 771
+              },
+              {
+                "active": 1,
+                "elapsed": 22,
+                "frame": 11,
+                "open": 1000
+              },
+              {
+                "active": 0,
+                "elapsed": -1,
+                "frame": -1,
+                "open": -1
+              }
+            ],
+            "zone": 2
+          }
+        },
+        {
+          "label": "audio: tavern BGM active",
+          "ok": true,
+          "detail": {
+            "track": "tavern"
+          }
+        },
+        {
+          "label": "dialogue: E across counter opens keeper dialogue and advances pages",
+          "ok": true,
+          "detail": {
+            "screen1": 9,
+            "screen2": 9,
+            "animBlink": true
+          }
+        },
+        {
+          "label": "tavern: T opens menu screen and Esc returns",
+          "ok": true,
+          "detail": {
+            "screen": 4,
+            "zone": 2
+          }
+        },
+        {
+          "label": "town: G loop returns from tavern to town",
+          "ok": true,
+          "detail": {
+            "zone": 0,
+            "track": "town"
+          }
+        },
+        {
+          "label": "market: B buy reduces gold, X sell increases gold",
+          "ok": true,
+          "detail": {
+            "before": 50,
+            "afterBuy": 40,
+            "afterSell": 49
+          }
+        },
+        {
+          "label": "chapel: pray advances time, heal restores HP",
+          "ok": true,
+          "detail": {
+            "screen": 6,
+            "minutes": [
+              540,
+              555
+            ],
+            "hp": [
+              100,
+              100,
+              100
+            ],
+            "track": "chapel"
+          }
+        },
+        {
+          "label": "chapel: exit door returns to town",
+          "ok": true,
+          "detail": {
+            "zone": 0
+          }
+        },
+        {
+          "label": "wilds: G enters wilds with wilds BGM",
+          "ok": true,
+          "detail": {
+            "zone": 1,
+            "track": "wilds"
+          }
+        },
+        {
+          "label": "combat: F starts real slime combat + combat BGM",
+          "ok": true,
+          "detail": {
+            "screen": 2,
+            "enemyHp": 28,
+            "track": "combat"
+          }
+        },
+        {
+          "label": "combat: attack (1) starts 20-tick attack animation and damages enemy",
+          "ok": true,
+          "detail": {
+            "timer": 18,
+            "enemyHp": 24,
+            "shotTimer": 13
+          }
+        },
+        {
+          "label": "combat: skill (2) resolves through core",
+          "ok": true,
+          "detail": {
+            "before": 24,
+            "after": 18
+          }
+        },
+        {
+          "label": "combat: defend (3) resolves",
+          "ok": true,
+          "detail": {
+            "stamina": 100,
+            "hp": 94
+          }
+        },
+        {
+          "label": "combat: heal (4) consumes food/potion and resolves",
+          "ok": true,
+          "detail": {
+            "hp": 100,
+            "screen": 2
+          }
+        },
+        {
+          "label": "combat: attacks defeat first slime",
+          "ok": true,
+          "detail": {
+            "enemyHp": 0,
+            "exp": 18,
+            "level": 1,
+            "gold": 44
+          }
+        },
+        {
+          "label": "combat: Enter returns to explore with EXP",
+          "ok": true,
+          "detail": {
+            "screen": 1,
+            "exp": 18
+          }
+        },
+        {
+          "label": "progression: level up reached",
+          "ok": true,
+          "detail": {
+            "level": 2,
+            "exp": 4,
+            "fights": 3
+          }
+        },
+        {
+          "label": "progression: loot drop obtained from monsters",
+          "ok": true,
+          "detail": {
+            "item": "wild_herb",
+            "before": 0,
+            "after": 1
+          }
+        },
+        {
+          "label": "combat: flee (5) eventually returns to explore wilds",
+          "ok": true,
+          "detail": {
+            "attempts": 1,
+            "screen": 1,
+            "zone": 1
+          }
+        },
+        {
+          "label": "inventory: unequip slot clears head, equip straw hat sets head, unequip clears again",
+          "ok": true,
+          "detail": {
+            "before": "",
+            "unequipped": "",
+            "equipped": "straw_hat_gear",
+            "final": ""
+          }
+        },
+        {
+          "label": "persistence: F9 restores saved position/economy after mutation",
+          "ok": true,
+          "detail": {
+            "saved": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 62,
+              "hp": 116,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 0,
+              "lang": "ko"
+            },
+            "moved": {
+              "x": 40,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 62,
+              "hp": 116,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 0,
+              "lang": "ko"
+            },
+            "restored": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 62,
+              "hp": 116,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 0,
+              "lang": "ko"
+            }
+          }
+        },
+        {
+          "label": "persistence: page reload imports save and F9 restores full state",
+          "ok": true,
+          "detail": {
+            "boot": {
+              "saveImported": true,
+              "hasSave": 1
+            },
+            "saved": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 62,
+              "hp": 116,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 0,
+              "lang": "ko"
+            },
+            "reload": {
+              "x": 39,
+              "y": 9,
+              "zone": 0,
+              "city": 0,
+              "gold": 62,
+              "hp": 116,
+              "level": 2,
+              "exp": 4,
+              "day": 1,
+              "minutes": 600,
+              "hasSave": 1,
+              "track": "town",
+              "screen": 1,
+              "classIdx": 0,
+              "lang": "ko"
+            }
+          }
+        },
+        {
+          "label": "persistence: save schema has player/world/daily_prices/quests",
+          "ok": true,
+          "detail": {
+            "top": [
+              "lang",
+              "mute",
+              "player",
+              "day",
+              "day_minutes",
+              "time",
+              "city_id",
+              "zone",
+              "daily_prices",
+              "boom",
+              "quests",
+              "settings",
+              "world"
+            ]
+          }
+        },
+        {
+          "label": "audio: F8 mute zeros master gain/stops source and unmute restores",
+          "ok": true,
+          "detail": {
+            "muteOn": {
+              "muted": true,
+              "master": 0,
+              "hasSource": false
+            },
+            "muteOff": {
+              "muted": false,
+              "master": 1,
+              "hasSource": true
+            }
+          }
+        },
+        {
+          "label": "audio: walkthrough triggered BGM switches and SFX",
+          "ok": true,
+          "detail": {
+            "bgmOrder": [
+              "select",
+              "town",
+              "tavern",
+              "wilds",
+              "chapel",
+              "combat"
+            ],
+            "sfxNames": [
+              "click",
+              "step_stone_r",
+              "step_stone_l",
+              "door",
+              "coin",
+              "skill",
+              "victory",
+              "attack",
+              "hit",
+              "eat"
+            ]
+          }
+        }
+      ],
+      "passed": 32,
+      "total": 32,
+      "doorFrames": [
+        {
+          "active": 1,
+          "elapsed": 10,
+          "frame": 8,
+          "open": 771,
+          "zone": 2
+        },
+        {
+          "active": 1,
+          "elapsed": 22,
+          "frame": 11,
+          "open": 1000,
+          "zone": 2
+        },
+        {
+          "active": 0,
+          "elapsed": -1,
+          "frame": -1,
+          "open": -1,
+          "zone": 2
+        }
+      ],
+      "fights": 3,
+      "lootDetails": {
+        "item": "wild_herb",
+        "before": 0,
+        "after": 1
+      },
+      "level": 2,
+      "exp": 4,
+      "inventory": {
+        "before": "",
+        "unequipped": "",
+        "equipped": "straw_hat_gear",
+        "final": ""
+      },
+      "saved": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      },
+      "restored": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      },
+      "reload": {
+        "x": 39,
+        "y": 9,
+        "zone": 0,
+        "city": 0,
+        "gold": 62,
+        "hp": 116,
+        "level": 2,
+        "exp": 4,
+        "day": 1,
+        "minutes": 600,
+        "hasSave": 1,
+        "track": "town",
+        "screen": 1,
+        "classIdx": 0,
+        "lang": "ko"
+      },
+      "persistence": {
+        "schemaKeys": [
+          "lang",
+          "mute",
+          "player",
+          "day",
+          "day_minutes",
+          "time",
+          "city_id",
+          "zone",
+          "daily_prices",
+          "boom",
+          "quests",
+          "settings",
+          "world"
+        ],
+        "schemaOk": true,
+        "f9Ok": true,
+        "reloadOk": true,
+        "boot": {
+          "storage": true,
+          "optionsRestored": false,
+          "saveImported": true,
+          "savePersisted": false,
+          "saveBytes": 4529,
+          "saveUpdatedAt": null
+        },
+        "bytes": 4516
+      },
+      "audio": {
+        "bgmOrder": [
+          "select",
+          "town",
+          "tavern",
+          "wilds",
+          "chapel",
+          "combat"
+        ],
+        "sfxNames": [
+          "click",
+          "step_stone_r",
+          "step_stone_l",
+          "door",
+          "coin",
+          "skill",
+          "victory",
+          "attack",
+          "hit",
+          "eat"
+        ],
+        "muteOn": {
+          "muted": true,
+          "master": 0,
+          "hasSource": false
+        },
+        "muteOff": {
+          "muted": false,
+          "master": 1,
+          "hasSource": true
+        }
+      }
+    }
+  },
+  "cities": {
+    "alderbury": {
+      "town": {
+        "file": "proof/blood-final/qa/cities/alderbury_town.png",
+        "zone": 0,
+        "track": "town",
+        "hash": "c9c450547b374584262acab75404013e4226652ff74539e5908559e66c37f5ec"
+      },
+      "wilds": {
+        "file": "proof/blood-final/qa/cities/alderbury_wilds.png",
+        "zone": 1,
+        "track": "wilds",
+        "hash": "bec424fa8fdc757d62da4eb8849d0d63acc4ff205d0513461b90f931bb321cc3"
+      },
+      "ok": true
+    },
+    "eisenberg": {
+      "town": {
+        "file": "proof/blood-final/qa/cities/eisenberg_town.png",
+        "zone": 0,
+        "track": "eisenberg",
+        "hash": "0fa56b3c9e735e65e4618cbf2e244e93a256a06cb83c20323b78dc80527be62d"
+      },
+      "wilds": {
+        "file": "proof/blood-final/qa/cities/eisenberg_wilds.png",
+        "zone": 1,
+        "track": "wilds",
+        "hash": "17693039e7a33efa011e70b2c1f3ea6e3a23bc2c0b63e5db62ed10f685ee72ab"
+      },
+      "ok": true
+    },
+    "bruges": {
+      "town": {
+        "file": "proof/blood-final/qa/cities/bruges_town.png",
+        "zone": 0,
+        "track": "bruges",
+        "hash": "de6453f1bfdfa925647810eadf9cf497caf99387940cd97843bdfe77a2a0295f"
+      },
+      "wilds": {
+        "file": "proof/blood-final/qa/cities/bruges_wilds.png",
+        "zone": 1,
+        "track": "wilds",
+        "hash": "f1ea0d7814e19eb161e347cbe2806e9bf94dafb2bd2002c85ef789a7ff2e02e3"
+      },
+      "ok": true
+    },
+    "winchester": {
+      "town": {
+        "file": "proof/blood-final/qa/cities/winchester_town.png",
+        "zone": 0,
+        "track": "winchester",
+        "hash": "dd371f492bab7e32bbf19da8cd9e1a7943edb799e9cc362d51b77036f51a2849"
+      },
+      "wilds": {
+        "file": "proof/blood-final/qa/cities/winchester_wilds.png",
+        "zone": 1,
+        "track": "wilds",
+        "hash": "df0de48b737448669dc21e64c75d720791d9bf9cebf15badab6f71d9040e69f8"
+      },
+      "ok": true
+    }
+  },
+  "citiesOk": true,
+  "audio": {
+    "ok": true,
+    "proofFile": "audio_proof.json",
+    "summary": {
+      "tracks": {
+        "select": "select",
+        "selectNext": "town",
+        "town": "town",
+        "tavern": "tavern",
+        "chapel": "chapel",
+        "wilds": "wilds",
+        "combat": "combat"
+      },
+      "cityTracks": {
+        "eisenberg": {
+          "track": "eisenberg",
+          "city": 1,
+          "minutes": 600,
+          "zone": 0
+        },
+        "bruges": {
+          "track": "bruges",
+          "city": 2,
+          "minutes": 600,
+          "zone": 0
+        },
+        "winchester": {
+          "track": "winchester",
+          "city": 3,
+          "minutes": 1320,
+          "zone": 0
+        }
+      },
+      "footsteps": {
+        "sequence": [
+          "step_stone_r",
+          "step_stone_l",
+          "step_stone_r",
+          "step_stone_l"
+        ],
+        "alternating": true
+      },
+      "bgmSwitchCount": 1,
+      "sfxUnique": [
+        "step_stone_r",
+        "step_stone_l"
+      ],
+      "mixer": {
+        "set": {
+          "requested": {
+            "master": 60,
+            "bgm": 50,
+            "sfx": 40
+          },
+          "stateFields": {
+            "master": 60,
+            "bgm": 50,
+            "sfx": 40
+          },
+          "metrics": {
+            "master": 60,
+            "bgm": 50,
+            "sfx": 40
+          },
+          "bgmGainAfterMix": 0.14000000059604645,
+          "expectedBgmGain": 0.14
+        },
+        "muteTest": {
+          "duringMute": {
+            "muted": true,
+            "audioMuted": true,
+            "masterGain": 0,
+            "hasSource": false
+          },
+          "afterUnmute": {
+            "muted": false,
+            "audioMuted": false,
+            "masterGain": 0.6000000238418579,
+            "hasSource": true
+          }
+        }
+      },
+      "rmsSamples": 9,
+      "maxRms": 0.0786
+    }
+  },
+  "native": {
+    "uiFrames": 26,
+    "uiEnKoDistinct": true,
+    "scenes": [
+      {
+        "name": "alderbury_town",
+        "status": 0,
+        "benchAvgMs": 1.63507,
+        "renderMs": 1,
+        "pngBytes": 2029651
+      },
+      {
+        "name": "alderbury_wilds",
+        "status": 0,
+        "benchAvgMs": 4.05731,
+        "renderMs": 4,
+        "pngBytes": 1940745
+      },
+      {
+        "name": "eisenberg_town",
+        "status": 0,
+        "benchAvgMs": 2.0674,
+        "renderMs": 2,
+        "pngBytes": 1872961
+      },
+      {
+        "name": "eisenberg_wilds",
+        "status": 0,
+        "benchAvgMs": 2.20973,
+        "renderMs": 2,
+        "pngBytes": 581314
+      },
+      {
+        "name": "bruges_town",
+        "status": 0,
+        "benchAvgMs": 1.85672,
+        "renderMs": 2,
+        "pngBytes": 1934140
+      },
+      {
+        "name": "bruges_wilds",
+        "status": 0,
+        "benchAvgMs": 1.46697,
+        "renderMs": 1,
+        "pngBytes": 1742623
+      },
+      {
+        "name": "winchester_town",
+        "status": 0,
+        "benchAvgMs": 1.88147,
+        "renderMs": 1,
+        "pngBytes": 1948229
+      },
+      {
+        "name": "winchester_wilds",
+        "status": 0,
+        "benchAvgMs": 2.00384,
+        "renderMs": 1,
+        "pngBytes": 766740
+      },
+      {
+        "name": "alderbury_town_night",
+        "status": 0,
+        "benchAvgMs": 2.08699,
+        "renderMs": 2,
+        "pngBytes": 1838182
+      },
+      {
+        "name": "tavern",
+        "status": 0,
+        "benchAvgMs": 1.74149,
+        "renderMs": 1,
+        "pngBytes": 241072
+      },
+      {
+        "name": "chapel",
+        "status": 0,
+        "benchAvgMs": 1.57965,
+        "renderMs": 1,
+        "pngBytes": 303219
+      }
+    ],
+    "saveRoundtripOk": true,
+    "loadSaveOk": true,
+    "audioOk": true,
+    "proofFile": "native_proof.json"
+  },
+  "qa": {
+    "occlusion": {
+      "open": "qa/occlusion_open_plaza.png",
+      "behindBuilding": "qa/occlusion_behind_tavern_building.png",
+      "behindTree": "qa/occlusion_behind_tree_prop.png",
+      "note": "Actor behind building/tree is occluded by front static re-composite; verified in Blood unit tests + screenshots."
+    }
+  },
+  "scale1600x900": {
+    "innerW": 1600,
+    "innerH": 900,
+    "cssW": "1600px",
+    "cssH": "900px",
+    "canvasW": 1280,
+    "canvasH": 720
+  },
+  "screenshots": 127,
+  "screenshotsBySection": {
+    "screens": 27,
+    "walkthrough": 84,
+    "qa": 16
+  },
+  "ok": true
+}

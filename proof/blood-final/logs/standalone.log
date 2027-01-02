@@ -1,0 +1,16 @@
+﻿
+standalone dir=C:\Users\volta\AppData\Local\Temp\blood-standalone-wave4 (only blood/ copy; no internal/cmd/go.mod)
+ok: check
+ok listed=0 picked=69 executed=69 passed=69 failed=0 skipped=0 refused=0
+ok listed=0 picked=69 executed=69 passed=69 failed=0 skipped=0 refused=0
+ok: built consolord.main -> dist\consolord.exe
+ok: built consolord.ui_wasm -> dist\blood_ui.wasm
+ok: built consolord.render_wasm -> dist\consolord_render.wasm
+
+Name                    Length
+----                    ------
+blood_ui.wasm          8872014
+consolord.exe         11095040
+consolord_render.wasm  6829877
+
+

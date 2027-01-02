@@ -1,0 +1,2 @@
+bench world city=bruges zone=wilds time=noon 1280x720 frames=10 avg_ms=1.46697 min_ms=1.0366 max_ms=1.7646 assets=34 rgba_bytes=780816
+scene=world city=bruges zone=wilds time=noon 1280x720 cam=(0,0) player=(9,9) png_bytes=1742623 hash=3387355565 render_ms=1 assets=34 rgba_bytes=780816

@@ -1,0 +1,2 @@
+bench world city=alderbury zone=tavern time=evening 1280x720 frames=10 avg_ms=1.74149 min_ms=1.3024 max_ms=2.7782 assets=21 rgba_bytes=445104
+scene=world city=alderbury zone=tavern time=evening 1280x720 cam=(-80,-136) player=(13,11) png_bytes=241072 hash=2350930967 render_ms=1 assets=21 rgba_bytes=445104

@@ -1,0 +1,434 @@
+{
+  "generatedAt": "2027-01-02T15:22:36.675Z",
+  "exe": {
+    "path": "blood/dist/consolord.exe",
+    "bytes": 11095040,
+    "sha256": "b511204a35046abd1bb7009f1436647076fd4aa3e2d143fd8aa10e527450122d"
+  },
+  "wasm": {
+    "path": "blood/dist/blood_ui.wasm",
+    "bytes": 8872014,
+    "sha256": "88386bdfce1ff0b3ef0e9c4440f689b4f61add0498cab2e057908d04367cf593"
+  },
+  "ui": {
+    "status": 0,
+    "stdout": "ui_proof lang=en frames=13 out=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\ui/en\nui_proof lang=ko frames=13 out=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\ui/ko\nnative_ui_proof frames=26 dir=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\ui",
+    "frames": 26,
+    "langs": {
+      "en": 13,
+      "ko": 13
+    },
+    "enKoDistinct": true,
+    "files": [
+      {
+        "lang": "en",
+        "file": "board_en.png",
+        "path": "proof/blood-final/native/ui/en/board_en.png",
+        "bytes": 99602,
+        "sha256": "9a032f7baabfd124007ee2133f8d0cbc7a38d60a2bf610ef50ebb166edcc8342"
+      },
+      {
+        "lang": "en",
+        "file": "chapel_en.png",
+        "path": "proof/blood-final/native/ui/en/chapel_en.png",
+        "bytes": 680119,
+        "sha256": "cd1b90e9e14d7147d5bd3c81ec701fded34f76027e526931616960028a989940"
+      },
+      {
+        "lang": "en",
+        "file": "combat_en.png",
+        "path": "proof/blood-final/native/ui/en/combat_en.png",
+        "bytes": 126898,
+        "sha256": "1610c8e33bd74c65cbe6a93d285dab48a91494458788cbc06ec5a29eae636887"
+      },
+      {
+        "lang": "en",
+        "file": "creation_bald_en.png",
+        "path": "proof/blood-final/native/ui/en/creation_bald_en.png",
+        "bytes": 169639,
+        "sha256": "8d9d17e331e3bf25829e644f0f0749b47ad561aa1be6dec826bb6fe866d75bf6"
+      },
+      {
+        "lang": "en",
+        "file": "creation_en.png",
+        "path": "proof/blood-final/native/ui/en/creation_en.png",
+        "bytes": 171178,
+        "sha256": "e57fc045d22b44b5d9ef3936de462386a29c28f582651e4af5c7289b47e32f49"
+      },
+      {
+        "lang": "en",
+        "file": "dialogue_en.png",
+        "path": "proof/blood-final/native/ui/en/dialogue_en.png",
+        "bytes": 720026,
+        "sha256": "504cf296d95bafd2a96748556dbd5fb5f5e46da9b3357bdccb52a2e8c7c63fae"
+      },
+      {
+        "lang": "en",
+        "file": "explore_bald_en.png",
+        "path": "proof/blood-final/native/ui/en/explore_bald_en.png",
+        "bytes": 1085874,
+        "sha256": "c88c58ccf58df85b813fea87b5ba3f65f812a9ef19d4e3a3366f97b6632c9497"
+      },
+      {
+        "lang": "en",
+        "file": "explore_town_en.png",
+        "path": "proof/blood-final/native/ui/en/explore_town_en.png",
+        "bytes": 1088178,
+        "sha256": "84fbb81bcf664bfbe94338dcdb1fc07b69bb785de9f5f12a4102e54dab9d3904"
+      },
+      {
+        "lang": "en",
+        "file": "inventory_en.png",
+        "path": "proof/blood-final/native/ui/en/inventory_en.png",
+        "bytes": 101209,
+        "sha256": "c873168c55b229c0ed1f7fa04047bcbf8609acc3958460ec2bf64d1b5f639eea"
+      },
+      {
+        "lang": "en",
+        "file": "market_en.png",
+        "path": "proof/blood-final/native/ui/en/market_en.png",
+        "bytes": 111119,
+        "sha256": "83738cc1c90188e5d3c98aa0769c9cc1b610412decfbe1d0182c752346fed478"
+      },
+      {
+        "lang": "en",
+        "file": "pause_en.png",
+        "path": "proof/blood-final/native/ui/en/pause_en.png",
+        "bytes": 656605,
+        "sha256": "4b6d2c1307ee6d0b9e6d88237af67b466e4a72710a0e8e66ad5c918d2e541054"
+      },
+      {
+        "lang": "en",
+        "file": "tavern_en.png",
+        "path": "proof/blood-final/native/ui/en/tavern_en.png",
+        "bytes": 681178,
+        "sha256": "b0a3eabe780349587c33efa4f0e93f32a7567b3d7a761fc139508b357320ce8a"
+      },
+      {
+        "lang": "en",
+        "file": "wilds_en.png",
+        "path": "proof/blood-final/native/ui/en/wilds_en.png",
+        "bytes": 1086153,
+        "sha256": "be91556e8e2756e645bd8380094124c73ea612e52c1cbed0423c7beee1370726"
+      },
+      {
+        "lang": "ko",
+        "file": "board_ko.png",
+        "path": "proof/blood-final/native/ui/ko/board_ko.png",
+        "bytes": 101495,
+        "sha256": "843bd178d37988cca8a8e004cca3adfb37557be19052d829848ab605551c2bd2"
+      },
+      {
+        "lang": "ko",
+        "file": "chapel_ko.png",
+        "path": "proof/blood-final/native/ui/ko/chapel_ko.png",
+        "bytes": 679504,
+        "sha256": "6464a525600f8d89339db870419b719b4b10caccba0b0ce14d2ef4521230b928"
+      },
+      {
+        "lang": "ko",
+        "file": "combat_ko.png",
+        "path": "proof/blood-final/native/ui/ko/combat_ko.png",
+        "bytes": 127632,
+        "sha256": "7d49a404469d603cdc022a172b1c807eb89d54ac1278fa22bce4fa53b5037a54"
+      },
+      {
+        "lang": "ko",
+        "file": "creation_bald_ko.png",
+        "path": "proof/blood-final/native/ui/ko/creation_bald_ko.png",
+        "bytes": 169663,
+        "sha256": "e2264c328129e0756634997f11250e80b0f5872f3d71f26f23472d200478a570"
+      },
+      {
+        "lang": "ko",
+        "file": "creation_ko.png",
+        "path": "proof/blood-final/native/ui/ko/creation_ko.png",
+        "bytes": 170278,
+        "sha256": "06da3baeda88ceca45caf905a5ce5d20ea8220a5f201b241cdfaf91a177f02c3"
+      },
+      {
+        "lang": "ko",
+        "file": "dialogue_ko.png",
+        "path": "proof/blood-final/native/ui/ko/dialogue_ko.png",
+        "bytes": 720184,
+        "sha256": "564b6b0c5c87c8608c0b275aa1b3ff9127e54e361a88ffdd7ffcdb5fabe8ffba"
+      },
+      {
+        "lang": "ko",
+        "file": "explore_bald_ko.png",
+        "path": "proof/blood-final/native/ui/ko/explore_bald_ko.png",
+        "bytes": 1084397,
+        "sha256": "32115afec443c0f461a0e0c273ef699015b67f8f67aeea0534e6c786f27d360b"
+      },
+      {
+        "lang": "ko",
+        "file": "explore_town_ko.png",
+        "path": "proof/blood-final/native/ui/ko/explore_town_ko.png",
+        "bytes": 1086929,
+        "sha256": "f01def71d08a145469573915d17d84a1858813fc4c4dcaf8ab80513edce67db0"
+      },
+      {
+        "lang": "ko",
+        "file": "inventory_ko.png",
+        "path": "proof/blood-final/native/ui/ko/inventory_ko.png",
+        "bytes": 102613,
+        "sha256": "17ba29f44944419f6af14f1cdf4282257523ab409a966092a1feca5d02cdd7ac"
+      },
+      {
+        "lang": "ko",
+        "file": "market_ko.png",
+        "path": "proof/blood-final/native/ui/ko/market_ko.png",
+        "bytes": 111857,
+        "sha256": "f539cff5492d273e03b48fb6bfb03deb7c3b4166a4281e59426ddedc2d2f01ea"
+      },
+      {
+        "lang": "ko",
+        "file": "pause_ko.png",
+        "path": "proof/blood-final/native/ui/ko/pause_ko.png",
+        "bytes": 656507,
+        "sha256": "9f39e07cd91f43d475be1a2f8909d62c0fe083979bd6b7c68bdba1f69e2ba20f"
+      },
+      {
+        "lang": "ko",
+        "file": "tavern_ko.png",
+        "path": "proof/blood-final/native/ui/ko/tavern_ko.png",
+        "bytes": 682070,
+        "sha256": "64ce574bde1f239607c43863f36538835543535073baf05ac53f3535b29ec1fc"
+      },
+      {
+        "lang": "ko",
+        "file": "wilds_ko.png",
+        "path": "proof/blood-final/native/ui/ko/wilds_ko.png",
+        "bytes": 1085723,
+        "sha256": "10a59811c9144fc55100dfcdbadd956473bb18ff5d11a12216120d82822a781e"
+      }
+    ]
+  },
+  "scenes": [
+    {
+      "name": "alderbury_town",
+      "city": "alderbury",
+      "zone": "town",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/alderbury_town.png",
+      "pngBytes": 2029651,
+      "sha256": "80c4edd449e4202c4e633b336a13fa571a8a457668868e52bd29c0ae2b4c09b9",
+      "benchAvgMs": 1.63507,
+      "benchMinMs": 1.3704,
+      "benchMaxMs": 1.8207,
+      "renderMs": 1,
+      "benchLine": "bench world city=alderbury zone=town time=noon 1280x720 frames=10 avg_ms=1.63507 min_ms=1.3704 max_ms=1.8207 assets=103 rgba_bytes=3967884",
+      "sceneLine": "scene=world city=alderbury zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=2029651 hash=2322951094 render_ms=1 assets=103 rgba_bytes=3967884"
+    },
+    {
+      "name": "alderbury_wilds",
+      "city": "alderbury",
+      "zone": "wilds",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/alderbury_wilds.png",
+      "pngBytes": 1940745,
+      "sha256": "a14116f0d8b97b63481fa75bfe4712621602cb5811bf180538c529e3f6c3f4b6",
+      "benchAvgMs": 4.05731,
+      "benchMinMs": 3.1,
+      "benchMaxMs": 5.2733,
+      "renderMs": 4,
+      "benchLine": "bench world city=alderbury zone=wilds time=noon 1280x720 frames=10 avg_ms=4.05731 min_ms=3.1 max_ms=5.2733 assets=65 rgba_bytes=1035136",
+      "sceneLine": "scene=world city=alderbury zone=wilds time=noon 1280x720 cam=(0,0) player=(10,10) png_bytes=1940745 hash=816934617 render_ms=4 assets=65 rgba_bytes=1035136"
+    },
+    {
+      "name": "eisenberg_town",
+      "city": "eisenberg",
+      "zone": "town",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/eisenberg_town.png",
+      "pngBytes": 1872961,
+      "sha256": "52a0a957e83238729323eabc81c7708b44020d5d5bfa94121782b9fe43ed9c92",
+      "benchAvgMs": 2.0674,
+      "benchMinMs": 1.2904,
+      "benchMaxMs": 3.0315,
+      "renderMs": 2,
+      "benchLine": "bench world city=eisenberg zone=town time=noon 1280x720 frames=10 avg_ms=2.0674 min_ms=1.2904 max_ms=3.0315 assets=183 rgba_bytes=3836776",
+      "sceneLine": "scene=world city=eisenberg zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=1872961 hash=2244670589 render_ms=2 assets=183 rgba_bytes=3836776"
+    },
+    {
+      "name": "eisenberg_wilds",
+      "city": "eisenberg",
+      "zone": "wilds",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/eisenberg_wilds.png",
+      "pngBytes": 581314,
+      "sha256": "ae6e90b79cbdc396ff7d8ac04a486d0b5c10937ab6b2cd535afb877657fe8270",
+      "benchAvgMs": 2.20973,
+      "benchMinMs": 2.0347,
+      "benchMaxMs": 2.3346,
+      "renderMs": 2,
+      "benchLine": "bench world city=eisenberg zone=wilds time=noon 1280x720 frames=10 avg_ms=2.20973 min_ms=2.0347 max_ms=2.3346 assets=24 rgba_bytes=730732",
+      "sceneLine": "scene=world city=eisenberg zone=wilds time=noon 1280x720 cam=(0,0) player=(9,10) png_bytes=581314 hash=3098730537 render_ms=2 assets=24 rgba_bytes=730732"
+    },
+    {
+      "name": "bruges_town",
+      "city": "bruges",
+      "zone": "town",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/bruges_town.png",
+      "pngBytes": 1934140,
+      "sha256": "feaeea3f274e853664d11e1598218500dbf508aca7d4186b57ddadcf8f4a02f1",
+      "benchAvgMs": 1.85672,
+      "benchMinMs": 1.2476,
+      "benchMaxMs": 2.2659,
+      "renderMs": 2,
+      "benchLine": "bench world city=bruges zone=town time=noon 1280x720 frames=10 avg_ms=1.85672 min_ms=1.2476 max_ms=2.2659 assets=55 rgba_bytes=3838816",
+      "sceneLine": "scene=world city=bruges zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=1934140 hash=1239511017 render_ms=2 assets=55 rgba_bytes=3838816"
+    },
+    {
+      "name": "bruges_wilds",
+      "city": "bruges",
+      "zone": "wilds",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/bruges_wilds.png",
+      "pngBytes": 1742623,
+      "sha256": "f8710fcfa32c7552970ae5caf9674a252ba107f6c6bec21354eaa7da8fdbeaad",
+      "benchAvgMs": 1.46697,
+      "benchMinMs": 1.0366,
+      "benchMaxMs": 1.7646,
+      "renderMs": 1,
+      "benchLine": "bench world city=bruges zone=wilds time=noon 1280x720 frames=10 avg_ms=1.46697 min_ms=1.0366 max_ms=1.7646 assets=34 rgba_bytes=780816",
+      "sceneLine": "scene=world city=bruges zone=wilds time=noon 1280x720 cam=(0,0) player=(9,9) png_bytes=1742623 hash=3387355565 render_ms=1 assets=34 rgba_bytes=780816"
+    },
+    {
+      "name": "winchester_town",
+      "city": "winchester",
+      "zone": "town",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/winchester_town.png",
+      "pngBytes": 1948229,
+      "sha256": "bf9247dec73ddc366592a316d5ef61a244273e59c55c67f49eeef27e8cf18eb8",
+      "benchAvgMs": 1.88147,
+      "benchMinMs": 1.2581,
+      "benchMaxMs": 2.3287,
+      "renderMs": 1,
+      "benchLine": "bench world city=winchester zone=town time=noon 1280x720 frames=10 avg_ms=1.88147 min_ms=1.2581 max_ms=2.3287 assets=159 rgba_bytes=3756088",
+      "sceneLine": "scene=world city=winchester zone=town time=noon 1280x720 cam=(80,54) player=(22,12) png_bytes=1948229 hash=2600689737 render_ms=1 assets=159 rgba_bytes=3756088"
+    },
+    {
+      "name": "winchester_wilds",
+      "city": "winchester",
+      "zone": "wilds",
+      "time": "noon",
+      "status": 0,
+      "png": "proof/blood-final/native/world/winchester_wilds.png",
+      "pngBytes": 766740,
+      "sha256": "e8a96cf2b2af4b8ff5c10583f3d8061dab6f882cf4732cf19fb874d19b5b9e6d",
+      "benchAvgMs": 2.00384,
+      "benchMinMs": 1.5564,
+      "benchMaxMs": 2.3762,
+      "renderMs": 1,
+      "benchLine": "bench world city=winchester zone=wilds time=noon 1280x720 frames=10 avg_ms=2.00384 min_ms=1.5564 max_ms=2.3762 assets=27 rgba_bytes=785132",
+      "sceneLine": "scene=world city=winchester zone=wilds time=noon 1280x720 cam=(0,0) player=(9,10) png_bytes=766740 hash=538663399 render_ms=1 assets=27 rgba_bytes=785132"
+    },
+    {
+      "name": "alderbury_town_night",
+      "city": "alderbury",
+      "zone": "town",
+      "time": "night",
+      "status": 0,
+      "png": "proof/blood-final/native/world/alderbury_town_night.png",
+      "pngBytes": 1838182,
+      "sha256": "000b254e20c8e2ebbbfaccab7664796f629c5a2d6553d932338714f5da4bb6e1",
+      "benchAvgMs": 2.08699,
+      "benchMinMs": 1.8425,
+      "benchMaxMs": 3.2876,
+      "renderMs": 2,
+      "benchLine": "bench world city=alderbury zone=town time=night 1280x720 frames=10 avg_ms=2.08699 min_ms=1.8425 max_ms=3.2876 assets=103 rgba_bytes=3967884",
+      "sceneLine": "scene=world city=alderbury zone=town time=night 1280x720 cam=(80,54) player=(22,12) png_bytes=1838182 hash=2208564881 render_ms=2 assets=103 rgba_bytes=3967884"
+    },
+    {
+      "name": "tavern",
+      "city": "alderbury",
+      "zone": "tavern",
+      "time": "evening",
+      "status": 0,
+      "png": "proof/blood-final/native/world/tavern.png",
+      "pngBytes": 241072,
+      "sha256": "6c66637f18d782ef32f73eb4b01c9a226154e710aa3a465db829f3d2d8ff15a0",
+      "benchAvgMs": 1.74149,
+      "benchMinMs": 1.3024,
+      "benchMaxMs": 2.7782,
+      "renderMs": 1,
+      "benchLine": "bench world city=alderbury zone=tavern time=evening 1280x720 frames=10 avg_ms=1.74149 min_ms=1.3024 max_ms=2.7782 assets=21 rgba_bytes=445104",
+      "sceneLine": "scene=world city=alderbury zone=tavern time=evening 1280x720 cam=(-80,-136) player=(13,11) png_bytes=241072 hash=2350930967 render_ms=1 assets=21 rgba_bytes=445104"
+    },
+    {
+      "name": "chapel",
+      "city": "alderbury",
+      "zone": "chapel",
+      "time": "evening",
+      "status": 0,
+      "png": "proof/blood-final/native/world/chapel.png",
+      "pngBytes": 303219,
+      "sha256": "e35da1096e1427e05bcbc81b8f1f3b897fe6c453d6e853313bfff3175e6f61c2",
+      "benchAvgMs": 1.57965,
+      "benchMinMs": 1.3888,
+      "benchMaxMs": 2.2668,
+      "renderMs": 1,
+      "benchLine": "bench world city=alderbury zone=chapel time=evening 1280x720 frames=10 avg_ms=1.57965 min_ms=1.3888 max_ms=2.2668 assets=7 rgba_bytes=343360",
+      "sceneLine": "scene=world city=alderbury zone=chapel time=evening 1280x720 cam=(-176,-56) player=(14,17) png_bytes=303219 hash=1263147304 render_ms=1 assets=7 rgba_bytes=343360"
+    }
+  ],
+  "saveRoundtrip": {
+    "status": 0,
+    "stdout": "native_save_roundtrip ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\save_native.json bytes=4550 player=Wave4Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2",
+    "ok": true
+  },
+  "loadSave": {
+    "status": 0,
+    "stdout": "native_save_load ok=true path=C:\\Users\\volta\\orca\\workspaces\\consolord\\blood-final\\proof\\blood-final\\native\\save_native.json bytes=4550 player=Wave4Native class=archer gold=47 hp=95/95 day=1 minutes=630 pos=23,13 zone=town potions=2 lang=en",
+    "ok": true
+  },
+  "saveFile": {
+    "path": "proof/blood-final/native/save_native.json",
+    "bytes": 4550,
+    "keys": [
+      "lang",
+      "mute",
+      "player",
+      "day",
+      "day_minutes",
+      "time",
+      "city_id",
+      "zone",
+      "daily_prices",
+      "boom",
+      "quests",
+      "settings",
+      "world"
+    ],
+    "schemaOk": true
+  },
+  "audio": {
+    "status": 0,
+    "stdout": "native_audio backend=winmm.PlaySoundW queue=9 bgm_events=2 sfx_events=2 mixer=80/70/60 muted=false\nnative_audio mixer kind=6 pct=80 (winmm PlaySound has no per-stream gain)\nnative_audio mixer kind=4 pct=70 (winmm PlaySound has no per-stream gain)\nnative_audio mixer kind=5 pct=60 (winmm PlaySound has no per-stream gain)\nnative_audio bgm id=0 name=town played=true path=blood/web/audio/bgm_town.wav\nnative_audio sfx id=4 name=click played=true path=blood/web/audio/sfx_click.wav\nnative_audio bgm id=4 name=tavern played=true path=blood/web/audio/bgm_tavern.wav\nnative_audio sfx id=5 name=coin played=true path=blood/web/audio/sfx_coin.wav\nnative_audio mute muted=true\nnative_audio mute muted=false",
+    "lines": [
+      "native_audio backend=winmm.PlaySoundW queue=9 bgm_events=2 sfx_events=2 mixer=80/70/60 muted=false",
+      "native_audio mixer kind=6 pct=80 (winmm PlaySound has no per-stream gain)",
+      "native_audio mixer kind=4 pct=70 (winmm PlaySound has no per-stream gain)",
+      "native_audio mixer kind=5 pct=60 (winmm PlaySound has no per-stream gain)",
+      "native_audio bgm id=0 name=town played=true path=blood/web/audio/bgm_town.wav",
+      "native_audio sfx id=4 name=click played=true path=blood/web/audio/sfx_click.wav",
+      "native_audio bgm id=4 name=tavern played=true path=blood/web/audio/bgm_tavern.wav",
+      "native_audio sfx id=5 name=coin played=true path=blood/web/audio/sfx_coin.wav",
+      "native_audio mute muted=true",
+      "native_audio mute muted=false"
+    ],
+    "backendWinmm": true,
+    "playedTracks": 4,
+    "ok": true
+  }
+}

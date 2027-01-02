@@ -1,7 +1,7 @@
 {
   "provenance": {
-    "source": "Consolord Go runtime PNG assets (internal/gfx/assets: tiles, props, all 56 buildings, scenery ground/backdrops, monsters, paperdoll, portraits, icon) copied to blood/assets; superset of the wave-1/2 subset",
-    "characters": "pre-rendered from Go internal/gfx RenderAvatarStillRGBA (temporary oracle export) so Blood is standalone",
+    "source": "Consolord runtime PNG assets (tiles, props, all 56 buildings, scenery ground/backdrops, monsters, paperdoll, portraits, icon) copied into blood/assets; superset of the wave-1/2 subset",
+    "characters": "pre-rendered from the character still oracle export (committed PNGs) so Blood is standalone",
     "note": "All PNGs are committed under blood/assets/; gen_embed_assets.mjs reads only this directory and syncs this manifest.",
     "wave2": "monsters (9 species x2), portraits (10 npc + tavern_interior), doors (3 styles x12 frames 40x52), head_atlas (4 dirs 56x50), characters (12 stills)",
     "wave3": "full runtime world set: all 56 city x building variants, 12 scenery textures/backdrops, icon; building_meta.json carries all city/variant anchors/windows/smoke/forge/sign metadata"

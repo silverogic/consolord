@@ -1,0 +1,2 @@
+bench world city=alderbury zone=wilds time=noon 1280x720 frames=10 avg_ms=4.05731 min_ms=3.1 max_ms=5.2733 assets=65 rgba_bytes=1035136
+scene=world city=alderbury zone=wilds time=noon 1280x720 cam=(0,0) player=(10,10) png_bytes=1940745 hash=816934617 render_ms=4 assets=65 rgba_bytes=1035136
