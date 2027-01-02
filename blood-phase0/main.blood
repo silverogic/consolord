@@ -1,0 +1,547 @@
+﻿// Blood Phase 0 spike: tavern interior tilemap + grid movement + software renderer.
+//
+// The module is compiled as a freestanding wasm32-unknown-unknown cdylib. JavaScript
+// (web/host.js) allocates a framebuffer in wasm linear memory, loads PNG assets into
+// wasm memory, forwards keyboard state and a millisecond delta, and blits the RGBA
+// framebuffer to a 2D canvas. All game state lives in a std.hot box owned by Blood.
+namespace blood_phase0;
+
+pub const W: u64 = 35u64
+pub const H: u64 = 14u64
+pub const TILE: u64 = 32u64
+pub const FB_W: u64 = 1120u64
+pub const FB_H: u64 = 448u64
+pub const FB_BYTES: u64 = 2_007_040u64
+pub const STEP_MS: u32 = 110u32
+
+// Asset slots, in the order web/host.js decodes and pushes them.
+pub const SP_FLOOR: u64 = 0u64
+pub const SP_WALL: u64 = 1u64
+pub const SP_COUNTER: u64 = 2u64
+pub const SP_TABLE: u64 = 3u64
+pub const SP_BED: u64 = 4u64
+pub const SP_KEG: u64 = 5u64
+pub const SP_HEARTH: u64 = 6u64
+
+// tavernInteriorRows copied verbatim from internal/game/tilemap.go (14 rows x 35 cols:
+// 28-wide hall plus the 7-wide bedroom attached on the right). '@' is converted to '.'
+// during parse and recorded as the spawn tile, matching Engine.LoadCurrentMap.
+pub const TAVERN_ROWS: [str; 14] = [
+    "############################       ",
+    "#..F.......................#       ",
+    "#.f......K..K............f.#       ",
+    "#..Oh....KKKK.........h....|-------",
+    "#..hth...CCCCCCCCC...hth...|..R...#",
+    "#...h....CCCChCCCC....h....|..R...#",
+    "#........CCChthCCC................#",
+    "#........CCCChCCCC.........|......#",
+    "#...h....CCCCCCCCC....h..O.|....f.#",
+    "#..hth...............hth...|-------",
+    "#...h.................h....#       ",
+    "#.O..........@.............#       ",
+    "#......f...........f.....O.#       ",
+    "############<<<#############       ",
+]
+
+pub struct Grid {
+    w: u64,
+    h: u64,
+    tiles: Vec<u8>,
+    spawn_x: u32,
+    spawn_y: u32,
+}
+
+pub struct Sprite {
+    w: u32,
+    h: u32,
+    pixels: Vec<u8>,
+}
+
+pub struct State {
+    grid: Grid,
+    px: u32,
+    py: u32,
+    facing: u32,
+    move_acc: u32,
+    walk_anim: u32,
+    steps: u64,
+    frame: u64,
+    sprites: Vec<Sprite>,
+}
+
+// Parse the embedded ASCII tavern rows into a flat row-major byte grid.
+pub fn parse_tavern() -> Grid {
+    let tiles = Vec.with_capacity<u8>(W * H)
+    let sx: u32 = 0u32
+    let sy: u32 = 0u32
+    for y in 0..H {
+        let row = TAVERN_ROWS[y]
+        for x in 0..W {
+            let ch: u8 = 32u8
+            if x < row.len() {
+                ch = row.byte(x)
+            }
+            if ch == 64u8 {
+                sx = x.to_u32()
+                sy = y.to_u32()
+                ch = 46u8
+            }
+            tiles.push(ch)
+        }
+    }
+    Grid { w: W, h: H, tiles: move tiles, spawn_x: sx, spawn_y: sy }
+}
+
+// Mirrors isSolidTile + isSolidTileInZone(ZoneTavern) from internal/game/tilemap.go:
+// '#' (35), ' ' (32), '~' (126), '^' (94), '+' (43), '-' (45), '|' (124), ':' (58),
+// 'W' (87), 'L' (76), 'H' (72), 'O' (79), 'F' (70), 't' (116), 'h' (104), 'D' (68),
+// 'V' (86), 'U' (85), 'c' (99), 'x' (120), 'y' (121), 'P' (80), 'I' (73), 'r' (114),
+// 'u' (117), 'X' (88), 'E' (69), 'Z' (90), 'p' (112), 'N' (78), 'b' (98), 'a' (97),
+// '/' (47), '\\' (92), plus tavern-only 'K' (75).
+pub fn is_solid(ch: u8) -> bool {
+    match ch {
+        35u8 | 32u8 | 126u8 | 94u8 | 43u8 | 45u8 | 124u8 | 58u8 | 87u8 | 76u8 | 72u8
+        | 79u8 | 70u8 | 116u8 | 104u8 | 68u8 | 86u8 | 85u8 | 99u8 | 120u8 | 121u8
+        | 80u8 | 73u8 | 114u8 | 117u8 | 88u8 | 69u8 | 90u8 | 112u8 | 78u8 | 98u8
+        | 97u8 | 47u8 | 92u8 | 75u8 => true,
+        _ => false,
+    }
+}
+
+// One grid step with bounds and solid-tile collision. Returns the new tile or None.
+pub fn try_step(g: Grid, px: u32, py: u32, dx: i32, dy: i32) -> Option<(u32, u32)> {
+    let nx = px.to_i32() + dx
+    let ny = py.to_i32() + dy
+    if nx < 0i32 || ny < 0i32 {
+        return Option.None
+    }
+    let ux = nx.to_u64()
+    let uy = ny.to_u64()
+    if ux >= g.w || uy >= g.h {
+        return Option.None
+    }
+    let ch = g.tiles[uy * g.w + ux]
+    if is_solid(ch) {
+        return Option.None
+    }
+    Option.Some((nx.to_u32(), ny.to_u32()))
+}
+
+// Returns (dx, dy, facing) for the pressed key bitmask. Bits: 1 up, 2 down, 4 left, 8 right.
+// Facing: 0 up, 1 down, 2 left, 3 right, 4 idle.
+pub fn dir_from_keys(keys: u32) -> (i32, i32, u32) {
+    if keys & 1u32 != 0u32 {
+        (0i32, -1i32, 0u32)
+    } else if keys & 2u32 != 0u32 {
+        (0i32, 1i32, 1u32)
+    } else if keys & 4u32 != 0u32 {
+        (-1i32, 0i32, 2u32)
+    } else if keys & 8u32 != 0u32 {
+        (1i32, 0i32, 3u32)
+    } else {
+        (0i32, 0i32, 4u32)
+    }
+}
+
+pub fn fresh_state() -> State {
+    let g = parse_tavern()
+    let sx = g.spawn_x
+    let sy = g.spawn_y
+    State {
+        grid: move g,
+        px: sx,
+        py: sy,
+        facing: 1u32,
+        move_acc: STEP_MS,
+        walk_anim: 0u32,
+        steps: 0u64,
+        frame: 0u64,
+        sprites: Vec.new<Sprite>(),
+    }
+}
+
+// ---------------------------------------------------------------- drawing helpers
+
+@inline
+fn put_px(mut fb: [u8], x: u64, y: u64, r: u8, g: u8, b: u8) {
+    if x < FB_W && y < FB_H {
+        let i = (y * FB_W + x) * 4u64
+        fb[i] = r
+        fb[i + 1u64] = g
+        fb[i + 2u64] = b
+        fb[i + 3u64] = 255u8
+    }
+}
+
+fn fill_rect(mut fb: [u8], x0: u64, y0: u64, w: u64, h: u64, r: u8, g: u8, b: u8) {
+    for yy in 0..h {
+        for xx in 0..w {
+            put_px(mut fb, x0 + xx, y0 + yy, r, g, b)
+        }
+    }
+}
+
+fn blend_rect(mut fb: [u8], x0: u64, y0: u64, w: u64, h: u64, r: u8, g: u8, b: u8, a: u64) {
+    let inv = 255u64 - a
+    for yy in 0..h {
+        for xx in 0..w {
+            let x = x0 + xx
+            let y = y0 + yy
+            if x < FB_W && y < FB_H {
+                let i = (y * FB_W + x) * 4u64
+                let nr = (r.to_u64() * a + fb[i].to_u64() * inv + 127u64) / 255u64
+                let ng = (g.to_u64() * a + fb[i + 1u64].to_u64() * inv + 127u64) / 255u64
+                let nb = (b.to_u64() * a + fb[i + 2u64].to_u64() * inv + 127u64) / 255u64
+                fb[i] = nr.to_u8()
+                fb[i + 1u64] = ng.to_u8()
+                fb[i + 2u64] = nb.to_u8()
+                fb[i + 3u64] = 255u8
+            }
+        }
+    }
+}
+
+// Nearest-neighbour RGBA blit with alpha blending, scaling any source sprite into dw x dh.
+fn blit_fit(mut fb: [u8], dx0: u64, dy0: u64, dw: u64, dh: u64, src: [u8], sw: u64, sh: u64) {
+    if sw == 0u64 || sh == 0u64 || src.len() < sw * sh * 4u64 {
+        return
+    }
+    for dy in 0..dh {
+        let sy = (dy * sh) / dh
+        for dx in 0..dw {
+            let sx = (dx * sw) / dw
+            let si = (sy * sw + sx) * 4u64
+            let a = src[si + 3u64].to_u64()
+            if a != 0u64 {
+                let x = dx0 + dx
+                let y = dy0 + dy
+                if a == 255u64 {
+                    put_px(mut fb, x, y, src[si], src[si + 1u64], src[si + 2u64])
+                } else if x < FB_W && y < FB_H {
+                    let di = (y * FB_W + x) * 4u64
+                    let inv = 255u64 - a
+                    let nr = (src[si].to_u64() * a + fb[di].to_u64() * inv + 127u64) / 255u64
+                    let ng = (src[si + 1u64].to_u64() * a + fb[di + 1u64].to_u64() * inv + 127u64) / 255u64
+                    let nb = (src[si + 2u64].to_u64() * a + fb[di + 2u64].to_u64() * inv + 127u64) / 255u64
+                    fb[di] = nr.to_u8()
+                    fb[di + 1u64] = ng.to_u8()
+                    fb[di + 2u64] = nb.to_u8()
+                    fb[di + 3u64] = 255u8
+                }
+            }
+        }
+    }
+}
+
+fn draw_sprite(mut fb: [u8], s: State, idx: u64, x0: u64, y0: u64) {
+    if idx < s.sprites.len() {
+        let sp = s.sprites[idx]
+        blit_fit(mut fb, x0, y0, TILE, TILE, sp.pixels, sp.w.to_u64(), sp.h.to_u64())
+    }
+}
+
+// ---------------------------------------------------------------- tile renderer
+
+fn draw_wood_wall(mut fb: [u8], x0: u64, y0: u64) {
+    fill_rect(mut fb, x0, y0, TILE, TILE, 74u8, 48u8, 30u8)
+    fill_rect(mut fb, x0, y0, TILE, 4u64, 142u8, 96u8, 58u8)
+    fill_rect(mut fb, x0, y0 + 30u64, TILE, 2u64, 44u8, 28u8, 18u8)
+    for k in 0..4u64 {
+        fill_rect(mut fb, x0 + k * 8u64 + 7u64, y0 + 4u64, 1u64, 26u64, 58u8, 37u8, 23u8)
+    }
+}
+
+fn draw_chair(mut fb: [u8], x0: u64, y0: u64) {
+    blend_rect(mut fb, x0 + 4u64, y0 + 26u64, 24u64, 4u64, 10u8, 7u8, 5u8, 90u64)
+    fill_rect(mut fb, x0 + 6u64, y0 + 8u64, 20u64, 18u64, 62u8, 38u8, 22u8)
+    fill_rect(mut fb, x0 + 8u64, y0 + 10u64, 16u64, 13u64, 178u8, 124u8, 62u8)
+    fill_rect(mut fb, x0 + 8u64, y0 + 10u64, 16u64, 3u64, 214u8, 164u8, 92u8)
+    fill_rect(mut fb, x0 + 10u64, y0 + 22u64, 3u64, 5u64, 62u8, 38u8, 22u8)
+    fill_rect(mut fb, x0 + 19u64, y0 + 22u64, 3u64, 5u64, 62u8, 38u8, 22u8)
+}
+
+fn draw_planter(mut fb: [u8], x0: u64, y0: u64) {
+    blend_rect(mut fb, x0 + 8u64, y0 + 27u64, 16u64, 3u64, 10u8, 7u8, 5u8, 80u64)
+    fill_rect(mut fb, x0 + 10u64, y0 + 18u64, 12u64, 10u64, 126u8, 78u8, 46u8)
+    fill_rect(mut fb, x0 + 12u64, y0 + 9u64, 3u64, 11u64, 66u8, 120u8, 54u8)
+    fill_rect(mut fb, x0 + 18u64, y0 + 7u64, 3u64, 13u64, 82u8, 140u8, 64u8)
+    fill_rect(mut fb, x0 + 15u64, y0 + 11u64, 3u64, 9u64, 54u8, 100u8, 46u8)
+    fill_rect(mut fb, x0 + 21u64, y0 + 12u64, 3u64, 8u64, 58u8, 108u8, 50u8)
+    fill_rect(mut fb, x0 + 17u64, y0 + 5u64, 4u64, 4u64, 238u8, 206u8, 92u8)
+}
+
+fn draw_exit(mut fb: [u8], x0: u64, y0: u64) {
+    fill_rect(mut fb, x0 + 3u64, y0 + 8u64, 26u64, 18u64, 34u8, 96u8, 70u8)
+    fill_rect(mut fb, x0 + 3u64, y0 + 8u64, 26u64, 3u64, 214u8, 176u8, 90u8)
+    fill_rect(mut fb, x0 + 3u64, y0 + 23u64, 26u64, 3u64, 214u8, 176u8, 90u8)
+    fill_rect(mut fb, x0 + 12u64, y0 + 12u64, 8u64, 10u64, 232u8, 222u8, 180u8)
+    fill_rect(mut fb, x0 + 14u64, y0 + 14u64, 4u64, 6u64, 34u8, 96u8, 70u8)
+}
+
+fn draw_tile(mut fb: [u8], s: State, tx: u64, ty: u64, ch: u8) {
+    let x0 = tx * TILE
+    let y0 = ty * TILE
+    if ch == 32u8 {
+        return
+    }
+    if ch == 35u8 {
+        if SP_WALL < s.sprites.len() {
+            draw_sprite(mut fb, s, SP_WALL, x0, y0)
+        } else {
+            fill_rect(mut fb, x0, y0, TILE, TILE, 112u8, 112u8, 108u8)
+        }
+        fill_rect(mut fb, x0, y0 + 29u64, TILE, 3u64, 44u8, 36u8, 30u8)
+        return
+    }
+    if ch == 124u8 || ch == 45u8 {
+        draw_wood_wall(mut fb, x0, y0)
+        return
+    }
+    // Every other tavern tile sits on the floor.
+    if SP_FLOOR < s.sprites.len() {
+        draw_sprite(mut fb, s, SP_FLOOR, x0, y0)
+    } else {
+        fill_rect(mut fb, x0, y0, TILE, TILE, 138u8, 92u8, 52u8)
+    }
+    match ch {
+        67u8 => blend_rect(mut fb, x0, y0, TILE, TILE, 118u8, 38u8, 28u8, 78u64),
+        75u8 => {
+            if SP_COUNTER < s.sprites.len() {
+                draw_sprite(mut fb, s, SP_COUNTER, x0, y0)
+            } else {
+                fill_rect(mut fb, x0, y0, TILE, TILE, 104u8, 66u8, 38u8)
+            }
+        },
+        116u8 => {
+            if SP_TABLE < s.sprites.len() {
+                draw_sprite(mut fb, s, SP_TABLE, x0, y0)
+            } else {
+                fill_rect(mut fb, x0 + 2u64, y0 + 8u64, 28u64, 16u64, 154u8, 102u8, 54u8)
+            }
+        },
+        104u8 => draw_chair(mut fb, x0, y0),
+        79u8 => {
+            if SP_KEG < s.sprites.len() {
+                draw_sprite(mut fb, s, SP_KEG, x0, y0)
+            } else {
+                fill_rect(mut fb, x0 + 8u64, y0 + 4u64, 16u64, 24u64, 130u8, 86u8, 48u8)
+            }
+        },
+        70u8 => {
+            if SP_HEARTH < s.sprites.len() {
+                draw_sprite(mut fb, s, SP_HEARTH, x0, y0)
+            } else {
+                fill_rect(mut fb, x0 + 4u64, y0 + 4u64, 24u64, 24u64, 92u8, 88u8, 84u8)
+            }
+        },
+        82u8 => {
+            if SP_BED < s.sprites.len() {
+                draw_sprite(mut fb, s, SP_BED, x0, y0)
+            } else {
+                fill_rect(mut fb, x0 + 6u64, y0 + 4u64, 20u64, 24u64, 152u8, 70u8, 62u8)
+            }
+        },
+        102u8 => draw_planter(mut fb, x0, y0),
+        60u8 => draw_exit(mut fb, x0, y0),
+        _ => (),
+    }
+}
+
+fn draw_player(mut fb: [u8], s: State) {
+    let px = s.px.to_u64() * TILE
+    let py = s.py.to_u64() * TILE
+    let bob: u64 = if s.walk_anim > 0u32 && (s.steps % 2u64) == 1u64 { 2u64 } else { 0u64 }
+    let top = py + bob
+    blend_rect(mut fb, px + 6u64, py + 26u64, 20u64, 5u64, 8u8, 6u8, 4u8, 120u64)
+    // boots
+    fill_rect(mut fb, px + 10u64, py + 22u64, 5u64, 8u64, 50u8, 34u8, 24u8)
+    fill_rect(mut fb, px + 17u64, py + 22u64, 5u64, 8u64, 50u8, 34u8, 24u8)
+    fill_rect(mut fb, px + 9u64, py + 27u64, 7u64, 3u64, 34u8, 24u8, 18u8)
+    fill_rect(mut fb, px + 16u64, py + 27u64, 7u64, 3u64, 34u8, 24u8, 18u8)
+    // arms
+    fill_rect(mut fb, px + 5u64, py + 14u64, 3u64, 9u64, 50u8, 94u8, 140u8)
+    fill_rect(mut fb, px + 24u64, py + 14u64, 3u64, 9u64, 50u8, 94u8, 140u8)
+    fill_rect(mut fb, px + 5u64, py + 22u64, 3u64, 3u64, 236u8, 194u8, 146u8)
+    fill_rect(mut fb, px + 24u64, py + 22u64, 3u64, 3u64, 236u8, 194u8, 146u8)
+    // tunic
+    fill_rect(mut fb, px + 8u64, py + 13u64, 16u64, 11u64, 52u8, 102u8, 156u8)
+    fill_rect(mut fb, px + 8u64, py + 13u64, 16u64, 3u64, 74u8, 130u8, 188u8)
+    fill_rect(mut fb, px + 7u64, py + 20u64, 18u64, 2u64, 122u8, 88u8, 40u8)
+    fill_rect(mut fb, px + 14u64, py + 20u64, 4u64, 2u64, 238u8, 204u8, 96u8)
+    // head
+    fill_rect(mut fb, px + 11u64, top + 12u64, 10u64, 2u64, 228u8, 188u8, 140u8)
+    if s.facing == 0u32 {
+        fill_rect(mut fb, px + 10u64, top + 4u64, 12u64, 9u64, 92u8, 62u8, 38u8)
+        fill_rect(mut fb, px + 11u64, top + 3u64, 10u64, 2u64, 118u8, 82u8, 50u8)
+    } else {
+        fill_rect(mut fb, px + 10u64, top + 5u64, 12u64, 8u64, 240u8, 198u8, 148u8)
+        fill_rect(mut fb, px + 10u64, top + 3u64, 12u64, 3u64, 92u8, 62u8, 38u8)
+        fill_rect(mut fb, px + 10u64, top + 8u64, 2u64, 4u64, 92u8, 62u8, 38u8)
+        fill_rect(mut fb, px + 20u64, top + 8u64, 2u64, 4u64, 92u8, 62u8, 38u8)
+        let eo: u64 = if s.facing == 2u32 { 0u64 } else if s.facing == 3u32 { 2u64 } else { 1u64 }
+        fill_rect(mut fb, px + 13u64 + eo, top + 9u64, 2u64, 2u64, 30u8, 24u8, 20u8)
+        fill_rect(mut fb, px + 18u64 + eo, top + 9u64, 2u64, 2u64, 30u8, 24u8, 20u8)
+    }
+}
+
+pub fn render_frame(mut fb: [u8], s: State) {
+    if fb.len() < FB_BYTES {
+        return
+    }
+    // Void backdrop outside the building footprint.
+    for i in 0..(FB_W * FB_H) {
+        let p = i * 4u64
+        fb[p] = 15u8
+        fb[p + 1u64] = 13u8
+        fb[p + 2u64] = 12u8
+        fb[p + 3u64] = 255u8
+    }
+    for ty in 0..H {
+        for tx in 0..W {
+            let ch = s.grid.tiles[ty * W + tx]
+            draw_tile(mut fb, s, tx, ty, ch)
+        }
+    }
+    draw_player(mut fb, s)
+}
+
+// ---------------------------------------------------------------- game logic
+
+pub fn tick_state(mut s: State, mut fb: [u8], keys: u32, dt_ms: u32) -> u32 {
+    s.frame += 1u64
+    if s.walk_anim > 0u32 {
+        s.walk_anim -= 1u32
+    }
+    let (dx, dy, facing) = dir_from_keys(keys)
+    let moved = false
+    if facing != 4u32 {
+        s.move_acc += dt_ms
+        if s.move_acc >= STEP_MS {
+            s.move_acc = 0u32
+            s.facing = facing
+            match try_step(s.grid, s.px, s.py, dx, dy) {
+                .Some(pair) => {
+                    let (nx, ny) = pair
+                    s.px = nx
+                    s.py = ny
+                    s.steps += 1u64
+                    s.walk_anim = 6u32
+                    moved = true
+                },
+                .None => (),
+            }
+        }
+    } else {
+        s.move_acc = STEP_MS
+    }
+    let _ = moved
+    render_frame(mut fb, s)
+    (s.px << 16u32) | (s.py << 8u32) | s.facing
+}
+
+pub fn load_sprite_state(mut s: State, data: [u8]) -> u32 {
+    let pixels = Vec.new<u8>()
+    let hdr = try {
+        image.decode_into(data, image.Caps.default(), mut pixels)?
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => return 0u32
+    }
+    let w = hdr.w
+    let h = hdr.h
+    if pixels.len() != w.to_u64() * h.to_u64() * 4u64 {
+        return 0u32
+    }
+    s.sprites.push(move Sprite { w, h, pixels: move pixels })
+    (w << 16u32) | h
+}
+
+pub fn reset_state(mut s: State) {
+    s.px = s.grid.spawn_x
+    s.py = s.grid.spawn_y
+    s.facing = 1u32
+    s.move_acc = STEP_MS
+    s.walk_anim = 0u32
+    s.steps = 0u64
+}
+
+// ---------------------------------------------------------------- wasm exports
+
+@export("bp0_new")
+pub fn bp0_new() -> u64 {
+    let s = fresh_state()
+    match std.hot.try_box_new<State>(move s) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("bp0_reset")
+pub fn bp0_reset(handle: u64) -> u32 {
+    let s = std.hot.box_take<State>(handle)
+    reset_state(mut s)
+    std.hot.box_put<State>(handle, move s)
+    1u32
+}
+
+// Each JS entrance takes the State out of its std.hot box, runs plain code against
+// the caller's framebuffer slice, then puts the State back. Closures cannot mutate
+// the caller's framebuffer through try_with_box_mut (block_expand escape ceiling).
+@export("bp0_load_sprite")
+pub fn bp0_load_sprite(handle: u64, data: [u8]) -> u32 {
+    let s = std.hot.box_take<State>(handle)
+    let r = load_sprite_state(mut s, data)
+    std.hot.box_put<State>(handle, move s)
+    r
+}
+
+@export("bp0_tick")
+pub fn bp0_tick(handle: u64, mut fb: [u8], keys: u32, dt_ms: u32) -> u32 {
+    let s = std.hot.box_take<State>(handle)
+    let r = tick_state(mut s, mut fb, keys, dt_ms)
+    std.hot.box_put<State>(handle, move s)
+    r
+}
+
+@export("bp0_steps")
+pub fn bp0_steps(handle: u64) -> u64 {
+    let s = std.hot.box_take<State>(handle)
+    let r = s.steps
+    std.hot.box_put<State>(handle, move s)
+    r
+}
+
+// Keep-alive anchor: a cdylib rooted at one function keeps only what it reaches, so
+// every JS-facing export is called here behind an unlikely flag.
+@export("bp0_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4250_3030u32 {
+        let h = bp0_new()
+        let _ = bp0_reset(h)
+        let _ = bp0_load_sprite(h, b"")
+        let fb = Vec.filled<u8>(FB_BYTES, 0u8)
+        let _ = bp0_tick(h, mut fb, 0u32, 16u32)
+        let _ = bp0_steps(h)
+    }
+    0x4250_3030u32
+}
+
+// Native harness: blood build blood_phase0.main -o dist/blood_phase0.exe
+pub fn main() -> u8 {
+    let g = parse_tavern()
+    let sx = g.spawn_x
+    let sy = g.spawn_y
+    let s = fresh_state()
+    let fb = Vec.filled<u8>(FB_BYTES, 0u8)
+    let _ = tick_state(mut s, mut fb, 1u32, 16u32) // try walking up from spawn
+    let _ = tick_state(mut s, mut fb, 4u32, 16u32) // then left
+    render_frame(mut fb, s)
+    dbg(sx)
+    dbg(sy)
+    dbg(s.px)
+    dbg(s.py)
+    dbg(s.steps)
+    dbg(fb.len())
+    0u8
+}
+
+
