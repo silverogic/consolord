@@ -294,6 +294,156 @@ func TestSkillEffectMultiplierFormula(t *testing.T) {
 	}
 }
 
+func TestCatalogArmorClassification(t *testing.T) {
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	validW := map[string]bool{"sword": true, "dagger": true, "bow": true, "staff": true}
+	validA := map[string]bool{"cloth": true, "light": true, "heavy": true}
+	armors := 0
+	for _, it := range cat.Items {
+		switch it.Type {
+		case data.ItemWeapon:
+			if !validW[it.WClass] {
+				t.Fatalf("weapon %s has invalid wclass %q", it.ID, it.WClass)
+			}
+		case data.ItemArmor:
+			armors++
+			if !validA[it.AClass] {
+				t.Fatalf("armor %s has invalid aclass %q", it.ID, it.AClass)
+			}
+		default:
+			if it.WClass != "" || it.AClass != "" {
+				t.Fatalf("non-equipment-class item %s (%s) should not set wclass/aclass", it.ID, it.Type)
+			}
+		}
+	}
+	if armors == 0 {
+		t.Fatalf("expected at least one armor item")
+	}
+	for _, cls := range cat.Classes {
+		if len(cls.ArmorFit) == 0 {
+			t.Fatalf("class %s missing armor_fit table", cls.ID)
+		}
+		for aclass := range cls.ArmorFit {
+			if !validA[aclass] {
+				t.Fatalf("class %s armor_fit has invalid class %q", cls.ID, aclass)
+			}
+		}
+	}
+}
+
+func TestArmorFitScalesPlayerDEF(t *testing.T) {
+	cases := []struct {
+		class   string
+		armor   string
+		wantFit float64
+	}{
+		{"knight", "plate_armor", 1.0},
+		{"knight", "chainmail", 1.0},
+		{"knight", "leather_vest", 0.65},
+		{"knight", "cloth_robe", 0.5},
+		{"archer", "leather_vest", 1.0},
+		{"archer", "cloth_robe", 0.85},
+		{"archer", "plate_armor", 0.55},
+		{"merchant", "leather_vest", 1.0},
+		{"merchant", "cloth_robe", 0.85},
+		{"merchant", "chainmail", 0.55},
+		{"mage", "cloth_robe", 1.0},
+		{"mage", "leather_vest", 0.6},
+		{"mage", "chainmail", 0.35},
+		{"base", "cloth_robe", 0.8},
+		{"base", "leather_vest", 0.8},
+		{"base", "plate_armor", 0.8},
+	}
+	for _, tc := range cases {
+		eng := newTestEngine(t, tc.class)
+		eng.Player.WeaponID = ""
+		eng.Player.HeadID = ""
+		eng.Player.BackID = ""
+		eng.Player.BagID = ""
+		eng.Player.BootsID = ""
+		eng.Player.AccessoryID = ""
+		eng.Player.ArmorID = tc.armor
+		if got := eng.ArmorFitMultiplier(tc.armor); got != tc.wantFit {
+			t.Fatalf("%s + %s: ArmorFitMultiplier = %v, want %v", tc.class, tc.armor, got, tc.wantFit)
+		}
+		armorDef := eng.Cat.ItemByID[tc.armor].DEF
+		want := eng.Player.Stats.VIT/2 + int(math.Round(float64(armorDef)*tc.wantFit))
+		if got := eng.PlayerDEF(); got != want {
+			t.Fatalf("%s + %s: PlayerDEF = %d, want %d (def=%d fit=%v)", tc.class, tc.armor, got, want, armorDef, tc.wantFit)
+		}
+	}
+}
+
+func TestMisfitArmorSkillEffectAndWarning(t *testing.T) {
+	// knight sword fit 1.0: heavy armor fit 1.0 -> no penalty; cloth fit 0.5 -> 0.875 effect.
+	if got := SkillEffectMultiplierForFits(1.0, 1.0); math.Abs(got-1.0) > 1e-9 {
+		t.Fatalf("perfect fits multiplier = %v, want 1.0", got)
+	}
+	if got := SkillEffectMultiplierForFits(1.0, 0.5); math.Abs(got-0.875) > 1e-9 {
+		t.Fatalf("cloth misfit multiplier = %v, want 0.875", got)
+	}
+	if got := ArmorSkillEffectMultiplierForFit(0.35); math.Abs(got-0.8375) > 1e-9 {
+		t.Fatalf("ArmorSkillEffectMultiplierForFit(0.35) = %v, want 0.8375", got)
+	}
+
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	mon := cat.MonsterByID["sea_serpent"]
+	for _, tc := range []struct {
+		name     string
+		armor    string
+		wantMult float64
+		wantDef  int
+	}{
+		{"knight_chain_heavy", "chainmail", 1.0, 5},
+		{"knight_cloth_misfit", "cloth_robe", 0.875, 4},
+	} {
+		eng := newTestEngine(t, "knight")
+		eng.Player.ArmorID = tc.armor
+		if got := eng.SkillEffectMultiplier(); math.Abs(got-tc.wantMult) > 1e-9 {
+			t.Fatalf("%s: SkillEffectMultiplier = %v, want %v", tc.name, got, tc.wantMult)
+		}
+		eng.StartCombat("sea_serpent", 5, 5, false)
+		hpBefore := eng.Combat.EnemyHP
+		atk := eng.PlayerATK()
+		skill := eng.CurrentClass().Skill
+		wantDmg := max(2, int(math.Round(float64(atk)*skill.Multiplier*tc.wantMult))-mon.DEF)
+		eng.CombatSkill()
+		if eng.Combat == nil {
+			t.Fatalf("%s: expected combat to continue", tc.name)
+		}
+		if got := hpBefore - eng.Combat.EnemyHP; got != wantDmg {
+			t.Fatalf("%s: skill damage = %d, want %d", tc.name, got, wantDmg)
+		}
+		if eng.Combat.TempDefBuff != tc.wantDef {
+			t.Fatalf("%s: TempDefBuff = %d, want %d", tc.name, eng.Combat.TempDefBuff, tc.wantDef)
+		}
+	}
+
+	// Equipping mismatched armor logs a warning (ko) and still succeeds.
+	mage := newTestEngine(t, "mage")
+	if !mage.AddItem("plate_armor", 1) {
+		t.Fatalf("failed to add plate_armor to mage inventory")
+	}
+	if !mage.EquipFromInventory("plate_armor") {
+		t.Fatalf("EquipFromInventory(plate_armor) failed")
+	}
+	found := false
+	for _, l := range mage.Logs {
+		if strings.Contains(l, "방어구") && strings.Contains(l, "35%") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected misfit armor equip warning at 35%%, logs: %v", mage.Logs)
+	}
+}
+
 func TestWeaponFitSurvivesSaveLoad(t *testing.T) {
 	eng := newTestEngine(t, "archer")
 	eng.AddItem("iron_sword", 1)

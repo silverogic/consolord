@@ -339,7 +339,11 @@ func (e *Engine) PlayerDEF() int {
 	for _, id := range e.equippedItemIDs() {
 		if id != "" {
 			if it, ok := e.Cat.ItemByID[id]; ok {
-				def += it.DEF
+				if id == e.Player.ArmorID && it.Type == data.ItemArmor {
+					def += int(math.Round(float64(it.DEF) * e.ArmorFitMultiplier(id)))
+				} else {
+					def += it.DEF
+				}
 			}
 		}
 	}

@@ -265,6 +265,7 @@
   weight: 1
   def: 2
   avatar_part: mage_robe
+  aclass: cloth
 
 - id: leather_vest
   aliases: [vest, 가죽갑옷]
@@ -275,6 +276,7 @@
   weight: 1
   def: 3
   avatar_part: archer_tunic
+  aclass: light
 
 - id: chainmail
   aliases: [사슬갑옷]
@@ -284,6 +286,7 @@
   base_price: 95
   weight: 1
   def: 6
+  aclass: heavy
 
 - id: plate_armor
   aliases: [판금갑옷]
@@ -294,6 +297,7 @@
   weight: 1
   def: 11
   avatar_part: knight_plate
+  aclass: heavy
 
 # === Equipment: Headgear (WearableEngine Cap / Hood / FullHelm) ===
 - id: straw_hat_gear

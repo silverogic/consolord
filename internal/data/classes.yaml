@@ -26,6 +26,11 @@
     sword: 0.9
     bow: 0.8
     staff: 0.7
+  armor_fit_default: 0.8
+  armor_fit:
+    cloth: 0.8
+    light: 0.8
+    heavy: 0.8
   skill:
     id: basic_strike
     name:
@@ -65,6 +70,11 @@
     dagger: 0.7
     bow: 0.4
     staff: 0.3
+  armor_fit_default: 0.6
+  armor_fit:
+    heavy: 1.0
+    light: 0.65
+    cloth: 0.5
   skill:
     id: shield_bash
     name:
@@ -105,6 +115,11 @@
     sword: 0.8
     bow: 0.7
     staff: 0.4
+  armor_fit_default: 0.75
+  armor_fit:
+    light: 1.0
+    cloth: 0.85
+    heavy: 0.55
   skill:
     id: coin_toss
     name:
@@ -145,6 +160,11 @@
     dagger: 0.8
     sword: 0.6
     staff: 0.4
+  armor_fit_default: 0.75
+  armor_fit:
+    light: 1.0
+    cloth: 0.85
+    heavy: 0.55
   skill:
     id: aimed_shot
     name:
@@ -185,6 +205,11 @@
     dagger: 0.6
     sword: 0.5
     bow: 0.5
+  armor_fit_default: 0.5
+  armor_fit:
+    cloth: 1.0
+    light: 0.6
+    heavy: 0.35
   skill:
     id: fireball
     name:
