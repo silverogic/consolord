@@ -188,15 +188,9 @@ type AvatarSpec struct {
 	Weapon     string `yaml:"weapon" json:"weapon"`         // equipped weapon or held prop
 }
 
-type NPCDef struct {
-	ID         string          `yaml:"id"`
-	CityID     string          `yaml:"city_id"`
-	PortraitID string          `yaml:"portrait_id"`
-	Name       LocalizedText   `yaml:"name"`
-	Role       LocalizedText   `yaml:"role"`
-	Avatar     AvatarSpec      `yaml:"avatar"`
-	Dialogues  []LocalizedText `yaml:"dialogues"`
-}
+// NPCDef is kept as an alias of NpcSpec so existing npcs.yaml entries and
+// callers keep working unchanged.
+type NPCDef = NpcSpec
 
 // Catalog holds all static game definitions loaded from embedded YAML.
 type Catalog struct {
