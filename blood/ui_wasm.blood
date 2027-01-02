@@ -1,0 +1,135 @@
+// WASM-facing ABI for the Blood UI/audio/input demo and production host.
+// Freestanding wasm32-unknown-unknown cdylib (zero imports): JS allocates the
+// 1280x720 RGBA framebuffer and passes atlas/PNG bytes into Blood; Blood keeps
+// all UI/audio/input state in a std.hot box and renders directly into the slice.
+namespace consolord.ui_wasm
+
+
+@export("bd_new")
+pub fn bd_new(ko: u32) -> u64 {
+    let lang = if ko == 1u32 { "ko" } else { "en" }
+    let st = try {
+        consolord.ui_screens.new_state(lang)?
+    } catch {
+        std.Malformed { .. } => return 0u64
+    }
+    match std.hot.try_box_new<consolord.ui_screens.UiState>(move st) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("bd_set_lang")
+pub fn bd_set_lang(handle: u64, ko: u32) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.set_lang_code(ko)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    1u32
+}
+
+@export("bd_set_screen")
+pub fn bd_set_screen(handle: u64, id: i64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.set_screen(id)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    1u32
+}
+
+@export("bd_toggle_mute")
+pub fn bd_toggle_mute(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.toggle_mute()
+    let muted = s.audio.muted
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if muted { 1u32 } else { 0u32 }
+}
+
+@export("bd_toggle_lang")
+pub fn bd_toggle_lang(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.toggle_lang()
+    let ko = s.bundle.lang() == "ko"
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if ko { 1u32 } else { 0u32 }
+}
+
+@export("bd_tick")
+pub fn bd_tick(handle: u64, mut fb: [u8], down_lo: u32, down_hi: u32, press_lo: u32, press_hi: u32, dt_ms: u32) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let r = s.tick(mut fb, down_lo, down_hi, press_lo, press_hi, dt_ms)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    r
+}
+
+@export("bd_load_face")
+pub fn bd_load_face(handle: u64, face_idx: u32, data: [u8]) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let ok = s.load_face(face_idx, data)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if ok { 1u32 } else { 0u32 }
+}
+
+@export("bd_load_image")
+pub fn bd_load_image(handle: u64, slot: u32, data: [u8]) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let ok = s.load_image(slot, data)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if ok { 1u32 } else { 0u32 }
+}
+
+@export("bd_audio_pop")
+pub fn bd_audio_pop(handle: u64) -> i64 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let cmd = s.audio.pop()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    cmd
+}
+
+@export("bd_audio_status")
+pub fn bd_audio_status(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let st = ((s.audio.current + 1) & 0xff).to_u32()
+    if s.audio.muted { st = st | 256u32 }
+    let n = s.audio.bgm_events
+    let _ = n
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    st
+}
+
+@export("bd_status")
+pub fn bd_status(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let st = s.status()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    st
+}
+
+@export("bd_text_input")
+pub fn bd_text_input(handle: u64, cp: u32) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let ok = s.text_input(cp)
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    if ok { 1u32 } else { 0u32 }
+}
+
+// Keep-alive anchor: a cdylib rooted at one function keeps only what it reaches,
+// so every JS-facing export is referenced here behind an unlikely flag.
+@export("bd_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4244_5549u32 {
+        let h = bd_new(0u32)
+        if h != 0u64 {
+            let _ = bd_set_lang(h, 0u32)
+            let _ = bd_set_screen(h, 0i64)
+            let fb = Vec.filled<u8>(consolord.ui.SCREEN_BYTES, 0u8)
+            let _ = bd_tick(h, mut fb, 0u32, 0u32, 0u32, 0u32, 16u32)
+            let _ = bd_load_face(h, 0u32, b"")
+            let _ = bd_load_image(h, 0u32, b"")
+            let _ = bd_audio_pop(h)
+            let _ = bd_audio_status(h)
+            let _ = bd_status(h)
+            let _ = bd_text_input(h, 65u32)
+        }
+    }
+    0x4244_5549u32
+}

@@ -1,0 +1,543 @@
+// UI drawing framework for the Blood port: RGBA software canvas primitives,
+// pre-rendered Korean/Latin glyph-atlas text, and reusable medieval widgets.
+// Optional image support uses Blood's first-party `image` package (PNG decode).
+namespace consolord.ui
+
+pub const SCREEN_W: i64 = 1280
+pub const SCREEN_H: i64 = 720
+pub const SCREEN_BYTES: u64 = 3_686_400u64 // 1280 * 720 * 4
+
+@derive(Copy)
+pub struct Color { pub r: u8, pub g: u8, pub b: u8, pub a: u8 }
+
+pub fn col(hex: u32) -> Color {
+    Color {
+        r: ((hex >> 16) & 0xff).to_u8(),
+        g: ((hex >> 8) & 0xff).to_u8(),
+        b: (hex & 0xff).to_u8(),
+        a: 255u8,
+    }
+}
+
+pub fn rgba(r: u8, g: u8, b: u8, a: u8) -> Color { Color { r, g, b, a } }
+
+pub fn Color.with_alpha(c: Color, a: u8) -> Color { Color { r: c.r, g: c.g, b: c.b, a } }
+
+// Palette matching internal/gfx/app.go + ui_theme.go.
+pub fn c_bg() -> Color { col(0x161311) }
+pub fn c_panel() -> Color { col(0x1F1B17) }
+pub fn c_panel_deep() -> Color { col(0x12100E) }
+pub fn c_border() -> Color { col(0x5A5043) }
+pub fn c_gold() -> Color { col(0xEBBE5E) }
+pub fn c_gold_bright() -> Color { col(0xF5C85A) }
+pub fn c_cream() -> Color { col(0xF2EAD8) }
+pub fn c_muted() -> Color { col(0x968E80) }
+pub fn c_red() -> Color { col(0xE0626A) }
+pub fn c_amber() -> Color { col(0xDF9C58) }
+pub fn c_cyan() -> Color { col(0x5EBECA) }
+pub fn c_green() -> Color { col(0x96CA72) }
+pub fn c_bar_bg() -> Color { col(0x2E2822) }
+pub fn c_select_bg() -> Color { col(0x362D22) }
+pub fn c_prompt_bg() -> Color { col(0x12100E) }
+pub fn c_frame_outer() -> Color { col(0x3E3226) }
+pub fn c_frame_inner() -> Color { col(0x7A6446) }
+pub fn c_frame_hi() -> Color { col(0xC8A464) }
+pub fn c_rivet() -> Color { col(0xEBBE5E) }
+
+// ---------------------------------------------------------------- canvas
+
+fn clamp_u8_f(v: f64) -> u8 {
+    if v <= 0.0 { 0u8 } else if v >= 255.0 { 255u8 } else { v.round().to_u8() }
+}
+
+pub fn put_px(mut fb: [u8], x: i64, y: i64, c: Color) {
+    if x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H || c.a == 0u8 { return }
+    let idx = (y.to_u64() * SCREEN_W.to_u64() + x.to_u64()) * 4u64
+    if c.a == 255u8 {
+        fb[idx] = c.r
+        fb[idx + 1u64] = c.g
+        fb[idx + 2u64] = c.b
+        fb[idx + 3u64] = 255u8
+        return
+    }
+    let a = c.a.to_f64() / 255.0
+    let inv = 1.0 - a
+    fb[idx] = clamp_u8_f(c.r.to_f64() * a + fb[idx].to_f64() * inv)
+    fb[idx + 1u64] = clamp_u8_f(c.g.to_f64() * a + fb[idx + 1u64].to_f64() * inv)
+    fb[idx + 2u64] = clamp_u8_f(c.b.to_f64() * a + fb[idx + 2u64].to_f64() * inv)
+    fb[idx + 3u64] = 255u8
+}
+
+pub fn clear(mut fb: [u8], c: Color) {
+    if fb.len() < SCREEN_BYTES { return }
+    let n = SCREEN_BYTES
+    if c.a == 255u8 {
+        let i = 0u64
+        while i < n {
+            fb[i] = c.r
+            fb[i + 1u64] = c.g
+            fb[i + 2u64] = c.b
+            fb[i + 3u64] = 255u8
+            i += 4u64
+        }
+        return
+    }
+    let a = c.a.to_f64() / 255.0
+    let inv = 1.0 - a
+    let i = 0u64
+    while i < n {
+        fb[i] = clamp_u8_f(c.r.to_f64() * a + fb[i].to_f64() * inv)
+        fb[i + 1u64] = clamp_u8_f(c.g.to_f64() * a + fb[i + 1u64].to_f64() * inv)
+        fb[i + 2u64] = clamp_u8_f(c.b.to_f64() * a + fb[i + 2u64].to_f64() * inv)
+        fb[i + 3u64] = 255u8
+        i += 4u64
+    }
+}
+
+pub fn fill_rect(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, c: Color) {
+    if w <= 0 || h <= 0 || c.a == 0u8 { return }
+    let x0 = if x < 0 { 0 } else { x }
+    let y0 = if y < 0 { 0 } else { y }
+    let x1 = if x + w > SCREEN_W { SCREEN_W } else { x + w }
+    let y1 = if y + h > SCREEN_H { SCREEN_H } else { y + h }
+    if x1 <= x0 || y1 <= y0 { return }
+    if c.a == 255u8 {
+        for yy in y0..y1 {
+            let base = (yy.to_u64() * SCREEN_W.to_u64() + x0.to_u64()) * 4u64
+            let count = (x1 - x0).to_u64() * 4u64
+            for k in 0..count {
+                fb[base + k] = if (k % 4u64) == 0u64 { c.r } else if (k % 4u64) == 1u64 { c.g } else if (k % 4u64) == 2u64 { c.b } else { 255u8 }
+            }
+        }
+        return
+    }
+    for yy in y0..y1 {
+        for xx in x0..x1 {
+            put_px(mut fb, xx, yy, c)
+        }
+    }
+}
+
+pub fn stroke_rect(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, c: Color) {
+    if w <= 0 || h <= 0 { return }
+    fill_rect(mut fb, x, y, w, 1, c)
+    fill_rect(mut fb, x, y + h - 1, w, 1, c)
+    fill_rect(mut fb, x, y, 1, h, c)
+    fill_rect(mut fb, x + w - 1, y, 1, h, c)
+}
+
+pub fn box(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, fill: Color, border: Color) {
+    fill_rect(mut fb, x, y, w, h, fill)
+    stroke_rect(mut fb, x, y, w, h, border)
+}
+
+pub fn fill_ellipse(mut fb: [u8], cx: i64, cy: i64, rx: i64, ry: i64, c: Color) {
+    if rx <= 0 || ry <= 0 { return }
+    for dy in -ry..=ry {
+        let ny = dy.to_f64() / ry.to_f64()
+        let half = (rx.to_f64() * (1.0 - ny * ny).max(0.0).sqrt()).round().to_i64()
+        fill_rect(mut fb, cx - half, cy + dy, half * 2 + 1, 1, c)
+    }
+}
+
+pub fn line_h(mut fb: [u8], x0: i64, y0: i64, x1: i64, y1: i64, c: Color) {
+    let dx = (x1 - x0).abs()
+    let dy = (y1 - y0).abs()
+    let sx = if x0 < x1 { 1 } else { -1 }
+    let sy = if y0 < y1 { 1 } else { -1 }
+    let err = dx - dy
+    let x = x0
+    let y = y0
+    while true {
+        put_px(mut fb, x, y, c)
+        if x == x1 && y == y1 { break }
+        let e2 = err * 2
+        if e2 > -dy { err -= dy; x += sx }
+        if e2 < dx { err += dx; y += sy }
+    }
+}
+
+/// Medieval double-bevel panel matching internal/gfx/ui_theme.go drawMedievalPanel.
+pub fn panel(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, fill: Color, gold_accent: bool) {
+    if w <= 8 || h <= 8 { return }
+    fill_rect(mut fb, x, y, w, h, fill)
+    let border = if gold_accent { c_gold() } else { c_frame_inner() }
+    stroke_rect(mut fb, x, y, w, h, c_frame_outer())
+    if w > 4 && h > 4 {
+        fill_rect(mut fb, x + 1, y + 1, w - 2, 1, c_frame_outer())
+        stroke_rect(mut fb, x + 2, y + 2, w - 4, h - 4, border)
+    }
+    // warm top highlight strip
+    fill_rect(mut fb, x + 4, y + 3, w - 8, 1, rgba(0xFF, 0xE6, 0xB8, 0x2A))
+    let riv = if gold_accent { c_rivet() } else { c_frame_hi() }
+    fill_rect(mut fb, x + 3, y + 3, 3, 3, riv)
+    fill_rect(mut fb, x + w - 6, y + 3, 3, 3, riv)
+    fill_rect(mut fb, x + 3, y + h - 6, 3, 3, riv)
+    fill_rect(mut fb, x + w - 6, y + h - 6, 3, 3, riv)
+}
+
+pub fn bar(mut fb: [u8], x: i64, y: i64, w: i64, h: i64, frac: f64, fill: Color) {
+    if w <= 2 || h <= 2 { return }
+    fill_rect(mut fb, x, y, w, h, c_bar_bg())
+    let f = if frac < 0.0 { 0.0 } else if frac > 1.0 { 1.0 } else { frac }
+    let fw = ((w - 2).to_f64() * f).round().to_i64()
+    if fw > 0 { fill_rect(mut fb, x + 1, y + 1, fw, h - 2, fill) }
+    // small top sheen
+    if fw > 2 { fill_rect(mut fb, x + 1, y + 1, fw, 1, rgba(255, 255, 255, 0x30)) }
+    stroke_rect(mut fb, x, y, w, h, c_border())
+}
+
+// ---------------------------------------------------------------- images
+
+pub struct Image { pub w: i64, pub h: i64, pub pixels: Vec<u8> }
+
+/// Decodes a PNG (RGBA8 straight alpha) through Blood's `image` package.
+pub fn decode_image(data: [u8]) -> Option<Image> {
+    let pixels: Vec<u8> = Vec.new()
+    let hdr = try {
+        image.decode_into(data, image.Caps.default(), mut pixels)?
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => return .None
+    }
+    let w = hdr.w.to_i64()
+    let h = hdr.h.to_i64()
+    if w <= 0 || h <= 0 || pixels.len() != (w * h * 4).to_u64() {
+        return .None
+    }
+    .Some(Image { w, h, pixels: move pixels })
+}
+
+/// Blit with nearest scaling and optional global alpha (0..255).
+pub fn blit(mut fb: [u8], img: Image, dx0: i64, dy0: i64, dw: i64, dh: i64, alpha: u8) {
+    if img.w <= 0 || img.h <= 0 || dw <= 0 || dh <= 0 || alpha == 0u8 { return }
+    if img.pixels.len() < (img.w * img.h * 4).to_u64() { return }
+    for dy in 0..dh {
+        let sy = (dy * img.h) / dh
+        let py = dy0 + dy
+        if py < 0 || py >= SCREEN_H { continue }
+        for dx in 0..dw {
+            let sx = (dx * img.w) / dw
+            let px = dx0 + dx
+            if px < 0 || px >= SCREEN_W { continue }
+            let si = (sy * img.w + sx).to_u64() * 4u64
+            let sa = img.pixels[si + 3u64]
+            if sa == 0u8 { continue }
+            let a = (sa.to_u64() * alpha.to_u64()) / 255u64
+            let c = Color { r: img.pixels[si], g: img.pixels[si + 1u64], b: img.pixels[si + 2u64], a: a.to_u8() }
+            put_px(mut fb, px, py, c)
+        }
+    }
+}
+
+/// Fit image inside (x,y,w,h) preserving aspect ratio, centered.
+pub fn blit_fit(mut fb: [u8], img: Image, x: i64, y: i64, w: i64, h: i64, alpha: u8) {
+    if img.w <= 0 || img.h <= 0 || w <= 0 || h <= 0 { return }
+    let sx = (w.to_f64() / img.w.to_f64()).min(h.to_f64() / img.h.to_f64())
+    let dw0 = (img.w.to_f64() * sx).round().to_i64()
+    let dw = if dw0 < 1 { 1 } else { dw0 }
+    let dh0 = (img.h.to_f64() * sx).round().to_i64()
+    let dh = if dh0 < 1 { 1 } else { dh0 }
+    blit(mut fb, img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh, alpha)
+}
+
+// ---------------------------------------------------------------- text
+
+pub struct FontFace {
+    pub size: i64,
+    pub line_h: i64,
+    pub ascent: i64,
+    pub glyphs: Vec<consolord.ui_atlas.Glyph>,
+    pub tex: Vec<u8>,
+    pub tex_w: i64,
+    pub tex_h: i64,
+    pub loaded: bool,
+}
+
+pub struct TextEngine { pub faces: Vec<FontFace> }
+
+fn face_from_info(move info: consolord.ui_atlas.FaceInfo) -> FontFace {
+    let g = info.glyphs
+    FontFace {
+        size: info.size, line_h: info.line_h, ascent: info.ascent,
+        glyphs: g, tex: Vec.new<u8>(), tex_w: 0, tex_h: 0, loaded: false,
+    }
+}
+
+pub fn TextEngine.new() -> TextEngine {
+    let faces: Vec<FontFace> = Vec.new()
+    faces.push(face_from_info(consolord.ui_atlas.face_16()))
+    faces.push(face_from_info(consolord.ui_atlas.face_22()))
+    faces.push(face_from_info(consolord.ui_atlas.face_30()))
+    TextEngine { faces }
+}
+
+pub fn TextEngine.face_index(size: i64) -> u64 {
+    if size <= 18 { 0u64 } else if size <= 25 { 1u64 } else { 2u64 }
+}
+
+pub fn TextEngine.load_face(mut t: TextEngine, idx: u64, data: [u8]) -> bool {
+    if idx >= t.faces.len() { return false }
+    let img = match decode_image(data) {
+        .Some(i) => i,
+        .None => return false,
+    }
+    t.faces[idx].tex = move img.pixels
+    t.faces[idx].tex_w = img.w
+    t.faces[idx].tex_h = img.h
+    t.faces[idx].loaded = true
+    true
+}
+
+pub fn TextEngine.faces_loaded(t: TextEngine) -> i64 {
+    let n = 0
+    for f in t.faces { if f.loaded { n += 1 } }
+    n
+}
+
+/// True when codepoint `cp` has a rendered glyph in the 16px metrics table
+/// (all faces are generated from the same codepoint set).
+pub fn TextEngine.has_glyph(t: TextEngine, cp: u32) -> bool {
+    let face = t.faces[0]
+    match find_glyph(face.glyphs, cp) {
+        .Some(_) => true,
+        .None => false,
+    }
+}
+
+/// Number of codepoints in `s` that would fall back to '?' (newlines ignored).
+pub fn TextEngine.missing_count(t: TextEngine, s: str) -> i64 {
+    let n: i64 = 0
+    let mut_i = 0u64
+    while mut_i < s.len() {
+        let d = std.text.decode_char(s, mut_i)
+        let cp = cp_of(d.c)
+        if cp != 10u32 && !TextEngine.has_glyph(t, cp) { n += 1 }
+        mut_i += d.len
+    }
+    n
+}
+
+pub fn TextEngine.line_height(t: TextEngine, size: i64) -> i64 {
+    t.faces[TextEngine.face_index(size)].line_h
+}
+
+fn find_glyph(glyphs: Vec<consolord.ui_atlas.Glyph>, cp: u32) -> Option<consolord.ui_atlas.Glyph> {
+    let lo = 0u64
+    let hi = glyphs.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2u64
+        let g = glyphs[mid]
+        if g.cp == cp { return .Some(g) }
+        if g.cp < cp { lo = mid + 1u64 } else { hi = mid }
+    }
+    .None
+}
+
+fn glyph_for(face: FontFace, cp: u32) -> consolord.ui_atlas.Glyph {
+    match find_glyph(face.glyphs, cp) {
+        .Some(g) => g,
+        .None => match find_glyph(face.glyphs, 63u32) {
+            .Some(g) => g,
+            .None => consolord.ui_atlas.Glyph { cp: 63u32, x: 0, y: 0, w: 0, h: 0, xoff: 0, yoff: 0, adv: (face.size * 32) },
+        },
+    }
+}
+
+fn cp_of(c: std.text.Char) -> u32 { c }
+
+pub fn TextEngine.width(t: TextEngine, s: str, size: i64) -> i64 {
+    let face = t.faces[TextEngine.face_index(size)]
+    let pen = 0i64
+    let i = 0u64
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        let g = glyph_for(face, cp_of(d.c))
+        pen += g.adv
+        i += d.len
+    }
+    (pen + 32) >> 6
+}
+
+fn blend_glyph(mut fb: [u8], face: FontFace, g: consolord.ui_atlas.Glyph, gx0: i64, gy0: i64, color: Color, clip_x1: i64) {
+    if g.w <= 0 || g.h <= 0 || !face.loaded || face.tex_w <= 0 { return }
+    if face.tex.len() < (face.tex_w * face.tex_h * 4).to_u64() { return }
+    for gy in 0..g.h {
+        let py = gy0 + gy
+        if py < 0 || py >= SCREEN_H { continue }
+        for gx in 0..g.w {
+            let px = gx0 + gx
+            if px < 0 || px >= SCREEN_W || px >= clip_x1 { continue }
+            let ti = ((g.y + gy) * face.tex_w + (g.x + gx)).to_u64() * 4u64
+            let ta = face.tex[ti + 3u64]
+            if ta == 0u8 { continue }
+            let a = (ta.to_u64() * color.a.to_u64()) / 255u64
+            let c = Color { r: color.r, g: color.g, b: color.b, a: a.to_u8() }
+            put_px(mut fb, px, py, c)
+        }
+    }
+}
+
+fn draw_text_raw(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, size: i64, color: Color, clip_x1: i64) -> i64 {
+    let fi = TextEngine.face_index(size)
+    let face = t.faces[fi]
+    if !face.loaded { return TextEngine.width(t, s, size) }
+    let pen = x * 64
+    let i = 0u64
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        let g = glyph_for(face, cp_of(d.c))
+        let gx = (pen >> 6) + g.xoff
+        if (pen >> 6) < clip_x1 {
+            blend_glyph(mut fb, face, g, gx, y + g.yoff, color, clip_x1)
+        }
+        pen += g.adv
+        i += d.len
+    }
+    (pen >> 6) - x
+}
+
+/// Draws text with top-left at (x, y) in the atlas bucket for `size` (<=18 -> 16px,
+/// <=25 -> 22px, else 30px). Returns the advance width in px.
+pub fn text(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, size: i64, color: Color) -> i64 {
+    draw_text_raw(t, mut fb, s, x, y, size, color, SCREEN_W)
+}
+
+pub fn text_clip(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, max_w: i64, size: i64, color: Color) -> i64 {
+    if max_w <= 0 { return 0 }
+    draw_text_raw(t, mut fb, s, x, y, size, color, x + max_w)
+}
+
+pub fn text_shadow(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, size: i64, color: Color) -> i64 {
+    let _ = draw_text_raw(t, mut fb, s, x + 2, y + 2, size, rgba(0, 0, 0, 150), SCREEN_W)
+    draw_text_raw(t, mut fb, s, x, y, size, color, SCREEN_W)
+}
+
+/// align: 0 left, 1 center, 2 right within [x, x+width].
+pub fn text_align(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, width: i64, size: i64, color: Color, align: i64) -> i64 {
+    let w = TextEngine.width(t, s, size)
+    let tx = x
+    if align == 1 { tx = x + (width - w) / 2 } else if align == 2 { tx = x + width - w }
+    if tx < x { tx = x }
+    draw_text_raw(t, mut fb, s, tx, y, size, color, x + width)
+    w
+}
+
+/// Character-level wrapped text. Newlines and width overflow both advance the
+/// line; returns the y coordinate just below the last drawn line.
+pub fn text_wrap(t: TextEngine, mut fb: [u8], s: str, x: i64, y: i64, max_w: i64, size: i64, line_h: i64, color: Color, max_lines: i64) -> i64 {
+    if max_w <= 0 { return y }
+    let cy = y
+    let lines = 0i64
+    let i = 0u64
+    let line_start = 0u64
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        let cp = cp_of(d.c)
+        let next = i + d.len
+        if cp == 10u32 {
+            if i > line_start {
+                let _ = draw_text_raw(t, mut fb, s[line_start..i], x, cy, size, color, x + max_w)
+            }
+            lines += 1
+            cy += line_h
+            if lines >= max_lines { return cy }
+            i = next
+            line_start = i
+            continue
+        }
+        if next > line_start {
+            let w = TextEngine.width(t, s[line_start..next], size)
+            if w > max_w && i > line_start {
+                let _ = draw_text_raw(t, mut fb, s[line_start..i], x, cy, size, color, x + max_w)
+                lines += 1
+                cy += line_h
+                if lines >= max_lines { return cy }
+                line_start = i
+                continue
+            }
+        }
+        i = next
+    }
+    if line_start < s.len() && lines < max_lines {
+        let _ = draw_text_raw(t, mut fb, s[line_start..s.len()], x, cy, size, color, x + max_w)
+        cy += line_h
+        lines += 1
+    } else if line_start >= s.len() && lines == 0 {
+        // empty string: no line
+    }
+    cy
+}
+
+pub fn text_wrap_height(t: TextEngine, s: str, max_w: i64, size: i64, line_h: i64) -> i64 {
+    if max_w <= 0 || s.is_empty() { return 0 }
+    let cy = 0i64
+    let i = 0u64
+    let line_start = 0u64
+    while i < s.len() {
+        let d = std.text.decode_char(s, i)
+        let next = i + d.len
+        if cp_of(d.c) == 10u32 {
+            cy += line_h
+            i = next
+            line_start = i
+            continue
+        }
+        if next > line_start {
+            let w = TextEngine.width(t, s[line_start..next], size)
+            if w > max_w && i > line_start {
+                cy += line_h
+                line_start = i
+                continue
+            }
+        }
+        i = next
+    }
+    if line_start < s.len() { cy += line_h }
+    cy
+}
+
+// ---------------------------------------------------------------- widgets
+
+/// Small key-cap hint, e.g. [1] Attack. Returns total width drawn.
+pub fn key_hint(t: TextEngine, mut fb: [u8], x: i64, y: i64, key: str, label: str, key_col: Color, text_col: Color) -> i64 {
+    let kw = TextEngine.width(t, key, 16u64.to_i64())
+    let bw = kw + 14
+    fill_rect(mut fb, x, y, bw, 22, col(0x2B241F))
+    stroke_rect(mut fb, x, y, bw, 22, col(0x5A5043))
+    let _ = text(t, mut fb, key, x + 7, y + 1, 16, key_col)
+    let lw = text(t, mut fb, label, x + bw + 6, y + 1, 16, text_col)
+    bw + 6 + lw
+}
+
+/// Small key badge only (e.g. "[E]").
+pub fn key_badge(t: TextEngine, mut fb: [u8], x: i64, y: i64, key: str, colr: Color) -> i64 {
+    let kw = TextEngine.width(t, key, 16)
+    let bw = kw + 12
+    fill_rect(mut fb, x, y, bw, 20, col(0x2B241F))
+    stroke_rect(mut fb, x, y, bw, 20, colr)
+    let _ = text(t, mut fb, key, x + 6, y, 16, colr)
+    bw
+}
+
+/// Draws a small row of "key: label" hints, separated by dots. Returns final x.
+pub fn hint_row(t: TextEngine, mut fb: [u8], x: i64, y: i64, items: Vec<(str, str)>, key_col: Color, text_col: Color, max_x: i64) -> i64 {
+    let cx = x
+    for it in items {
+        let (k, lbl) = it
+        let need = TextEngine.width(t, k, 16) + 12 + 6 + TextEngine.width(t, lbl, 16) + 18
+        if max_x > 0 && cx + need > max_x { break }
+        let _ = key_hint(t, mut fb, cx, y, k, lbl, key_col, text_col)
+        cx += need
+    }
+    cx
+}
+
+pub fn divider(mut fb: [u8], x: i64, y: i64, w: i64, c: Color) {
+    fill_rect(mut fb, x, y, w, 1, c)
+}
+
+/// Filled selection highlight for list rows.
+pub fn selected_row(mut fb: [u8], x: i64, y: i64, w: i64, h: i64) {
+    fill_rect(mut fb, x, y, w, h, c_select_bg())
+    stroke_rect(mut fb, x, y, w, h, c_gold())
+}
