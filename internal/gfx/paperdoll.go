@@ -304,7 +304,7 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 
 			backImg := resolveDirectional(p.backs, spec.Back, dir)
 			outfitImg := resolveDirectional(p.outfits, spec.Outfit, dir)
-			headImg := resolveDirectional(p.heads, spec.Head, dir)
+			headImg := resolveHeadDirectionalEbiten(p.heads, spec.Head, dir)
 			weaponImg := resolveDirectional(p.weapons, spec.Weapon, dir)
 			grip := "grip"
 			if spec.Outfit == "knight_plate" {

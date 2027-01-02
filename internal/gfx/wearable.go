@@ -305,12 +305,12 @@ func FittingOffsetsFor(spec CharacterSpec, dir FacingDir) WearableFittingOffsets
 	if side {
 		handX = spec.CanvasWidth/2 + 4 // 68px: side-profile palm X on 2.7-head base body
 	}
-	// Headgear PNGs are authored as 3/4-view wraps for the front/back cranium. In pure
-	// side profile the same wrap reads as an oversized front-facing disc, so compress
-	// horizontally around the crown pivot (cx) to seat on the narrower profile skull.
+	// Front/back headgear PNGs are authored as 3/4-view wraps for the front/back
+	// cranium; profile views use dedicated `<id>_side.png` sprites authored at
+	// normal wrap width, so no horizontal squash is applied there.
 	capSX, hoodSX, helmSX := 1.14, 1.18, 1.12
 	if side {
-		capSX, hoodSX, helmSX = 0.70, 0.80, 0.76
+		capSX, hoodSX, helmSX = 1.00, 1.00, 1.00
 	}
 	return WearableFittingOffsets{
 		// Hair wraps over crown & temples (width 46px -> ~57px) so zero bald outline peeks out
