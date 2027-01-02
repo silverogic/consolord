@@ -111,12 +111,23 @@ func (a *App) editAppearance() bool {
 	}
 	return true
 }
+func creationWalkPose(tick int) MotionPose {
+	m := NewHumanoidMotion(0)
+	m.SetFacing(DirDown)
+	m.State = MotionWalk
+	m.MaxTime = walkDuration
+	m.Timer = walkDuration - tick%walkDuration
+	m.steps = tick / walkDuration
+	return m.Pose(tick)
+}
+
 func (s styling) preview(tick int) MotionPose {
 	if !s.open {
-		return creationPose()
+		return creationWalkPose(tick)
 	}
 	m := NewHumanoidMotion(0)
 	m.SetFacing([]FacingDir{DirDown, DirRight, DirUp, DirLeft}[s.dir])
+
 	if s.action == 1 {
 		m.State = MotionWalk
 		m.MaxTime = walkDuration
@@ -158,7 +169,7 @@ func (a *App) drawStylist(screen *ebiten.Image, rightX, rightW int) {
 		if s.hide {
 			spec = s.undress(spec)
 		}
-		sp := a.paperdoll.ComposePose(spec, creationPose(), "")
+		sp := a.paperdoll.ComposePose(spec, creationPose(), a.cat.Classes[a.classCursor].ID)
 		op := &ebiten.DrawImageOptions{}
 		op.GeoM.Scale(.83, .83)
 		op.GeoM.Translate(float64(197+i*206), 666)

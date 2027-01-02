@@ -140,7 +140,16 @@ func subRegion(img *ebiten.Image, x0, y0, x1, y1 int) *ebiten.Image {
 // applies WearMode masking (headless full-helm occlusion, BrowLineY hair clipping under hats,
 // underwear torso masking under outfits, and DirUp back-view Z-order), and caches the 128x160 GPU sprite.
 func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, fallbackClassID string) *ebiten.Image {
-	if p.atelier != nil {
+	// The bald base is a finished sprite. Do not composite atelier clothes or paper-doll layers onto it.
+	if fallbackClassID == "base" {
+		if sp := p.basePoseSprite(pose); sp != nil {
+			return sp
+		}
+		return p.fallbackHDSprite(spec, pose.Frame, fallbackClassID)
+	}
+
+	// Skip atelier for other classes if using paperdoll
+	if p.atelier != nil && fallbackClassID != "base" {
 		return p.atelier.compose(spec, pose)
 	}
 	frame := pose.Frame
@@ -433,6 +442,14 @@ func DefaultClassAvatar(classID, skin, face, head, hairColor string) data.Avatar
 		spec.Weapon = "mage_staff"
 		if spec.Head == "" {
 			spec.Head = "wizard_hat"
+		}
+	case "base":
+		// Base character: no outfit, no back, no weapon, bare head
+		spec.Outfit = ""
+		spec.Back = ""
+		spec.Weapon = ""
+		if spec.Head == "" {
+			spec.Head = "bald"
 		}
 	default:
 		spec.Outfit = "archer_tunic"

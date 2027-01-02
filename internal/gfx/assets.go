@@ -33,13 +33,19 @@ type Assets struct {
 	FontSource  *text.GoTextFaceSource
 	Tiles       map[string]*ebiten.Image // HD 32x32 medieval terrain tileset atlas
 	Classes     map[string]*ebiten.Image
-	ClassWalk   map[string][3]*ebiten.Image // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
-	ClassAttack map[string]*ebiten.Image    // combat attack motion sprite
+	ClassWalk   map[string][3]*ebiten.Image    // [0]=walk1 (left), [1]=walk_mid (passing), [2]=walk2 (right)
+	ClassAttack map[string]*ebiten.Image       // combat attack motion sprite
+	ClassSit    map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
+	ClassBow    map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
+	ClassPull   map[string][3][4]*ebiten.Image // [frame 0-2][direction 0-3]
+	ClassProne  map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
+	ClassLying  map[string][4]*ebiten.Image    // [0-3] = south, east, west, north
 	Monsters    map[string]*ebiten.Image
 	MonsterMove map[string]*ebiten.Image // secondary movement frame for wandering monsters
 	Buildings   map[string]*ebiten.Image // optional HD building PNGs (falls back to procedural 16-bit if nil)
 	Props       map[string]*ebiten.Image // optional HD prop PNGs (falls back to procedural 16-bit if nil)
 	Portraits   map[string]*ebiten.Image // optional HD NPC portraits & tavern interior scene
+	BaseSheet   map[string]*ebiten.Image // bald base body, native pixel size, keyed by file name
 }
 
 func LoadAssets() (*Assets, error) {
@@ -58,11 +64,17 @@ func LoadAssets() (*Assets, error) {
 		Classes:     make(map[string]*ebiten.Image),
 		ClassWalk:   make(map[string][3]*ebiten.Image),
 		ClassAttack: make(map[string]*ebiten.Image),
+		ClassSit:    make(map[string][4]*ebiten.Image),
+		ClassBow:    make(map[string][4]*ebiten.Image),
+		ClassPull:   make(map[string][3][4]*ebiten.Image),
+		ClassProne:  make(map[string][4]*ebiten.Image),
+		ClassLying:  make(map[string][4]*ebiten.Image),
 		Monsters:    make(map[string]*ebiten.Image),
 		MonsterMove: make(map[string]*ebiten.Image),
 		Buildings:   make(map[string]*ebiten.Image),
 		Props:       make(map[string]*ebiten.Image),
 		Portraits:   make(map[string]*ebiten.Image),
+		BaseSheet:   make(map[string]*ebiten.Image),
 	}
 
 	for _, tid := range []string{
@@ -100,6 +112,30 @@ func LoadAssets() (*Assets, error) {
 		}
 		a.ClassWalk[id] = [3]*ebiten.Image{w1, wm, w2}
 		a.ClassAttack[id] = atk
+	}
+
+	// Bald base sheets are authored at the size the preview blits (integer nearest scale).
+	// Do not resample them onto 128x160.
+	if entries, err := assetsFS.ReadDir("assets/sprites/classes"); err == nil {
+		for _, ent := range entries {
+			name := ent.Name()
+			if ent.IsDir() || len(name) < 8 || name[:4] != "base" || name[len(name)-4:] != ".png" {
+				continue
+			}
+			id := name[:len(name)-4]
+			if im := loadOptionalPNG("assets/sprites/classes/" + name); im != nil {
+				a.BaseSheet[id] = im
+			}
+		}
+	}
+	if im := a.BaseSheet["base"]; im != nil {
+		a.Classes["base"] = im
+		if w1, w4, w7 := a.BaseSheet["base_walk1"], a.BaseSheet["base_walk4"], a.BaseSheet["base_walk7"]; w1 != nil && w4 != nil && w7 != nil {
+			a.ClassWalk["base"] = [3]*ebiten.Image{w1, w4, w7}
+		}
+		if atk := a.BaseSheet["base_attack_south_2"]; atk != nil {
+			a.ClassAttack["base"] = atk
+		}
 	}
 
 	for _, id := range []string{"slime", "wolf", "goblin", "rock_golem", "pirate", "sea_serpent", "skeleton", "dark_knight", "bandit"} {

@@ -1,3 +1,35 @@
+- id: base
+  name:
+    ko: "기본형"
+    en: "Base"
+  desc:
+    ko: "민머리 · 회색 반바지 · 맨발 · 빈손"
+    en: "Bald, grey shorts, barefoot and empty-handed"
+  base_hp: 100
+  base_stamina: 100
+  base_carry: 15
+  starting_gold: 50
+  trade_bonus: 0.0
+  drop_bonus: 0.0
+  stats:
+    str: 6
+    agi: 6
+    vit: 7
+    int: 5
+    cha: 6
+  start_weapon: ""
+  start_armor: ""
+  skill:
+    id: basic_strike
+    name:
+      ko: "기본 공격"
+      en: "Strike"
+    desc:
+      ko: "맨손으로 공격합니다."
+      en: "Strike with empty hands."
+    stamina_cost: 10
+    multiplier: 1.2
+
 - id: knight
   name:
     ko: "기사"

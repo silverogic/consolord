@@ -1,6 +1,7 @@
 package gfx
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -16,6 +17,11 @@ const (
 	MotionAttack
 	MotionTalk
 	MotionHurt
+	MotionRun
+	MotionSit
+	MotionBow
+	MotionPull
+	MotionSupine
 )
 
 // PartOffset defines per-layer pixel offset & subtle tilt for MapleStory-style rigged animation.
@@ -50,6 +56,9 @@ type MotionClip interface {
 
 // MotionPose is the resolved frame, rigged anatomy pose, and spatial transform produced by any MotionController.
 type MotionPose struct {
+	Action MotionState
+	Phase  int // normalized action time in thousandths
+
 	Frame      string     // "idle", "walk1", "walk_mid", "walk2", "attack", "move", "hurt"
 	FootShift  PartOffset // sub-frame boot correction in canonical sprite pixels
 	Rig        RigPose
@@ -234,6 +243,7 @@ type HumanoidMotion struct {
 	DX, DY     float64
 	facing     FacingDir
 	PhaseShift float64
+	Run        bool // base body only: play the run sheet during a walk step
 }
 
 func NewHumanoidMotion(phaseShift float64) *HumanoidMotion {
@@ -245,7 +255,9 @@ func NewHumanoidMotion(phaseShift float64) *HumanoidMotion {
 	}
 }
 
-func (m *HumanoidMotion) IsMoving() bool        { return m.State == MotionWalk && m.Timer > 0 }
+func (m *HumanoidMotion) IsMoving() bool {
+	return (m.State == MotionWalk || m.State == MotionRun) && m.Timer > 0
+}
 func (m *HumanoidMotion) StepCount() int        { return m.steps }
 func (m *HumanoidMotion) Facing() FacingDir     { return m.facing }
 func (m *HumanoidMotion) SetFacing(d FacingDir) { m.facing = d }
@@ -289,11 +301,17 @@ func (m *HumanoidMotion) Trigger(state MotionState, dx, dy float64) {
 	clip := m.Registry.Get(state)
 	dur := clip.Duration()
 	switch state {
-	case MotionWalk:
+	case MotionWalk, MotionRun:
+		if state == MotionRun {
+			dur = 9
+		}
 		m.steps++
 		m.MaxTime = dur
 		// Start immediately at frame 1 of stride (dur-1) for zero 1-frame keypress freeze
 		m.Timer = max(1, dur-1)
+	case MotionSit, MotionSupine, MotionBow, MotionPull:
+		m.MaxTime = 64
+		m.Timer = 64
 	case MotionAttack, MotionTalk, MotionHurt:
 		m.MaxTime = dur
 		m.Timer = dur
@@ -326,12 +344,19 @@ func footShift(elapsed int, dir FacingDir, bob float64) PartOffset {
 }
 func (m *HumanoidMotion) Pose(tick int) MotionPose {
 	clip := m.Registry.Get(m.State)
-	if m.State == MotionWalk && m.Timer > 0 {
+	if m.IsMoving() {
 		offX, offY, bob, _, scY := computeWalkTransform(m.Timer, m.steps, tick, m.DX, m.DY, 1.0)
 		prog := 1.0 - float64(m.Timer)/float64(max(1, m.MaxTime))
+		if m.State == MotionRun {
+			offX = -m.DX * (1 - prog) * float64(ui.TileSize)
+			offY = -m.DY * (1 - prog) * float64(ui.TileSize)
+		}
 		rig := clip.Evaluate(prog, m.steps)
 		phase := stridePhase(m.MaxTime-m.Timer, m.steps)
 		frame := strideFrames[phase]
+		if m.Run {
+			frame = fmt.Sprintf("run%d", phase/2)
+		}
 		// The baked lower body encodes both legs. Offset the sleeves in counterphase.
 		swing := math.Cos(float64(phase) * math.Pi / 4)
 		if m.facing == DirUp || m.facing == DirDown {
@@ -344,7 +369,7 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 		rig.Weapon.Angle = -swing * .075
 		rig.Back.DX = -math.Cos(float64(phase)*math.Pi/4-math.Pi/7) * 1.5
 		return MotionPose{
-			Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
+			Action: m.State, Phase: int(prog * 1000), Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
 			Rig:        rig,
 			OffsetX:    offX,
 			OffsetY:    offY,
@@ -362,7 +387,7 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 			frame = "idle"
 		}
 		return MotionPose{
-			Frame:      frame,
+			Action: m.State, Phase: int(prog * 1000), Frame: frame,
 			Rig:        rig,
 			Bob:        rig.RootBob,
 			ScaleY:     rig.ScaleY,
@@ -384,6 +409,63 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 		Facing:     m.facing,
 		FacingLeft: m.facing == DirLeft,
 	}
+}
+
+// DirectionalClip handles static directional poses (sit, bow, lying)
+type DirectionalClip struct {
+	name string
+}
+
+func (d DirectionalClip) Name() string  { return d.name }
+func (d DirectionalClip) Duration() int { return 1 }
+func (d DirectionalClip) Loop() bool    { return false }
+func (d DirectionalClip) Evaluate(progress float64, _ int) RigPose {
+	return RigPose{ScaleY: 1.0}
+}
+
+type SitClip struct{}
+
+func (SitClip) Name() string  { return "sit" }
+func (SitClip) Duration() int { return 1 }
+func (SitClip) Loop() bool    { return false }
+func (SitClip) Evaluate(progress float64, _ int) RigPose {
+	return RigPose{ScaleY: 1.0}
+}
+
+type BowClip struct{}
+
+func (BowClip) Name() string  { return "bow" }
+func (BowClip) Duration() int { return 1 }
+func (BowClip) Loop() bool    { return false }
+func (BowClip) Evaluate(progress float64, _ int) RigPose {
+	return RigPose{ScaleY: 1.0}
+}
+
+type PullClip struct{}
+
+func (PullClip) Name() string  { return "pull" }
+func (PullClip) Duration() int { return 20 }
+func (PullClip) Loop() bool    { return false }
+func (PullClip) Evaluate(progress float64, _ int) RigPose {
+	pull := math.Sin(progress*math.Pi) * 2.0
+	return RigPose{
+		Head:     PartOffset{DX: pull * 0.5},
+		Face:     PartOffset{DX: pull * 0.5},
+		Torso:    PartOffset{DX: pull * 1.5},
+		RightArm: PartOffset{DX: pull * 2.5, DY: -pull * 1.5},
+		Weapon:   PartOffset{DX: pull * 2.5, DY: -pull * 1.5},
+		RightLeg: PartOffset{DX: pull * 1.0},
+		ScaleY:   1.0,
+	}
+}
+
+type LyingClip struct{}
+
+func (LyingClip) Name() string  { return "lying" }
+func (LyingClip) Duration() int { return 1 }
+func (LyingClip) Loop() bool    { return false }
+func (LyingClip) Evaluate(progress float64, _ int) RigPose {
+	return RigPose{ScaleY: 1.0}
 }
 
 // MonsterMotion implements MotionController for wandering wilds creatures.
@@ -453,4 +535,13 @@ func (m *MonsterMotion) Pose(tick int) MotionPose {
 		Facing:     m.facing,
 		FacingLeft: m.facing == DirLeft,
 	}
+}
+
+// Keys printed on the explore bar. They drive the bald base body only.
+var actionKeys = []struct {
+	key    ebiten.Key
+	action MotionState
+}{
+	{ebiten.KeyC, MotionSit}, {ebiten.KeyJ, MotionAttack}, {ebiten.KeyK, MotionBow},
+	{ebiten.KeyL, MotionPull}, {ebiten.KeyP, MotionSupine},
 }

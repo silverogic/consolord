@@ -521,6 +521,9 @@ func (c portrait) weapon(k lookKey, p image.Point) {
 
 // Large UI portraits use native part detail without changing ComposePose dimensions.
 func renderDetail(r CharacterRenderer, p MotionPose) *ebiten.Image {
+	if d, ok := r.(*PaperDollRenderer); ok && d.FallbackClassID == "base" {
+		return r.Render(p)
+	}
 	if d, ok := r.(*PaperDollRenderer); ok && d.Composer != nil && d.Composer.atelier != nil {
 		k := poseKey(d.Spec, p)
 		k.scale = 5

@@ -83,6 +83,8 @@ type App struct {
 	sound        *SoundEngine
 	engine       *game.Engine
 	paperdoll    *PaperDollComposer
+	baseModel    baseRenderer
+	queuedMotion MotionState
 	playerMotion MotionController
 	npcMotion    MotionController
 	monMotions   map[[2]int]MotionController
@@ -157,6 +159,9 @@ func (a *App) Layout(_, _ int) (int, int) {
 func (a *App) playerRenderer() CharacterRenderer {
 	if a.engine == nil {
 		return nil
+	}
+	if a.engine.Player.ClassID == "base" {
+		return &a.baseModel
 	}
 	spec := a.engine.Player.Avatar
 	if spec == (data.AvatarSpec{}) {
@@ -315,7 +320,7 @@ func (a *App) updateCreation() error {
 	}
 	// F2 loads local save file
 	if inpututil.IsKeyJustPressed(ebiten.KeyF2) {
-		eng, err := game.NewEngine(a.cat, a.i18n, "Aldric", "knight", 0)
+		eng, err := game.NewEngine(a.cat, a.i18n, "Aldric", "base", 0)
 		if err == nil && eng.LoadFromFile(game.DefaultSavePath()) == nil {
 			eng.Log(a.i18n.T("msg.loaded"))
 			a.engine = eng
@@ -456,6 +461,18 @@ func (a *App) updateGame() error {
 		a.updateInventory()
 		return nil
 	case game.ScreenExplore:
+		if a.engine.Player.ClassID == "base" && !ebiten.IsKeyPressed(ebiten.KeyControl) && !ebiten.IsKeyPressed(ebiten.KeyMeta) {
+			for _, binding := range actionKeys {
+				if inpututil.IsKeyJustPressed(binding.key) {
+					a.queuedMotion = binding.action
+				}
+			}
+			if !a.playerMotion.IsMoving() && a.queuedMotion != MotionIdle {
+				a.playerMotion.Trigger(a.queuedMotion, 0, 0)
+				a.queuedMotion = MotionIdle
+				return nil
+			}
+		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyV) {
 			a.drawWeapon = !a.drawWeapon
 			return nil
@@ -519,7 +536,11 @@ func (a *App) updateGame() error {
 				dx := a.engine.Map.PlayerX - prevX
 				dy := a.engine.Map.PlayerY - prevY
 				if dx != 0 || dy != 0 {
-					a.playerMotion.Trigger(MotionWalk, float64(dx), float64(dy))
+					movement := MotionWalk
+					if a.engine.Player.ClassID == "base" && (ebiten.IsKeyPressed(ebiten.KeyShift) || ebiten.IsKeyPressed(ebiten.KeyF)) {
+						movement = MotionRun
+					}
+					a.playerMotion.Trigger(movement, float64(dx), float64(dy))
 					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
 						tile := a.engine.Map.Tiles[a.engine.Map.PlayerY][a.engine.Map.PlayerX]
@@ -788,16 +809,21 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 			border = colGold
 		}
 		drawBox(screen, 56, y, rightX-102, 110, bg, border)
+		card := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
+		card.GeoM.Scale(0.22, 0.22)
+		card.GeoM.Translate(float64(rightX-156), float64(y+16))
+		screen.DrawImage(a.baseModel.Render(creationPose()), card)
 		titleCol := colCream
 		if i == a.classCursor {
 			titleCol = colGold
 		}
+		textW := rightX - 250
 		a.drawTextClipped(screen, fmt.Sprintf("[%d] %s   HP:%d  STM:%d  BAG:%d  GOLD:%dG",
 			i+1, cls.Name.Get(lang), cls.BaseHP, cls.BaseStamina, cls.BaseCarry, cls.StartingGold),
-			72, y+14, rightX-134, 17, titleCol)
-		a.drawTextClipped(screen, cls.Desc.Get(lang), 72, y+46, rightX-134, 14, colMuted)
+			72, y+14, textW, 17, titleCol)
+		a.drawTextClipped(screen, cls.Desc.Get(lang), 72, y+46, textW, 14, colMuted)
 		a.drawTextClipped(screen, fmt.Sprintf("★ %s: %s", cls.Skill.Name.Get(lang), cls.Skill.Desc.Get(lang)),
-			72, y+76, rightX-134, 14, colAmber)
+			72, y+76, textW, 14, colAmber)
 	}
 
 	if a.createErr != "" {
@@ -819,14 +845,23 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
 	a.drawText(screen, sel.Name.Get(lang), rightX+(rightW-int(titleW))/2, 50, 26, colGold)
 	previewSpec := a.createdAvatar(sel.ID)
-	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec, FallbackClassID: sel.ID}
 	previewPose := a.stylist.preview(a.tick)
-	if a.stylist.open && a.stylist.hide {
-		previewRend = &PaperDollRenderer{Composer: a.paperdoll, Spec: a.stylist.undress(previewSpec), FallbackClassID: sel.ID}
+
+	baseSpec := a.stylist.undress(previewSpec)
+	var previewRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: baseSpec, FallbackClassID: sel.ID}
+	if a.stylist.open && !a.stylist.hide {
+		previewRend = &PaperDollRenderer{Composer: a.paperdoll, Spec: previewSpec, FallbackClassID: sel.ID}
 	}
-	if sp := renderDetail(previewRend,previewPose); sp != nil {
+	baldPreview := sel.ID == "base" && !a.stylist.open
+	if baldPreview {
+		previewRend = &a.baseModel
+	}
+	if sp := renderDetail(previewRend, previewPose); sp != nil {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sc := 400.0 / sh
+		sc := CreationPreviewScale(sel.ID, int(sh))
+		if baldPreview && sh > 0 {
+			sc = 400.0 / sh
+		}
 		op := &ebiten.DrawImageOptions{}
 		op.Filter = ebiten.FilterNearest
 		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
@@ -839,6 +874,16 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	}
 	if a.stylist.open {
 		a.drawStylist(screen, rightX, rightW)
+		return
+	}
+	if sel.ID == "base" {
+		a.drawText(screen, a.i18n.Pick("민머리 기본형 · 빈손 모션", "Base model · empty hands"), rightX+40, 490, 18, colGold)
+		a.drawText(screen, a.i18n.Pick("WASD 이동   F 달리기   C 앉기", "WASD Move   F Run   C Sit"), rightX+40, 523, 16, colCream)
+		a.drawText(screen, a.i18n.Pick("J 베기   K 쏘기   L 당기기   P 눕기", "J Slash   K Shoot   L Pull   P Lie"), rightX+40, 552, 15, colCream)
+		a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), rightX+68, 602, 17, colCream)
+		a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), rightX+120, 636, 17, colCream)
+		a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), rightX+40, 702, rightW-80, 17, colGold)
+		a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), rightX+40, 738, rightW-80, 15, 22, colMuted)
 		return
 	}
 	a.drawText(screen, a.i18n.Pick("[Tab] 체형 · 얼굴 · 수염 · 장비", "[Tab] Body, face, beard & gear"), rightX+40, 490, 17, colGold)
@@ -961,8 +1006,8 @@ func (a *App) drawGame(screen *ebiten.Image) {
 			hintText = a.i18n.Pick("[Tab] 슬롯/가방 전환  [↑↓] 선택  [1-4 / ←→] 카테고리  [Q/E] 방향 회전  [Enter] 장착/사용  [U] 해제  [I/Esc] 닫기",
 				"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
 		} else if e.Screen == game.ScreenExplore {
-			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [V] 마을 무기 표시   [F11] 전체화면   [:] 명령어",
-				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [V] Town weapon   [F11] Fullscreen   [:] Command")
+			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   [F] 달리기   [C/J/K/L/P] 동작   [F11] 전체화면   [:] 명령어",
+				"[WASD/Arrows] Move (Walk gates to travel)   [E] Interact   [I] Gear/Bag   [F] Run   [C/J/K/L/P] Actions   [F11] Fullscreen   [:] Command")
 		}
 		a.drawTextClipped(screen, hintText, 24, barY+8, ScreenW-48, 14, colCream)
 	}
@@ -1829,7 +1874,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	heroY := float64(y + 84)
 	var hero *ebiten.Image
 	if pr := a.playerRenderer(); pr != nil {
-		hero = renderDetail(pr,battlePose(a.playerMotion.Pose(a.tick)))
+		hero = renderDetail(pr, battlePose(a.playerMotion.Pose(a.tick)))
 	}
 	if hero != nil {
 		combatShadow(screen, heroX+96, heroY+230)

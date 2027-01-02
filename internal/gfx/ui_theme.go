@@ -52,8 +52,38 @@ func drawHeroMedallion(screen *ebiten.Image, sp *ebiten.Image, x, y, size int) {
 	if sp == nil {
 		return
 	}
-	// Crop upper portrait region (head + shoulders: y=4..88 of 128x160)
 	b := sp.Bounds()
+	// The bald base sheet is 72px tall. Cropping it like a 160px paper doll
+	// would miss the head, and scaling 72 into the medallion would blur it.
+	if b.Dy() <= 80 {
+		side := size - 8
+		y0 := b.Min.Y + 4
+		y1 := y0 + side
+		if y1 > b.Max.Y {
+			y1 = b.Max.Y
+			y0 = y1 - side
+			if y0 < b.Min.Y {
+				y0 = b.Min.Y
+			}
+		}
+		x0 := (b.Min.X+b.Max.X)/2 - side/2
+		x1 := x0 + side
+		if x0 < b.Min.X {
+			x0 = b.Min.X
+			x1 = x0 + side
+		}
+		if x1 > b.Max.X {
+			x1 = b.Max.X
+		}
+		sub := sp.SubImage(image.Rect(x0, y0, x1, y1)).(*ebiten.Image)
+		op := &ebiten.DrawImageOptions{}
+		op.Filter = ebiten.FilterNearest
+		op.GeoM.Scale(1, 1)
+		op.GeoM.Translate(float64(x+4), float64(y+4))
+		screen.DrawImage(sub, op)
+		return
+	}
+	// Crop upper portrait region (head + shoulders: y=4..88 of 128x160)
 	y0, y1 := b.Min.Y+4, min(b.Max.Y, b.Min.Y+88)
 	x0, x1 := b.Min.X+22, min(b.Max.X, b.Min.X+106)
 	if x1 <= x0 || y1 <= y0 {

@@ -3,6 +3,8 @@
 /consolord.exe
 /bin/
 /dist/
+*.exe
+*.exe.bak
 
 # Save files
 *.save.json
@@ -13,3 +15,14 @@ consolord_save.json
 .idea/
 .vscode/
 *.swp
+
+# Proof screenshots and temporary outputs
+/proof/
+/test-assets/
+/screenshot_*.png
+game_screenshot*.png
+game-*.exe.bak
+
+# Temporary build artifacts (but commit cmd/**/main.go)
+# cmd/*/bin/
+# cmd/*/*.exe
