@@ -2,18 +2,26 @@ package game
 
 import "github.com/silverogic/consolord/internal/data"
 
+// tavernInteriorRows is the enlarged tavern hall (28x14 incl. walls, main
+// floor 26x12) with a small side bedroom (7x7 incl. walls, interior 6x5)
+// attached on the right through a partition wall with a one-tile doorway.
+// '|' marks the vertical interior partition wall, '-' the side-room top/bottom
+// walls, and ' ' marks the exterior void outside the building footprint.
 var tavernInteriorRows = []string{
-	"######################",
-	"#..F....KKKKK.....R..#",
-	"#.................R..#",
-	"#..O..............f..#",
-	"#......CCCCCCC.......#",
-	"#..t...CC.t.CC...t...#",
-	"#......CCCCCCC.......#",
-	"#......CCCCCCC.......#",
-	"#..f.............O...#",
-	"#.........@..........#",
-	"#########<<<##########",
+	"############################       ",
+	"#..F......KKKKK............#       ",
+	"#.f......................f.#       ",
+	"#..O.......................|-------",
+	"#...t....CCCCCCCCC....t....|..R...#",
+	"#........CCCCCCCCC.........|..R...#",
+	"#........CCCCtCCCC................#",
+	"#........CCCCCCCCC.........|......#",
+	"#........CCCCCCCCC.......O.|....f.#",
+	"#...t.................t....|-------",
+	"#..........................#       ",
+	"#.O..........@.............#       ",
+	"#......f...........f.....O.#       ",
+	"############<<<#############       ",
 }
 
 var chapelInteriorRows = []string{
@@ -32,8 +40,8 @@ var chapelInteriorRows = []string{
 
 // TavernInteriorRows and ChapelInteriorRows expose the ASCII interior maps for
 // tooling/proof rendering (the maps themselves stay engine-private).
-func TavernInteriorRows() []string   { return tavernInteriorRows }
-func ChapelInteriorRows() []string   { return chapelInteriorRows }
+func TavernInteriorRows() []string { return tavernInteriorRows }
+func ChapelInteriorRows() []string { return chapelInteriorRows }
 
 // LoadCurrentMap parses the active city's town, wilds, tavern, or chapel interior ASCII map into Engine.Map.
 func (e *Engine) LoadCurrentMap() {
@@ -74,7 +82,7 @@ func (e *Engine) LoadCurrentMap() {
 	for y := 0; y < h; y++ {
 		for x := 0; x < len(tiles[y]); x++ {
 			ch := tiles[y][x]
-			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && ch == 'C') {
+			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && ch == 'C') {
 				continue
 			}
 			grassNeighbors := 0
@@ -109,7 +117,7 @@ func (e *Engine) LoadCurrentMap() {
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
+	case '#', ' ', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
 		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'Z', 'p', 'N':
 		return true
 	default:

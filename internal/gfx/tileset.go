@@ -200,9 +200,12 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 			}
 
 			// Crisp HD autotiled medieval stone wall: unified 8px ashlar courses with
-			// dressed corner quoins so vertical runs and corners join without hard cuts.
+			// continuous vertical coping rails and mitered inner corners so vertical
+			// runs, corners, and T-junctions join without hard cuts.
 			if base == '#' && key == "wall" {
-				wt := defaultWallDoorCache.wallTile(WallConnMask(tm, tx, ty), tileHash(tx, ty)%4)
+				mask := WallConnMask(tm, tx, ty)
+				diag := WallDiagMask(tm, tx, ty)
+				wt := defaultWallDoorCache.wallTile(mask, diag, tileHash(tx, ty)%4)
 				op := newPixelDrawOptions()
 				op.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
 				snapGeoMTranslation(&op.GeoM)
@@ -228,12 +231,29 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 				}
 			}
 
-			// Highlight stone doorstep threshold beneath building doorways
+			// Grounded contact shadow cast by adjacent north/west stone walls onto walkable ground
+			if !isCave && base != '#' {
+				px, py := float32(tx*HDTilePx), float32(ty*HDTilePx)
+				if ty > 0 && tm.BaseAt(tx, ty-1) == '#' {
+					vector.DrawFilledRect(dst, px, py, HDTilePx, 2, color.RGBA{0x14, 0x0E, 0x0A, 0x6E}, false)
+					vector.DrawFilledRect(dst, px, py+2, HDTilePx, 3, color.RGBA{0x14, 0x0E, 0x0A, 0x3C}, false)
+					vector.DrawFilledRect(dst, px, py+5, HDTilePx, 3, color.RGBA{0x14, 0x0E, 0x0A, 0x1A}, false)
+				}
+				if tx > 0 && tm.BaseAt(tx-1, ty) == '#' {
+					vector.DrawFilledRect(dst, px, py, 2, HDTilePx, color.RGBA{0x14, 0x0E, 0x0A, 0x48}, false)
+					vector.DrawFilledRect(dst, px+2, py, 2, HDTilePx, color.RGBA{0x14, 0x0E, 0x0A, 0x1E}, false)
+				}
+			}
+
+			// Subtle recessed stone threshold apron beneath building doorways
 			if ch == 'T' || ch == 'A' || ch == 'F' || ch == 'H' || ch == 'D' || ch == 'V' {
 				px, py := float32(tx*HDTilePx), float32(ty*HDTilePx)
-				vector.DrawFilledRect(dst, px-6, py+HDTilePx-10, HDTilePx+12, 12, ui.ColDoorstepShadow, false)
-				vector.DrawFilledRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, ui.ColDoorstepStone, false)
-				vector.StrokeRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, 1, ui.OutlineColor(ui.OutlineWorld), false)
+				vector.DrawFilledRect(dst, px-4, py+HDTilePx-8, HDTilePx+8, 10, color.RGBA{0x14, 0x0E, 0x0A, 0x4A}, false)
+				vector.DrawFilledRect(dst, px+3, py+HDTilePx-6, HDTilePx-6, 5, color.RGBA{0x96, 0x8A, 0x76, 0xCC}, false)
+				vector.DrawFilledRect(dst, px+4, py+HDTilePx-6, HDTilePx-8, 1, color.RGBA{0xB8, 0xAC, 0x94, 0xCC}, false)
+				apronInk := ui.OutlineColor(ui.OutlineWorld)
+				apronInk.A = 0xAA
+				vector.StrokeRect(dst, px+3, py+HDTilePx-6, HDTilePx-6, 5, 1, apronInk, false)
 			}
 
 			// Draw HD stone gatehouse archway with recessed passage and folded oak gate leaves

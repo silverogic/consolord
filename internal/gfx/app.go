@@ -119,6 +119,7 @@ type App struct {
 	terrainMap     *game.TileMap
 	interiorImg    *ebiten.Image
 	interiorMap    *game.TileMap
+	interiorProps  []InteriorProp
 	bldShadows     map[*ebiten.Image]*ebiten.Image
 	worldW         int
 	worldH         int
@@ -1044,7 +1045,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Cache the entire zone HD 32x32 tilemap offscreen on GPU independent of player position
 	animFrame := a.animFrame
-	if e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel {
+	interior := e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel
+	if interior {
 		animFrame = 0 // interiors are fully baked; no water/prop animation
 	}
 	cacheKey := worldCacheKey{
@@ -1063,7 +1065,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != hdW || a.worldImg.Bounds().Dy() != hdH {
 				a.worldImg = ebiten.NewImage(hdW, hdH)
 			}
-			interior := e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel
 			if a.terrainMap != e.Map {
 				a.terrainMap = e.Map
 				if !interior {
@@ -1074,14 +1075,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				}
 			}
 			if interior {
-				// Interiors are fully baked once per map (floor/walls/rugs/glows)
+				// Bake floor/walls/rugs/lighting once per map; furniture sprites are
+				// emitted as Y-sorted drawList entries below so the player passes
+				// correctly in front of/behind tables, pews, the bar and altar.
 				if a.interiorMap != e.Map {
 					a.interiorMap = e.Map
 					a.interiorImg = ebiten.NewImageFromImage(RenderHDInteriorRGBA(e.Map, e.Zone))
+					a.interiorProps = InteriorProps(e.Map, e.Zone)
 				}
 				a.worldImg.Clear()
 				a.worldImg.DrawImage(a.interiorImg, newPixelDrawOptions())
 			} else {
+				a.interiorProps = nil
 				RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame, a.terrain)
 			}
 		} else {
@@ -1140,21 +1145,24 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 
 	type drawEnt struct {
-		sp         *ebiten.Image
-		targetH    float64
-		scaleY     float64
-		anchorX    float64 // horizontal sprite anchor fraction (0.5 = center, 0.325 = tavern doorway)
-		flip       bool
-		footX      float64
-		groundY    float64
-		bob        float64
-		monster    bool
-		tree       bool
-		id         string
-		glow       bool
-		lantern    bool
-		isBuilding bool
-		nightFx    bool
+		sp           *ebiten.Image
+		targetH      float64
+		scaleY       float64
+		anchorX      float64 // horizontal sprite anchor fraction (0.5 = center, 0.325 = tavern doorway)
+		flip         bool
+		footX        float64
+		groundY      float64
+		bob          float64
+		monster      bool
+		tree         bool
+		id           string
+		tileX        int
+		tileY        int
+		glow         bool
+		lantern      bool
+		isBuilding   bool
+		nightFx      bool
+		interiorProp bool
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
@@ -1185,6 +1193,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Add monsters, NPCs, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
 	for _, ent := range a.cachedEntities {
+		if useHDTiles && interior {
+			// HD interiors use InteriorProps below instead of the legacy
+			// mapview prop entities, so furniture is never drawn twice.
+			break
+		}
 		switch ent.Kind {
 		case "player":
 			continue
@@ -1203,7 +1216,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				anchorX:    hdBuildingAnchorX(ent.ID),
 				footX:      float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY:    float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
-				isBuilding: true, id: ent.ID,
+				isBuilding: true, id: ent.ID, tileX: ent.TileX, tileY: ent.TileY,
 				nightFx: ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
 			})
 		case "npc":
@@ -1293,9 +1306,52 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
+	// HD interior furniture: Y-sorted against the player/entities by FootY.
+	if useHDTiles && interior && len(a.interiorProps) > 0 {
+		ratio := float64(HDTilePx) / float64(ui.TileSize)
+		for _, ip := range a.interiorProps {
+			sp := a.assets.Props[ip.ID]
+			if sp == nil {
+				continue
+			}
+			ax := ip.AnchorX
+			if ax <= 0 {
+				ax = 0.5
+			}
+			drawList = append(drawList, drawEnt{
+				sp:           sp,
+				targetH:      ip.TargetH,
+				scaleY:       1.0,
+				anchorX:      ax,
+				flip:         ip.Flip,
+				footX:        float64(innerX) + ip.FootX - camX*ratio,
+				groundY:      float64(innerY) + ip.FootY - camY*ratio,
+				id:           ip.ID,
+				interiorProp: true,
+			})
+		}
+	}
+
 	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
 
 	shadowLight := DayLight(e.Time)
+	doorOverlayDrawn := false
+	drawDoorOverlay := func(dx, bottomY, openP float64) {
+		style := a.doorFX.Style
+		if style == "" {
+			style = DoorStyleArch
+		}
+		dimg := defaultWallDoorCache.doorFrame(style, openP, a.doorFX.GlowCol)
+		dw := float64(dimg.Bounds().Dx())
+		dh := float64(dimg.Bounds().Dy())
+		dop := newPixelDrawOptions()
+		if e.Time == game.TimeNight {
+			dop.ColorScale.Scale(.58, .66, .84, 1)
+		}
+		dop.GeoM.Translate(snapPixel(dx-dw/2), snapPixel(bottomY-dh))
+		snapGeoMTranslation(&dop.GeoM)
+		vp.DrawImage(dimg, dop)
+	}
 	for _, d := range drawList {
 		if d.footX < float64(innerX)-256 || d.footX > float64(innerX+innerW)+256 || d.groundY < float64(innerY)-8 || d.groundY > float64(innerY+innerH)+d.targetH+16 {
 			continue
@@ -1343,7 +1399,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				proj.Alpha *= 0.5
 				DrawCastShadow(vp, d.sp, snapPixel(d.footX), snapPixel(d.groundY-d.bob), sx, sy, ax, d.flip, proj)
 			}
-		} else if !noGroundShadow(d.id) {
+		} else if !d.interiorProp && !noGroundShadow(d.id) {
 			lift := 0.0
 			if !d.monster && d.bob+4 > 0 {
 				lift = d.bob + 4
@@ -1374,6 +1430,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			sop.ColorScale.Scale(.48, .59, .81, 1)
 		}
 		vp.DrawImage(d.sp, sop)
+		// Attach active HD swinging doorway directly onto the building's facade layer
+		// so the door opens in-world behind the stepping player rather than overlapping them.
+		if d.isBuilding && a.doorFX.Active && a.doorFX.HasDoor && !a.doorFX.Switched && a.doorFX.MaxTime > 0 &&
+			d.tileX == a.doorFX.DoorTileX && d.tileY == a.doorFX.DoorTileY {
+			half := float64(a.doorFX.MaxTime) / 2.0
+			openP := math.Min(1.0, float64(a.doorFX.MaxTime-a.doorFX.Timer)/(half*0.72))
+			drawDoorOverlay(d.footX, d.groundY+1, openP)
+			doorOverlayDrawn = true
+		}
 		if d.isBuilding && (e.Time == game.TimeNight || e.Time == game.TimeEvening) {
 			lightWindows(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), a.tick)
 		}
@@ -1429,29 +1494,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		var fadeAlpha uint8
 		if elapsed < half {
 			p := elapsed / half
-			// Draw a crisp HD arched doorway with perspective-swinging oak leaf(s) anchored
-			// directly on the actual building doorway tile
-			if a.doorFX.HasDoor {
+			// Fallback draw when doorway is not attached to a building sprite
+			if a.doorFX.HasDoor && !doorOverlayDrawn {
 				doorWorldX := float64(a.doorFX.DoorTileX*ui.TileSize + 4)
 				doorWorldY := float64(a.doorFX.DoorTileY*ui.TileSize + 7)
-				dx := float32(innerX) + float32((doorWorldX-camX)*scale)
-				dy := float32(innerY) + float32((doorWorldY-camY)*scale)
-				style := a.doorFX.Style
-				if style == "" {
-					style = DoorStyleArch
-				}
-				dimg := defaultWallDoorCache.doorFrame(style, p, a.doorFX.GlowCol)
-				dw := float64(dimg.Bounds().Dx())
-				dh := float64(dimg.Bounds().Dy())
-				dop := newPixelDrawOptions()
-				// Bottom-center of the doorway rests on the doorstep tile's bottom edge
-				dop.GeoM.Translate(float64(dx)-dw/2, float64(dy)+4-dh)
-				snapGeoMTranslation(&dop.GeoM)
-				vp.DrawImage(dimg, dop)
+				dx := float64(innerX) + (doorWorldX-camX)*scale
+				dy := float64(innerY) + (doorWorldY-camY)*scale + 3
+				openP := math.Min(1.0, p/0.72)
+				drawDoorOverlay(dx, dy, openP)
 			}
-			// Gentle fade-out starting smoothly in the second half of Phase 1
-			if p > 0.35 {
-				fadeAlpha = uint8(((p - 0.35) / 0.65) * 240)
+			// Let the player clearly watch the wooden door swing open before fading out
+			if p > 0.56 {
+				fadeAlpha = uint8(((p - 0.56) / 0.44) * 240)
 			}
 		} else {
 			// Phase 2: Smooth fade-in revealing the newly loaded interior or town doorway
@@ -1538,8 +1592,8 @@ func (a *App) findNearestTile(sym rune) (int, int, bool) {
 func (a *App) startDoorTransition(doorX, doorY int, hasDoor bool, glow color.RGBA, style DoorStyle, action func()) {
 	a.doorFX = doorTransition{
 		Active:    true,
-		Timer:     22,
-		MaxTime:   22,
+		Timer:     36,
+		MaxTime:   36,
 		Switched:  false,
 		DoorTileX: doorX,
 		DoorTileY: doorY,

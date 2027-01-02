@@ -172,6 +172,7 @@ func TestWalkableTavernInterior(t *testing.T) {
 	// Walk down to exit door '<' and verify return to town
 	eng.Move(0, 1)
 	eng.Move(0, 1)
+	eng.Move(0, 1)
 	if eng.Zone != ZoneTown {
 		t.Fatalf("expected walking onto tavern exit door to return to ZoneTown, got %s", eng.Zone)
 	}
@@ -482,5 +483,3 @@ func TestInterconnectedWorldWalkableExits(t *testing.T) {
 		}
 	}
 }
-
-
