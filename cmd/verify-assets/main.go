@@ -130,6 +130,13 @@ func main() {
 		fmt.Printf("   ✓ Expression %s generated\n", expr)
 	}
 
+	// Test 10: Verify active gear pipeline (recipe load/render/QA + golden manifest)
+	fmt.Println("\n10. Verifying gear pipeline (QA + golden manifest)...")
+	if err := gfx.VerifyGearPipeline(); err != nil {
+		log.Fatalf("Gear pipeline verification failed: %v", err)
+	}
+	fmt.Println("   ✓ Gear pipeline QA + golden manifest verified")
+
 	// Summary
 	sep := strings.Repeat("=", 50)
 	fmt.Println("\n" + sep)

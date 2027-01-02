@@ -52,7 +52,7 @@ func main() {
 
 	flag.StringVar(&cfg.OutDir, "out", "proof/viewport-preview", "output directory for 3-stage viewport preview PNGs and QA reports")
 	flag.Var(&qaFlag, "qa-report", "QA report mode or path: both (default), json, md, none/false, or explicit .json/.md path")
-	flag.StringVar(&cfg.Preset, "preset", "standard", "combination preset: standard or full")
+	flag.StringVar(&cfg.Preset, "preset", "standard", "combination preset: standard, full, or gear")
 	flag.BoolVar(&cfg.FailOnAnomaly, "fail-on-anomaly", false, "exit non-zero if any combination has QA status=fail")
 	flag.Parse()
 
@@ -295,6 +295,9 @@ func emitQAReports(outDir, mode string, report QAReport) ([]string, error) {
 }
 
 func buildCases(preset string) []PreviewCase {
+	if strings.EqualFold(strings.TrimSpace(preset), "gear") {
+		return buildGearCases()
+	}
 	idleDown := gfx.MotionPose{Frame: "idle", ScaleY: 1, Facing: gfx.DirDown}
 	idleRight := gfx.MotionPose{Frame: "idle", ScaleY: 1, Facing: gfx.DirRight}
 
