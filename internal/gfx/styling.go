@@ -53,6 +53,11 @@ func (a *App) createdAvatar(id string) data.AvatarSpec {
 }
 func (s styling) undress(v data.AvatarSpec) data.AvatarSpec {
 	v = withoutHat(v)
+	if s.hide {
+		// Hide mode must drop the modern Headgear slot too, otherwise the renderer
+		// falls back to Headgear and keeps the helmet/hat visible.
+		v.Headgear = "none"
+	}
 	if s.base {
 		v.Weapon = ""
 		v.Back = ""
