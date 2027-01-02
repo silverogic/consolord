@@ -114,6 +114,18 @@ pub struct UiState {
     pub combat_round_n: i64,
     pub toast: str,
     pub bgm_started: bool,
+    // Wave-3 animation / door / persistence state.
+    pub char_assets: consolord.render_char.CharAssets,
+    pub anim_cache: Vec<consolord.ui_anim.AnimSprite>,
+    pub player_motion: consolord.motion.HumanoidMotion,
+    pub npc_anims: Vec<consolord.ui_anim.NpcAnim>,
+    pub door_fx: consolord.ui_anim.DoorFx,
+    pub scene_cam_x: i64,
+    pub scene_cam_y: i64,
+    pub scene_zone: str,
+    pub player_attack_timer: i64,
+    pub enemy_attack_timer: i64,
+    pub move_repeat: i64,
 }
 
 fn empty_image() -> consolord.ui.Image {
@@ -171,6 +183,12 @@ pub fn new_state_with_seed(lang: str, seed: i64) -> UiState fails { std.Malforme
     }
     let images: Vec<consolord.ui.Image> = Vec.new()
     for _ in 0..IMG_COUNT { images.push(empty_image()) }
+    let char_assets = match consolord.render_char.CharAssets.new() {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let player_motion = consolord.motion.HumanoidMotion.new(0.0)
+    player_motion.set_facing(consolord.char_core.DIR_DOWN)
     let st = UiState {
         cat,
         bundle,
@@ -242,6 +260,17 @@ pub fn new_state_with_seed(lang: str, seed: i64) -> UiState fails { std.Malforme
         combat_round_n: 0,
         toast: "".clone(),
         bgm_started: false,
+        char_assets,
+        anim_cache: Vec.new<consolord.ui_anim.AnimSprite>(),
+        player_motion,
+        npc_anims: Vec.new<consolord.ui_anim.NpcAnim>(),
+        door_fx: consolord.ui_anim.DoorFx.new(),
+        scene_cam_x: 0,
+        scene_cam_y: 0,
+        scene_zone: "".clone(),
+        player_attack_timer: 0,
+        enemy_attack_timer: 0,
+        move_repeat: 0,
     }
     st.sync_engine()
     st
@@ -515,12 +544,12 @@ fn UiState.item_stats_text(s: UiState, id: str) -> str {
     if s.cat.item_index(id) is .Some(idx) {
         let it = s.cat.items[idx]
         let out = ""
-        if it.atk > 0 { out.push("ATK+${it.atk} ") }
-        if it.def > 0 { out.push("DEF+${it.def} ") }
-        if it.carry > 0 { out.push("CARRY+${it.carry} ") }
-        if it.hp > 0 { out.push("HP+${it.hp} ") }
-        if it.hunger > 0 { out.push("FOOD+${it.hunger} ") }
-        if it.stamina > 0 { out.push("STM+${it.stamina} ") }
+        if it.atk > 0 { out.push("${s.bundle.t("ui.atk")}+${it.atk} ") }
+        if it.def > 0 { out.push("${s.bundle.t("ui.def")}+${it.def} ") }
+        if it.carry > 0 { out.push("${s.bundle.pick("무게", "CARRY")}+${it.carry} ") }
+        if it.hp > 0 { out.push("${s.bundle.t("ui.hp_short")}+${it.hp} ") }
+        if it.hunger > 0 { out.push("${s.bundle.pick("포만", "FOOD")}+${it.hunger} ") }
+        if it.stamina > 0 { out.push("${s.bundle.t("ui.stm_short")}+${it.stamina} ") }
         out
     } else { "".clone() }
 }
@@ -680,6 +709,7 @@ fn UiState.start_game(mut s: UiState) {
     s.combat.fx_kind = "".clone()
     s.combat.fx_timer = 0
     s.combat.fx_max = 0
+    s.reset_animation()
     s.audio.play_sfx(consolord.audio.SFX_CLICK)
     s.sync_engine()
     s.audio.play_bgm(consolord.audio.city_track(s.eng.city_id))
@@ -775,6 +805,159 @@ fn UiState.follow_engine_screen(mut s: UiState) {
     }
 }
 
+// ---------------------------------------------------------------- persistence / options hooks
+
+/// Current full save JSON (empty when no save exists), for host localStorage/OPFS.
+pub fn UiState.save_text(s: UiState) -> str { s.saved_json.clone() }
+
+/// Imports a persisted save JSON (e.g. restored from browser storage on boot).
+/// Validates it against the current save schema before keeping it for F9.
+pub fn UiState.set_save_text(mut s: UiState, text: str) -> bool {
+    if text.is_empty() { return false }
+    let valid = match consolord.save.load_save_opt(s.cat.clone(), s.bundle.clone(), text) {
+        .Some(_) => true,
+        .None => false,
+    }
+    if !valid { return false }
+    s.saved_json = text.clone()
+    s.has_save = true
+    true
+}
+
+pub fn UiState.set_muted(mut s: UiState, muted: bool) {
+    if s.audio.muted != muted { s.toggle_mute() }
+}
+
+pub fn UiState.set_volumes(mut s: UiState, master: i64, bgm: i64, sfx: i64) {
+    s.audio.set_master_volume(master)
+    s.audio.set_bgm_volume(bgm)
+    s.audio.set_sfx_volume(sfx)
+}
+
+// ---------------------------------------------------------------- animation helpers
+
+fn UiState.reset_animation(mut s: UiState) {
+    s.player_motion = consolord.motion.HumanoidMotion.new(0.0)
+    s.player_motion.set_facing(consolord.char_core.facing_from_string(s.eng.facing))
+    s.npc_anims.clear()
+    s.anim_cache.clear()
+    s.door_fx = consolord.ui_anim.DoorFx.new()
+    s.player_attack_timer = 0
+    s.enemy_attack_timer = 0
+    s.move_repeat = 0
+    s.scene_key = "".clone()
+}
+
+fn UiState.scene_marker_tile(s: UiState, mark: u8, fallback_x: i64, fallback_y: i64) -> (i64, i64) {
+    if s.eng.has_map {
+        for y in 0..s.eng.map.height {
+            for x in 0..s.eng.map.tiles[y.to_u64()].len().to_i64() {
+                if s.eng.map.tiles[y.to_u64()][x.to_u64()] == mark { return (x, y) }
+            }
+        }
+    }
+    (fallback_x, fallback_y)
+}
+
+fn UiState.facility_tile(s: UiState, sym: u8) -> (i64, i64) {
+    let px = s.eng.map.player_x
+    let py = s.eng.map.player_y
+    if s.eng.has_map {
+        for dy in -1..=1i64 {
+            for dx in -1..=1i64 {
+                if dx == 0 && dy == 0 { continue }
+                let nx = px + dx
+                let ny = py + dy
+                if ny < 0 || ny >= s.eng.map.height { continue }
+                if nx < 0 || nx >= s.eng.map.tiles[ny.to_u64()].len().to_i64() { continue }
+                if s.eng.map.tiles[ny.to_u64()][nx.to_u64()] == sym { return (nx, ny) }
+            }
+        }
+    }
+    (px, py)
+}
+
+fn door_style_for_zone(zone: str) -> str {
+    if zone == "tavern" { "tavern".clone() } else if zone == "chapel" { "chapel".clone() } else { "arch".clone() }
+}
+
+fn facility_uses_door(sym: u8) -> bool {
+    sym == 84u8 || sym == 65u8 || sym == 62u8 || sym == 60u8
+}
+
+fn UiState.begin_door_fx(mut s: UiState, style: str, tx: i64, ty: i64) {
+    s.door_fx.start(style, s.scene_img, s.scene_cam_x, s.scene_cam_y, tx, ty)
+}
+
+fn pose_bucket(m: consolord.motion.HumanoidMotion, tick: i64) -> i64 {
+    if m.is_moving() {
+        let elapsed = m.max_time - m.timer
+        let phase = consolord.motion.stride_phase(elapsed, m.steps)
+        let prog = if m.max_time > 0i64 { (elapsed * 100i64) / m.max_time } else { 0i64 }
+        return phase * 100i64 + prog / 25i64
+    }
+    if m.timer > 0i64 && m.max_time > 0i64 {
+        let prog = ((m.max_time - m.timer) * 100i64) / m.max_time
+        return 500i64 + prog / 20i64
+    }
+    if m.state == consolord.char_core.ACT_SIT {
+        return 1000i64 + ((tick % 120i64) / 8i64)
+    }
+    2000i64 + (((tick + (m.phase_shift * 31.0).to_i64()) % 96i64) / 8i64)
+}
+
+fn UiState.update_animations(mut s: UiState) {
+    let pdir = consolord.char_core.facing_from_string(s.eng.facing)
+    if s.eng.is_sitting() {
+        if s.player_motion.state != consolord.char_core.ACT_SIT {
+            s.player_motion.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+        }
+        s.player_motion.set_facing(pdir)
+    } else {
+        if s.player_motion.state == consolord.char_core.ACT_SIT {
+            s.player_motion.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
+        }
+        if !s.player_motion.is_moving() && s.player_motion.timer <= 0i64
+            && s.player_motion.state == consolord.char_core.ACT_IDLE {
+            s.player_motion.set_facing(pdir)
+        }
+    }
+    let zone = s.eng.zone.clone()
+    for st in s.eng.npc_states {
+        if st.zone != zone { continue }
+        let seed = match s.eng.cat.npc_by_id(st.id) {
+            .Some(sp) => sp.seed,
+            .None => 424242,
+        }
+        let idx = consolord.ui_anim.find_npc_anim(s.npc_anims, st.id)
+        if idx < 0i64 {
+            s.npc_anims.push(consolord.ui_anim.NpcAnim.new(st.id, seed, st.idle_anim, st.tile_x, st.tile_y, st.facing))
+            idx = s.npc_anims.len().to_i64() - 1i64
+        }
+        let talking = s.eng.screen == "dialogue" && s.eng.active_npc_id == st.id
+        consolord.ui_anim.update_npc_anim(
+            mut s.npc_anims[idx.to_u64()], s.tick, st.tile_x, st.tile_y,
+            st.facing.clone(), st.idle_anim.clone(), talking)
+    }
+    if zone == "chapel" {
+        let pos = s.scene_marker_tile(66u8, 14i64, 4i64)
+        let bi = consolord.ui_anim.find_npc_anim(s.npc_anims, "bishop_winchester")
+        if bi < 0i64 {
+            s.npc_anims.push(consolord.ui_anim.NpcAnim.new("bishop_winchester", 515151, "preach", pos.0, pos.1, "down"))
+            bi = s.npc_anims.len().to_i64() - 1i64
+        }
+        consolord.ui_anim.update_npc_anim(
+            mut s.npc_anims[bi.to_u64()], s.tick, pos.0, pos.1, "down".clone(), "preach".clone(), false)
+    }
+    if s.door_fx.trans.active {
+        let _ = s.door_fx.trans.update()
+        if !s.door_fx.trans.active { s.door_fx.clear_prev() }
+    }
+    if s.tick % 70i64 == 0i64 && s.screen == SC_EXPLORE && s.eng.screen == "explore" && !s.door_fx.trans.active {
+        let _ = s.eng.step_npcs()
+    }
+}
+
 pub fn UiState.do_save(mut s: UiState) {
     s.saved_json = s.eng.save_to_json()
     let msg = s.bundle.t_args("msg.saved", ["save.json"])
@@ -794,6 +977,7 @@ pub fn UiState.do_load(mut s: UiState) {
     let loaded = consolord.save.load_save_opt(s.cat.clone(), s.bundle.clone(), s.saved_json)
     if loaded is .Some(ne) {
         s.eng = ne
+        s.reset_animation()
         let msg = s.bundle.t("msg.loaded")
         s.eng.log_msg(msg)
         s.screen = SC_EXPLORE
@@ -865,6 +1049,8 @@ fn UiState.combat_action(mut s: UiState, action: i64) {
     }
     let after_ehp = s.eng.combat.enemy_hp
     let after_php = s.eng.player.hp
+    if action == 1 || action == 2 { s.player_attack_timer = 20i64 }
+    if after_php < before_php { s.enemy_attack_timer = 14i64 }
     let dmg = if after_ehp < before_ehp { before_ehp - after_ehp } else { 0 }
     let healed = if after_php > before_php { after_php - before_php } else { 0 }
     if action == 1 || action == 2 {
@@ -943,20 +1129,21 @@ fn UiState.update_creation(mut s: UiState, inp: consolord.input.InputFrame) {
 fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
     if inp.pressed(consolord.input.K_F5) { s.do_save(); return }
     if inp.pressed(consolord.input.K_F9) { s.do_load(); return }
-    if inp.pressed(consolord.input.K_ESC) { s.screen = SC_PAUSE; s.pause_cursor = 0; s.audio.play_sfx(consolord.audio.SFX_CLICK); return }
+    if inp.pressed(consolord.input.K_ESC) { s.screen = SC_PAUSE; s.pause_cursor = 0; s.move_repeat = 0; s.audio.play_sfx(consolord.audio.SFX_CLICK); return }
     if inp.pressed(consolord.input.K_I) || inp.pressed(consolord.input.K_TAB) {
-        s.screen = SC_INVENTORY; s.inv_cursor = 0; s.inv_focus_equip = false; s.audio.play_sfx(consolord.audio.SFX_CLICK); return
+        s.screen = SC_INVENTORY; s.inv_cursor = 0; s.inv_focus_equip = false; s.move_repeat = 0; s.audio.play_sfx(consolord.audio.SFX_CLICK); return
     }
     if inp.pressed(consolord.input.K_H) { s.show_side = !s.show_side; s.audio.play_sfx(consolord.audio.SFX_CLICK); return }
     if inp.pressed(consolord.input.K_M) && s.eng.zone == "town" {
         s.eng.screen = "market".clone(); s.market_cursor = 0; s.audio.play_sfx(consolord.audio.SFX_CLICK); s.screen = SC_MARKET; s.sync_engine(); return
     }
     if inp.pressed(consolord.input.K_T) {
-        if s.eng.zone != "tavern" { s.eng.enter_tavern() }
-        s.eng.screen = "tavern".clone(); s.tavern_cursor = 0; s.audio.play_sfx(consolord.audio.SFX_DOOR); s.screen = SC_TAVERN; s.sync_engine(); return
+        let old_zone = s.eng.zone.clone()
+        if s.eng.zone != "tavern" { s.begin_door_fx("tavern".clone(), s.eng.map.player_x, s.eng.map.player_y); s.eng.enter_tavern() }
+        s.eng.screen = "tavern".clone(); s.tavern_cursor = 0; s.audio.play_sfx(consolord.audio.SFX_DOOR); s.screen = SC_TAVERN; s.sync_engine(); let _ = old_zone; return
     }
     if inp.pressed(consolord.input.K_C) {
-        if s.eng.zone != "chapel" { s.eng.enter_chapel() }
+        if s.eng.zone != "chapel" { s.begin_door_fx("chapel".clone(), s.eng.map.player_x, s.eng.map.player_y); s.eng.enter_chapel() }
         s.eng.screen = "chapel".clone(); s.chapel_cursor = 0; s.audio.play_sfx(consolord.audio.SFX_DOOR); s.screen = SC_CHAPEL; s.sync_engine(); return
     }
     if inp.pressed(consolord.input.K_B) && s.eng.zone == "town" {
@@ -971,6 +1158,7 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
         return
     }
     if inp.pressed(consolord.input.K_G) {
+        s.begin_door_fx("arch".clone(), s.eng.map.player_x, s.eng.map.player_y)
         if s.eng.zone == "wilds" { s.eng.return_to_town() } else { s.eng.enter_wilds() }
         s.audio.play_sfx(consolord.audio.SFX_DOOR)
         s.sync_engine()
@@ -979,7 +1167,9 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
     }
     let confirm = inp.pressed(consolord.input.K_E) || inp.pressed(consolord.input.K_ENTER) || inp.pressed(consolord.input.K_SPACE)
     if confirm {
+        s.move_repeat = 0
         if s.eng.is_sitting() {
+            s.player_motion.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
             let _ = s.eng.stand_up()
             s.audio.play_sfx(consolord.audio.SFX_CLICK)
             s.sync_engine()
@@ -1005,8 +1195,19 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
         if inter.kind == 1 {
             let prev_zone = s.eng.zone.clone()
             let prev_screen = s.eng.screen.clone()
+            let door_pos = s.facility_tile(inter.facility)
             s.eng.interact()
-            if s.eng.zone != prev_zone || s.eng.screen != prev_screen {
+            let zone_changed = s.eng.zone != prev_zone
+            let screen_changed = s.eng.screen != prev_screen
+            if zone_changed {
+                let style = if s.eng.zone == "tavern" { "tavern".clone() }
+                    else if s.eng.zone == "chapel" { "chapel".clone() }
+                    else if prev_zone == "tavern" { "tavern".clone() }
+                    else if prev_zone == "chapel" { "chapel".clone() }
+                    else { "arch".clone() }
+                s.begin_door_fx(style, door_pos.0, door_pos.1)
+            }
+            if zone_changed || screen_changed {
                 s.audio.play_sfx(consolord.audio.SFX_DOOR)
             } else {
                 s.audio.play_sfx(consolord.audio.SFX_CLICK)
@@ -1018,6 +1219,8 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
         if s.eng.nearby_seat(s.eng.facing) is .Some(seat) {
             if s.eng.sit(seat.id) {
                 s.eng.facing = seat.facing.clone()
+                s.player_motion.set_facing(consolord.char_core.facing_from_string(seat.facing))
+                s.player_motion.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
                 s.audio.play_sfx(consolord.audio.SFX_CLICK)
                 s.sync_engine()
                 return
@@ -1025,22 +1228,53 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
         }
         return
     }
+    if s.eng.is_sitting() { s.move_repeat = 0; return }
+    let run = inp.down(consolord.input.K_SHIFT) || inp.pressed(consolord.input.K_SHIFT)
     let mut_dir = "".clone()
     if inp.up_edge() { mut_dir = "up".clone() }
     else if inp.down_edge() { mut_dir = "down".clone() }
     else if inp.left_edge() { mut_dir = "left".clone() }
     else if inp.right_edge() { mut_dir = "right".clone() }
+    else {
+        // Held-key auto-repeat: walk every 14 ticks, run every 9 ticks with Shift.
+        let held = if inp.down(consolord.input.K_UP) || inp.down(consolord.input.K_W) { "up".clone() }
+            else if inp.down(consolord.input.K_DOWN) || inp.down(consolord.input.K_S) { "down".clone() }
+            else if inp.down(consolord.input.K_LEFT) || inp.down(consolord.input.K_A) { "left".clone() }
+            else if inp.down(consolord.input.K_RIGHT) || inp.down(consolord.input.K_D) { "right".clone() }
+            else { "".clone() }
+        if held.is_empty() { s.move_repeat = 0; return }
+        if s.move_repeat > 0i64 {
+            s.move_repeat -= 1i64
+            return
+        }
+        mut_dir = held
+    }
     if mut_dir.is_empty() { return }
+    s.move_repeat = if run { 8i64 } else { 13i64 }
     let dx = if mut_dir == "left" { -1 } else if mut_dir == "right" { 1 } else { 0 }
     let dy = if mut_dir == "up" { -1 } else if mut_dir == "down" { 1 } else { 0 }
     s.eng.facing = mut_dir.clone()
     let old_x = s.eng.map.player_x
     let old_y = s.eng.map.player_y
     let old_zone = s.eng.zone.clone()
+    let old_screen = s.eng.screen.clone()
     let log_before = s.eng.log.len()
+    let target_x = old_x + dx
+    let target_y = old_y + dy
+    let target_ch: u8 = 32u8
+    if s.eng.has_map && target_y >= 0 && target_y < s.eng.map.height
+        && target_x >= 0 && target_x < s.eng.map.tiles[target_y.to_u64()].len().to_i64() {
+        target_ch = s.eng.map.tiles[target_y.to_u64()][target_x.to_u64()]
+    }
     s.eng.step_move(dx, dy)
     let moved = s.eng.map.player_x != old_x || s.eng.map.player_y != old_y
     let zone_changed = s.eng.zone != old_zone
+    let screen_changed = s.eng.screen != old_screen
+    if zone_changed || moved {
+        let dxf = dx.to_f64()
+        let dyf = dy.to_f64()
+        consolord.motion.trigger_move(mut s.player_motion, dxf, dyf, run)
+    }
     if s.eng.screen == "combat" && s.eng.combat.active {
         s.combat_log_start = log_before
         s.combat_round_n = 0
@@ -1051,6 +1285,16 @@ fn UiState.update_explore(mut s: UiState, inp: consolord.input.InputFrame) {
         s.sync_engine()
         return
     }
+    if zone_changed {
+        let style = if s.eng.zone == "tavern" { "tavern".clone() }
+            else if s.eng.zone == "chapel" { "chapel".clone() }
+            else if old_zone == "tavern" { "tavern".clone() }
+            else if old_zone == "chapel" { "chapel".clone() }
+            else { "arch".clone() }
+        s.begin_door_fx(style, target_x, target_y)
+    }
+    let _ = target_ch
+    let _ = screen_changed
     if zone_changed {
         s.audio.play_sfx(consolord.audio.SFX_DOOR)
     } else if moved {
@@ -1321,6 +1565,9 @@ pub fn UiState.advance(mut s: UiState, down_lo: u32, down_hi: u32, press_lo: u32
     s.tick += 1
     s.anim_ms += dt_ms.to_i64()
     if s.combat.fx_timer > 0 { s.combat.fx_timer -= 1 }
+    if s.player_attack_timer > 0 { s.player_attack_timer -= 1 }
+    if s.enemy_attack_timer > 0 { s.enemy_attack_timer -= 1 }
+    s.player_motion.update()
     if inp.pressed(consolord.input.K_F2) { s.toggle_lang() }
     if inp.pressed(consolord.input.K_F8) { s.toggle_mute() }
     match s.screen {
@@ -1336,6 +1583,7 @@ pub fn UiState.advance(mut s: UiState, down_lo: u32, down_hi: u32, press_lo: u32
         SC_DIALOGUE => s.update_dialogue(inp),
         _ => (),
     }
+    s.update_animations()
     s.sync_screen_bgm()
     let st = (s.screen & 0xff).to_u32()
     if s.bundle.lang() == "ko" { st = st | 256u32 }
@@ -1462,10 +1710,13 @@ fn UiState.zone_label(s: UiState) -> str {
     else { s.bundle.t("loc.town") }
 }
 
-fn UiState.draw_top_bar(s: UiState, mut fb: [u8]) {
+fn UiState.draw_top_bar(mut s: UiState, mut fb: [u8]) {
     consolord.ui.panel(mut fb, 10, 6, 1260, 70, consolord.ui.c_panel(), true)
     consolord.ui.panel(mut fb, 18, 12, 56, 56, consolord.ui.col(0x242C24), true)
-    draw_hero(mut fb, 46, 62, 42, s.player_class, 0)
+    let tb_pose = s.player_motion.pose(s.tick)
+    let tb_key = avatar_key("p|${s.player_class}", s.player_motion, s.tick)
+    consolord.ui_anim.draw_avatar_cached(
+        mut fb, mut s.anim_cache, tb_key, consolord.ui_anim.class_avatar(s.player_class), tb_pose, mut s.char_assets, 46i64, 62i64, 44.0, 255u8)
     let lang = s.bundle.lang()
     let cls = s.class_def()
     let c = s.city_def()
@@ -1479,7 +1730,7 @@ fn UiState.draw_top_bar(s: UiState, mut fb: [u8]) {
     let shortcuts = "[I] ${gear_lbl}  [Esc] ${menu_lbl}  [F8] ${snd}"
     let _ = consolord.ui.text_align(s.text, mut fb, shortcuts, 960, 16, 292, 16, consolord.ui.c_muted(), 2)
     // gauges
-    let labels = [s.bundle.t("stat.hp"), s.bundle.t("stat.hunger"), s.bundle.t("stat.stamina"), "EXP"]
+    let labels = [s.bundle.t("stat.hp"), s.bundle.t("stat.hunger"), s.bundle.t("stat.stamina"), s.bundle.t("ui.exp")]
     let vals = [s.hp, s.hunger, s.stm, s.exp]
     let maxs = [s.max_hp, s.max_hunger, s.max_stm, s.next_exp]
     let fills = [consolord.ui.c_red(), consolord.ui.c_amber(), consolord.ui.c_cyan(), consolord.ui.col(0xA87AE6)]
@@ -1607,21 +1858,24 @@ fn UiState.scene_target_zone(s: UiState) -> str {
 pub fn UiState.ensure_scene(mut s: UiState) {
     let tz = s.scene_target_zone()
     let tmode = s.time_mode()
-    let key = "${s.screen}|${tz}|${s.eng.city_id}|${s.eng.map.player_x},${s.eng.map.player_y}|${s.eng.facing}|${s.eng.player.class_id}|${s.eng.time}|${s.eng.day_minutes / 30}"
+    let px = s.eng.map.player_x
+    let py = s.eng.map.player_y
+    let key = "${tz}|${s.eng.city_id}|${px},${py}|${s.eng.time}|${s.eng.day_minutes / 30}"
     if key == s.scene_key && s.scene_img.w > 0 { return }
-    s.scene_key = key
+    s.scene_key = key.clone()
+    s.scene_zone = tz.clone()
     let vw = 1280u32
     let vh = 720u32
     let city_idx = if s.city_idx >= 0 && s.city_idx.to_u64() < s.cat.cities.len() { s.city_idx.to_u64() } else { 0u64 }
     let city = s.cat.cities[city_idx].clone()
     let city_id = city.id.clone()
-    let px = s.eng.map.player_x
-    let py = s.eng.map.player_y
+    let actors: Vec<consolord.render_sprites.DrawItem> = Vec.new()
     let frame = if tz == "tavern" || tz == "chapel" {
         let g = if tz == "tavern" { consolord.render_tiles.grid_tavern() } else { consolord.render_tiles.grid_chapel() }
         let (ww, wh) = consolord.render_scene.world_size(g.clone())
         let cam = consolord.render_scene.camera_center(ww, wh, vw.to_i64(), vh.to_i64(), px * 32 + 16, py * 32 + 30)
-        let actors = s.scene_actors(tz.clone())
+        s.scene_cam_x = cam.0
+        s.scene_cam_y = cam.1
         let zone_id = if tz == "tavern" { consolord.render_tiles.ZONE_TAVERN } else { consolord.render_tiles.ZONE_CHAPEL }
         consolord.render_scene.render_interior_ui(mut s.scene_store, zone_id, vw, vh, cam.0, cam.1, consolord.render_sprites.TIME_EVENING, s.tick, actors)
     } else {
@@ -1630,7 +1884,8 @@ pub fn UiState.ensure_scene(mut s: UiState) {
         let g = consolord.render_tiles.grid_from_rows(rows.clone(), zone_id)
         let (ww, wh) = consolord.render_scene.world_size(g.clone())
         let cam = consolord.render_scene.camera_center(ww, wh, vw.to_i64(), vh.to_i64(), px * 32 + 16, py * 32 + 30)
-        let actors = s.scene_actors(tz.clone())
+        s.scene_cam_x = cam.0
+        s.scene_cam_y = cam.1
         consolord.render_scene.render_outdoor_ui(
             mut s.scene_store, rows, city_id, "alderbury".clone(), zone_id, vw, vh, cam.0, cam.1, tmode, s.tick, actors)
     }
@@ -1639,14 +1894,13 @@ pub fn UiState.ensure_scene(mut s: UiState) {
     s.scene_img = consolord.ui.Image { w: fw, h: fh, pixels: frame.pixels }
 }
 
-fn draw_scene_pixels(s: UiState, mut fb: [u8]) {
-    let img = s.scene_img
-    if img.w <= 0 || img.h <= 0 { consolord.ui.clear(mut fb, consolord.ui.c_bg()); return }
+fn copy_img_to_fb(img: consolord.ui.Image, mut fb: [u8]) {
+    if img.w <= 0 || img.h <= 0 { return }
     let need = (img.w * img.h * 4).to_u64()
     if img.pixels.len() < need || fb.len() < need { return }
-    // Fast opaque copy (renderer background is fully opaque RGBA).
+    let n = img.pixels.len()
     let i: u64 = 0
-    while i + 7u64 < need {
+    while i + 7u64 < n {
         fb[i] = img.pixels[i]
         fb[i + 1u64] = img.pixels[i + 1u64]
         fb[i + 2u64] = img.pixels[i + 2u64]
@@ -1657,9 +1911,145 @@ fn draw_scene_pixels(s: UiState, mut fb: [u8]) {
         fb[i + 7u64] = img.pixels[i + 7u64]
         i += 8u64
     }
-    while i < need {
+    while i < n {
         fb[i] = img.pixels[i]
         i += 1u64
+    }
+}
+
+fn draw_scene_pixels(s: UiState, mut fb: [u8]) {
+    let img = s.scene_img
+    if img.w <= 0 || img.h <= 0 { consolord.ui.clear(mut fb, consolord.ui.c_bg()); return }
+    let need = (img.w * img.h * 4).to_u64()
+    if img.pixels.len() < need || fb.len() < need { return }
+    copy_img_to_fb(img, mut fb)
+}
+
+fn avatar_key(tag: str, m: consolord.motion.HumanoidMotion, tick: i64) -> str {
+    "${tag}|${m.state}|${m.facing}|${pose_bucket(m, tick)}"
+}
+
+fn UiState.draw_player_actor(mut s: UiState, mut fb: [u8]) {
+    let cam_x = s.scene_cam_x
+    let cam_y = s.scene_cam_y
+    let px0 = s.eng.map.player_x * 32i64 + 16i64 - cam_x
+    let py0 = s.eng.map.player_y * 32i64 + 30i64 - cam_y
+    let px = px0
+    let py = py0
+    if s.eng.is_sitting() {
+        if s.eng.seating_seat() is .Some(seat) {
+            px = consolord.char_core.round_i(seat.sit_foot_x) - cam_x
+            py = consolord.char_core.round_i(seat.sit_foot_y) - cam_y
+        }
+    }
+    let pose = s.player_motion.pose(s.tick)
+    let spec = consolord.ui_anim.class_avatar(s.eng.player.class_id)
+    let key = avatar_key("p|${s.eng.player.class_id}", s.player_motion, s.tick)
+    consolord.ui_anim.draw_avatar_cached(
+        mut fb, mut s.anim_cache, key, spec, pose, mut s.char_assets, px, py, 72.0, 255u8)
+}
+
+fn UiState.draw_npc_actors(mut s: UiState, mut fb: [u8]) {
+    let cam_x = s.scene_cam_x
+    let cam_y = s.scene_cam_y
+    let zone = s.scene_zone.clone()
+    for st in s.eng.npc_states {
+        if st.zone != zone { continue }
+        let idx = consolord.ui_anim.find_npc_anim(s.npc_anims, st.id)
+        if idx < 0i64 { continue }
+        let preset = "".clone()
+        if s.eng.cat.npc_by_id(st.id) is .Some(sp) { preset = sp.preset.clone() }
+        let avatar = consolord.render_char.npc_avatar(st.id, preset)
+        let anim = s.npc_anims[idx.to_u64()]
+        let pose = anim.motion.pose(s.tick)
+        let key = avatar_key("n|${st.id}", anim.motion, s.tick)
+        let sx = st.tile_x * 32i64 + 16i64 - cam_x
+        let sy = st.tile_y * 32i64 + 30i64 - cam_y
+        consolord.ui_anim.draw_avatar_cached(
+            mut fb, mut s.anim_cache, key, avatar, pose, mut s.char_assets, sx, sy, 72.0, 255u8)
+    }
+    if zone == "chapel" {
+        let idx = consolord.ui_anim.find_npc_anim(s.npc_anims, "bishop_winchester")
+        if idx >= 0i64 {
+            let avatar = consolord.render_char.npc_avatar("bishop_winchester", "bishop")
+            let anim = s.npc_anims[idx.to_u64()]
+            let pose = anim.motion.pose(s.tick)
+            let key = avatar_key("n|bishop_winchester", anim.motion, s.tick)
+            let sx = anim.last_x * 32i64 + 16i64 - cam_x
+            let sy = anim.last_y * 32i64 + 30i64 - 12i64 - cam_y
+            consolord.ui_anim.draw_avatar_cached(
+                mut fb, mut s.anim_cache, key, avatar, pose, mut s.char_assets, sx, sy, 72.0, 255u8)
+        }
+    }
+}
+
+fn monster_char(ch: u8) -> bool {
+    ch == 115u8 || ch == 119u8 || ch == 103u8 || ch == 71u8 || ch == 112u8
+        || ch == 83u8 || ch == 107u8 || ch == 75u8 || ch == 98u8
+}
+
+fn UiState.draw_wild_monsters(mut s: UiState, mut fb: [u8]) {
+    if s.scene_zone != "wilds" || !s.eng.has_map { return }
+    let cam_x = s.scene_cam_x
+    let cam_y = s.scene_cam_y
+    let pxp = s.eng.map.player_x
+    for ty in 0..s.eng.map.height {
+        let row = s.eng.map.tiles[ty.to_u64()]
+        for tx in 0..row.len().to_i64() {
+            let ch = row[tx.to_u64()]
+            if !monster_char(ch) { continue }
+            let mon = match s.eng.monster_symbol_at(ch) {
+                .Some(m) => m,
+                .None => continue,
+            }
+            let sx = tx * 32i64 + 16i64 - cam_x
+            let sy = ty * 32i64 + 30i64 - cam_y
+            if sx < -80i64 || sx > 1360i64 || sy < -80i64 || sy > 800i64 { continue }
+            let phase = ((tx * 31i64 + ty * 17i64) % 100i64).to_f64() / 100.0
+            let frame_name = consolord.sprite_entities.monster_frame_for(phase, s.tick)
+            let key = consolord.sprite_entities.monster_sprite_key(mon.id, frame_name)
+            match s.scene_store.ensure(key) {
+                .Some(idx) => {
+                    let sp = s.scene_store.sprites[idx]
+                    let sc = consolord.render_tiles.snap_pixel_scale(54.0, sp.h.to_f64())
+                    let dw = consolord.char_core.round_i(sp.w.to_f64() * sc)
+                    let dh = consolord.char_core.round_i(sp.h.to_f64() * sc)
+                    let flip = pxp < tx
+                    consolord.ui_anim.blit_sprite(mut fb, sp, sx - dw / 2i64, sy - dh, dw, dh, flip, 255u8)
+                },
+                .None => (),
+            }
+        }
+    }
+}
+
+fn UiState.draw_animated_actors(mut s: UiState, mut fb: [u8]) {
+    if s.screen == SC_CREATION || s.screen == SC_COMBAT || s.screen == SC_INVENTORY { return }
+    if s.scene_img.w <= 0 { return }
+    s.draw_wild_monsters(mut fb)
+    s.draw_npc_actors(mut fb)
+    s.draw_player_actor(mut fb)
+}
+
+fn UiState.draw_door_overlay(mut s: UiState, mut fb: [u8]) {
+    if !s.door_fx.trans.active { return }
+    let elapsed = s.door_fx.trans.elapsed()
+    if elapsed < 18i64 {
+        let p = s.door_fx.trans.open_progress()
+        let key = consolord.sprite_entities.door_frame_key(s.door_fx.style, p)
+        match s.scene_store.ensure(key) {
+            .Some(idx) => {
+                let sp = s.scene_store.sprites[idx]
+                let sx = s.door_fx.tile_x * 32i64 + 16i64 - s.door_fx.prev_cam_x - 40i64
+                let sy = s.door_fx.tile_y * 32i64 + 30i64 - s.door_fx.prev_cam_y - 104i64
+                consolord.ui_anim.blit_sprite(mut fb, sp, sx, sy, 80i64, 104i64, false, 255u8)
+            },
+            .None => (),
+        }
+    }
+    let fa = s.door_fx.trans.fade_alpha()
+    if fa > 0u8 {
+        consolord.ui.fill_rect(mut fb, 0, 0, 1280, 720, consolord.ui.rgba(8, 6, 5, fa))
     }
 }
 
@@ -1698,7 +2088,7 @@ fn UiState.prompt_text(mut s: UiState) -> str {
 
 // ---------------------------------------------------------------- creation screen
 
-fn UiState.draw_creation(s: UiState, mut fb: [u8]) {
+fn UiState.draw_creation(mut s: UiState, mut fb: [u8]) {
     dim_screen(mut fb, 132)
     consolord.ui.panel(mut fb, 24, 24, 760, 672, consolord.ui.c_panel(), true)
     consolord.ui.panel(mut fb, 800, 24, 456, 672, consolord.ui.c_panel(), false)
@@ -1719,51 +2109,61 @@ fn UiState.draw_creation(s: UiState, mut fb: [u8]) {
 
     let n = s.cat.classes.len().to_i64()
     for i in 0..n {
-        let y = 208 + i * 88
+        // Five classes fit cleanly above the footer: 204..620, 80px cards, 84 pitch.
+        let y = 204 + i * 84
         let sel = i == s.class_idx
         let bg = if sel { consolord.ui.c_select_bg() } else { consolord.ui.c_panel_deep() }
         let bd = if sel { consolord.ui.c_gold() } else { consolord.ui.c_border() }
         let cls = s.cat.classes[i.to_u64()]
-        consolord.ui.box(mut fb, 44, y, 720, 82, bg, bd)
-        // mini hero card
-        consolord.ui.box(mut fb, 54, y + 8, 60, 66, consolord.ui.col(0x242C24), bd)
-        draw_hero(mut fb, 84, y + 70, 54, cls.id.clone(), 0)
+        consolord.ui.box(mut fb, 44, y, 720, 80, bg, bd)
+        // mini procedural avatar (BALD class renders the bare-headed base body)
+        consolord.ui.box(mut fb, 54, y + 7, 58, 66, consolord.ui.col(0x242C24), bd)
+        let card_spec = consolord.ui_anim.class_avatar(cls.id)
+        let card_phase = 0.05 + i.to_f64() * 0.11
+        let card_pose = consolord.render_char.pose_for_action(consolord.char_core.DIR_DOWN, consolord.char_core.ACT_IDLE, s.tick, card_phase)
+        let card_key = "card|${i}|${cls.id}|${(s.tick / 16i64) % 6i64}"
+        consolord.ui_anim.draw_avatar_cached(
+            mut fb, mut s.anim_cache, card_key, card_spec, card_pose, mut s.char_assets, 83i64, y + 68i64, 52.0, 255u8)
         let title_col = if sel { consolord.ui.c_gold() } else { consolord.ui.c_cream() }
-        let line1 = "[${i + 1}] ${cls.name.get(lang)}   HP:${cls.base_hp}  STM:${cls.base_stamina}  BAG:${cls.base_carry}  GOLD:${cls.starting_gold}G"
-        let _ = consolord.ui.text_clip(s.text, mut fb, line1, 126, y + 8, 620, 16, title_col)
-        let _ = consolord.ui.text_clip(s.text, mut fb, cls.desc.get(lang), 126, y + 32, 620, 16, consolord.ui.c_muted())
+        let line1 = "[${i + 1}] ${cls.name.get(lang)}   ${s.bundle.t("ui.hp_short")}:${cls.base_hp}  ${s.bundle.t("ui.stm_short")}:${cls.base_stamina}  ${s.bundle.t("ui.bag")}:${cls.base_carry}  ${s.bundle.t("ui.gold_short")}:${cls.starting_gold}G"
+        let _ = consolord.ui.text_clip(s.text, mut fb, line1, 124, y + 7, 622, 16, title_col)
+        let _ = consolord.ui.text_clip(s.text, mut fb, cls.desc.get(lang), 124, y + 29, 622, 16, consolord.ui.c_muted())
         let skill_line = "◆ ${cls.skill.name.get(lang)}: ${cls.skill.desc.get(lang)}"
-        let _ = consolord.ui.text_clip(s.text, mut fb, skill_line, 126, y + 55, 620, 16, consolord.ui.c_amber())
+        let _ = consolord.ui.text_clip(s.text, mut fb, skill_line, 124, y + 51, 622, 16, consolord.ui.c_amber())
     }
-    // footer hints in left panel
+    // footer hints inside the left panel (5th card ends at y=620)
     let bgm_name = consolord.audio.track_name(s.bgm_pick)
     let bgm_line = "♪ BGM: ${bgm_name}  [T] ${s.bundle.pick("변경", "Change")}"
-    let _ = consolord.ui.text(s.text, mut fb, bgm_line, 58, 654, 16, consolord.ui.c_cyan())
+    let _ = consolord.ui.text(s.text, mut fb, bgm_line, 58, 650, 16, consolord.ui.c_cyan())
     let start_hint = s.bundle.pick("[Enter] 모험 시작", "[Enter] Start")
-    let _ = consolord.ui.text(s.text, mut fb, start_hint, 360, 654, 16, consolord.ui.c_gold())
+    let _ = consolord.ui.text(s.text, mut fb, start_hint, 360, 650, 16, consolord.ui.c_gold())
 
-    // Right preview panel
+    // Right preview panel — real procedural character renderer (BALD for base).
     let sel_cls = s.class_def()
     let title = sel_cls.name.get(lang)
     let _ = consolord.ui.text_align(s.text, mut fb, title, 824, 40, 408, 22, consolord.ui.c_gold(), 1)
     consolord.ui.box(mut fb, 828, 80, 400, 340, consolord.ui.col(0x1D241D), consolord.ui.c_border())
-    // decorative backdrop
-    consolord.ui.fill_ellipse(mut fb, 1028, 398, 120, 20, consolord.ui.rgba(0, 0, 0, 70))
-    draw_hero(mut fb, 1028, 390, 250, sel_cls.id.clone(), 0)
-    let _ = consolord.ui.text_align(s.text, mut fb, s.bundle.pick("모험가 미리보기", "Adventurer Preview"), 828, 428, 400, 16, consolord.ui.c_muted(), 1)
-    let stats = "STR ${sel_cls.stats.strength}   AGI ${sel_cls.stats.agility}   VIT ${sel_cls.stats.vitality}   INT ${sel_cls.stats.intellect}   CHA ${sel_cls.stats.charisma}"
-    let _ = consolord.ui.text_align(s.text, mut fb, stats, 820, 462, 416, 16, consolord.ui.c_cream(), 1)
-    let lv2 = "HP ${sel_cls.base_hp}  ·  STM ${sel_cls.base_stamina}  ·  ${s.bundle.pick("무게", "Carry")} ${sel_cls.base_carry}  ·  ${sel_cls.starting_gold}G"
-    let _ = consolord.ui.text_align(s.text, mut fb, lv2, 820, 488, 416, 16, consolord.ui.c_cyan(), 1)
-    consolord.ui.divider(mut fb, 836, 520, 384, consolord.ui.c_border())
+    consolord.ui.fill_ellipse(mut fb, 1028, 400, 110, 16, consolord.ui.rgba(0, 0, 0, 70))
+    let pv_spec = consolord.ui_anim.class_avatar(sel_cls.id)
+    let pv_pose = consolord.render_char.pose_for_action(consolord.char_core.DIR_DOWN, consolord.char_core.ACT_IDLE, s.tick, 0.0)
+    let pv_key = "pv|${sel_cls.id}|idle|${(s.tick / 16i64) % 6i64}"
+    consolord.ui_anim.draw_avatar_cached(
+        mut fb, mut s.anim_cache, pv_key, pv_spec, pv_pose, mut s.char_assets, 1028i64, 410i64, 300.0, 255u8)
+    let pv_caption = if sel_cls.id == "base" { s.bundle.t("ui.bald_note") } else { s.bundle.pick("모험가 미리보기", "Adventurer Preview") }
+    let _ = consolord.ui.text_align(s.text, mut fb, pv_caption, 828, 428, 400, 16, consolord.ui.c_muted(), 1)
+    let stats = "${s.bundle.t("ui.str")} ${sel_cls.stats.strength}   ${s.bundle.t("ui.agi")} ${sel_cls.stats.agility}   ${s.bundle.t("ui.vit")} ${sel_cls.stats.vitality}   ${s.bundle.t("ui.int")} ${sel_cls.stats.intellect}   ${s.bundle.t("ui.cha")} ${sel_cls.stats.charisma}"
+    let _ = consolord.ui.text_align(s.text, mut fb, stats, 820, 452, 416, 16, consolord.ui.c_cream(), 1)
+    let lv2 = "${s.bundle.t("ui.hp_short")} ${sel_cls.base_hp}  ·  ${s.bundle.t("ui.stm_short")} ${sel_cls.base_stamina}  ·  ${s.bundle.pick("무게", "Carry")} ${sel_cls.base_carry}  ·  ${sel_cls.starting_gold}G"
+    let _ = consolord.ui.text_align(s.text, mut fb, lv2, 820, 478, 416, 16, consolord.ui.c_cyan(), 1)
+    consolord.ui.divider(mut fb, 836, 510, 384, consolord.ui.c_border())
     let skill_title = "◆ ${sel_cls.skill.name.get(lang)}  (${s.bundle.pick("기력", "STM")} ${sel_cls.skill.stamina_cost})"
-    let _ = consolord.ui.text_align(s.text, mut fb, skill_title, 820, 536, 416, 16, consolord.ui.c_gold(), 1)
-    let _ = consolord.ui.text_wrap(s.text, mut fb, sel_cls.skill.desc.get(lang), 844, 566, 368, 16, 22, consolord.ui.c_muted(), 2)
+    let _ = consolord.ui.text_align(s.text, mut fb, skill_title, 820, 526, 416, 16, consolord.ui.c_gold(), 1)
+    let _ = consolord.ui.text_wrap(s.text, mut fb, sel_cls.skill.desc.get(lang), 844, 556, 368, 16, 22, consolord.ui.c_muted(), 2)
     // language + bgm selector block
     let lang_line = "F2  ${s.bundle.pick("언어: 한국어", "Language: English")}"
     let _ = consolord.ui.text(s.text, mut fb, lang_line, 844, 620, 16, consolord.ui.c_cream())
     let bgm_line2 = "♪  ${bgm_name}   [T]"
-    let _ = consolord.ui.text(s.text, mut fb, bgm_line2, 844, 648, 16, consolord.ui.c_cyan())
+    let _ = consolord.ui.text(s.text, mut fb, bgm_line2, 844, 650, 16, consolord.ui.c_cyan())
     // footer hints
     consolord.ui.box(mut fb, 10, 684, 1260, 30, consolord.ui.c_prompt_bg(), consolord.ui.c_frame_inner())
     let hint = s.bundle.pick("[↑↓/W/S 또는 1-5] 직업 선택  |  [N] 이름  |  [T] BGM  |  [F2] 언어  |  [F8] 소리  |  [Enter] 시작",
@@ -1906,7 +2306,7 @@ fn UiState.draw_side_panel(s: UiState, mut fb: [u8], x: i64, y: i64, w: i64, h: 
 }
 
 fn UiState.draw_explore(mut s: UiState, mut fb: [u8]) {
-    draw_top_bar(s, mut fb)
+    draw_top_bar(mut s, mut fb)
     if s.show_side {
         draw_side_panel(s, mut fb, 1002, 86, 268, 552)
     }
@@ -1960,9 +2360,9 @@ fn UiState.draw_combat_fx(s: UiState, mut fb: [u8], hero_x: i64, hero_foot: i64,
     }
 }
 
-fn UiState.draw_combat(s: UiState, mut fb: [u8]) {
+fn UiState.draw_combat(mut s: UiState, mut fb: [u8]) {
     dim_screen(mut fb, 128)
-    draw_top_bar(s, mut fb)
+    draw_top_bar(mut s, mut fb)
     let m = match s.monster_by_id(s.combat.enemy_id) { .Some(v) => v, .None => s.cat.monsters[0].clone() }
     let lang = s.bundle.lang()
     let c = s.class_def()
@@ -1976,27 +2376,61 @@ fn UiState.draw_combat(s: UiState, mut fb: [u8]) {
     consolord.ui.fill_rect(mut fb, 22, 330, 876, 50, consolord.ui.col(0x3A2C20))
     consolord.ui.fill_ellipse(mut fb, 220, 378, 70, 12, consolord.ui.rgba(0, 0, 0, 110))
     consolord.ui.fill_ellipse(mut fb, 650, 384, 90, 14, consolord.ui.rgba(0, 0, 0, 110))
-    // hero
-    draw_hero(mut fb, 220, 374, 210, s.player_class, 1)
-    // enemy (image if loaded, else procedural)
-    let img_idx = if s.combat.enemy_id == "slime" { IMG_SLIME } else if s.combat.enemy_id == "wolf" { IMG_WOLF } else { IMG_SLIME }
-    let enemy_img = s.images[img_idx]
-    if enemy_img.w > 0 {
-        consolord.ui.blit(mut fb, enemy_img, 570, 146, 168, 230, 255u8)
-    } else {
-        consolord.ui.fill_ellipse(mut fb, 654, 300, 56, 42, consolord.ui.col(0x6E9A4A))
-        consolord.ui.fill_ellipse(mut fb, 634, 290, 8, 8, consolord.ui.col(0x1A1410))
-        consolord.ui.fill_ellipse(mut fb, 674, 290, 8, 8, consolord.ui.col(0x1A1410))
+    // hero: procedural 128x160 character, 4-key 20-tick attack timeline in combat
+    let dir_r = consolord.char_core.DIR_RIGHT
+    let hero_pose = consolord.render_char.pose_for_action(dir_r, consolord.char_core.ACT_IDLE, s.tick, 0.0)
+    let hero_key = "cbt|${s.player_class}|idle|${(s.tick / 16i64) % 6i64}"
+    if s.player_attack_timer > 0i64 {
+        let phase = clamp_i((20i64 - s.player_attack_timer) * 50i64, 0i64, 1000i64)
+        hero_pose = consolord.motion.attack_pose_at(dir_r, phase)
+        hero_key = "cbt|${s.player_class}|atk|${phase / 40i64}"
+    }
+    let hero_spec = consolord.ui_anim.class_avatar(s.player_class)
+    consolord.ui_anim.draw_avatar_cached(
+        mut fb, mut s.anim_cache, hero_key, hero_spec, hero_pose, mut s.char_assets, 220i64, 378i64, 214.0, 255u8)
+    // enemy: real monster sprite with 36-tick idle alternation, lunge/flinch move
+    let enemy_off: i64 = 0i64
+    let frame_name = consolord.sprite_entities.monster_frame_for(0.35, s.tick)
+    if s.enemy_attack_timer > 0i64 {
+        let prog = 1.0 - s.enemy_attack_timer.to_f64() / 14.0
+        enemy_off = -consolord.char_core.round_i((prog * 3.141592653589793).sin() * 34.0)
+        frame_name = "move".clone()
+    } else if s.combat.fx_timer > 0i64 && s.combat.fx_timer <= 7i64
+        && (s.combat.fx_kind == "sword" || s.combat.fx_kind == "skill") {
+        frame_name = "move".clone()
+        enemy_off = s.combat.fx_timer * 2i64
+    }
+    let ekey = consolord.sprite_entities.monster_sprite_key(s.combat.enemy_id, frame_name)
+    let enemy_drawn = false
+    match s.scene_store.ensure(ekey) {
+        .Some(ei) => {
+            let sp = s.scene_store.sprites[ei]
+            let ex = 654i64 + enemy_off
+            consolord.ui_anim.blit_sprite(mut fb, sp, ex - 88i64, 384i64 - 176i64, 176i64, 176i64, s.combat.enemy_id != "slime", 255u8)
+            enemy_drawn = true
+        },
+        .None => (),
+    }
+    if !enemy_drawn {
+        let img_idx = if s.combat.enemy_id == "slime" { IMG_SLIME } else if s.combat.enemy_id == "wolf" { IMG_WOLF } else { IMG_SLIME }
+        let enemy_img = s.images[img_idx]
+        if enemy_img.w > 0 {
+            consolord.ui.blit(mut fb, enemy_img, 570, 146, 168, 230, 255u8)
+        } else {
+            consolord.ui.fill_ellipse(mut fb, 654, 300, 56, 42, consolord.ui.col(0x6E9A4A))
+            consolord.ui.fill_ellipse(mut fb, 634, 290, 8, 8, consolord.ui.col(0x1A1410))
+            consolord.ui.fill_ellipse(mut fb, 674, 290, 8, 8, consolord.ui.col(0x1A1410))
+        }
     }
     draw_combat_fx(s, mut fb, 220, 374, 654, 380)
     // enemy HP bar
-    let enemy_lbl = "${m.name.get(lang)}  Lv.${m.level}"
+    let enemy_lbl = "${m.name.get(lang)}  ${s.bundle.t_args("stat.level", ["${m.level}"])}"
     let _ = consolord.ui.text(s.text, mut fb, enemy_lbl, 360, 392, 16, consolord.ui.c_gold())
     consolord.ui.bar(mut fb, 590, 392, 240, 18, pct(s.combat.enemy_hp, s.combat.enemy_max_hp), consolord.ui.c_red())
-    let hp_txt = "${s.combat.enemy_hp}/${s.combat.enemy_max_hp}  ATK:${m.atk}  DEF:${m.def}"
+    let hp_txt = s.bundle.t_args("combat.enemy_hp", ["${s.combat.enemy_hp}", "${s.combat.enemy_max_hp}", "${m.atk}", "${m.def}"])
     let _ = consolord.ui.text_align(s.text, mut fb, hp_txt, 380, 414, 480, 16, consolord.ui.c_muted(), 1)
     // player status strip inside arena
-    let pstat = "${s.player_name} · ${c.name.get(lang)} Lv.${s.level}  HP ${s.hp}/${s.max_hp}  STM ${s.stm}/${s.max_stm}  ATK ${s.player_atk()}  DEF ${s.player_def()}"
+    let pstat = "${s.player_name} · ${c.name.get(lang)} ${s.bundle.t_args("stat.level", ["${s.level}"])}  ${s.bundle.t("ui.hp_short")} ${s.hp}/${s.max_hp}  ${s.bundle.t("ui.stm_short")} ${s.stm}/${s.max_stm}  ${s.bundle.t("ui.atk")} ${s.player_atk()}  ${s.bundle.t("ui.def")} ${s.player_def()}"
     let _ = consolord.ui.text_clip(s.text, mut fb, pstat, 26, 482, 860, 16, consolord.ui.c_cream())
     // action menu
     consolord.ui.panel(mut fb, 10, 528, 900, 156, consolord.ui.c_panel(), true)
@@ -2041,9 +2475,9 @@ fn UiState.draw_combat(s: UiState, mut fb: [u8]) {
 
 // ---------------------------------------------------------------- inventory screen
 
-fn UiState.draw_inventory(s: UiState, mut fb: [u8]) {
+fn UiState.draw_inventory(mut s: UiState, mut fb: [u8]) {
     dim_screen(mut fb, 136)
-    draw_top_bar(s, mut fb)
+    draw_top_bar(mut s, mut fb)
     consolord.ui.panel(mut fb, 10, 88, 1260, 590, consolord.ui.c_panel(), false)
     let lang = s.bundle.lang()
     let header = s.bundle.pick("장비 · 인벤토리  [Tab] 장비/가방 전환 · [Q/E] 회전 · [Enter] 장착/사용 · [I/Esc] 닫기",
@@ -2057,8 +2491,16 @@ fn UiState.draw_inventory(s: UiState, mut fb: [u8]) {
     let dir_txt = "[Q] ◀  ${dir_labels[s.preview_dir.to_u64()]}  ▶ [E]"
     let _ = consolord.ui.text(s.text, mut fb, dir_txt, 58, 158, 16, consolord.ui.c_cream())
     consolord.ui.fill_ellipse(mut fb, 296, 396, 110, 16, consolord.ui.col(0x1A241A))
-    draw_hero(mut fb, 296, 396, 210, s.player_class, s.preview_dir)
-    let stats = "ATK ${s.player_atk()}   |   DEF ${s.player_def()}   |   ${s.bundle.pick("무게", "Carry")} ${s.used_carry()}/${s.max_carry()}"
+    let pdir = if s.preview_dir == 1i64 { consolord.char_core.DIR_RIGHT }
+        else if s.preview_dir == 2i64 { consolord.char_core.DIR_UP }
+        else if s.preview_dir == 3i64 { consolord.char_core.DIR_LEFT }
+        else { consolord.char_core.DIR_DOWN }
+    let inv_pose = consolord.render_char.pose_for_action(pdir, consolord.char_core.ACT_IDLE, s.tick, 0.0)
+    let inv_key = "inv|${s.player_class}|${pdir}|idle|${(s.tick / 16i64) % 6i64}"
+    let inv_spec = consolord.ui_anim.class_avatar(s.player_class)
+    consolord.ui_anim.draw_avatar_cached(
+        mut fb, mut s.anim_cache, inv_key, inv_spec, inv_pose, mut s.char_assets, 296i64, 396i64, 214.0, 255u8)
+    let stats = "${s.bundle.t("ui.atk")} ${s.player_atk()}   |   ${s.bundle.t("ui.def")} ${s.player_def()}   |   ${s.bundle.pick("무게", "Carry")} ${s.used_carry()}/${s.max_carry()}"
     let _ = consolord.ui.text(s.text, mut fb, stats, 46, 426, 16, consolord.ui.c_cyan())
     // equip slots
     let slot_keys = ["head", "armor", "weapon", "back", "boots", "accessory"]
@@ -2142,8 +2584,8 @@ fn UiState.draw_inventory(s: UiState, mut fb: [u8]) {
 
 // ---------------------------------------------------------------- tavern screen
 
-fn UiState.draw_tavern(s: UiState, mut fb: [u8]) {
-    draw_top_bar(s, mut fb)
+fn UiState.draw_tavern(mut s: UiState, mut fb: [u8]) {
+    draw_top_bar(mut s, mut fb)
     let lang = s.bundle.lang()
     let c = s.city_def()
     let title = s.bundle.t_args("tavern.title", ["${c.tavern_name.get(lang)}"])
@@ -2191,9 +2633,9 @@ fn UiState.draw_tavern(s: UiState, mut fb: [u8]) {
 
 // ---------------------------------------------------------------- market screen
 
-fn UiState.draw_market(s: UiState, mut fb: [u8]) {
+fn UiState.draw_market(mut s: UiState, mut fb: [u8]) {
     dim_screen(mut fb, 128)
-    draw_top_bar(s, mut fb)
+    draw_top_bar(mut s, mut fb)
     consolord.ui.panel(mut fb, 10, 88, 1260, 590, consolord.ui.c_panel(), false)
     let lang = s.bundle.lang()
     let c = s.city_def()
@@ -2255,8 +2697,8 @@ fn UiState.draw_market(s: UiState, mut fb: [u8]) {
 
 // ---------------------------------------------------------------- chapel screen
 
-fn UiState.draw_chapel(s: UiState, mut fb: [u8]) {
-    draw_top_bar(s, mut fb)
+fn UiState.draw_chapel(mut s: UiState, mut fb: [u8]) {
+    draw_top_bar(mut s, mut fb)
     let lang = s.bundle.lang()
     let c = s.city_def()
     let title = s.bundle.t_args("chapel.title", ["${c.name.get(lang)}"])
@@ -2280,7 +2722,8 @@ fn UiState.draw_chapel(s: UiState, mut fb: [u8]) {
     consolord.ui.box(mut fb, mx, 338, mw - 4, 40, if s.chapel_cursor == 2 { consolord.ui.c_select_bg() } else { consolord.ui.c_prompt_bg() }, if s.chapel_cursor == 2 { consolord.ui.c_gold() } else { consolord.ui.c_border() })
     let _ = consolord.ui.text_clip(s.text, mut fb, opt3, mx + 16, 348, mw - 32, 16, consolord.ui.c_muted())
     consolord.ui.box(mut fb, mx, 394, mw - 4, 100, consolord.ui.col(0x13110F), consolord.ui.c_border())
-    let status = "${s.bundle.t("stat.hp")} ${s.hp}/${s.max_hp}   ${s.bundle.t("stat.stamina")} ${s.stm}/${s.max_stm}   ${s.bundle.t("stat.gold")} ${s.gold}G   DAY ${s.day} ${clock_str(s)}"
+    let day_lbl = s.bundle.t_args("stat.day", ["${s.day}", "${s.bundle.t(time_key(s))}"])
+    let status = "${s.bundle.t("stat.hp")} ${s.hp}/${s.max_hp}   ${s.bundle.t("stat.stamina")} ${s.stm}/${s.max_stm}   ${s.bundle.t("stat.gold")} ${s.gold}G   ${day_lbl} ${clock_str(s)}"
     let _ = consolord.ui.text_clip(s.text, mut fb, status, mx + 16, 410, mw - 32, 16, consolord.ui.c_cream())
     let toast = toast_line(s)
     if !toast.is_empty() {
@@ -2296,9 +2739,9 @@ fn UiState.draw_chapel(s: UiState, mut fb: [u8]) {
 
 // ---------------------------------------------------------------- board screen
 
-fn UiState.draw_board(s: UiState, mut fb: [u8]) {
+fn UiState.draw_board(mut s: UiState, mut fb: [u8]) {
     dim_screen(mut fb, 128)
-    draw_top_bar(s, mut fb)
+    draw_top_bar(mut s, mut fb)
     consolord.ui.panel(mut fb, 10, 88, 1260, 590, consolord.ui.c_panel(), false)
     let lang = s.bundle.lang()
     let c = s.city_def()
@@ -2321,7 +2764,7 @@ fn UiState.draw_board(s: UiState, mut fb: [u8]) {
         let head = "[${pos + 1}] ${q.title.get(lang)}  ${s.bundle.t(status_key)}"
         let _ = consolord.ui.text_clip(s.text, mut fb, head, 54, qy + 16, 1160, 16, status_col)
         let _ = consolord.ui.text_wrap(s.text, mut fb, q.desc.get(lang), 54, qy + 46, 1160, 16, 20, consolord.ui.c_cream(), 3)
-        let reward = "${s.bundle.pick("보상", "Reward")}: ${q.reward_gold}G, ${q.reward_exp} EXP"
+        let reward = "${s.bundle.pick("보상", "Reward")}: ${q.reward_gold}G, ${q.reward_exp} ${s.bundle.t("ui.exp")}"
         let _ = consolord.ui.text(s.text, mut fb, reward, 54, qy + card_h - 30, 16, consolord.ui.c_gold())
         let action = if s.quests_done[qi] { s.bundle.pick("완료됨", "Completed") }
             else if s.quests_accepted[qi] { s.bundle.pick("[Enter] 완료 보고", "[Enter] Turn in") }
@@ -2371,18 +2814,24 @@ fn UiState.draw_pause(mut s: UiState, mut fb: [u8]) {
 pub fn UiState.render(mut s: UiState, mut fb: [u8]) {
     if fb.len() < consolord.ui.SCREEN_BYTES { return }
     s.ensure_scene()
-    draw_scene_pixels(s, mut fb)
+    if s.door_fx.trans.active && s.door_fx.trans.elapsed() < 18i64 && s.door_fx.prev_img.w > 0 {
+        copy_img_to_fb(s.door_fx.prev_img, mut fb)
+    } else {
+        draw_scene_pixels(s, mut fb)
+        s.draw_animated_actors(mut fb)
+    }
+    if s.door_fx.trans.active { s.draw_door_overlay(mut fb) }
     match s.screen {
-        SC_CREATION => draw_creation(s, mut fb),
+        SC_CREATION => draw_creation(mut s, mut fb),
         SC_EXPLORE => draw_explore(mut s, mut fb),
-        SC_COMBAT => draw_combat(s, mut fb),
-        SC_INVENTORY => draw_inventory(s, mut fb),
-        SC_TAVERN => draw_tavern(s, mut fb),
-        SC_MARKET => draw_market(s, mut fb),
-        SC_CHAPEL => draw_chapel(s, mut fb),
-        SC_BOARD => draw_board(s, mut fb),
+        SC_COMBAT => draw_combat(mut s, mut fb),
+        SC_INVENTORY => draw_inventory(mut s, mut fb),
+        SC_TAVERN => draw_tavern(mut s, mut fb),
+        SC_MARKET => draw_market(mut s, mut fb),
+        SC_CHAPEL => draw_chapel(mut s, mut fb),
+        SC_BOARD => draw_board(mut s, mut fb),
         SC_PAUSE => draw_pause(mut s, mut fb),
         SC_DIALOGUE => draw_dialogue_screen(s, mut fb),
-        _ => draw_creation(s, mut fb),
+        _ => draw_creation(mut s, mut fb),
     }
 }

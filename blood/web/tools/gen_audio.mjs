@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Self-contained Node generator for Blood web audio assets.
-// Ports the pure synthesis recipes of internal/gfx/sound.go (sampleRate 22050,
-// 16-bit PCM). The Go engine duplicates the same mono sample into both stereo
+// Ports the pure synthesis recipes (sampleRate 22050,
+// 16-bit PCM). The original engine duplicates the same mono sample into both stereo
 // channels, so these WAVs are written mono (acoustically identical when played
 // centered) to halve asset size. Output: blood/web/audio/*.wav
 //
@@ -148,7 +148,7 @@ function addAnvilClink(buf, startSec, amp) {
   }
 }
 
-// --- BGM tracks (verbatim note tables from internal/gfx/sound.go) ---
+// --- BGM tracks (verbatim note tables of the original sound engine) ---
 function synthTownBGM() {
   const step = 0.28;
   const melody = [62, 65, 69, 67, 65, 64, 62, 0, 60, 62, 64, 65, 69, 72, 74, 72, 69, 67, 69, 0, 65, 64, 62, 0, 69, 67, 65, 64, 62, 60, 62, 65, 69, 67, 65, 64, 62, 64, 65, 67, 65, 64, 62, 0, 57, 62, 0, 0];
@@ -405,7 +405,7 @@ for (const r of results) {
 }
 console.log(`TOTAL bgm=${bgmBytes} bytes (${(bgmBytes / 1048576).toFixed(2)} MiB) sfx=${sfxBytes} bytes (${(sfxBytes / 1024).toFixed(1)} KiB) files=${results.length}`);
 writeFileSync(join(outDir, 'audio_manifest.json'), JSON.stringify({
-  sample_rate: SR, channels: 1, bits: 16, source: 'internal/gfx/sound.go synthesis recipes (Node port)',
+  sample_rate: SR, channels: 1, bits: 16, source: 'blood synthesis recipes (Node port)',
   bgm_bytes: bgmBytes, sfx_bytes: sfxBytes, tracks: results.filter(r => r.name.startsWith('bgm_')).map(r => ({ file: r.name, seconds: +r.seconds.toFixed(3), bytes: r.bytes })),
   sfx: results.filter(r => !r.name.startsWith('bgm_')).map(r => ({ file: r.name, seconds: +r.seconds.toFixed(3), bytes: r.bytes })),
 }, null, 2));

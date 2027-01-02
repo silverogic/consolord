@@ -34,7 +34,18 @@ const startScreenId = (() => {
   if (startScreenName === 'title') return 0;
   return 0;
 })();
-const startLangKo = (params.get('lang') || 'en').toLowerCase().startsWith('ko');
+const startLangParam = params.get('lang');
+const freshMode = params.get('fresh') === '1';
+const STORAGE_KEYS = { save: 'consolord.save.v1', options: 'consolord.options.v1' };
+let storedOptions = null;
+let storedSaveText = null;
+try {
+  if (!freshMode) {
+    storedOptions = JSON.parse(localStorage.getItem(STORAGE_KEYS.options) || 'null');
+    storedSaveText = localStorage.getItem(STORAGE_KEYS.save);
+  }
+} catch (e) { storedOptions = null; storedSaveText = null; }
+const startLangKo = ((startLangParam || (storedOptions && storedOptions.lang) || 'en').toLowerCase().startsWith('ko'));
 const embedMode = params.get('embed') === '1';
 
 if (embedMode) document.documentElement.classList.add('embed');
@@ -70,7 +81,12 @@ const metrics = {
   input: { keydowns: 0, lastCode: null, textInputs: 0 },
   audio: {
     available: false, contextState: null, currentTrack: null, muted: false,
+    mixer: { master: 100, bgm: 100, sfx: 100 },
     files: [], events: [], rmsLog: [],
+  },
+  persistence: {
+    storage: true, optionsRestored: false, saveImported: false,
+    savePersisted: false, saveBytes: 0, saveUpdatedAt: null,
   },
   fonts: { loadedFaces: 0, missingGlyphs: null },
 };
@@ -98,7 +114,7 @@ const KEYMAP = {
   ArrowRight: [0, b(3)], KeyD: [0, b(7)],
   KeyE: [0, b(8)], Enter: [0, b(9)], Escape: [0, b(10)], Tab: [0, b(11)],
   Space: [0, b(12)], Backspace: [0, b(13)], F1: [0, b(14)], F2: [0, b(15)], F8: [0, b(16)],
-  F5: [1, b(12)], F9: [1, b(13)],
+  F5: [1, b(12)], F9: [1, b(13)], ShiftLeft: [1, b(14)], ShiftRight: [1, b(15)],
   Digit1: [0, b(17)], Digit2: [0, b(18)], Digit3: [0, b(19)], Digit4: [0, b(20)],
   Digit5: [0, b(21)], Digit6: [0, b(22)], Digit7: [0, b(23)], Digit8: [0, b(24)], Digit9: [0, b(25)],
   KeyI: [0, b(26)], KeyM: [0, b(27)], KeyT: [0, b(28)], KeyC: [0, b(29)], KeyB: [0, b(30)], KeyF: [0, b(31)],
@@ -118,8 +134,30 @@ let currentBgmId = -1;
 let currentBgmSource = null;
 let currentBgmGain = null;
 let currentBgmStart = 0;
-let muted = false;
+let muted = !!(storedOptions && storedOptions.muted);
+const mixer = {
+  master: Number.isFinite(storedOptions && storedOptions.master) ? Math.max(0, Math.min(100, storedOptions.master)) : 100,
+  bgm: Number.isFinite(storedOptions && storedOptions.bgm) ? Math.max(0, Math.min(100, storedOptions.bgm)) : 100,
+  sfx: Number.isFinite(storedOptions && storedOptions.sfx) ? Math.max(0, Math.min(100, storedOptions.sfx)) : 100,
+};
+metrics.audio.muted = muted;
+metrics.audio.mixer = { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx };
+let lastPersistedOptions = '';
 let rmsTimer = null;
+
+function currentOptions() {
+  return { lang: metrics.lang, muted, master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx };
+}
+
+function persistOptions(force = false) {
+  try {
+    const opts = currentOptions();
+    const enc = JSON.stringify(opts);
+    if (!force && enc === lastPersistedOptions) return;
+    lastPersistedOptions = enc;
+    localStorage.setItem(STORAGE_KEYS.options, enc);
+  } catch (e) { /* storage unavailable */ }
+}
 
 function queueKeyPress(code) {
   const m = KEYMAP[code];
@@ -175,7 +213,7 @@ function setupAudio() {
   try {
     audioCtx = new AC();
     masterGain = audioCtx.createGain();
-    masterGain.gain.value = 1;
+    masterGain.gain.value = muted ? 0 : mixer.master / 100;
     analyser = audioCtx.createAnalyser();
     analyser.fftSize = 512;
     masterGain.connect(analyser);
@@ -256,7 +294,8 @@ function startBgm(id, action) {
   src.buffer = bgmBuffer[id];
   src.loop = true;
   const g = audioCtx.createGain();
-  g.gain.value = BGM_VOLUMES[id];
+  const trackGain = BGM_VOLUMES[id] * (mixer.bgm / 100);
+  g.gain.value = trackGain;
   src.connect(g);
   g.connect(masterGain);
   src.start(0);
@@ -265,7 +304,9 @@ function startBgm(id, action) {
   currentBgmStart = audioCtx.currentTime;
   metrics.audio.currentTrack = BGM_TRACKS[id];
   logAudio('bgm', {
-    action, track: BGM_TRACKS[id], trackId: id, loop: true, volume: BGM_VOLUMES[id],
+    action, track: BGM_TRACKS[id], trackId: id, loop: true, volume: trackGain,
+    mixer: { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx },
+    effectiveGain: trackGain * (muted ? 0 : mixer.master / 100),
     duration: +bgmBuffer[id].duration.toFixed(3), contextTime: +audioCtx.currentTime.toFixed(3),
     contextState: audioCtx.state,
   });
@@ -282,23 +323,36 @@ function playSfx(id) {
   const src = audioCtx.createBufferSource();
   src.buffer = sfxBuffer[id];
   const g = audioCtx.createGain();
-  g.gain.value = 0.45;
+  const gain = 0.45 * (mixer.sfx / 100);
+  g.gain.value = gain;
   src.connect(g);
   g.connect(masterGain);
   src.start(0);
-  logAudio('sfx', { action: 'play', name: SFX_NAMES[id], id, duration: +sfxBuffer[id].duration.toFixed(3), volume: 0.45 });
+  logAudio('sfx', { action: 'play', name: SFX_NAMES[id], id, duration: +sfxBuffer[id].duration.toFixed(3), volume: gain });
+}
+
+function applyMixer() {
+  metrics.audio.mixer = { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx };
+  if (masterGain) masterGain.gain.value = muted ? 0 : mixer.master / 100;
+  if (currentBgmGain && currentBgmId >= 0) {
+    currentBgmGain.gain.value = (BGM_VOLUMES[currentBgmId] || 0.28) * (mixer.bgm / 100);
+  }
+  logAudio('mixer', { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx, muted });
+  persistOptions();
+  updateControlLabels();
 }
 
 function applyMute(val) {
   muted = !!val;
   metrics.audio.muted = muted;
-  if (masterGain) masterGain.gain.value = muted ? 0 : 1;
+  if (masterGain) masterGain.gain.value = muted ? 0 : mixer.master / 100;
   logAudio('mute', { muted, track: BGM_TRACKS[currentBgmId] ?? null });
   if (muted) {
     stopBgm('muted');
   } else if (currentBgmId >= 0 && !currentBgmSource) {
     startBgm(currentBgmId, 'unmute-resume');
   }
+  persistOptions();
   updateControlLabels();
 }
 
@@ -316,6 +370,12 @@ function drainAudio() {
       playSfx(id);
     } else if (kind === 3) {
       applyMute(id === 1);
+    } else if (kind === 4) {
+      mixer.bgm = id; applyMixer();
+    } else if (kind === 5) {
+      mixer.sfx = id; applyMixer();
+    } else if (kind === 6) {
+      mixer.master = id; applyMixer();
     }
   }
 }
@@ -352,12 +412,44 @@ function withWasmBytes(bytes, fn) {
   try { return fn(ptr, bytes.length); } finally { ex.blood_free(ptr, bytes.length); }
 }
 
+function readWasmSaveText() {
+  if (!ex || !handle || !ex.bd_save_len || !ex.bd_save_read) return null;
+  const len = ex.bd_save_len(handle) >>> 0;
+  if (!len) return '';
+  const ptr = ex.blood_alloc(len, 16) >>> 0;
+  if (!ptr) return null;
+  try {
+    const got = ex.bd_save_read(handle, ptr, len) >>> 0;
+    return new TextDecoder().decode(new Uint8Array(ex.memory.buffer, ptr, got).slice());
+  } finally {
+    ex.blood_free(ptr, len);
+  }
+}
+
+let lastSavedText = storedSaveText || null;
+
+function persistSaveIfChanged() {
+  try {
+    const txt = readWasmSaveText();
+    if (txt === null) return;
+    if (txt && txt !== lastSavedText) {
+      lastSavedText = txt;
+      localStorage.setItem(STORAGE_KEYS.save, txt);
+      metrics.persistence.savePersisted = true;
+      metrics.persistence.saveBytes = txt.length;
+      metrics.persistence.saveUpdatedAt = Date.now();
+    }
+  } catch (e) {
+    logAudio('error', { message: 'persist save: ' + e });
+  }
+}
+
 function updateControlLabels() {
   const ko = metrics.lang === 'ko';
   if (ui.langBtn) ui.langBtn.textContent = ko ? 'Language: 한국어' : 'Language: English';
   if (ui.soundBtn) ui.soundBtn.textContent = muted ? (ko ? 'Sound: OFF (F8)' : 'Sound: OFF (F8)') : (ko ? 'Sound: ON (F8)' : 'Sound: ON (F8)');
   if (ui.audioState) {
-    ui.audioState.textContent = `${metrics.audio.available ? 'WebAudio' : 'audio n/a'} | ctx=${metrics.audio.contextState ?? '?'} | track=${metrics.audio.currentTrack ?? '-'} | muted=${muted}`;
+    ui.audioState.textContent = `${metrics.audio.available ? 'WebAudio' : 'audio n/a'} | ctx=${metrics.audio.contextState ?? '?'} | track=${metrics.audio.currentTrack ?? '-'} | muted=${muted} | mix=${mixer.master}/${mixer.bgm}/${mixer.sfx}`;
   }
 }
 
@@ -421,6 +513,26 @@ async function boot() {
   if (handle === 0n) throw new Error('bd_new failed (catalog/i18n load)');
   buildScreenButtons();
 
+  // Restore persisted options (language/mute/mixer) from localStorage.
+  if (ex.bd_set_volumes) ex.bd_set_volumes(handle, mixer.master >>> 0, mixer.bgm >>> 0, mixer.sfx >>> 0);
+  if (muted && ex.bd_set_muted) ex.bd_set_muted(handle, 1);
+  if (storedOptions) metrics.persistence.optionsRestored = true;
+  lastPersistedOptions = JSON.stringify(currentOptions());
+  // Restore persisted save JSON (F9 works in a brand-new browser session).
+  if (storedSaveText && ex.bd_save_import) {
+    try {
+      const sbytes = new TextEncoder().encode(storedSaveText);
+      const ok = withWasmBytes(sbytes, (ptr, len) => ex.bd_save_import(handle, ptr, len)) >>> 0;
+      if (ok) {
+        metrics.persistence.saveImported = true;
+        metrics.persistence.saveBytes = sbytes.length;
+        lastSavedText = storedSaveText;
+      }
+    } catch (e) {
+      logAudio('error', { message: 'restore save: ' + e });
+    }
+  }
+
   // Font atlases: decode inside Blood via image.decode_into.
   for (const [file, idx] of FACE_FILES) {
     const bytes = await fetchBytes(`ui/${file}`);
@@ -480,15 +592,18 @@ async function boot() {
   let tickSamples = [];
   let lastStatus = -1;
   let lastUiUpdate = 0;
+  let frozen = false;
 
   function frame(now) {
     const dt = Math.min(50, Math.max(0, now - last));
     last = now;
+    if (frozen) { requestAnimationFrame(frame); return; }
     const tA = performance.now();
     const status = ex.bd_tick(handle, fbPtr, FB_BYTES, down[0] >>> 0, down[1] >>> 0, pressed[0] >>> 0, pressed[1] >>> 0, dt | 0) >>> 0;
     pressed[0] = 0; pressed[1] = 0;
     const tB = performance.now();
     drainAudio();
+    if (frames % 6 === 0) persistSaveIfChanged();
     if (ex.memory.buffer !== memBuf) {
       memBuf = ex.memory.buffer;
       imageData = new ImageData(new Uint8ClampedArray(memBuf, fbPtr, FB_BYTES), FB_W, FB_H);
@@ -514,11 +629,14 @@ async function boot() {
     if (status !== lastStatus) {
       lastStatus = status;
       const sid = status & 0xff;
+      const prevLang = metrics.lang;
+      const prevMuted = metrics.muted;
       metrics.screen = SCREEN_NAMES[sid] || String(sid);
       metrics.screenId = sid;
       metrics.lang = (status & 256) ? 'ko' : 'en';
       metrics.muted = !!(status & 512);
       metrics.nameEdit = !!(status & 1024);
+      if (metrics.lang !== prevLang || metrics.muted !== prevMuted) persistOptions();
       updateActiveButton(sid);
       updateControlLabels();
     }
@@ -565,7 +683,7 @@ async function boot() {
     handle,
     metrics,
     fbPtr,
-    get audio() { return { context: audioCtx, masterGain, analyser, currentBgmSource, get currentBgmId() { return currentBgmId; } }; },
+    get audio() { return { context: audioCtx, masterGain, analyser, currentBgmSource, get currentBgmId() { return currentBgmId; }, get bgmGain() { return currentBgmGain ? currentBgmGain.gain.value : null; } }; },
     playBgm(id) { ex.bd_set_screen(handle, BigInt(0)); },
     trigger(code) {
       if (!KEYMAP[code]) return false;
@@ -585,8 +703,55 @@ async function boot() {
     state(field) {
       return ex.bd_state_int ? Number(ex.bd_state_int(handle, field >>> 0)) : 0;
     },
+    // Deterministic proof hooks: freeze the rAF loop and advance exact ticks.
+    freeze(v) { frozen = !!v; return frozen; },
+    step(n = 1, dtMs = 16) {
+      let st = 0;
+      for (let i = 0; i < n; i++) {
+        st = ex.bd_tick(handle, fbPtr, FB_BYTES, down[0] >>> 0, down[1] >>> 0, pressed[0] >>> 0, pressed[1] >>> 0, dtMs) >>> 0;
+        pressed[0] = 0; pressed[1] = 0;
+      }
+      drainAudio();
+      if (ex.memory.buffer !== memBuf) {
+        memBuf = ex.memory.buffer;
+        imageData = new ImageData(new Uint8ClampedArray(memBuf, fbPtr, FB_BYTES), FB_W, FB_H);
+      }
+      ctx.putImageData(imageData, 0, 0);
+      lastStatus = st;
+      const sid = st & 0xff;
+      metrics.screen = SCREEN_NAMES[sid] || String(sid);
+      metrics.screenId = sid;
+      metrics.lang = (st & 256) ? 'ko' : 'en';
+      metrics.muted = !!(st & 512);
+      metrics.nameEdit = !!(st & 1024);
+      metrics.tick.frames += n;
+      updateActiveButton(sid);
+      updateControlLabels();
+      return st;
+    },
     save() { return ex.bd_save_now ? ex.bd_save_now(handle) >>> 0 : 0; },
     load() { return ex.bd_load_now ? ex.bd_load_now(handle) >>> 0 : 0; },
+    saveText() { return readWasmSaveText(); },
+    storedSaveText() { try { return localStorage.getItem(STORAGE_KEYS.save); } catch { return null; } },
+    storedOptions() { try { return JSON.parse(localStorage.getItem(STORAGE_KEYS.options) || 'null'); } catch { return null; } },
+    setMixer(master, bgm, sfx) {
+      if (ex.bd_set_volumes) {
+        ex.bd_set_volumes(handle, Number(master) >>> 0, Number(bgm) >>> 0, Number(sfx) >>> 0);
+      }
+      return { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx };
+    },
+    getMixer() { return { master: mixer.master, bgm: mixer.bgm, sfx: mixer.sfx, muted }; },
+    importSave(text) {
+      if (!ex.bd_save_import) return 0;
+      const bytes = new TextEncoder().encode(String(text));
+      const ok = withWasmBytes(bytes, (ptr, len) => ex.bd_save_import(handle, ptr, len)) >>> 0;
+      if (ok) lastSavedText = String(text);
+      return ok;
+    },
+    persistSaveNow() { persistSaveIfChanged(); return metrics.persistence; },
+    clearStorage() {
+      try { localStorage.removeItem(STORAGE_KEYS.save); localStorage.removeItem(STORAGE_KEYS.options); } catch { /* ignore */ }
+    },
   };
 }
 

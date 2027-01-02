@@ -498,3 +498,160 @@ test "ui primitives and glyph-atlas blit write expected pixels" {
     consolord.ui.blit(mut fb, img, 20, 60, 2, 2, 255u8)
     assert fb[(60u64 * 1280u64 + 20u64) * 4u64 + 3u64] == before
 }
+
+test "full KS X 1001 Hangul (2350 syllables) glyph coverage and arbitrary strings" {
+    let te = consolord.ui.TextEngine.new()
+    let ks = consolord.embedded.hangul_ksx1001_txt()
+    let count: i64 = 0
+    let missing: i64 = 0
+    let i: u64 = 0
+    while i < ks.len() {
+        let d = std.text.decode_char(ks, i)
+        let cp: u32 = d.c
+        if cp != 10u32 {
+            if !te.has_glyph(cp) { missing += 1 }
+            count += 1
+        }
+        i += d.len
+    }
+    assert count == 2350
+    assert missing == 0
+    assert te.missing_count(ks) == 0
+    // arbitrary data/i18n-like strings composed only of KS syllables render
+    assert te.missing_count("안녕하세요 가나다라마바사 힝") == 0
+    assert te.has_glyph(0xD79Du32) // 힝 (last KS X 1001 syllable)
+    assert te.faces[0].glyphs.len() >= 2500
+    // outside KS X 1001 Hangul still falls back to '?'
+    let exotic = spell("x", 0xD7A3u32) // 힣 is beyond KS X 1001
+    assert te.missing_count(exotic) == 1
+}
+
+test "wave3 animation state: walk/run/sit/stand/attack/door tied to motion and core" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.player_motion.state == consolord.char_core.ACT_IDLE
+    let x0 = s.eng.map.player_x
+    let _ = press_key(mut s, consolord.input.K_RIGHT)
+    assert s.eng.map.player_x == x0 + 1
+    assert s.player_motion.state == consolord.char_core.ACT_WALK
+    assert s.player_motion.timer > 0
+    // 14-tick walk clip returns to idle
+    for _ in 0..16u64 { let _ = press_key(mut s, 0u64) }
+    assert s.player_motion.state == consolord.char_core.ACT_IDLE
+    // Shift+held direction triggers RUN (9t) and held repeat movement
+    let run_keys = consolord.input.K_SHIFT | consolord.input.K_RIGHT
+    let lo = (run_keys & 0xffff_ffffu64).to_u32()
+    let hi = (run_keys >> 32u64).to_u32()
+    let x1 = s.eng.map.player_x
+    let _ = s.advance(lo, hi, lo, hi, 16u32)
+    assert s.player_motion.state == consolord.char_core.ACT_RUN
+    assert s.eng.map.player_x == x1 + 1
+    // hold right for 9 ticks -> second step repeats without a new press edge
+    for _ in 0..9u64 { let _ = s.advance(lo, hi, 0u32, 0u32, 16u32) }
+    assert s.eng.map.player_x >= x1 + 2
+    // release and let run finish
+    for _ in 0..12u64 { let _ = press_key(mut s, 0u64) }
+    assert s.player_motion.state == consolord.char_core.ACT_IDLE
+    // door transition: T shortcut into tavern starts 36-tick door fx
+    let _ = press_key(mut s, consolord.input.K_T)
+    assert s.eng.zone == "tavern"
+    assert s.door_fx.trans.active
+    let _ = press_key(mut s, 0u64)
+    assert s.door_fx.trans.active
+    for _ in 0..40u64 { let _ = press_key(mut s, 0u64) }
+    assert !s.door_fx.trans.active
+    // sit down (6t) persists seated, stand (6t) returns to idle
+    s.eng.screen = "explore".clone()
+    s.screen = consolord.ui_screens.SC_EXPLORE
+    s.eng.map.player_x = 3
+    s.eng.map.player_y = 6
+    s.eng.facing = "up".clone()
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.eng.is_sitting()
+    assert s.player_motion.state == consolord.char_core.ACT_SIT
+    for _ in 0..8u64 { let _ = press_key(mut s, 0u64) }
+    assert s.player_motion.state == consolord.char_core.ACT_SIT // seated loop persists
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert !s.eng.is_sitting()
+    assert s.player_motion.state == consolord.char_core.ACT_STAND
+    for _ in 0..8u64 { let _ = press_key(mut s, 0u64) }
+    assert s.player_motion.state == consolord.char_core.ACT_IDLE
+    // combat attack triggers 20-tick attack timeline
+    s.eng.screen = "explore".clone()
+    s.screen = consolord.ui_screens.SC_EXPLORE
+    let _ = press_key(mut s, consolord.input.K_G)
+    assert s.eng.zone == "wilds"
+    let _ = press_key(mut s, consolord.input.K_F)
+    assert s.screen == consolord.ui_screens.SC_COMBAT
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.player_attack_timer == 20 || s.player_attack_timer == 19
+}
+
+test "wave3 NPC patrol walk animation triggers from core step_npcs" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    s.eng.city_id = "eisenberg".clone()
+    s.eng.zone = "town".clone()
+    s.eng.load_current_map()
+    s.sync_engine()
+    let _ = press_key(mut s, 0u64)
+    let gi = consolord.ui_anim.find_npc_anim(s.npc_anims, "town_guard_eisenberg")
+    assert gi >= 0
+    let before_x = s.npc_anims[gi.to_u64()].last_x
+    // 70-tick patrol cadence: step_npcs fires at tick 70, motion picks it up at tick 71.
+    s.tick = 68i64
+    let _ = press_key(mut s, 0u64)
+    let _ = press_key(mut s, 0u64)
+    let _ = press_key(mut s, 0u64)
+    let after_x = s.npc_anims[gi.to_u64()].last_x
+    assert after_x != before_x
+    assert s.npc_anims[gi.to_u64()].motion.state == consolord.char_core.ACT_WALK
+}
+
+test "wave3 persistence helpers and audio mixer semantics" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    s.eng.player.gold = 77
+    s.eng.map.player_x = 22
+    s.eng.map.player_y = 12
+    s.sync_engine()
+    let _ = press_key(mut s, consolord.input.K_F5)
+    assert s.has_save
+    let txt = s.save_text()
+    assert txt.len() > 500u64
+    assert txt.contains("\"gold\":77")
+    // brand-new state imports the saved JSON for F9 in a fresh session
+    let s2 = consolord.ui_screens.new_state("ko")?
+    assert !s2.has_save
+    assert !s2.set_save_text("not json".clone())
+    assert s2.set_save_text(txt.clone())
+    assert s2.has_save
+    s2.set_screen(consolord.ui_screens.SC_EXPLORE)
+    let _ = press_key(mut s2, consolord.input.K_F9)
+    assert s2.eng.player.gold == 77
+    assert s2.eng.map.player_x == 22
+    // mixer controls queue host commands and compute linear gains
+    let a = consolord.audio.AudioState.new()
+    a.set_master_volume(80)
+    a.set_bgm_volume(50)
+    a.set_sfx_volume(25)
+    assert a.master_vol == 80 && a.bgm_vol == 50 && a.sfx_vol == 25
+    let c1 = a.pop()
+    let c2 = a.pop()
+    let c3 = a.pop()
+    assert consolord.audio.unpack_kind(c1) == consolord.audio.CMD_MASTER_VOL && consolord.audio.unpack_id(c1) == 80
+    assert consolord.audio.unpack_kind(c2) == consolord.audio.CMD_BGM_VOL && consolord.audio.unpack_id(c2) == 50
+    assert consolord.audio.unpack_kind(c3) == consolord.audio.CMD_SFX_VOL && consolord.audio.unpack_id(c3) == 25
+    assert a.bgm_gain(0.30) > 0.119 && a.bgm_gain(0.30) < 0.121 // 0.30 * 0.5 * 0.8
+    assert a.sfx_gain(0.45) > 0.089 && a.sfx_gain(0.45) < 0.091
+    // options hooks on UiState
+    s.set_volumes(70, 60, 50)
+    assert s.audio.master_vol == 70 && s.audio.bgm_vol == 60 && s.audio.sfx_vol == 50
+    s.set_muted(true)
+    assert s.audio.muted && s.eng.mute
+    s.set_muted(true)
+    assert s.audio.muted
+    s.set_muted(false)
+    assert !s.audio.muted && !s.eng.mute
+}

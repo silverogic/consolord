@@ -2,7 +2,7 @@
   "sample_rate": 22050,
   "channels": 1,
   "bits": 16,
-  "source": "internal/gfx/sound.go synthesis recipes (Node port)",
+  "source": "blood synthesis recipes (Node port)",
   "bgm_bytes": 3856498,
   "sfx_bytes": 123568,
   "tracks": [

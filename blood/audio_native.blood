@@ -1,0 +1,36 @@
+// Native Windows audio backend attempt via winmm PlaySoundW (waveOut one-shot
+// + looping BGM file). Web builds keep using WebAudio; this module is only
+// reachable from the native CLI `--audio-test` path, so WASM builds never
+// import winmm. If WAV assets or an audio device are unavailable PlaySoundW
+// returns false and the native host falls back to state/command logging only.
+namespace consolord.audio_native
+
+pub extern service Winmm {
+    fn PlaySoundW(psz: Option<std.ffi.CStr>, hmod: u64, flags: u32) -> bool = "PlaySoundW"
+}
+
+const SND_ASYNC: u32 = 0x0001u32
+const SND_NODEFAULT: u32 = 0x0002u32
+const SND_LOOP: u32 = 0x0008u32
+const SND_NOSTOP: u32 = 0x0010u32
+const SND_FILENAME: u32 = 0x00020000u32
+
+pub fn backend_name() -> str { "winmm.PlaySoundW".clone() }
+
+/// Plays a WAV file asynchronously. `looping` enables BGM loop; one-shot SFX
+/// use SND_NOSTOP so a playing BGM is not cut off.
+pub fn play_file(path: str, looping: bool) -> bool needs { Winmm } {
+    let flags = if looping {
+        SND_FILENAME | SND_ASYNC | SND_LOOP | SND_NODEFAULT
+    } else {
+        SND_FILENAME | SND_ASYNC | SND_NODEFAULT | SND_NOSTOP
+    }
+    provide { std.mem.Arena } {
+        let c = try { std.ffi.CStr.from_str(path)? } catch { std.Malformed { .. } => return false }
+        Winmm.PlaySoundW(.Some(c), 0u64, flags)
+    }
+}
+
+pub fn stop() -> bool needs { Winmm } {
+    Winmm.PlaySoundW(.None, 0u64, 0u32)
+}
