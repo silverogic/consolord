@@ -11,14 +11,14 @@ import (
 	"testing"
 )
 
-// R1 house-quality QA tests (docs/HOUSE_QUALITY_PLAN.md §4.9, §5 R0/R1).
-// They validate the prototype set (cottage/tavern/chapel x 4 cities x 2
-// variants): palette discipline, binary alpha, ink/fringe hygiene, roof
-// grammar diversity, silhouette diversity, determinism, metadata/asset
-// consistency and the PNG budget.
+// R1/R2 house-quality QA tests (docs/HOUSE_QUALITY_PLAN.md §4.9, §5 R1/R2).
+// They validate the full curated set (7 building types x 4 cities x 2
+// variants = 56 sprites): palette discipline, binary alpha, ink/fringe
+// hygiene, roof grammar diversity, silhouette diversity, determinism,
+// metadata/asset consistency and the PNG budget.
 
 func protoCities() []string { return []string{"alderbury", "bruges", "eisenberg", "winchester"} }
-func protoIDs() []string    { return []string{"cottage", "tavern", "chapel"} }
+func protoIDs() []string    { return ProtoBuildingIDs() }
 
 type protoCase struct {
 	id, city string
@@ -142,18 +142,26 @@ func TestBuildingQualityRoofGrammarDiversity(t *testing.T) {
 			}
 		}
 	}
-	if count != 24 {
-		t.Fatalf("proto design count = %d, want 24", count)
+	if count != 56 {
+		t.Fatalf("proto design count = %d, want 56", count)
 	}
-	for _, req := range []string{"GableSide", "Hip", "Mansard", "CrossGable", "SteppedGable", "GableFront"} {
+	for _, req := range []string{"GableSide", "Hip", "Mansard", "CrossGable", "SteppedGable", "GableFront", "HalfHip", "Pyramid"} {
 		if !shapes[req] {
-			t.Errorf("required roof shape %s not used by any prototype", req)
+			t.Errorf("required roof shape %s not used by any design", req)
 		}
 	}
-	for _, req := range []string{"ClayTile", "Slate", "Thatch"} {
+	for _, req := range []string{"ClayTile", "Slate", "Thatch", "WoodShingle", "CopperPatina"} {
 		if !materials[req] {
-			t.Errorf("required roof material %s not used by any prototype", req)
+			t.Errorf("required primary roof material %s not used by any design", req)
 		}
+	}
+	// WoodShingle and CopperPatina must be real primary roof materials on the
+	// R2 ported buildings (not merely accents).
+	if !perTypeMats["dock_warehouse"]["WoodShingle"] {
+		t.Error("dock_warehouse must use WoodShingle as a primary roof material")
+	}
+	if !perTypeMats["watchtower"]["CopperPatina"] {
+		t.Error("watchtower must use CopperPatina as a primary roof material")
 	}
 	if len(shapes) < 5 {
 		t.Errorf("only %d distinct roof shapes, want >= 5", len(shapes))
@@ -214,24 +222,27 @@ func TestBuildingQualitySilhouetteDiversity(t *testing.T) {
 		byKey[c.id+"/"+c.city+"/"+itoa(c.variant)] = c.img
 	}
 	// Same-type, same-city variants must differ in silhouette (not palette
-	// swaps): IoU <= 0.90 OR mask difference >= 25%.
+	// swaps): silhouette IoU <= 0.90 and mask difference >= 8%.
 	for _, city := range protoCities() {
 		for _, id := range protoIDs() {
 			iou, diff := maskIoU(byKey[id+"/"+city+"/0"], byKey[id+"/"+city+"/1"])
-			if !(iou <= 0.90 || diff >= 0.25) {
-				t.Errorf("%s/%s variants too similar: IoU=%.3f diff=%.1f%%", id, city, iou, diff*100)
+			if iou > 0.90 {
+				t.Errorf("%s/%s variants too similar: IoU=%.3f > 0.90 (diff=%.1f%%)", id, city, iou, diff*100)
 			}
 			if diff < 0.08 {
 				t.Errorf("%s/%s variants nearly identical silhouettes (diff=%.1f%%)", id, city, diff*100)
 			}
 		}
 	}
-	// Different building types must read as different silhouettes.
-	for i, a := range protoIDs() {
-		for _, b := range protoIDs()[i+1:] {
-			iou, _ := maskIoU(byKey[a+"/alderbury/0"], byKey[b+"/alderbury/0"])
-			if iou >= 0.80 {
-				t.Errorf("cross-type silhouette IoU %s vs %s = %.3f, want < 0.80", a, b, iou)
+	// Different building types must read as different silhouettes in every
+	// city's base variant (cross-type IoU < 0.80).
+	for _, city := range protoCities() {
+		for i, a := range protoIDs() {
+			for _, b := range protoIDs()[i+1:] {
+				iou, _ := maskIoU(byKey[a+"/"+city+"/0"], byKey[b+"/"+city+"/0"])
+				if iou >= 0.80 {
+					t.Errorf("cross-type silhouette IoU %s vs %s (%s v0) = %.3f, want < 0.80", a, b, city, iou)
+				}
 			}
 		}
 	}
@@ -288,18 +299,40 @@ func TestBuildingQualityDeterminismAndBudget(t *testing.T) {
 		}
 	}
 	if total > 2*1024*1024 {
-		t.Errorf("prototype PNG total = %d bytes exceeds 2MB budget", total)
+		t.Errorf("building PNG total = %d bytes exceeds 2MB budget", total)
 	}
 	if maxBytes == 0 {
 		t.Fatal("no PNGs measured")
+	}
+	// The committed building asset directory must contain exactly the 56
+	// curated PNGs (7 types x 4 cities x 2 variants), no stale legacy files.
+	entries, err := os.ReadDir(filepath.Join("assets", "sprites", "buildings"))
+	if err != nil {
+		t.Fatalf("read buildings asset dir: %v", err)
+	}
+	want := map[string]bool{}
+	for _, id := range protoIDs() {
+		for _, city := range protoCities() {
+			for v := 0; v < BuildingVariantCount(id); v++ {
+				want[BuildingAssetKey(city, id, v)+".png"] = true
+			}
+		}
+	}
+	if len(entries) != 56 || len(want) != 56 {
+		t.Errorf("building PNG file count = %d (expected keys %d), want 56", len(entries), len(want))
+	}
+	for _, e := range entries {
+		if !want[e.Name()] {
+			t.Errorf("unexpected building PNG %s (not in the 56 curated keys)", e.Name())
+		}
 	}
 }
 
 func TestBuildingQualityMetaAndScaleContract(t *testing.T) {
 	for _, c := range allProtoCases(t) {
 		key := c.id + "/" + c.city + "/v" + itoa(c.variant)
-		// Runtime displays prototype sprites at 1:1 native scale.
-		wantH := map[string]float64{"cottage": 156, "tavern": 188, "chapel": 204}[c.id]
+		// Runtime displays all curated sprites at 1:1 native scale.
+		wantH := map[string]float64{"cottage": 156, "tavern": 188, "chapel": 204, "smithy": 188, "market": 112, "dock_warehouse": 188, "watchtower": 204}[c.id]
 		b := c.img.Bounds()
 		if float64(b.Dy()) != wantH {
 			t.Errorf("%s: canvas height %d != display height %.0f", key, b.Dy(), wantH)
@@ -308,9 +341,15 @@ func TestBuildingQualityMetaAndScaleContract(t *testing.T) {
 			t.Errorf("%s: runtime scale = %v, want 1.0 native 1:1", key, sc)
 		}
 		// Door anchor X is fixed per building type (door FX/tile alignment).
-		wantDoorX := map[string]float64{"cottage": 0.5, "tavern": 0.325, "chapel": 0.5}[c.id]
+		wantDoorX := map[string]float64{"cottage": 0.5, "tavern": 0.325, "chapel": 0.5, "smithy": 0.5, "market": 0.5, "dock_warehouse": 0.5, "watchtower": 0.5}[c.id]
 		if math.Abs(c.meta.DoorAnchorX-wantDoorX) > 1e-9 {
 			t.Errorf("%s: DoorAnchorX = %v, want %v", key, c.meta.DoorAnchorX, wantDoorX)
+		}
+		// Door overlay (±1px): the painted doorway centre must be an exact
+		// pixel column so the 40px HD door FX centres within 0.1px.
+		doorPx := c.meta.DoorAnchorX * float64(b.Dx())
+		if math.Abs(doorPx-math.Round(doorPx)) > 0.1 {
+			t.Errorf("%s: doorway centre x=%.2f is not pixel-aligned for the HD door overlay", key, doorPx)
 		}
 		if c.meta.DoorAnchorX <= 0 || c.meta.DoorAnchorX >= 1 || c.meta.DoorAnchorY <= 0 || c.meta.DoorAnchorY >= 1 {
 			t.Errorf("%s: door anchor out of range", key)
@@ -342,8 +381,9 @@ func TestBuildingQualityMetaAndScaleContract(t *testing.T) {
 		if len(rendered.SmokePoints) != len(c.meta.SmokePoints) {
 			t.Errorf("%s: stale meta smoke count static=%d rendered=%d", key, len(c.meta.SmokePoints), len(rendered.SmokePoints))
 		}
-		// State FX contract: cottage/tavern emit chimney smoke; tavern has the
-		// hanging sign lamp; chapel has neither (incense/forge not baked here).
+		// State FX contract: cottage/smithy/tavern emit chimney smoke; tavern
+		// has the hanging sign lamp; smithy has the forge hearth glow; market/
+		// dock/watchtower/chapel have none of these anchors.
 		switch c.id {
 		case "cottage":
 			if len(c.meta.SmokePoints) == 0 {
@@ -353,9 +393,85 @@ func TestBuildingQualityMetaAndScaleContract(t *testing.T) {
 			if len(c.meta.SmokePoints) == 0 || c.meta.SignGlow == nil {
 				t.Errorf("%s: tavern missing smoke or sign anchors", key)
 			}
-		case "chapel":
-			if len(c.meta.SmokePoints) != 0 || c.meta.SignGlow != nil {
-				t.Errorf("%s: chapel should have no smoke/sign anchors", key)
+		case "smithy":
+			if len(c.meta.SmokePoints) == 0 || c.meta.ForgeGlow == nil {
+				t.Errorf("%s: smithy missing smoke or forge hearth anchors", key)
+			}
+			if c.meta.SignGlow != nil {
+				t.Errorf("%s: smithy should not carry a sign glow", key)
+			}
+		case "chapel", "market", "dock_warehouse", "watchtower":
+			if len(c.meta.SmokePoints) != 0 || c.meta.SignGlow != nil || c.meta.ForgeGlow != nil {
+				t.Errorf("%s: %s should have no smoke/sign/forge anchors", key, c.id)
+			}
+		}
+		// ForgeGlow anchor must sit on opaque hearth art and must be separated
+		// from the entrance doorway (the glowing hearth is on the facade beside
+		// the door, not painted over the door).
+		if c.meta.ForgeGlow != nil {
+			fg := *c.meta.ForgeGlow
+			fx, fy := int(fg.U*float64(b.Dx())), int(fg.V*float64(b.Dy()))
+			found := false
+			warm := false
+			for dy := -3; dy <= 3 && !found; dy++ {
+				for dx := -3; dx <= 3; dx++ {
+					x, y := fx+dx, fy+dy
+					if x < 0 || y < 0 || x >= b.Dx() || y >= b.Dy() {
+						continue
+					}
+					col := c.img.RGBAAt(x, y)
+					if col.A != 0 {
+						found = true
+					}
+				}
+			}
+			for dy := -8; dy <= 8 && !warm; dy++ {
+				for dx := -12; dx <= 12; dx++ {
+					x, y := fx+dx, fy+dy
+					if x < 0 || y < 0 || x >= b.Dx() || y >= b.Dy() {
+						continue
+					}
+					col := c.img.RGBAAt(x, y)
+					if col.A != 0 && col.R >= 150 && int(col.R) > int(col.B)+40 {
+						warm = true
+						break
+					}
+				}
+			}
+			if !found {
+				t.Errorf("%s: ForgeGlow anchor (%v,%v) does not sit on opaque art", key, fg.U, fg.V)
+			}
+			if !warm {
+				t.Errorf("%s: ForgeGlow anchor has no warm ember/flame pixels nearby", key)
+			}
+			if math.Abs(fg.U-c.meta.DoorAnchorX) < 0.08 {
+				t.Errorf("%s: ForgeGlow U=%v overlaps the doorway anchor X=%v", key, fg.U, c.meta.DoorAnchorX)
+			}
+		}
+		// Smithy entrance readability (owner feedback): the doorway centred on
+		// the door anchor must be an opaque, dark recessed opening (not covered
+		// by the bright forge hearth) so the entrance reads clearly in town and
+		// the HD door overlay lands on it.
+		if c.id == "smithy" {
+			dcx := int(math.Round(c.meta.DoorAnchorX * float64(b.Dx())))
+			dcy := int(math.Round(c.meta.DoorAnchorY * float64(b.Dy())))
+			opaque, lum, n := 0, 0.0, 0
+			for dy := -3; dy <= 3; dy++ {
+				for dx := -3; dx <= 3; dx++ {
+					col := c.img.RGBAAt(dcx+dx, dcy+dy)
+					if col.A == 0 {
+						continue
+					}
+					opaque++
+					lum += float64(col.R+col.G+col.B) / 3
+					n++
+				}
+			}
+			if opaque < 40 {
+				t.Errorf("%s: smithy door opening not opaque at anchor (%d,%d): %d/49", key, dcx, dcy, opaque)
+			}
+			if n == 0 || lum/float64(n) > 100 {
+				t.Errorf("%s: smithy door anchor is not a dark doorway (avg lum %.1f)", key, lum/float64(maxInt(1, n)))
 			}
 		}
 		// Window anchors must land on painted glass (opaque within ±2px).
@@ -459,9 +575,14 @@ func TestBuildingQualityVariantSelectionAndAssetKeys(t *testing.T) {
 			}
 		}
 	}
-	// Legacy buildings have a single variant.
-	if BuildingVariantForTile("smithy", "alderbury", 3, 4) != 0 || BuildingVariantCount("smithy") != 1 {
-		t.Error("legacy building should always select variant 0")
+	// Every curated building type (all 7 since R2) has 2 baked variants.
+	for _, id := range protoIDs() {
+		if BuildingVariantCount(id) != 2 {
+			t.Errorf("%s variant count = %d, want 2", id, BuildingVariantCount(id))
+		}
+		if BuildingVariantForTile(id, "alderbury", 3, 4) < 0 || BuildingVariantForTile(id, "alderbury", 3, 4) > 1 {
+			t.Errorf("%s variant out of range", id)
+		}
 	}
 	// Asset key mapping contract.
 	if got := BuildingAssetKey("alderbury", "cottage", 0); got != "cottage" {
@@ -479,7 +600,13 @@ func TestBuildingQualityVariantSelectionAndAssetKeys(t *testing.T) {
 	if got := BuildingAssetKey("", "tavern", 0); got != "tavern" {
 		t.Errorf("empty city key = %q, want tavern", got)
 	}
-	// Base metadata carries the Alderbury variant list.
+	if got := BuildingAssetKey("alderbury", "smithy", 0); got != "smithy" {
+		t.Errorf("alderbury smithy v0 key = %q, want smithy", got)
+	}
+	if got := BuildingAssetKey("eisenberg", "dock_warehouse", 1); got != "eisenberg_dock_warehouse_v1" {
+		t.Errorf("eisenberg dock v1 key = %q, want eisenberg_dock_warehouse_v1", got)
+	}
+	// Base metadata carries the Alderbury variant list for all 7 types.
 	for _, id := range protoIDs() {
 		m, ok := BuildingMetaFor(id)
 		if !ok {
@@ -493,9 +620,18 @@ func TestBuildingQualityVariantSelectionAndAssetKeys(t *testing.T) {
 		if math.Abs(v0.DoorAnchorX-m.DoorAnchorX) > 1e-6 || math.Abs(v0.DoorAnchorY-m.DoorAnchorY) > 1e-6 {
 			t.Errorf("%s Variants[0] door mismatch", id)
 		}
-		// BuildingMetaForVariant falls back to base for legacy IDs/cities.
-		if _, ok := BuildingMetaForVariant("smithy", "bruges", 1); !ok {
-			t.Error("legacy meta lookup should succeed")
+		// City variant metadata exists for every city/variant.
+		for _, city := range protoCities() {
+			for v := 0; v < 2; v++ {
+				vm, ok := BuildingMetaForVariant(id, city, v)
+				if !ok || vm.ID != id {
+					t.Errorf("%s/%s/v%d meta lookup failed", id, city, v)
+				}
+			}
+		}
+		// Unknown IDs have no metadata (legacy fallback returns false).
+		if _, ok := BuildingMetaForVariant("nonexistent", "bruges", 1); ok {
+			t.Error("unknown building meta lookup should fail")
 		}
 		// Empty/unknown city normalizes to alderbury.
 		ma, _ := BuildingMetaForVariant(id, "", 1)
@@ -534,7 +670,7 @@ func TestBuildingQualityStampAtlasCommittedAndUsed(t *testing.T) {
 	if len(sp) != len(stampDefs) {
 		t.Fatalf("loaded %d stamps, want %d", len(sp), len(stampDefs))
 	}
-	required := []string{"win_timber", "win_arched", "win_gothic", "win_lancet", "win_round", "win_attic", "win_box", "barrel", "crate", "planter", "lantern", "firewood", "ivy", "rosebush", "haybale", "sign_board", "bell", "sack"}
+	required := []string{"win_timber", "win_arched", "win_gothic", "win_lancet", "win_round", "win_attic", "win_box", "barrel", "crate", "planter", "lantern", "firewood", "ivy", "rosebush", "haybale", "sign_board", "bell", "sack", "produce", "fishcrate", "rope_coil", "brazier"}
 	for _, name := range required {
 		s, ok := sp[name]
 		if !ok || s == nil {
