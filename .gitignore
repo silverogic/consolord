@@ -29,3 +29,6 @@ game-*.exe.bak
 # Temporary build artifacts (but commit cmd/**/main.go)
 # cmd/*/bin/
 # cmd/*/*.exe
+
+# Local cache
+/.gocache/

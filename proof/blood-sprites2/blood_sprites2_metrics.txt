@@ -1,6 +1,0 @@
-strips=22
-total_ms=6820
-parity_passed=3734
-parity_failed=0
-parity_total=3734
-portrait_pngs=36
