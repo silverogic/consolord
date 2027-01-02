@@ -394,12 +394,23 @@ func (e *Engine) NearbyFacility() rune {
 	return 0
 }
 
-// Interact triggers the nearby facility when the player presses [E] or [Enter].
+// Interact triggers the priority-resolved explore interaction when the player
+// presses [E] or [Enter]: a nearby roster NPC (within 2 tiles, even across a
+// solid counter tile) takes priority over facility triggers; otherwise the
+// adjacent/wider facility or door action fires.
 func (e *Engine) Interact() {
 	if e.Screen != ScreenExplore || e.IsSitting() {
 		return
 	}
-	switch e.NearbyFacility() {
+	inter := e.ResolveExploreInteraction()
+	if inter.Kind == InteractionNPC {
+		e.StartDialogueWithNPC(inter.NPC.ID)
+		return
+	}
+	if inter.Kind != InteractionFacility {
+		return
+	}
+	switch inter.Facility {
 	case 'T':
 		if e.Zone == ZoneChapel {
 			e.Screen = ScreenChapel
@@ -430,12 +441,6 @@ func (e *Engine) Interact() {
 		}
 	case 'R':
 		e.RestAtTavern()
-	default:
-		// P2-2: interact with the nearest multi-NPC roster actor when no
-		// facility tile is in reach. Legacy N-tile dialogue still wins via case 'N'.
-		if npc, ok := e.NearbyNPC(); ok {
-			e.StartDialogueWithNPC(npc.ID)
-		}
 	}
 }
 
