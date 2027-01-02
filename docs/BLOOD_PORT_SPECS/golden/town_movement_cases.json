@@ -3,7 +3,7 @@
   "version": 1,
   "source": {
     "repo": "consolord",
-    "commit": "7aa9c2221c501e99a3c9bade3cb07959a68a5096",
+    "commit": "3612de637113515e68594727696e31c61b4abee1",
     "generated_by": "docs/BLOOD_PORT_SPECS/golden/gen"
   },
   "map": {
@@ -200,6 +200,7 @@
       ],
       "expected": {
         "final": {
+          "city": "alderbury",
           "x": 24,
           "y": 12,
           "zone": "town",
@@ -218,6 +219,7 @@
         },
         "steps": [
           {
+            "city": "alderbury",
             "x": 22,
             "y": 11,
             "zone": "town",
@@ -235,6 +237,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 10,
             "zone": "town",
@@ -252,6 +255,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 21,
             "y": 10,
             "zone": "town",
@@ -269,6 +273,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 20,
             "y": 10,
             "zone": "town",
@@ -286,6 +291,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 19,
             "y": 10,
             "zone": "town",
@@ -303,6 +309,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 18,
             "y": 10,
             "zone": "town",
@@ -320,6 +327,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 17,
             "y": 10,
             "zone": "town",
@@ -337,6 +345,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 17,
             "y": 9,
             "zone": "town",
@@ -354,6 +363,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 9,
             "zone": "town",
@@ -371,6 +381,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 13,
             "y": 11,
             "zone": "tavern",
@@ -388,6 +399,7 @@
             "note": "trigger:zone:tavern"
           },
           {
+            "city": "alderbury",
             "x": 13,
             "y": 12,
             "zone": "tavern",
@@ -405,6 +417,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 9,
             "zone": "town",
@@ -422,6 +435,7 @@
             "note": "trigger:zone:town"
           },
           {
+            "city": "alderbury",
             "x": 17,
             "y": 9,
             "zone": "town",
@@ -439,6 +453,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 17,
             "y": 9,
             "zone": "town",
@@ -456,6 +471,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 9,
             "zone": "town",
@@ -473,6 +489,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 10,
             "zone": "town",
@@ -490,6 +507,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 16,
             "y": 11,
             "zone": "town",
@@ -507,6 +525,7 @@
             "note": "trigger:vitals"
           },
           {
+            "city": "alderbury",
             "x": 17,
             "y": 11,
             "zone": "town",
@@ -524,6 +543,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 18,
             "y": 11,
             "zone": "town",
@@ -541,6 +561,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 19,
             "y": 11,
             "zone": "town",
@@ -558,6 +579,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 20,
             "y": 11,
             "zone": "town",
@@ -575,6 +597,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 21,
             "y": 11,
             "zone": "town",
@@ -592,6 +615,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 22,
             "y": 11,
             "zone": "town",
@@ -609,6 +633,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 11,
             "zone": "town",
@@ -626,6 +651,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 11,
             "zone": "town",
@@ -643,6 +669,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 11,
             "zone": "town",
@@ -660,6 +687,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 11,
             "zone": "town",
@@ -677,6 +705,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 11,
             "zone": "town",
@@ -694,6 +723,7 @@
             "note": "blocked"
           },
           {
+            "city": "alderbury",
             "x": 23,
             "y": 12,
             "zone": "town",
@@ -711,6 +741,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 24,
             "y": 12,
             "zone": "town",
@@ -728,6 +759,7 @@
             "note": "moved"
           },
           {
+            "city": "alderbury",
             "x": 24,
             "y": 12,
             "zone": "town",
@@ -745,6 +777,7 @@
             "note": "dialogue:merchant_alderbury"
           },
           {
+            "city": "alderbury",
             "x": 24,
             "y": 12,
             "zone": "town",
@@ -762,6 +795,7 @@
             "note": "dialogue_closed"
           },
           {
+            "city": "alderbury",
             "x": 24,
             "y": 12,
             "zone": "town",

@@ -107,22 +107,23 @@ type Step struct {
 // State is the per-step observable engine snapshot recorded in `expected`.
 // Blood must reproduce every field after each step.
 type State struct {
-	X         int    `json:"x"`
-	Y         int    `json:"y"`
-	Zone      string `json:"zone"`
-	Screen    string `json:"screen"`
-	Sitting   bool   `json:"sitting"`
-	SeatID    string `json:"seat_id,omitempty"`
-	Facing    string `json:"facing"`
-	Day       int    `json:"day"`
-	Minutes   int    `json:"minutes"`
-	Gold      int    `json:"gold"`
-	HP        int    `json:"hp"`
-	Stamina   int    `json:"stamina"`
-	Hunger    int    `json:"hunger"`
-	Moved     bool   `json:"moved"`
-	Blocked   bool   `json:"blocked"`
-	Note      string `json:"note"`
+	City    string `json:"city"`
+	X       int    `json:"x"`
+	Y       int    `json:"y"`
+	Zone    string `json:"zone"`
+	Screen  string `json:"screen"`
+	Sitting bool   `json:"sitting"`
+	SeatID  string `json:"seat_id,omitempty"`
+	Facing  string `json:"facing"`
+	Day     int    `json:"day"`
+	Minutes int    `json:"minutes"`
+	Gold    int    `json:"gold"`
+	HP      int    `json:"hp"`
+	Stamina int    `json:"stamina"`
+	Hunger  int    `json:"hunger"`
+	Moved   bool   `json:"moved"`
+	Blocked bool   `json:"blocked"`
+	Note    string `json:"note"`
 }
 
 type movementCaseDef struct {
@@ -134,16 +135,23 @@ type movementCaseDef struct {
 	StartY     int
 	Facing     string
 	Steps      []Step
+	// CityID/Zone select the case's start map for multi-zone fixtures
+	// (town_interaction_cases). Empty means "use the fixture-level zone/city"
+	// and is omitted from the emitted start block.
+	CityID string
+	Zone   game.ZoneType
 }
 
 type movementCaseJSON struct {
-	CaseID      string   `json:"case_id"`
-	Description string   `json:"description"`
+	CaseID      string `json:"case_id"`
+	Description string `json:"description"`
 	Setup       struct {
 		ClassID    string `json:"class_id"`
 		DayMinutes int    `json:"day_minutes"`
 	} `json:"setup"`
 	Start struct {
+		CityID string `json:"city_id,omitempty"`
+		Zone   string `json:"zone,omitempty"`
 		X      int    `json:"x"`
 		Y      int    `json:"y"`
 		Facing string `json:"facing"`
@@ -160,16 +168,16 @@ type tavernFixture struct {
 	Version int        `json:"version"`
 	Source  sourceInfo `json:"source"`
 	Map     struct {
-		Zone    string   `json:"zone"`
-		Width   int      `json:"width"`
-		Height  int      `json:"height"`
-		Rows    []string `json:"rows"`
-		Spawn   struct {
+		Zone   string   `json:"zone"`
+		Width  int      `json:"width"`
+		Height int      `json:"height"`
+		Rows   []string `json:"rows"`
+		Spawn  struct {
 			X int `json:"x"`
 			Y int `json:"y"`
 		} `json:"spawn"`
 	} `json:"map"`
-	StepVocabulary map[string]string `json:"step_vocabulary"`
+	StepVocabulary map[string]string  `json:"step_vocabulary"`
 	Cases          []movementCaseJSON `json:"cases"`
 }
 
@@ -232,14 +240,15 @@ func (r *movementRunner) snap(moved, blocked bool, note string) State {
 		seatID = s.ID
 	}
 	return State{
-		X: e.Map.PlayerX, Y: e.Map.PlayerY,
+		City: e.CityID,
+		X:    e.Map.PlayerX, Y: e.Map.PlayerY,
 		Zone: string(e.Zone), Screen: string(e.Screen),
 		Sitting: e.IsSitting(), SeatID: seatID,
-		Facing:  r.facing,
-		Day:     e.Day, Minutes: e.DayMinutes,
+		Facing: r.facing,
+		Day:    e.Day, Minutes: e.DayMinutes,
 		Gold: e.Player.Gold, HP: e.Player.HP, Stamina: e.Player.Stamina,
 		Hunger: e.Player.Hunger,
-		Moved: moved, Blocked: blocked, Note: note,
+		Moved:  moved, Blocked: blocked, Note: note,
 	}
 }
 
@@ -431,6 +440,8 @@ func (r *movementRunner) run(def movementCaseDef) (movementCaseJSON, error) {
 	out.Description = def.Desc
 	out.Setup.ClassID = def.ClassID
 	out.Setup.DayMinutes = def.DayMinutes
+	out.Start.CityID = def.CityID
+	out.Start.Zone = string(def.Zone)
 	out.Start.X = def.StartX
 	out.Start.Y = def.StartY
 	out.Start.Facing = def.Facing
@@ -511,15 +522,15 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_keeper_dialogue_across_counter", Desc: "Player south of the bar at (10,4); [E] resolves the keeper NPC (10,2) across the solid K row (Chebyshev 2). Movement is locked during dialogue; Esc closes.",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 10, StartY: 4, Facing: "up",
 			Steps: []Step{
-				{Type: "interact"},        // dialogue:tavern_keeper_alderbury
-				m("up"),                   // screen_locked while dialogue open
+				{Type: "interact"}, // dialogue:tavern_keeper_alderbury
+				m("up"),            // screen_locked while dialogue open
 				{Type: "dialogue_advance"},
 				{Type: "dialogue_advance"},
 				{Type: "dialogue_advance"}, // closes dialogue (3 base lines)
-				m("up"),                   // blocked: 'K' at (10,3)
-				{Type: "interact"},        // dialogue again
-				{Type: "esc"},             // dialogue_closed
-				m("down"),                 // ->(10,5)
+				m("up"),                    // blocked: 'K' at (10,3)
+				{Type: "interact"},         // dialogue again
+				{Type: "esc"},              // dialogue_closed
+				m("down"),                  // ->(10,5)
 			},
 		},
 		{
@@ -529,10 +540,10 @@ func movementCases() []movementCaseDef {
 				{Type: "interact"}, // screen:tavern
 				m("right"),         // screen_locked
 				{Type: "esc"},      // screen_closed:tavern
-				m("right"), // ->(8,4)
+				m("right"),         // ->(8,4)
 				{Type: "interact"}, // keeper now within Chebyshev 2 -> dialogue wins over K
 				{Type: "esc"},
-				m("left"),  // ->(7,4): keeper out of range, K within 2
+				m("left"),          // ->(7,4): keeper out of range, K within 2
 				{Type: "interact"}, // screen:tavern again
 				{Type: "esc"},
 			},
@@ -541,15 +552,15 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_sit_stand_chair", Desc: "Sit on chair 'h' near table (4,4)/(4,9) cluster via facing auto-seat, stand via movement key, re-sit via explicit seat_id, verify occupied/out-of-range sit_fail.",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 3, StartY: 6, Facing: "up",
 			Steps: []Step{
-				{Type: "sit"},                    // auto NearbySeat facing up
-				m("down"),                        // seated_stand (no move)
-				m("down"),                        // ->(3,7)? engine records
+				{Type: "sit"},                       // auto NearbySeat facing up
+				m("down"),                           // seated_stand (no move)
+				m("down"),                           // ->(3,7)? engine records
 				{Type: "sit", SeatID: "tavern:4,5"}, // explicit seat if in range
 				{Type: "sit", SeatID: "tavern:4,5"}, // sit_fail while seated? actually stands first
 				{Type: "stand"},
 				m("left"), m("right"),
 				{Type: "sit", SeatID: "tavern:22,5"}, // out of range -> sit_fail
-				{Type: "interact"},               // auto-seat fallback if any seat near
+				{Type: "interact"},                   // auto-seat fallback if any seat near
 				{Type: "stand"},
 			},
 		},
@@ -557,8 +568,8 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_side_room_and_bed_rest", Desc: "Cross the open doorway at row 6 into the side bedroom (x28-33), probe '|'/'-'/' ' bounds, then step toward bed 'R' (30,5): RestAtTavern fires without moving (gold permitting).",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 26, StartY: 6, Facing: "right",
 			Steps: []Step{
-				m("right"), // ->(27,6) doorway
-				m("right"), // ->(28,6) bedroom
+				m("right"),             // ->(27,6) doorway
+				m("right"),             // ->(28,6) bedroom
 				m("right"), m("right"), // ->(30,6)
 				m("up"),    // 'R' at (30,5): rest trigger, no move, day+1 gold-20
 				m("up"),    // rest again while affordable
@@ -580,10 +591,10 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_partition_wall_blocked", Desc: "Vertical partition '|' at x27 blocks hall->bedroom except the row-6 doorway; probes from (26,4) and (26,8).",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 26, StartY: 4, Facing: "right",
 			Steps: []Step{
-				m("right"), // blocked: '|' (4,27)
+				m("right"),           // blocked: '|' (4,27)
 				m("down"), m("down"), // ->(26,6)
-				m("right"), // doorway ->(27,6)
-				m("left"),  // ->(26,6)
+				m("right"),           // doorway ->(27,6)
+				m("left"),            // ->(26,6)
 				m("down"), m("down"), // ->(26,8)
 				m("right"), // blocked: '|' (8,27)
 				m("up"), m("up"),
@@ -602,13 +613,13 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_planter_f_walkable", Desc: "Lowercase 'f' planter tiles are NOT in the solid set (tilemap.go isSolidTile): the player walks through (7,12) and (19,12). Bottom row '#' still blocks.",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 7, StartY: 11, Facing: "down",
 			Steps: []Step{
-				m("down"),  // ->(7,12) 'f' walkable
-				m("down"),  // blocked: '#' bottom wall (7,13)
-				m("up"),    // ->(7,11)
-				m("right"), // ->(8,11)
-				m("down"),  // ->(8,12) '.' floor
-				m("right"), // ->(9,12)
-				m("down"),  // ->(9,13) '#' blocked
+				m("down"),                                                                                         // ->(7,12) 'f' walkable
+				m("down"),                                                                                         // blocked: '#' bottom wall (7,13)
+				m("up"),                                                                                           // ->(7,11)
+				m("right"),                                                                                        // ->(8,11)
+				m("down"),                                                                                         // ->(8,12) '.' floor
+				m("right"),                                                                                        // ->(9,12)
+				m("down"),                                                                                         // ->(9,13) '#' blocked
 				m("left"), m("left"), m("left"), m("left"), m("left"), m("left"), m("left"), m("left"), m("left"), // ->(0? ) engine records; '#' at x0 blocks
 			},
 		},
@@ -616,10 +627,10 @@ func movementCases() []movementCaseDef {
 			ID: "tavern_props_blocked", Desc: "Barrel 'O' (11,11)? planter 'f' walkable? hearth 'F' (3,1) solid: probe solids vs walkable props on the west side.",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 4, StartY: 2, Facing: "up",
 			Steps: []Step{
-				m("up"),    // ->(4,1)? '.'; next up blocked by 'F' at (3,1)? engine records
-				m("left"),  // probe toward hearth column
+				m("up"),   // ->(4,1)? '.'; next up blocked by 'F' at (3,1)? engine records
+				m("left"), // probe toward hearth column
 				m("down"), m("down"),
-				m("left"),  // toward 'O' barrel (3,3)? (3,3)='O' solid
+				m("left"), // toward 'O' barrel (3,3)? (3,3)='O' solid
 				m("right"),
 				m("down"),
 				m("left"),
@@ -640,26 +651,26 @@ func townCases() []movementCaseDef {
 			ID: "town_spawn_walk_doors_npc", Desc: "Alderbury spawn (22,12): walk north/west around props, enter the tavern via 'T' (16,8), exit via '<' back below the door, probe the tavern building-wall footprint, then reach 'N' (27,12) and start legacy NPC dialogue.",
 			ClassID: "knight", DayMinutes: 9 * 60, StartX: 22, StartY: 12, Facing: "up",
 			Steps: []Step{
-				m("up"),    // (22,11)
-				m("up"),    // (22,10)
-				m("left"),  // (21,10)
-				m("left"),  // (20,10) 'f' planter is walkable
-				m("left"),  // (19,10)
-				m("left"),  // (18,10)
-				m("left"),  // (17,10)
-				m("up"),    // (17,9)
-				m("left"),  // (16,9) door front
-				m("up"),    // (16,8) 'T' -> EnterTavern (zone:tavern, spawn 13,11)
-				m("down"),  // (13,12)
-				m("down"),  // (13,13) '<' -> ReturnToTown below 'T' at (16,9)
-				m("right"), // (17,9)
-				m("up"),    // blocked: tavern building-wall footprint (17,8) is '.' but inside T's 5x3 box
-				m("left"),  // (16,9)
-				m("down"),  // (16,10)
-				m("down"),  // (16,11)
+				m("up"),                                                                                                                            // (22,11)
+				m("up"),                                                                                                                            // (22,10)
+				m("left"),                                                                                                                          // (21,10)
+				m("left"),                                                                                                                          // (20,10) 'f' planter is walkable
+				m("left"),                                                                                                                          // (19,10)
+				m("left"),                                                                                                                          // (18,10)
+				m("left"),                                                                                                                          // (17,10)
+				m("up"),                                                                                                                            // (17,9)
+				m("left"),                                                                                                                          // (16,9) door front
+				m("up"),                                                                                                                            // (16,8) 'T' -> EnterTavern (zone:tavern, spawn 13,11)
+				m("down"),                                                                                                                          // (13,12)
+				m("down"),                                                                                                                          // (13,13) '<' -> ReturnToTown below 'T' at (16,9)
+				m("right"),                                                                                                                         // (17,9)
+				m("up"),                                                                                                                            // blocked: tavern building-wall footprint (17,8) is '.' but inside T's 5x3 box
+				m("left"),                                                                                                                          // (16,9)
+				m("down"),                                                                                                                          // (16,10)
+				m("down"),                                                                                                                          // (16,11)
 				m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), // ->(26,11)
-				m("down"),  // (26,12)? engine records; 'N' at (27,12)
-				m("right"), // ->(27,12) 'N' tile walkable
+				m("down"),          // (26,12)? engine records; 'N' at (27,12)
+				m("right"),         // ->(27,12) 'N' tile walkable
 				{Type: "interact"}, // 'N' facility -> StartDialogue legacy NPC
 				{Type: "esc"},      // dialogue_closed
 				m("up"),            // (27,11)
@@ -762,14 +773,14 @@ type catalogCaseJSON struct {
 	} `json:"monster"`
 	Seed     int64 `json:"seed"`
 	Expected struct {
-		WeaponFit        float64 `json:"weapon_fit"`
-		ArmorFit         float64 `json:"armor_fit"`
-		WeaponATK        int     `json:"weapon_atk"`
-		WeaponATKContrib int     `json:"weapon_atk_contrib"`
-		ArmorDEF         int     `json:"armor_def"`
-		ArmorDEFContrib  int     `json:"armor_def_contrib"`
-		PlayerATK        int     `json:"player_atk"`
-		PlayerDEF        int     `json:"player_def"`
+		WeaponFit        float64      `json:"weapon_fit"`
+		ArmorFit         float64      `json:"armor_fit"`
+		WeaponATK        int          `json:"weapon_atk"`
+		WeaponATKContrib int          `json:"weapon_atk_contrib"`
+		ArmorDEF         int          `json:"armor_def"`
+		ArmorDEFContrib  int          `json:"armor_def_contrib"`
+		PlayerATK        int          `json:"player_atk"`
+		PlayerDEF        int          `json:"player_def"`
 		Skill            *skillResult `json:"skill,omitempty"`
 	} `json:"expected"`
 }
@@ -799,10 +810,10 @@ type skillResult struct {
 }
 
 type catalogFixture struct {
-	Fixture string     `json:"fixture"`
-	Version int        `json:"version"`
-	Source  sourceInfo `json:"source"`
-	Notes   []string   `json:"notes"`
+	Fixture string            `json:"fixture"`
+	Version int               `json:"version"`
+	Source  sourceInfo        `json:"source"`
+	Notes   []string          `json:"notes"`
 	Cases   []catalogCaseJSON `json:"cases"`
 }
 
@@ -813,9 +824,9 @@ func catalogCases() []catalogCaseDef {
 	// no case kills the enemy and Victory RNG never perturbs the comparison.
 	defs := []catalogCaseDef{}
 	fits := []struct {
-		class    string
-		weapons  []string
-		armors   []string
+		class   string
+		weapons []string
+		armors  []string
 	}{
 		{"base", []string{"", "iron_sword", "apprentice_staff", "oak_bow"}, []string{"", "chainmail", "cloth_robe"}},
 		{"knight", []string{"iron_sword", "iron_dagger", "oak_bow", "apprentice_staff"}, []string{"chainmail", "cloth_robe", "leather_vest"}},
@@ -1008,8 +1019,16 @@ func main() {
 		fmt.Fprintln(os.Stderr, "town fixture:", err)
 		os.Exit(1)
 	}
+	if err := genTownInteraction(dir, cat, bundle, commit); err != nil {
+		fmt.Fprintln(os.Stderr, "town interaction fixture:", err)
+		os.Exit(1)
+	}
 	if err := genCatalog(dir, commit); err != nil {
 		fmt.Fprintln(os.Stderr, "catalog fixture:", err)
+		os.Exit(1)
+	}
+	if err := genRulesExtended(dir, commit); err != nil {
+		fmt.Fprintln(os.Stderr, "rules extended fixture:", err)
 		os.Exit(1)
 	}
 	fmt.Println("wrote fixtures to", dir)
