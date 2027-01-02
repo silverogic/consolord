@@ -9,9 +9,9 @@ import "github.com/silverogic/consolord/internal/data"
 // walls, and ' ' marks the exterior void outside the building footprint.
 var tavernInteriorRows = []string{
 	"############################       ",
-	"#..F......KKKKK............#       ",
-	"#.f......................f.#       ",
-	"#..Oh.................h....|-------",
+	"#..F.......................#       ",
+	"#.f......K..K............f.#       ",
+	"#..Oh....KKKK.........h....|-------",
 	"#..hth...CCCCCCCCC...hth...|..R...#",
 	"#...h....CCCChCCCC....h....|..R...#",
 	"#........CCChthCCC................#",
@@ -150,6 +150,13 @@ func isSolidTile(ch rune) bool {
 // shared collision behavior from isSolidTile / Move interactions.
 func isSolidTileInZone(ch rune, zone ZoneType) bool {
 	if isSolidTile(ch) {
+		return true
+	}
+	// Tavern 'K' tiles are the solid ㄷ-shaped bar counter wrapping the keeper;
+	// the player interacts across the counter from the south (NearbyFacility /
+	// NearbyNPC both use a 2-tile box). Chapel 'K' stays the walkable approach
+	// tile in front of the dais.
+	if zone == ZoneTavern && ch == 'K' {
 		return true
 	}
 	return zone == ZoneChapel && (ch == 'B' || ch == 'T')
