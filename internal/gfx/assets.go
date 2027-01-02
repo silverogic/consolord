@@ -5,6 +5,7 @@ import (
 	"embed"
 	"fmt"
 	"image"
+	"image/draw"
 	_ "image/png"
 
 	"github.com/hajimehoshi/ebiten/v2"
@@ -142,7 +143,7 @@ func LoadAssets() (*Assets, error) {
 
 	// Optional HD Buildings, Props, and Portraits — automatically activated when PNGs are added
 	for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
-		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/buildings/%s.png", id)); im != nil {
+		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/buildings/%s.png", id), false); im != nil {
 			a.Buildings[id] = im
 		}
 	}
@@ -152,7 +153,7 @@ func LoadAssets() (*Assets, error) {
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
 		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
 	} {
-		if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/props/%s.png", id)); im != nil {
+		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/props/%s.png", id), bevelSkipProp(id)); im != nil {
 			a.Props[id] = im
 		}
 	}
@@ -185,6 +186,25 @@ func loadOptionalPNG(path string) *ebiten.Image {
 		return nil
 	}
 	return im
+}
+
+// loadBeveledPNG loads an environment sprite and bakes the silhouette bevel/AO shading into it.
+func loadBeveledPNG(path string, skip bool) *ebiten.Image {
+	raw, err := assetsFS.ReadFile(path)
+	if err != nil {
+		return nil
+	}
+	decoded, _, err := image.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil
+	}
+	if skip {
+		return ebiten.NewImageFromImage(decoded)
+	}
+	b := decoded.Bounds()
+	nrgba := image.NewNRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	draw.Draw(nrgba, nrgba.Bounds(), decoded, b.Min, draw.Src)
+	return ebiten.NewImageFromImage(BevelSprite(nrgba, DefaultBevel()))
 }
 
 func loadEbitenPNG(path string) (*ebiten.Image, error) {

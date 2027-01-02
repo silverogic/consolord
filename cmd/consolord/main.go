@@ -13,6 +13,7 @@ import (
 
 func main() {
 	langFlag := flag.String("lang", "", "Override UI language (ko or en). Defaults to OS locale (ko if Korean, else en).")
+	shadowPreview := flag.String("shadow-preview", "", "Render the shadow engine demo scene to this PNG path and exit.")
 	flag.Parse()
 
 	lang := i18n.DetectLang(*langFlag)
@@ -32,6 +33,14 @@ func main() {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "failed to load graphic assets: %v\n", err)
 		os.Exit(1)
+	}
+
+	if *shadowPreview != "" {
+		if err := gfx.WriteShadowPreview(*shadowPreview, assets); err != nil {
+			fmt.Fprintf(os.Stderr, "shadow preview failed: %v\n", err)
+			os.Exit(1)
+		}
+		return
 	}
 
 	ebiten.SetWindowSize(gfx.ScreenW, gfx.ScreenH)
