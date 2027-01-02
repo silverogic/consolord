@@ -772,12 +772,134 @@ func creationPose() MotionPose           { return MotionPose{Frame: "idle", Scal
 func battlePose(p MotionPose) MotionPose { p.Facing = DirRight; p.FacingLeft = false; return p }
 func (a *App) openInventory()            { a.invPreviewDir = 0; a.engine.Screen = game.ScreenInventory }
 
+type creationLayout struct {
+	LeftPanel       image.Rectangle
+	RightPanel      image.Rectangle
+	ClassTitle      image.Rectangle
+	PreviewFrame    image.Rectangle
+	PreviewViewport image.Rectangle
+	TabPrompt       image.Rectangle
+	CustomRow1      image.Rectangle
+	CustomRow2      image.Rectangle
+	StatsRow1       image.Rectangle
+	StatsRow2       image.Rectangle
+	SkillTitle      image.Rectangle
+	SkillDesc       image.Rectangle
+}
+
+func computeCreationLayout(screenW, screenH int) creationLayout {
+	rightW := screenW / 3
+	rightX := screenW - 28 - rightW
+	leftPanel := image.Rect(28, 24, rightX-18, screenH-24)
+	rightPanel := image.Rect(rightX, 24, rightX+rightW, screenH-24)
+
+	// 400px inner preview viewport framed cleanly between ClassTitle and customization controls.
+	frame := image.Rect(rightX+32, 78, rightX+rightW-32, 486)
+	vp := image.Rect(frame.Min.X+4, frame.Min.Y+4, frame.Max.X-4, frame.Max.Y-4)
+
+	return creationLayout{
+		LeftPanel:       leftPanel,
+		RightPanel:      rightPanel,
+		ClassTitle:      image.Rect(rightX+24, 40, rightX+rightW-24, 72),
+		PreviewFrame:    frame,
+		PreviewViewport: vp,
+		TabPrompt:       image.Rect(rightX+40, 500, rightX+rightW-40, 522),
+		CustomRow1:      image.Rect(rightX+40, 530, rightX+rightW-40, 548),
+		CustomRow2:      image.Rect(rightX+40, 554, rightX+rightW-40, 572),
+		StatsRow1:       image.Rect(rightX+40, 594, rightX+rightW-40, 616),
+		StatsRow2:       image.Rect(rightX+40, 626, rightX+rightW-40, 648),
+		SkillTitle:      image.Rect(rightX+40, 672, rightX+rightW-40, 694),
+		SkillDesc:       image.Rect(rightX+40, 704, rightX+rightW-40, screenH-44),
+	}
+}
+
+// creationPreviewRect computes an integer/clean pixel scale and centered placement for a 128x160
+// (or 320x400 detail) character sprite inside the 400px creation viewport.
+func creationPreviewRect(spW, spH int, vp image.Rectangle, pose MotionPose) (scale, drawX, drawY float64, dst image.Rectangle) {
+	if spW <= 0 || spH <= 0 || vp.Empty() {
+		return 0, 0, 0, image.Rectangle{}
+	}
+	vpW, vpH := float64(vp.Dx()), float64(vp.Dy())
+	// For canonical 128x160 sprites use clean 0.5-step scales (2.5x = 320x400, 2.0x = 256x320);
+	// for 320x400 detail sprites use exact 1.0x integer scale.
+	maxSc := min(vpH/float64(spH), vpW/float64(spW))
+	switch {
+	case spH == PaperDollH:
+		scale = math.Floor(maxSc*2.0) / 2.0
+		if scale < 1.0 {
+			scale = maxSc
+		}
+	case spH <= vp.Dy() && float64(spW) <= vpW:
+		scale = math.Floor(maxSc)
+		if scale < 1.0 {
+			scale = maxSc
+		}
+	default:
+		scale = maxSc
+	}
+	dw := float64(spW) * scale
+	dh := float64(spH) * scale
+	bobOff := -pose.Bob*4*160/72*2.5 + footBaseline(pose)*dh/72
+	drawX = math.Round(float64(vp.Min.X) + (vpW-dw)/2)
+	drawY = math.Round(float64(vp.Min.Y) + (vpH-dh)/2 + bobOff)
+	dst = image.Rect(int(drawX), int(drawY), int(drawX+math.Round(dw)), int(drawY+math.Round(dh)))
+	return scale, drawX, drawY, dst
+}
+
+type hudLayout struct {
+	TopBar     image.Rectangle
+	Medallion  image.Rectangle
+	HeaderArea image.Rectangle
+	GaugeSlots [4]image.Rectangle
+	GoldArea   image.Rectangle
+	MainArea   image.Rectangle
+	SidePanel  image.Rectangle
+	BottomBar  image.Rectangle
+}
+
+func computeHUDLayout(screenW, screenH int, hideSide bool) hudLayout {
+	topBar := image.Rect(10, 6, screenW-10, 74)
+	medallion := image.Rect(18, 12, 74, 68)
+	headerArea := image.Rect(86, 13, screenW-24, 34)
+	// 4 evenly spaced gauge slots with generous room for KO/EN labels + 4-digit values, plus right-aligned Gold.
+	gaugeSlots := [4]image.Rectangle{
+		image.Rect(86, 42, 374, 62),
+		image.Rect(386, 42, 684, 62),
+		image.Rect(696, 42, 1004, 62),
+		image.Rect(1016, 42, 1324, 62),
+	}
+	goldArea := image.Rect(1340, 42, screenW-24, 62)
+
+	mainY, mainH := 80, screenH-124
+	mainW := 1188
+	var sidePanel image.Rectangle
+	if hideSide {
+		mainW = screenW - 20
+	} else {
+		sidePanel = image.Rect(10+mainW+10, mainY, screenW-10, mainY+mainH)
+	}
+	mainArea := image.Rect(10, mainY, 10+mainW, mainY+mainH)
+	bottomBar := image.Rect(10, screenH-38, screenW-10, screenH-6)
+
+	return hudLayout{
+		TopBar:     topBar,
+		Medallion:  medallion,
+		HeaderArea: headerArea,
+		GaugeSlots: gaugeSlots,
+		GoldArea:   goldArea,
+		MainArea:   mainArea,
+		SidePanel:  sidePanel,
+		BottomBar:  bottomBar,
+	}
+}
+
 func (a *App) drawCreation(screen *ebiten.Image) {
 	lang := a.i18n.Lang()
-	const rightW = ScreenW / 3
-	const rightX = ScreenW - 28 - rightW
-	drawMedievalPanel(screen, 28, 24, rightX-46, ScreenH-48, colPanelBg, true)
-	drawMedievalPanel(screen, rightX, 24, rightW, ScreenH-48, colPanelBg, false)
+	lay := computeCreationLayout(ScreenW, ScreenH)
+	rightX := lay.RightPanel.Min.X
+	rightW := lay.RightPanel.Dx()
+	drawMedievalPanel(screen, lay.LeftPanel.Min.X, lay.LeftPanel.Min.Y, lay.LeftPanel.Dx(), lay.LeftPanel.Dy(), colPanelBg, true)
+	drawMedievalPanel(screen, lay.RightPanel.Min.X, lay.RightPanel.Min.Y, lay.RightPanel.Dx(), lay.RightPanel.Dy(), colPanelBg, false)
 
 	a.drawText(screen, "CONSOLORD", 60, 46, 36, colGold)
 	a.drawText(screen, a.i18n.T("app.subtitle"), 60, 94, 18, colMuted)
@@ -840,7 +962,12 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	// Right live HD Paper-Doll preview via CharacterRenderer & MotionController interfaces
 	sel := a.cat.Classes[a.classCursor]
 	titleW := a.measureWidth(sel.Name.Get(lang), 26)
-	a.drawText(screen, sel.Name.Get(lang), rightX+(rightW-int(titleW))/2, 50, 26, colGold)
+	a.drawText(screen, sel.Name.Get(lang), lay.ClassTitle.Min.X+max(0, (lay.ClassTitle.Dx()-int(titleW))/2), lay.ClassTitle.Min.Y, 26, colGold)
+
+	// Framed 400px character preview viewport
+	pf := lay.PreviewFrame
+	drawBox(screen, pf.Min.X, pf.Min.Y, pf.Dx(), pf.Dy(), color.RGBA{0x1D, 0x24, 0x1D, 0xFF}, colBorder)
+
 	previewSpec := a.createdAvatar(sel.ID)
 	previewPose := a.stylist.preview(a.tick)
 
@@ -854,21 +981,20 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 		previewRend = &a.baseModel
 	}
 	if sp := renderDetail(previewRend, previewPose); sp != nil {
-		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
-		sc := snapIntegerUpscale(400.0, sh)
-		op := newPixelDrawOptions()
-		op.GeoM.Scale(sc, sc*previewPose.ScaleY)
-		if previewPose.FacingLeft {
-			op.GeoM.Scale(-1, 1)
-			op.GeoM.Translate(sw*sc, 0)
+		sw, sh := sp.Bounds().Dx(), sp.Bounds().Dy()
+		sc, drawX, drawY, _ := creationPreviewRect(sw, sh, lay.PreviewViewport, previewPose)
+		if sc > 0 {
+			vp := screen.SubImage(lay.PreviewViewport).(*ebiten.Image)
+			op := newPixelDrawOptions()
+			op.GeoM.Scale(sc, sc*previewPose.ScaleY)
+			if previewPose.FacingLeft {
+				op.GeoM.Scale(-1, 1)
+				op.GeoM.Translate(float64(sw)*sc, 0)
+			}
+			op.GeoM.Translate(drawX, drawY)
+			snapGeoMTranslation(&op.GeoM)
+			vp.DrawImage(sp, op)
 		}
-		baseY := 95 + (400.0-sh*sc)/2
-		op.GeoM.Translate(
-			float64(rightX)+(float64(rightW)-sw*sc)/2,
-			baseY-previewPose.Bob*4*160/72*sc+footBaseline(previewPose)*sh*sc/72,
-		)
-		snapGeoMTranslation(&op.GeoM)
-		screen.DrawImage(sp, op)
 	}
 	if a.stylist.open {
 		a.drawStylist(screen, rightX, rightW)
@@ -884,7 +1010,7 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 		a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), rightX+40, 738, rightW-80, 15, 22, colMuted)
 		return
 	}
-	a.drawText(screen, a.i18n.Pick("[Tab] 체형 · 얼굴 · 수염 · 장비", "[Tab] Body, face, beard & gear"), rightX+40, 490, 17, colGold)
+	a.drawTextClipped(screen, a.i18n.Pick("[Tab] 체형 · 얼굴 · 수염 · 장비", "[Tab] Body, face, beard & gear"), lay.TabPrompt.Min.X, lay.TabPrompt.Min.Y, lay.TabPrompt.Dx(), 17, colGold)
 	// Live F3-F6 Paper-Doll customization bar
 	headLabel := customHeads[a.stylist.values[11]]
 	if headLabel == "" {
@@ -892,15 +1018,19 @@ func (a *App) drawCreation(screen *ebiten.Image) {
 	}
 	a.drawTextClipped(screen, fmt.Sprintf("[F3] %s:%s  [F4] %s:%s",
 		a.i18n.Pick("피부", "Skin"), customSkins[a.stylist.values[9]],
-		a.i18n.Pick("표정", "Face"), customFaces[a.stylist.values[10]]), rightX+40, 518, rightW-80, 13, colCyan)
+		a.i18n.Pick("표정", "Face"), customFaces[a.stylist.values[10]]), lay.CustomRow1.Min.X, lay.CustomRow1.Min.Y, lay.CustomRow1.Dx(), 13, colCyan)
 	a.drawTextClipped(screen, fmt.Sprintf("[F5] %s:%s  [F6] %s:%s",
 		a.i18n.Pick("머리", "Head"), headLabel,
-		a.i18n.Pick("색상", "Hair"), customHairCols[a.stylist.values[8]]), rightX+40, 548, rightW-80, 13, colAmber)
+		a.i18n.Pick("색상", "Hair"), customHairCols[a.stylist.values[8]]), lay.CustomRow2.Min.X, lay.CustomRow2.Min.Y, lay.CustomRow2.Dx(), 13, colAmber)
 
-	a.drawText(screen, fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT), rightX+68, 602, 17, colCream)
-	a.drawText(screen, fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA), rightX+120, 636, 17, colCream)
-	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), rightX+40, 702, rightW-80, 17, colGold)
-	a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), rightX+40, 738, rightW-80, 15, 22, colMuted)
+	stats1 := fmt.Sprintf("STR %d   AGI %d   VIT %d", sel.Stats.STR, sel.Stats.AGI, sel.Stats.VIT)
+	s1W := int(a.measureWidth(stats1, 17))
+	a.drawText(screen, stats1, lay.StatsRow1.Min.X+max(0, (lay.StatsRow1.Dx()-s1W)/2), lay.StatsRow1.Min.Y, 17, colCream)
+	stats2 := fmt.Sprintf("INT %d   CHA %d", sel.Stats.INT, sel.Stats.CHA)
+	s2W := int(a.measureWidth(stats2, 17))
+	a.drawText(screen, stats2, lay.StatsRow2.Min.X+max(0, (lay.StatsRow2.Dx()-s2W)/2), lay.StatsRow2.Min.Y, 17, colCream)
+	a.drawTextClipped(screen, "★ "+sel.Skill.Name.Get(lang), lay.SkillTitle.Min.X, lay.SkillTitle.Min.Y, lay.SkillTitle.Dx(), 17, colGold)
+	a.drawTextWrapped(screen, sel.Skill.Desc.Get(lang), lay.SkillDesc.Min.X, lay.SkillDesc.Min.Y, lay.SkillDesc.Dx(), 15, 22, colMuted)
 }
 
 func (a *App) drawGame(screen *ebiten.Image) {
@@ -908,12 +1038,13 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 	cls := e.CurrentClass()
+	hud := computeHUDLayout(ScreenW, ScreenH, a.hideSide && e.Screen == game.ScreenExplore)
 
 	// Top Medieval HUD Bar (68px) with Live Paper-Doll Portrait Medallion
-	drawMedievalPanel(screen, 10, 6, ScreenW-20, 68, colPanelBg, true)
+	drawMedievalPanel(screen, hud.TopBar.Min.X, hud.TopBar.Min.Y, hud.TopBar.Dx(), hud.TopBar.Dy(), colPanelBg, true)
 	if pr := a.playerRenderer(); pr != nil {
 		medPose := MotionPose{Frame: "idle", ScaleY: 1.0, Facing: DirDown}
-		drawHeroMedallion(screen, pr.Render(medPose), 18, 12, 56)
+		drawHeroMedallion(screen, pr.Render(medPose), hud.Medallion.Min.X, hud.Medallion.Min.Y, hud.Medallion.Dx())
 	}
 
 	zoneLabel := a.i18n.T("loc.town")
@@ -930,7 +1061,6 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		e.Player.Name, cls.Name.Get(lang), a.i18n.T("stat.level", e.Player.Level),
 		dayClock,
 		city.Name.Get(lang), zoneLabel)
-	a.drawTextClipped(screen, header, 86, 13, 960, 17, colGold)
 
 	// Right-aligned Medieval Shortcut Badges
 	sndState := "♪ ON"
@@ -939,24 +1069,23 @@ func (a *App) drawGame(screen *ebiten.Image) {
 	}
 	topRight := fmt.Sprintf("[I] %s  ·  [F11] %s  ·  [F8] %s  ·  [Esc] %s",
 		a.i18n.Pick("장비/가방", "Gear"), a.i18n.Pick("전체화면", "Full"), sndState, a.i18n.Pick("타이틀", "Title"))
-	trW := a.measureWidth(topRight, 14)
-	a.drawText(screen, topRight, ScreenW-24-int(trW), 15, 14, colMuted)
+	trW := int(a.measureWidth(topRight, 14))
+	trX := hud.HeaderArea.Max.X - trW
+	headerMaxW := max(120, trX-20-hud.HeaderArea.Min.X)
+	a.drawTextClipped(screen, header, hud.HeaderArea.Min.X, hud.HeaderArea.Min.Y, headerMaxW, 17, colGold)
+	a.drawText(screen, topRight, trX, hud.HeaderArea.Min.Y+2, 14, colMuted)
 
 	// Stat Bars Row — 4 gauges (HP, Hunger, Stamina, EXP) + Gold
-	a.drawGauge(screen, 86, 44, 132, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
-	a.drawGauge(screen, 360, 44, 132, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
-	a.drawGauge(screen, 642, 44, 132, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
-	a.drawGauge(screen, 932, 44, 136, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
+	a.drawGauge(screen, hud.GaugeSlots[0].Min.X, 44, 132, 16, a.i18n.T("stat.hp"), e.Player.HP, e.Player.MaxHP, colRed)
+	a.drawGauge(screen, hud.GaugeSlots[1].Min.X, 44, 132, 16, a.i18n.T("stat.hunger"), e.Player.Hunger, e.Player.MaxHunger, colAmber)
+	a.drawGauge(screen, hud.GaugeSlots[2].Min.X, 44, 132, 16, a.i18n.T("stat.stamina"), e.Player.Stamina, e.Player.MaxStamina, colCyan)
+	a.drawGauge(screen, hud.GaugeSlots[3].Min.X, 44, 136, 16, "EXP", e.Player.EXP, e.Player.NextEXP, color.RGBA{0xA8, 0x7A, 0xE6, 0xFF})
 	goldTxt := fmt.Sprintf("● %s: %dG", a.i18n.T("stat.gold"), e.Player.Gold)
-	gw := a.measureWidth(goldTxt, 16)
-	a.drawText(screen, goldTxt, ScreenW-24-int(gw), 43, 16, colGold)
+	gw := int(a.measureWidth(goldTxt, 16))
+	a.drawText(screen, goldTxt, max(hud.GoldArea.Min.X, hud.GoldArea.Max.X-gw), 43, 16, colGold)
 
 	// Main Area + Side Panel (~74% expansive map viewport; slim bottom bar gives +24px taller map!)
-	mainX, mainY, mainH := 10, 80, ScreenH-124
-	mainW := 1188
-	if a.hideSide && e.Screen == game.ScreenExplore {
-		mainW = ScreenW - 20
-	}
+	mainX, mainY, mainW, mainH := hud.MainArea.Min.X, hud.MainArea.Min.Y, hud.MainArea.Dx(), hud.MainArea.Dy()
 	drawMedievalPanel(screen, mainX, mainY, mainW, mainH, colPanelBg, false)
 
 	switch e.Screen {
@@ -979,13 +1108,13 @@ func (a *App) drawGame(screen *ebiten.Image) {
 		a.drawCombat(screen, mainX, mainY, mainW, mainH)
 	}
 
-	if !(a.hideSide && e.Screen == game.ScreenExplore) {
-		a.drawSidePanel(screen, mainX+mainW+10, mainY, ScreenW-mainW-30, mainH)
+	if !hud.SidePanel.Empty() {
+		a.drawSidePanel(screen, hud.SidePanel.Min.X, hud.SidePanel.Min.Y, hud.SidePanel.Dx(), hud.SidePanel.Dy())
 	}
 
 	// Bottom Slim Medieval Hotkey Ribbon (34px) — expands cleanly into Command Prompt only when ':' or '/' is pressed
-	barY := ScreenH - 38
-	drawMedievalPanel(screen, 10, barY, ScreenW-20, 32, colPromptBg, a.cmdFocused)
+	barY := hud.BottomBar.Min.Y
+	drawMedievalPanel(screen, hud.BottomBar.Min.X, barY, hud.BottomBar.Dx(), hud.BottomBar.Dy(), colPromptBg, a.cmdFocused)
 	if a.cmdFocused {
 		promptPrefix := fmt.Sprintf("%s@%s:~$ ", strings.ToLower(e.Player.Name), e.CityID)
 		a.drawText(screen, promptPrefix, 24, barY+7, 16, colGreen)
@@ -2107,7 +2236,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextWrapped(screen, skill.Desc.Get(lang), x+w/2, y+440, w/2-60, 16, 24, colAmber)
 	a.drawText(screen, a.i18n.Pick("[Space] 연출 건너뛰기", "[Space] Skip animation"), x+w/2, y+528, 15, colMuted)
 	for i, line := range opts {
-		a.drawTextClipped(screen, line, x+40, y+414+i*28, w-80, 17, colCream)
+		a.drawTextClipped(screen, line, x+40, y+414+i*28, w/2-56, 17, colCream)
 	}
 }
 
