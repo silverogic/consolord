@@ -113,6 +113,7 @@ func (e *Engine) EquipFromInventory(itemID string) bool {
 	e.setEquippedID(slot, itemID)
 	e.syncAppearanceSlot(slot)
 	e.Log(e.I18n.T("msg.equipped", it.Name.Get(e.I18n.Lang())))
+	e.logWeaponFit(it)
 	return true
 }
 

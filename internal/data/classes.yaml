@@ -20,6 +20,12 @@
   start_weapon: ""
   start_armor: ""
   start_head: ""
+  weapon_fit_default: 0.7
+  weapon_fit:
+    dagger: 0.9
+    sword: 0.9
+    bow: 0.8
+    staff: 0.7
   skill:
     id: basic_strike
     name:
@@ -53,6 +59,12 @@
   start_weapon: iron_sword
   start_armor: chainmail
   start_head: iron_helm_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    sword: 1.0
+    dagger: 0.7
+    bow: 0.4
+    staff: 0.3
   skill:
     id: shield_bash
     name:
@@ -87,6 +99,12 @@
   start_weapon: iron_dagger
   start_armor: leather_vest
   start_head: tricorn_hat_gear
+  weapon_fit_default: 0.6
+  weapon_fit:
+    dagger: 1.0
+    sword: 0.8
+    bow: 0.7
+    staff: 0.4
   skill:
     id: coin_toss
     name:
@@ -121,6 +139,12 @@
   start_weapon: oak_bow
   start_armor: leather_vest
   start_head: ranger_hood_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    bow: 1.0
+    dagger: 0.8
+    sword: 0.6
+    staff: 0.4
   skill:
     id: aimed_shot
     name:
@@ -155,6 +179,12 @@
   start_weapon: apprentice_staff
   start_armor: cloth_robe
   start_head: wizard_hat_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    staff: 1.0
+    dagger: 0.6
+    sword: 0.5
+    bow: 0.5
   skill:
     id: fireball
     name:
@@ -167,3 +197,4 @@
     multiplier: 2.1
     ignore_def: true
     guaranteed: true
+    magic: true

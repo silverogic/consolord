@@ -45,6 +45,7 @@ type SkillDef struct {
 	IgnoreDef   bool          `yaml:"ignore_def"`
 	Guaranteed  bool          `yaml:"guaranteed"`
 	DefBoost    int           `yaml:"def_boost"`
+	Magic       bool          `yaml:"magic"` // requires a magic-capable weapon to use
 }
 
 type ClassDef struct {
@@ -62,6 +63,26 @@ type ClassDef struct {
 	StartArmor   string        `yaml:"start_armor"`
 	StartHead    string        `yaml:"start_head"`
 	Skill        SkillDef      `yaml:"skill"`
+	// WeaponFit maps weapon classes (sword/dagger/bow/staff/...) to the fraction
+	// of that weapon's ATK this class can use effectively (1.0 = perfect fit).
+	WeaponFit        map[string]float64 `yaml:"weapon_fit"`
+	WeaponFitDefault float64            `yaml:"weapon_fit_default"` // fallback for unlisted weapon classes
+}
+
+// WeaponFitFor returns the ATK multiplier this class gets from a weapon of the
+// given weapon class. A class with no weapon_fit table treats every weapon as a
+// perfect fit (1.0); a missing entry inside a table uses WeaponFitDefault.
+func (c ClassDef) WeaponFitFor(wclass string) float64 {
+	if c.WeaponFit == nil {
+		return 1.0
+	}
+	if f, ok := c.WeaponFit[wclass]; ok {
+		return f
+	}
+	if c.WeaponFitDefault > 0 {
+		return c.WeaponFitDefault
+	}
+	return 0.5
 }
 
 type ItemType string
@@ -96,6 +117,8 @@ type ItemDef struct {
 	Carry      int           `yaml:"carry"`
 	ATKBonus   int           `yaml:"atk_bonus"`   // temporary next-fight bonus
 	AvatarPart string        `yaml:"avatar_part"` // maps equipped item to Paper-Doll visual layer ID
+	WClass     string        `yaml:"wclass"`      // weapon class: sword/dagger/bow/staff (weapons only)
+	Magic      bool          `yaml:"magic"`       // weapon can channel magic (staff/wand-type)
 }
 
 type ExitDef struct {

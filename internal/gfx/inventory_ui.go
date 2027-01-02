@@ -401,6 +401,15 @@ func (a *App) drawInventory(screen *ebiten.Image, x, y, w, h int) {
 				a.i18n.Pick("장착 시 변화:", "On Equip:"),
 				dATK, dDEF, a.i18n.Pick("적재", "Carry"), dCarry,
 				a.i18n.Pick("장착", "Equip"))
+			if sel.Type == data.ItemWeapon {
+				fit := int(math.Round(e.WeaponFitMultiplier(sel.ID) * 100))
+				magicTag := ""
+				if sel.Magic {
+					magicTag = "  " + a.i18n.Pick("[마법 가능]", "[MAGIC]")
+				}
+				diffTxt += fmt.Sprintf("  |  %s %d%%%s",
+					a.i18n.Pick("직업 적성", "Class fit"), fit, magicTag)
+			}
 			diffCol := colGreen
 			if dATK+dDEF+dCarry < 0 {
 				diffCol = colRed

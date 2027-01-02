@@ -68,6 +68,10 @@ func (e *Engine) CombatSkill() {
 		return
 	}
 	skill := e.CurrentClass().Skill
+	if skill.Magic && !e.EquippedWeaponMagicCapable() {
+		e.Log(e.I18n.T("msg.no_magic_weapon"))
+		return
+	}
 	if e.Player.Stamina < skill.StaminaCost {
 		e.Log(e.I18n.T("msg.not_enough_stm", skill.StaminaCost))
 		return
