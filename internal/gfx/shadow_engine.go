@@ -5,6 +5,8 @@ import (
 	"math"
 
 	"github.com/hajimehoshi/ebiten/v2"
+
+	"github.com/silverogic/consolord/internal/game"
 )
 
 // ---------------------------------------------------------------------------
@@ -224,28 +226,47 @@ func bevelSkipProp(id string) bool {
 	return len(id) > 7 && (id[:7] == "tavern_" || id[:7] == "chapel_")
 }
 
+
 // ---------------------------------------------------------------------------
-// Real-time projected ground shadow
+// Time-of-day projected ground shadows.
+// Ported from the main repo's shadow engine and adapted to this branch's
+// baked building contact shadows (BakeBuildingShadowRGBA): buildings keep
+// their contour-hugging contact shadow and additionally receive a weaker
+// directional cast shadow via DrawCastShadow, while characters, monsters and
+// props receive the full DrawGroundShadow (contact drop + projection) in
+// place of the old flat ellipse.
 // ---------------------------------------------------------------------------
 
 // ShadowLight describes the sun/moon. Azimuth is the direction the shadow
 // points on screen (radians, 0 = right, +pi/2 = toward the viewer); Elevation
-// is the light height above the ground (radians, 0..pi/2).
+// is the light height above the ground (radians, 0..pi/2). ShadowRGB tints
+// the projected shadow (warm earth by day, cool blue by night).
 type ShadowLight struct {
 	Azimuth   float64
 	Elevation float64
 	Strength  float64 // 0..1 overall opacity
+	ShadowRGB [3]float64
 }
 
-// DayLight is the default shadow light for a time of day.
-func DayLight(night, evening bool) ShadowLight {
-	switch {
-	case night:
-		return ShadowLight{Azimuth: math.Pi * 0.30, Elevation: 1.05, Strength: 0.22}
-	case evening:
-		return ShadowLight{Azimuth: math.Pi * 0.18, Elevation: 0.42, Strength: 0.40}
+var (
+	shadowWarm = [3]float64{0.04, 0.03, 0.02}
+	shadowCool = [3]float64{0.025, 0.045, 0.085}
+)
+
+// DayLight is the shadow light for a time of day:
+// morning = long soft east light, noon = short dark overhead,
+// evening = long westward light, night = short cool moonlight.
+func DayLight(t game.TimeOfDay) ShadowLight {
+	switch t {
+	case game.TimeMorning:
+		return ShadowLight{Azimuth: math.Pi * 0.16, Elevation: 0.48, Strength: 0.36, ShadowRGB: shadowWarm}
+	case game.TimeEvening:
+		return ShadowLight{Azimuth: math.Pi * 0.18, Elevation: 0.40, Strength: 0.42, ShadowRGB: shadowWarm}
+	case game.TimeNight:
+		return ShadowLight{Azimuth: math.Pi * 0.30, Elevation: 1.05, Strength: 0.24, ShadowRGB: shadowCool}
+	default: // TimeNoon
+		return ShadowLight{Azimuth: math.Pi * 0.28, Elevation: 0.85, Strength: 0.44, ShadowRGB: shadowWarm}
 	}
-	return ShadowLight{Azimuth: math.Pi * 0.28, Elevation: 0.85, Strength: 0.42}
 }
 
 // ShadowProj is the ground-plane transform of a shadow, relative to the foot.
@@ -256,6 +277,7 @@ type ShadowProj struct {
 	OffsetY float64
 	Blur    float64 // penumbra spread in px
 	Alpha   float64 // opacity 0..1
+	RGB     [3]float64
 }
 
 // ProjectShadow computes the ground projection for an object of the given
@@ -271,6 +293,10 @@ func ProjectShadow(l ShadowLight, height, lift float64) ShadowProj {
 		Shear:   length * cosA * 0.3,
 		OffsetX: lift * length * cosA,
 		OffsetY: lift * length * sinA * foreshorten,
+		RGB:     l.ShadowRGB,
+	}
+	if p.RGB == [3]float64{} {
+		p.RGB = shadowWarm
 	}
 	p.Blur = 0.6 + height*0.012*length + lift*0.05
 	a := l.Strength / (1 + lift*0.02)
@@ -308,11 +334,12 @@ func opaqueBottom(sp *ebiten.Image) int {
 	return bottom
 }
 
-// DrawGroundShadow draws a short shadow for depth: the silhouette is flipped
-// across the ground plane from its lowest opaque pixel, skewed by the light,
-// softened by a height-scaled penumbra, plus an outline-following drop of the
-// silhouette itself so the shading comes from the contour, not a flat line.
-func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX float64, flip bool, p ShadowProj) {
+
+// drawGroundShadow is the shared rasterizer. When contact is true it also
+// draws the small outline-following drop that acts as the sprite's contact
+// shadow; buildings pass contact=false because BakeBuildingShadowRGBA already
+// supplies their ground-contact layer.
+func drawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX float64, flip bool, p ShadowProj, contact bool) {
 	if p.Alpha <= 0.01 {
 		return
 	}
@@ -329,14 +356,14 @@ func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX flo
 		fx = -sx
 	}
 
-	// Outline drop: the silhouette shifted slightly along the light direction.
-	{
+	if contact {
+		// Outline drop: the silhouette shifted slightly along the light direction.
 		op := newPixelDrawOptions()
 		op.GeoM.Translate(-sw*anchorX, -sh)
 		op.GeoM.Scale(fx, sy)
 		dx := math.Max(-3, math.Min(3, p.Shear*4))
 		op.GeoM.Translate(footX+dx, groundY+math.Max(1, p.ScaleY*4))
-		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
+		op.ColorScale.Scale(float32(p.RGB[0]), float32(p.RGB[1]), float32(p.RGB[2]), 1)
 		op.ColorScale.ScaleAlpha(float32(p.Alpha * 0.45))
 		snapGeoMTranslation(&op.GeoM)
 		dst.DrawImage(sp, op)
@@ -353,17 +380,30 @@ func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX flo
 		op.GeoM.Scale(fx, -sy*p.ScaleY)
 		op.GeoM.Skew(math.Atan(p.Shear), 0)
 		op.GeoM.Translate(footX+p.OffsetX+t[0], groundY+p.OffsetY+t[1])
-		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
+		op.ColorScale.Scale(float32(p.RGB[0]), float32(p.RGB[1]), float32(p.RGB[2]), 1)
 		op.ColorScale.ScaleAlpha(float32(p.Alpha * t[2]))
 		snapGeoMTranslation(&op.GeoM)
 		dst.DrawImage(trimmed, op)
 	}
 }
 
+// DrawGroundShadow draws the full ground shadow for depth: contact drop plus
+// the light-direction projected silhouette.
+func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX float64, flip bool, p ShadowProj) {
+	drawGroundShadow(dst, sp, footX, groundY, sx, sy, anchorX, flip, p, true)
+}
+
+// DrawCastShadow draws only the directional projected silhouette ??used for
+// buildings whose contact shadow is already baked by BakeBuildingShadowRGBA,
+// so the two systems complement instead of double-drawing the same pixels.
+func DrawCastShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX float64, flip bool, p ShadowProj) {
+	drawGroundShadow(dst, sp, footX, groundY, sx, sy, anchorX, flip, p, false)
+}
+
 // noGroundShadow reports flat or light-emitting props that cast no projected shadow.
 func noGroundShadow(id string) bool {
 	switch id {
-	case "campfire", "candles", "flowers", "mushrooms", "reeds", "shells", "planter":
+	case "campfire", "candles", "lantern", "flowers", "mushrooms", "reeds", "shells", "planter":
 		return true
 	}
 	return len(id) > 7 && (id[:7] == "tavern_" || id[:7] == "chapel_")

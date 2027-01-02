@@ -147,6 +147,15 @@ func LoadAssets() (*Assets, error) {
 			a.Buildings[id] = im
 		}
 	}
+	// P4 regional facade variants: <city>_<id>.png overrides the base sprite
+	// for that city's town zone (same dimensions/anchors, recoloured theme).
+	for _, city := range BuildingVariantCities() {
+		for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
+			if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/buildings/%s_%s.png", city, id)); im != nil {
+				a.Buildings[city+"_"+id] = im
+			}
+		}
+	}
 	for _, id := range []string{
 		"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
 		"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",

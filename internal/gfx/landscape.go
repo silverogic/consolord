@@ -322,23 +322,28 @@ func meleeDisplacement(p float64) float64 {
 	}
 }
 func lightWindows(dst *ebiten.Image, id string, x, y, w, h float32, tick int) {
-	var lights [][2]float32
-	switch id {
-	case "tavern":
-		lights = [][2]float32{{.33, .48}, {.75, .47}, {.74, .22}}
-	case "market":
-		lights = [][2]float32{{.5, .32}}
-	case "chapel":
-		lights = [][2]float32{{.48, .53}}
-	case "smithy":
-		lights = [][2]float32{{.68, .27}}
-	case "cottage":
-		lights = [][2]float32{{.22, .26}, {.78, .26}}
-	default:
-		lights = [][2]float32{{.5, .36}}
+	// Window glow anchors live in the building metadata table so sprite
+	// swaps only require updating building_meta.go, not this function.
+	// x,y is the sprite's bottom-left ground point; WindowPoint.V is measured
+	// from the TOP of the sprite, so the pane centre sits at y-h+h*V.
+	pts := []WindowPoint{{0.5, 0.36, 0, 0}}
+	if m, ok := BuildingMetaFor(id); ok && len(m.WindowPoints) > 0 {
+		pts = m.WindowPoints
 	}
-	for _, pt := range lights {
-		drawGlow(dst, x+w*pt[0], y-h*pt[1], tick, true)
+	for _, pt := range pts {
+		cx := x + w*float32(pt.U)
+		cy := y - h + h*float32(pt.V)
+		// Warm lit pane behind the glow so the window reads "occupied" at
+		// night, sized to the painted window via the meta W/H fractions.
+		pw, ph := w*float32(pt.W), h*float32(pt.H)
+		if pw <= 0 {
+			pw = w * 0.07
+		}
+		if ph <= 0 {
+			ph = h * 0.09
+		}
+		vector.DrawFilledRect(dst, cx-pw/2, cy-ph/2, pw, ph, color.RGBA{0xF2, 0xB4, 0x5C, 190}, false)
+		drawGlow(dst, cx, cy, tick, true)
 	}
 }
 
