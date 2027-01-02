@@ -28,7 +28,20 @@ go run ./cmd/previewproof -out proof/viewport-preview -preset full
 
 # QA fail 조합 발견 시 비정상 종료 코드(2) 반환 (CI 게이트용)
 go run ./cmd/previewproof -out proof/viewport-preview -fail-on-anomaly
+
+# 장비 P1 프리셋: 6슬롯 레시피·클래스·4방향·4체형·아이템·P0 NPC(선술집 주인/주교) + bald 검증
+go run ./cmd/previewproof -out proof/gear-p1/previewproof -preset gear -fail-on-anomaly
 ```
+
+## `-preset gear` 구성 (P1)
+
+- `class`: 플레이어 4직업(기사/궁수/상인/마법사) + 바인딩된 모든 의상 레시피 착용 정면
+- `dir4`: 모든 의상의 down/right/up/left 4방향
+- `body`: balanced/compact/broad/tall 4체형 × 대표 의상(knight_plate, tavern_overalls, bishop_robe)
+- `item`: 장비 아이템 연동(망토/가방 별칭, 신발, 무기)
+- `motion`: 걷기(stride0)/공격 자세의 장비 착용
+- `edge`/`npc`: P0 NPC(tavern_keeper, bishop) 프리셋 + bald(머리카락·수염·머리장식 없음) down/right/up/left 검증
+- 추가 산출물: `viewport_gear_npc_sheet.png` (NPC P0 프리셋 & bald 240px 시트)
 
 ## 생성 산출물
 
@@ -36,7 +49,8 @@ go run ./cmd/previewproof -out proof/viewport-preview -fail-on-anomaly
 - `viewport_4dir_sheet.png`: 4방향(정면/우측/후면/좌측 반전) 240px 비교 시트
 - `viewport_body_matrix.png`: 4체형(balanced/compact/broad/tall) 맨몸 및 장비 착용 240px 비교 시트
 - `viewport_hair_beard_sheet.png`: 헤어와 수염 240px 비교
-- `qa-report.json` / `qa-report.md`: 조합별 해상도 정합, 바운딩 박스, 투명 여백(T/B/L/R), 발바닥 정렬 오차, 이상 조합 탐지(`empty_sprite`, `resolution_mismatch`, `canvas_clipping`, `tiny_silhouette`, `oversized_silhouette`, `foot_alignment_drift`, `foot_alignment_drift_72px`, `center_offset_excessive`, `viewport_scale_inconsistency`) 요약
+- `viewport_gear_npc_sheet.png`: (`-preset gear` 전용) P0 NPC(선술집 주인·주교) 프리셋/bald 4방향 240px 시트
+- `qa-report.json` / `qa-report.md`: 조합별 해상도 정합, 바운딩 박스, 투명 여백(T/B/L/R), 발바닥 정렬 오차, 이상 조합 탐지(`empty_sprite`, `resolution_mismatch`, `canvas_clipping`, `tiny_silhouette`, `oversized_silhouette`, `foot_alignment_drift`, `foot_alignment_drift_72px`, `center_offset_excessive`, `viewport_scale_inconsistency`) 요약. 장비 레이어 팔레트/프린지/재질/방향 유사도 QA는 `cmd/generate-gear`가 별도로 검사한다.
 
 ## 잘림과 발 정렬 재현
 
