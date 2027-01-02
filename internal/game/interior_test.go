@@ -67,13 +67,13 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	if tm.Width != 35 || tm.Height != 14 {
 		t.Fatalf("tavern interior size = %dx%d, want 35x14", tm.Width, tm.Height)
 	}
-	wantTavern := map[rune]int{'F': 1, 'K': 5, 'R': 2, 't': 5, 'O': 4, 'f': 5, 'C': 44, '#': 75, '|': 6, '-': 14}
+	wantTavern := map[rune]int{'F': 1, 'K': 5, 'R': 2, 't': 5, 'h': 20, 'O': 4, 'f': 5, 'C': 40, '#': 75, '|': 6, '-': 14}
 	for ch, want := range wantTavern {
 		if got := countTile(tm, ch); got != want {
 			t.Fatalf("tavern tile %q count = %d, want %d", ch, got, want)
 		}
 	}
-	for _, ch := range []rune{'F', 't', 'O'} {
+	for _, ch := range []rune{'F', 't', 'O', 'h'} {
 		if !isSolidTile(ch) {
 			t.Fatalf("tavern marker %q should remain solid", ch)
 		}

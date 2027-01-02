@@ -102,7 +102,89 @@ func solveBody(action MotionState, t float64) bodyPose {
 	return solveBodyForSpec(action, t, BaseCharacterSpec())
 }
 
+// Seated pose tuning adapted from the Sit P0 prototype (sit_p0.go) onto the
+// main-line 128x160 skeleton (1 logical unit = 0.9 HD px at target height 72):
+//   - seat top plane: chair rows 35..41 of 56 at TargetH 32 = 10.3 HD px
+//   - seated hip centre sits ~2 HD px above the seat plane (live ~12.3 HD px)
+//   - torso compresses to 82% and leans forward 0.20 rad (hunch)
+//   - hips shift 2.6 units back toward the backrest; knees/feet project
+//     forward 5.5 units in the side view; feet stay on the standing sole row.
+const (
+	sitHipY         = 12.6
+	sitHipZ         = -2.6
+	sitSpineFactor  = 0.82
+	sitLean         = 0.20
+	sitFootZ        = 5.5
+	sitFootSpread   = 4.2
+	sitHandDropY    = -12.6 // pre-0.9-scaling shoulder offset
+	sitHandForwardZ = 3.4
+)
+
+func clamp01(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+func sitActionAmount(t float64) float64 {
+	// phase 0 -> standing, phase 0.5 -> fully seated, phase 1 -> standing
+	if t <= 0.5 {
+		return smoothStep(clamp01(t / 0.5))
+	}
+	return smoothStep(clamp01((1 - t) / 0.5))
+}
+
 func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPose {
+	sit := 0.0
+	if action == MotionSit || action == MotionStand {
+		sit = sitActionAmount(t)
+	}
+	return solveBodySeated(action, t, sit, 2.0, spec)
+}
+
+// solveBodyForPose resolves the body pose for a full MotionPose, including
+// the seated blend (pose.Sit) and seated idle breathing (baked into the
+// chest/head/shoulders so base body and gear/hair layers stay in sync).
+func solveBodyForPose(pose MotionPose, spec CharacterSpec) bodyPose {
+	dir := pose.Facing
+	if dir == DirLeft {
+		dir = DirRight
+	}
+	// Compensate the 2.5D projection so seated soles land on the same visual
+	// baseline row as the standing pose in every facing direction.
+	sitFootY := 2.0
+	switch dir {
+	case DirDown:
+		sitFootY = 2.0 + 0.25*sitFootZ
+	case DirUp:
+		sitFootY = 2.0 - 0.25*sitFootZ
+	case DirRight:
+		sitFootY = 2.0 - 0.25*sitFootZ*math.Sin(0.06)
+	}
+	sit := 0.0
+	if pose.Action == MotionSit || pose.Action == MotionStand {
+		sit = clamp01(pose.Sit)
+	}
+	t := float64(pose.Phase) / 1000.0
+	b := solveBodySeated(pose.Action, t, sit, sitFootY, spec)
+	if sit > 0 && pose.Action == MotionSit {
+		breath := math.Sin(2*math.Pi*t) * 0.5 * sit
+		b.chest.y += breath
+		b.head.y += breath
+		for i := 0; i < 2; i++ {
+			b.shoulder[i].y += breath
+			b.elbow[i].y += breath
+			b.fist[i].y += breath
+		}
+	}
+	return b
+}
+
+func solveBodySeated(action MotionState, t, sit, sitFootY float64, spec CharacterSpec) bodyPose {
 	var b bodyPose
 	legScale := spec.LegLengthScale
 	if legScale <= 0 {
@@ -126,6 +208,8 @@ func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPos
 	amount := ramp(t, 0, .32) * (1 - ramp(t, .68, 1))
 	baseHip := 2.0 + 14.5*legScale
 	lean, hipHeight, shift, sway := 0.0, baseHip, 0.0, 0.0
+	sit = clamp01(sit)
+	spineFactor := 1.0
 	switch action {
 	case MotionWalk, MotionRun:
 		// Smooth continuous 2-step gait cycle (theta = 0 planted, pi/2 left lead, pi passing, 3pi/2 right lead).
@@ -139,11 +223,6 @@ func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPos
 			lean = 0.04 * strideAmp
 			hipHeight = (baseHip - 0.1) + 0.5*strideAmp
 		}
-	case MotionSit:
-		// Hips drop into a crouch. Spine length is unchanged.
-		hipHeight = baseHip - 6.5*legScale*amount
-		shift = 2 * amount
-		lean = .28 * amount
 	case MotionAttack:
 		strike := ramp(t, .28, .52) * (1 - ramp(t, .63, 1))
 		lean = .36*strike - .12*amount
@@ -162,10 +241,18 @@ func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPos
 		hipHeight -= (baseHip - 7.0) * amount
 		shift = -math.Sin(lean) * 4
 	}
+	if sit > 0 {
+		// Seated: hips settle on the chair seat plane, torso hunches and
+		// compresses, pelvis shifts slightly back toward the backrest.
+		hipHeight = baseHip + (sitHipY-baseHip)*sit
+		shift = sitHipZ * sit
+		lean = sitLean * sit
+		spineFactor = 1 + (sitSpineFactor-1)*sit
+	}
 	b.tilt = lean
 	b.hip = joint{sway, hipHeight, shift}
 	axis := joint{0, math.Cos(lean), math.Sin(lean)}
-	scaledSpine := spine * torsoScale
+	scaledSpine := spine * torsoScale * spineFactor
 	scaledLegLink := legLink * legScale
 	scaledArmLink := armLink * (0.5 + 0.5*torsoScale)
 	b.chest = b.hip.add(axis.mul(scaledSpine))
@@ -218,10 +305,6 @@ func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPos
 			}
 		}
 		switch action {
-		case MotionSit:
-			foot = blend(foot, joint{s * 4.2, 2, 2}, amount)
-			hand = blend(hand, b.shoulder[i].add(joint{s * 1.4, -8.5, .7}), amount)
-			pole = joint{s * .12, -.05, 0}
 		case MotionAttack:
 			strike := ramp(t, .28, .55)
 			if i == 1 {
@@ -245,11 +328,19 @@ func solveBodyForSpec(action MotionState, t float64, spec CharacterSpec) bodyPos
 			hand = blend(hand, joint{s * 4.2, 3, 3}, amount)
 			pole = joint{0, -.2, -.3}
 		}
+		if sit > 0 {
+			foot = blend(foot, joint{s * sitFootSpread, sitFootY, sitFootZ}, sit)
+			hand = blend(hand, b.shoulder[i].add(joint{s * 1.2, sitHandDropY, sitHandForwardZ}), sit)
+			pole = joint{s * .12, -.05, 0}
+		}
 		// Same shorter reach in every empty-hand pose.
 		hand = b.shoulder[i].add(hand.sub(b.shoulder[i]).mul(0.90))
 		kneePole := joint{0, .15, 1}
 		if gait {
 			kneePole = joint{0, .1, 1}
+		}
+		if sit > 0 {
+			kneePole = joint{0, .9, .8}
 		}
 		b.knee[i], b.ankle[i] = bend(b.pelvis[i], foot, kneePole, scaledLegLink)
 		b.elbow[i], b.fist[i] = bend(b.shoulder[i], hand, pole, scaledArmLink)
@@ -645,7 +736,7 @@ func baseFrame(p MotionPose) *image.NRGBA {
 }
 
 func baseFrameForSpec(p MotionPose, spec CharacterSpec) *image.NRGBA {
-	b := solveBodyForSpec(p.Action, float64(p.Phase)/1000, spec)
+	b := solveBodyForPose(p, spec)
 	dir := p.Facing
 	side := dir == DirRight || dir == DirLeft
 	at := func(v joint) image.Point { return b.project(v, dir) }
@@ -657,10 +748,6 @@ func baseFrameForSpec(p MotionPose, spec CharacterSpec) *image.NRGBA {
 		a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 		k = k.Add(kneeNudge(p, i, side))
 		f = f.Add(stepNudge(p, i, side))
-		if dir == DirUp && p.Action == MotionSit {
-			// Back view projects the seated forward foot offset upward; re-plant the soles.
-			f.Y++
-		}
 		// Short, sturdy pillar legs with smooth 3-tone directional shading and narrow gap.
 		legSeam := flesh[1]
 		c.drawRoundedLimb(a, k, max(2.2, 3.3+rDelta), max(2.1, 3.1+rDelta), flesh, legSeam)

@@ -437,7 +437,7 @@ func main() {
 	playerImg := gfx.RenderAvatarStillRGBA(gfx.DefaultClassAvatar("knight", "warm", "calm", "", "brown").Appearance(), gfx.DirDown)
 	propSprites := map[string]*image.RGBA{}
 	player := func(tx, ty int) *proofPlayer { return &proofPlayer{tileX: tx, tileY: ty, sprite: playerImg} }
-	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
+	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 8))
 	tavernBedroom := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(30, 6))
 	chapelSteps := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 6))
 	chapelFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 8))
@@ -485,13 +485,17 @@ func main() {
 	savePNG(filepath.Join(outDir, "bald_character_sheet.png"), baldSheet)
 
 	// Layering sheets: same room with the player behind vs in front of furniture.
-	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 5))
-	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
+	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 4))
+	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 8))
 	savePNG(filepath.Join(outDir, "layering_tavern.png"), sideBySide(tavernBehind, tavernInFront, pad))
 
 	chapelBehind := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(10, 8))
 	chapelInFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(10, 10))
 	savePNG(filepath.Join(outDir, "layering_chapel.png"), sideBySide(chapelBehind, chapelInFront, pad))
+
+	// Sit P1 proofs: seated 4 directions (incl. bald), gear matrix, transition
+	// strip, chair layer breakdown and full tavern Y-sort scene.
+	renderSitP1Proof(outDir)
 }
 
 type proofPlayer struct {
@@ -504,6 +508,8 @@ type proofLayer struct {
 	footX   float64
 	footY   float64
 	anchorX float64
+	layer   int
+	player  bool
 }
 
 func sideBySide(a, b *image.RGBA, pad int) *image.RGBA {
@@ -528,6 +534,8 @@ func renderProofInterior(tm *game.TileMap, zone game.ZoneType, propCache map[str
 			footX:   float64(p.tileX*32 + 16),
 			footY:   float64(p.tileY*32 + 30),
 			anchorX: 0.5,
+			layer:   0,
+			player:  true,
 		})
 	}
 	for _, prop := range gfx.InteriorProps(tm, zone) {
@@ -543,7 +551,7 @@ func renderProofInterior(tm *game.TileMap, zone game.ZoneType, propCache map[str
 			ax = 0.5
 		}
 		layers = append(layers, proofLayer{
-			sp: scaleNN(sp, w, h), footX: prop.FootX, footY: prop.FootY, anchorX: ax,
+			sp: scaleNN(sp, w, h), footX: prop.FootX, footY: prop.FootY, anchorX: ax, layer: prop.Layer,
 		})
 	}
 	// Chapel P1: bishop actor on the dais (marker B), elevated by
@@ -560,10 +568,19 @@ func renderProofInterior(tm *game.TileMap, zone game.ZoneType, propCache map[str
 			}
 		}
 	}
-	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
+	sort.SliceStable(layers, func(i, j int) bool {
+		if layers[i].footY != layers[j].footY {
+			return layers[i].footY < layers[j].footY
+		}
+		return layers[i].layer < layers[j].layer
+	})
 	for _, l := range layers {
 		x0 := int(math.Round(l.footX - float64(l.sp.Bounds().Dx())*l.anchorX))
 		y0 := int(math.Round(l.footY - float64(l.sp.Bounds().Dy())))
+		if l.player {
+			// Mirror live bob: -4 screen px shift (box bottom 4 px below groundY).
+			y0 += 4
+		}
 		blit(img, l.sp, x0, y0)
 	}
 	return img

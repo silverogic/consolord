@@ -7,6 +7,7 @@ import (
 )
 
 func (e *Engine) StartCombat(monsterID string, mx, my int, fromMap bool) {
+	e.ClearSitting()
 	mon, ok := e.Cat.MonsterByID[monsterID]
 	if !ok {
 		return

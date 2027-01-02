@@ -11,14 +11,14 @@ var tavernInteriorRows = []string{
 	"############################       ",
 	"#..F......KKKKK............#       ",
 	"#.f......................f.#       ",
-	"#..O.......................|-------",
-	"#...t....CCCCCCCCC....t....|..R...#",
-	"#........CCCCCCCCC.........|..R...#",
-	"#........CCCCtCCCC................#",
-	"#........CCCCCCCCC.........|......#",
-	"#........CCCCCCCCC.......O.|....f.#",
-	"#...t.................t....|-------",
-	"#..........................#       ",
+	"#..Oh.................h....|-------",
+	"#..hth...CCCCCCCCC...hth...|..R...#",
+	"#...h....CCCChCCCC....h....|..R...#",
+	"#........CCChthCCC................#",
+	"#........CCCChCCCC.........|......#",
+	"#...h....CCCCCCCCC....h..O.|....f.#",
+	"#..hth...............hth...|-------",
+	"#...h.................h....#       ",
 	"#.O..........@.............#       ",
 	"#......f...........f.....O.#       ",
 	"############<<<#############       ",
@@ -126,11 +126,12 @@ func (e *Engine) LoadCurrentMap() {
 		PlayerX:   px,
 		PlayerY:   py,
 	}
+	e.resetSeating()
 }
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', ' ', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't',
+	case '#', ' ', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't', 'h',
 		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'Z', 'p', 'N', 'b':
 		return true
 	default:
@@ -201,7 +202,7 @@ func (e *Engine) monsterBySymbol(ch rune) (data.MonsterDef, bool) {
 
 // Move moves the player 1 tile on the 2D map and handles collisions/pickups/encounters.
 func (e *Engine) Move(dx, dy int) {
-	if e.Screen != ScreenExplore || e.Map == nil {
+	if e.Screen != ScreenExplore || e.Map == nil || e.IsSitting() {
 		return
 	}
 	nx := e.Map.PlayerX + dx
@@ -336,7 +337,7 @@ func (e *Engine) handleForage() {
 
 // NearbyFacility inspects a 2-tile radius around the player for contextual hints and [E] interaction.
 func (e *Engine) NearbyFacility() rune {
-	if e.Map == nil {
+	if e.Map == nil || e.IsSitting() {
 		return 0
 	}
 	px, py := e.Map.PlayerX, e.Map.PlayerY
@@ -378,7 +379,7 @@ func (e *Engine) NearbyFacility() rune {
 
 // Interact triggers the nearby facility when the player presses [E] or [Enter].
 func (e *Engine) Interact() {
-	if e.Screen != ScreenExplore {
+	if e.Screen != ScreenExplore || e.IsSitting() {
 		return
 	}
 	switch e.NearbyFacility() {

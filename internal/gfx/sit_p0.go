@@ -56,7 +56,7 @@ func isSitFrame(frame string) bool {
 // (matching the main-line side renderer convention where DirLeft is flipped
 // from DirRight).
 func SitP0Pose(dir FacingDir) MotionPose {
-	p := MotionPose{Action: MotionSit, Phase: 500, Frame: "sit", Facing: dir, ScaleY: 1}
+	p := MotionPose{Action: MotionSit, Phase: 500, Frame: "sit", Facing: dir, ScaleY: 1, Sit: 1}
 	if dir == DirRight || dir == DirLeft {
 		p.Rig.Torso.DX = SitP0SideBodyShift
 		p.Rig.Head.DX = SitP0SideBodyShift
@@ -95,10 +95,13 @@ func SeatSurfacePxForCanvas(row int) float64 {
 // image upload) and keeps the seated P0 prototype reproducible from
 // cmd/sitproof. Seated frames are routed through the main-line MotionSit pose.
 func RenderPoseRGBA(spec data.AvatarSpec, pose MotionPose) (*image.NRGBA, error) {
-	if isSitFrame(pose.Frame) {
+	if isSitFrame(pose.Frame) && pose.Action == MotionIdle {
 		pose.Action = MotionSit
 		if pose.Phase == 0 {
 			pose.Phase = 500
+		}
+		if pose.Sit == 0 {
+			pose.Sit = 1
 		}
 	}
 	return RenderAvatarCPU(spec, pose, 1)

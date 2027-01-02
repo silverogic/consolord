@@ -19,9 +19,16 @@ const (
 	MotionHurt
 	MotionRun
 	MotionSit
+	MotionStand
 	MotionBow
 	MotionPull
 	MotionSupine
+)
+
+// Sit transition timings (ticks @60fps, ~0.10s each, matching plan §3.5).
+const (
+	sitDownFrames = 6
+	standFrames   = 6
 )
 
 // PartOffset defines per-layer pixel offset & subtle tilt for MapleStory-style rigged animation.
@@ -68,6 +75,7 @@ type MotionPose struct {
 	ScaleY     float64   // strictly 1.0 (zero rubbery stretching)
 	Facing     FacingDir // 4-directional facing (DirRight, DirLeft, DirDown, DirUp)
 	FacingLeft bool      // true when Facing == DirLeft
+	Sit        float64   // seated blend 0..1 for MotionSit/MotionStand
 }
 
 // MotionController is the shared animation interface implemented by players, layered NPCs, and monsters.
@@ -218,6 +226,11 @@ func DefaultMotionRegistry() *MotionRegistry {
 			MotionAttack: AttackClip{},
 			MotionTalk:   TalkClip{},
 			MotionHurt:   HurtClip{},
+			MotionSit:    SitClip{},
+			MotionStand:  SitClip{},
+			MotionSupine: LyingClip{},
+			MotionBow:    BowClip{},
+			MotionPull:   PullClip{},
 		},
 	}
 }
@@ -280,6 +293,11 @@ func (m *HumanoidMotion) Update() {
 	if m.Timer > 0 {
 		m.Timer--
 		if m.Timer == 0 {
+			if m.State == MotionSit {
+				// Seated idle loop persists until StandUp/Trigger(MotionStand).
+				m.DX, m.DY = 0, 0
+				return
+			}
 			m.State = MotionIdle
 			m.DX, m.DY = 0, 0
 		}
@@ -309,7 +327,13 @@ func (m *HumanoidMotion) Trigger(state MotionState, dx, dy float64) {
 		m.MaxTime = dur
 		// Start immediately at frame 1 of stride (dur-1) for zero 1-frame keypress freeze
 		m.Timer = max(1, dur-1)
-	case MotionSit, MotionSupine, MotionBow, MotionPull:
+	case MotionSit:
+		m.MaxTime = sitDownFrames
+		m.Timer = sitDownFrames
+	case MotionStand:
+		m.MaxTime = standFrames
+		m.Timer = standFrames
+	case MotionSupine, MotionBow, MotionPull:
 		m.MaxTime = 64
 		m.Timer = 64
 	case MotionAttack, MotionTalk, MotionHurt:
@@ -344,6 +368,42 @@ func footShift(elapsed int, dir FacingDir, bob float64) PartOffset {
 }
 func (m *HumanoidMotion) Pose(tick int) MotionPose {
 	clip := m.Registry.Get(m.State)
+	if m.State == MotionSit {
+		if m.Timer > 0 && m.MaxTime > 0 {
+			prog := 1.0 - float64(m.Timer)/float64(m.MaxTime)
+			sitAmt := smoothStep(clamp01(prog))
+			return MotionPose{
+				Action: MotionSit, Phase: int(prog * 1000), Frame: "sit",
+				Rig: RigPose{ScaleY: 1}, ScaleY: 1, Sit: sitAmt,
+				Facing: m.facing, FacingLeft: m.facing == DirLeft,
+			}
+		}
+		// Seated idle loop: 120-tick breathing cycle + periodic eye blink.
+		dur := float64(max(1, clip.Duration()))
+		prog := math.Mod(float64(tick)+m.PhaseShift*15.0, dur) / dur
+		rig := clip.Evaluate(prog, m.steps)
+		if rig.ScaleY == 0 {
+			rig.ScaleY = 1
+		}
+		rig.Blink = (tick+int(m.PhaseShift*31))%191 >= 185
+		return MotionPose{
+			Action: MotionSit, Phase: int(prog * 1000), Frame: "sit",
+			Rig: rig, ScaleY: rig.ScaleY, Sit: 1,
+			Facing: m.facing, FacingLeft: m.facing == DirLeft,
+		}
+	}
+	if m.State == MotionStand && m.Timer > 0 && m.MaxTime > 0 {
+		prog := 1.0 - float64(m.Timer)/float64(m.MaxTime)
+		frame := "idle"
+		if prog < 0.5 {
+			frame = "sit"
+		}
+		return MotionPose{
+			Action: MotionStand, Phase: int(prog * 1000), Frame: frame,
+			Rig: RigPose{ScaleY: 1}, ScaleY: 1, Sit: 1 - smoothStep(clamp01(prog)),
+			Facing: m.facing, FacingLeft: m.facing == DirLeft,
+		}
+	}
 	if m.IsMoving() {
 		offX, offY, bob, _, scY := computeWalkTransform(m.Timer, m.steps, tick, m.DX, m.DY, 1.0)
 		prog := 1.0 - float64(m.Timer)/float64(max(1, m.MaxTime))
@@ -371,7 +431,7 @@ func (m *HumanoidMotion) Pose(tick int) MotionPose {
 		// Decouple gait animation cadence from single-tile travel speed:
 		// 1 full left+right gait cycle spans 2 tile steps (50% slower cadence, 2x period:
 		// walk = 28 ticks/cycle, run = 18 ticks/cycle) while keeping move speed unchanged.
-		gaitPhase := int(((float64(m.steps%2) + prog) * 0.5) * 1000) % 1000
+		gaitPhase := int(((float64(m.steps%2)+prog)*0.5)*1000) % 1000
 		return MotionPose{
 			Action: m.State, Phase: gaitPhase, Frame: frame, FootShift: footShift(m.MaxTime-m.Timer, m.facing, bob),
 			Rig:        rig,
@@ -430,9 +490,11 @@ func (d DirectionalClip) Evaluate(progress float64, _ int) RigPose {
 type SitClip struct{}
 
 func (SitClip) Name() string  { return "sit" }
-func (SitClip) Duration() int { return 1 }
-func (SitClip) Loop() bool    { return false }
+func (SitClip) Duration() int { return 120 }
+func (SitClip) Loop() bool    { return true }
 func (SitClip) Evaluate(progress float64, _ int) RigPose {
+	// Seated breathing is driven by the body pose phase (chest/head/shoulders
+	// rise ~1 canvas px on inhale); head-mounted layers follow headCenterForPose.
 	return RigPose{ScaleY: 1.0}
 }
 

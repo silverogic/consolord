@@ -86,6 +86,7 @@ func paperDollCacheKey(spec data.AvatarSpec, pose MotionPose) string {
 		fmt.Sprintf("phase=%d", quantPhase),
 		"frame=" + frame,
 		fmt.Sprintf("blink=%d", blink),
+		fmt.Sprintf("sit=%d", int(math.Round(pose.Sit*100))),
 		"rig=" + rig,
 	}
 	return strings.Join(fields, "|")

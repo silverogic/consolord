@@ -173,22 +173,91 @@ func TestInteriorPropsTavernLayout(t *testing.T) {
 	props := InteriorProps(tm, game.ZoneTavern)
 
 	want := map[string]int{
-		"tavern_hearth": 1, // F
-		"tavern_bar":    1, // 5-tile K run -> one centered counter
-		"tavern_bed":    1, // 2-tile R run in the side bedroom -> one bed
-		"tavern_table":  5, // t
-		"barrel":        4, // O
-		"planter":       5, // f
+		"tavern_hearth":           1, // F
+		"tavern_bar":              1, // 5-tile K run -> one centered counter
+		"tavern_bed":              1, // 2-tile R run in the side bedroom -> one bed
+		"tavern_table_plain":      5, // t (stools removed, standalone table)
+		"tavern_table":            0, // legacy baked-stool table is no longer emitted
+		"barrel":                  4, // O
+		"planter":                 5, // f
+		"tavern_chair_down_back":  5,
+		"tavern_chair_down_front": 5,
+		"tavern_chair_up_back":    5,
+		"tavern_chair_up_front":   5,
+		"tavern_chair_side_back":  10,
+		"tavern_chair_side_front": 10,
 	}
 	for id, n := range want {
 		if got := countProps(props, id); got != n {
 			t.Fatalf("tavern prop %s count = %d, want %d", id, got, n)
 		}
 	}
+	totalChairs := 0
+	for _, p := range props {
+		if p.SeatID != "" {
+			totalChairs++
+			if p.FootY != float64(p.TileY*32+30) || p.FootX != float64(p.TileX*32+16) {
+				t.Fatalf("chair prop %s foot anchor wrong: %+v", p.ID, p)
+			}
+		}
+	}
+	if totalChairs != 40 {
+		t.Fatalf("chair layer props = %d, want 40 (20 seats x back/front)", totalChairs)
+	}
 	for i := 1; i < len(props); i++ {
 		if props[i].FootY < props[i-1].FootY {
 			t.Fatalf("props not sorted by FootY: %v then %v", props[i-1], props[i])
 		}
+		if props[i].FootY == props[i-1].FootY {
+			if props[i].FootX < props[i-1].FootX {
+				t.Fatalf("props same FootY not sorted by FootX: %v then %v", props[i-1], props[i])
+			}
+			if props[i].FootX == props[i-1].FootX && props[i].Layer < props[i-1].Layer {
+				t.Fatalf("props same FootY/FootX not sorted by Layer: %v then %v", props[i-1], props[i])
+			}
+		}
+	}
+	// Centre-table chair pairs: (13,5) faces down, (12,6)/(14,6) are side chairs.
+	back, ok := findProp(props, "tavern_chair_down_back")
+	_ = back
+	for _, p := range props {
+		if p.SeatID == "tavern:13,5" {
+			if p.Layer == -1 {
+				back = p
+				ok = true
+			}
+		}
+	}
+	if !ok || back.ID != "tavern_chair_down_back" || back.TileX != 13 || back.TileY != 5 ||
+		back.FootX != 13*32+16 || back.FootY != 5*32+30 || back.TargetH != 32 || back.Flip {
+		t.Fatalf("unexpected chair back at (13,5): %+v", back)
+	}
+	var front InteriorProp
+	for _, p := range props {
+		if p.SeatID == "tavern:13,5" && p.Layer == 1 {
+			front = p
+		}
+	}
+	if front.ID != "tavern_chair_down_front" || front.FootX != back.FootX || front.FootY != back.FootY ||
+		front.TargetH != back.TargetH || front.Flip != back.Flip {
+		t.Fatalf("chair front does not match back layer: back=%+v front=%+v", back, front)
+	}
+	// Left-facing side chair at (14,6) is the mirrored side variant.
+	var leftBack InteriorProp
+	for _, p := range props {
+		if p.SeatID == "tavern:14,6" && p.Layer == -1 {
+			leftBack = p
+		}
+	}
+	if leftBack.ID != "tavern_chair_side_back" || !leftBack.Flip {
+		t.Fatalf("unexpected left chair at (14,6): %+v", leftBack)
+	}
+	// Shadow footprints reflect the smaller plain table + chair layers.
+	if rx, ry, _, _ := interiorPropShadowFootprint("tavern_table_plain"); rx != 32 || ry != 8 {
+		t.Fatalf("plain table shadow footprint = %v,%v want 32,8", rx, ry)
+	}
+	if rx, ry, _, _ := interiorPropShadowFootprint("tavern_chair_down_front"); rx != 10 || ry != 4 {
+		t.Fatalf("chair shadow footprint = %v,%v want 10,4", rx, ry)
 	}
 	hearth, _ := findProp(props, "tavern_hearth")
 	if hearth.FootX != 3*HDTilePx+16 || hearth.FootY != 1*HDTilePx+30 || hearth.TargetH != 84 {
@@ -204,17 +273,30 @@ func TestInteriorPropsTavernLayout(t *testing.T) {
 	}
 	// Y-sort invariant around the centre table t(13,6): a player north of the
 	// table draws behind it, a player south draws in front of it.
-	tableAt13, found := (InteriorProp{}), false
+	tableAt13, found := InteriorProp{}, false
 	for _, p := range props {
-		if p.ID == "tavern_table" && p.TileX == 13 && p.TileY == 6 {
+		if p.ID == "tavern_table_plain" && p.TileX == 13 && p.TileY == 6 {
 			tableAt13, found = p, true
 		}
 	}
 	if !found {
-		t.Fatal("expected tavern_table at tile (13,6)")
+		t.Fatal("expected tavern_table_plain at tile (13,6)")
 	}
-	if tableAt13.FootY != 6*HDTilePx+30 {
-		t.Fatalf("unexpected table baseline: %v", tableAt13.FootY)
+	if tableAt13.FootY != 6*HDTilePx+30 || tableAt13.TargetH != 56 {
+		t.Fatalf("unexpected table spec: %+v", tableAt13)
+	}
+	// Centre table sits between its north and south chairs.
+	northChair, southChair := InteriorProp{}, InteriorProp{}
+	for _, p := range props {
+		if p.SeatID == "tavern:13,5" && p.Layer == 1 {
+			northChair = p
+		}
+		if p.SeatID == "tavern:13,7" && p.Layer == 1 {
+			southChair = p
+		}
+	}
+	if !(northChair.FootY < tableAt13.FootY && tableAt13.FootY < southChair.FootY) {
+		t.Fatalf("centre chair/table Y-sort invariants broken: north=%v table=%v south=%v", northChair.FootY, tableAt13.FootY, southChair.FootY)
 	}
 	playerBehindY := float64(5*HDTilePx + 30)
 	playerFrontY := float64(7*HDTilePx + 30)

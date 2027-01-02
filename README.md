@@ -38,6 +38,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -H=windowsgui" 
 | :--- | :--- |
 | **Title** | 이름 입력, `↑/↓` 또는 `1-4` 직업 선택, `Enter` 시작, `F1` 이어하기, `F2` 저장 불러오기, `Ctrl+L` 언어 전환, `F8` 음소거 |
 | **Explore** | `WASD` / `↑↓←→` 이동, `E` / `Enter` 상호작용, `Tab` 풀스크린 맵, `H` 사냥터/마을 전환, `M` 도시 이동, `Esc` 메인 타이틀, `:` 명령어 모드 |
+| **Seating (Tavern)** | 빈 의자 근처에서 `E` / `Enter` 앉기, 앉은 상태에서 `E` / `Enter` 또는 이동키로 일어서기 (이동·시설 상호작용 잠금, 존 전환/로드 시 자동 기립) |
 | **Command Prompt (`:`)** | `eat <food>`, `rest`, `rumor`, `buy <item> [qty]`, `sell <item> [qty]`, `equip <gear>`, `hunt`, `town`, `travel <city>`, `lang ko\|en`, `mute`, `title`, `save`, `load`, `quit` *(한글 별칭 지원)* |
 | **Tavern / Board / Travel** | 숫자키 `1-6`, `R`(숙박), `Esc`(나가기) |
 | **Market** | `↑/↓` 선택, `B` 구매, `X` 판매, `E` 장비 착용, `Esc` 나가기 |
