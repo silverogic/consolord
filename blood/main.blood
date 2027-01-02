@@ -1,6 +1,101 @@
 namespace consolord
 
-pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.IoError, std.Malformed } {
+fn run_scene_render(
+    mut store: consolord.render_assets.AssetStore,
+    scene: str,
+    out_path: str,
+    width_override: u32,
+    height_override: u32,
+    tick: i64,
+    bench: i64,
+) -> u64 needs { std.sys.Stdio, std.sys.Clock, std.sys.Fs } fails { std.sys.IoError, std.Malformed } {
+    // Current-main Alderbury maps embedded from blood/assets/maps/world.yaml.
+    let town_rows = consolord.maps_gen.alderbury_town_rows()
+    let wilds_rows = consolord.maps_gen.alderbury_wilds_rows()
+
+    let vw: u32 = if width_override > 0u32 { width_override } else if scene == "town" || scene == "town-night" { 1280u32 } else if scene == "town-full" { 1920u32 } else if scene == "tavern" { 1120u32 } else if scene == "chapel" { 928u32 } else if scene == "wilds-diag" { 960u32 } else { 1280u32 }
+    let vh: u32 = if height_override > 0u32 { height_override } else if scene == "town" || scene == "town-night" { 720u32 } else if scene == "town-full" { 896u32 } else if scene == "tavern" { 448u32 } else if scene == "chapel" { 608u32 } else if scene == "wilds-diag" { 448u32 } else { 720u32 }
+
+    let cam_x: i64 = 0i64
+    let cam_y: i64 = 0i64
+    if scene == "town" || scene == "town-night" {
+        let g = consolord.render_tiles.grid_from_rows(town_rows.clone(), consolord.render_tiles.ZONE_TOWN)
+        let (ww, wh) = consolord.render_scene.world_size(g)
+        let c = consolord.render_scene.camera_center(ww, wh, vw.to_i64(), vh.to_i64(), g.spawn_x.to_i64() * 32 + 16, g.spawn_y.to_i64() * 32 + 30)
+        cam_x = c.0
+        cam_y = c.1
+    } else if scene == "wilds-diag" {
+        cam_x = 992i64
+        cam_y = 576i64
+    }
+
+    // Warm-up + benchmark frames when requested.
+    if bench > 0i64 {
+        let f0 = render_scene_once(mut store, town_rows, wilds_rows, scene, vw, vh, cam_x, cam_y, tick)
+        let _ = f0
+        let total_ns: u64 = 0u64
+        let min_ns: u64 = 999_999_999_999u64
+        let max_ns: u64 = 0u64
+        let i: i64 = 0i64
+        while i < bench {
+            let t = std.time.Timer.start()
+            let fr = render_scene_once(mut store, town_rows, wilds_rows, scene, vw, vh, cam_x, cam_y, tick)
+            let ns = t.elapsed_ns()
+            total_ns += ns
+            if ns < min_ns { min_ns = ns }
+            if ns > max_ns { max_ns = ns }
+            i += 1
+            let _ = fr
+        }
+        let avg_ms = total_ns.to_f64() / bench.to_f64() / 1_000_000.0
+        let min_ms = min_ns.to_f64() / 1_000_000.0
+        let max_ms = max_ns.to_f64() / 1_000_000.0
+        let msg = "bench scene=${scene} frames=${bench} avg_ms=${avg_ms} min_ms=${min_ms} max_ms=${max_ms} assets=${store.count()} rgba_bytes=${store.total_rgba_bytes()}\n"
+        std.sys.Stdio.write_out(msg)?
+    }
+
+    let t = std.time.Timer.start()
+    let frame = render_scene_once(mut store, town_rows, wilds_rows, scene, vw, vh, cam_x, cam_y, tick)
+    let elapsed_ms = t.elapsed_ms()
+    let hash = frame.fnv_hash()
+    let png = frame.encode_png() catch { _ => fail std.Malformed { at: 0 } }
+    if !out_path.is_empty() {
+        std.sys.Fs.write(out_path, png)?
+    }
+    let msg = "scene=${scene} ${vw}x${vh} cam=(${cam_x},${cam_y}) png_bytes=${png.len()} hash=${hash} render_ms=${elapsed_ms} assets=${store.count()} rgba_bytes=${store.total_rgba_bytes()}\n"
+    std.sys.Stdio.write_out(msg)?
+    hash
+}
+
+fn render_scene_once(
+    mut store: consolord.render_assets.AssetStore,
+    town_rows: Vec<str>,
+    wilds_rows: Vec<str>,
+    scene: str,
+    vw: u32,
+    vh: u32,
+    cam_x: i64,
+    cam_y: i64,
+    tick: i64,
+) -> consolord.render.Frame {
+    if scene == "town" {
+        consolord.render_scene.render_alderbury_town(mut store, town_rows, vw, vh, cam_x, cam_y, consolord.render_sprites.TIME_NOON, tick)
+    } else if scene == "town-full" {
+        consolord.render_scene.render_alderbury_town(mut store, town_rows, vw, vh, 0i64, 0i64, consolord.render_sprites.TIME_NOON, tick)
+    } else if scene == "town-night" {
+        consolord.render_scene.render_alderbury_town(mut store, town_rows, vw, vh, cam_x, cam_y, consolord.render_sprites.TIME_NIGHT, tick)
+    } else if scene == "tavern" {
+        consolord.render_scene.render_tavern(mut store, vw, vh, cam_x, cam_y, tick)
+    } else if scene == "chapel" {
+        consolord.render_scene.render_chapel(mut store, vw, vh, cam_x, cam_y, tick)
+    } else if scene == "wilds-diag" {
+        consolord.render_scene.render_alderbury_wilds(mut store, wilds_rows, vw, vh, cam_x, cam_y, consolord.render_sprites.TIME_NOON, tick, false)
+    } else {
+        consolord.render_scene.render_alderbury_town(mut store, town_rows, vw, vh, cam_x, cam_y, consolord.render_sprites.TIME_NOON, tick)
+    }
+}
+
+pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fails { std.sys.IoError, std.Malformed } {
     let args = std.os.args()
     let lang: str = "en".clone()
     let class_id: str = "knight".clone()
@@ -9,6 +104,11 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.I
     let seed: i64 = 42
     let golden_out: str = "".clone()
     let simulate = false
+    let scene: str = "".clone()
+    let tick: i64 = 0i64
+    let bench: i64 = 0i64
+    let width_override: u32 = 0u32
+    let height_override: u32 = 0u32
     let i: u64 = 0
     while i < args.len() {
         let a = args[i]
@@ -26,6 +126,16 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.I
             golden_out = args[i + 1].clone()
         } else if a == "--simulate" {
             simulate = true
+        } else if a == "--scene" && i + 1 < args.len() {
+            scene = args[i + 1].clone()
+        } else if a == "--tick" && i + 1 < args.len() {
+            tick = std.num.parse_i64(args[i + 1].trim()) ?? 0
+        } else if a == "--bench" && i + 1 < args.len() {
+            bench = std.num.parse_i64(args[i + 1].trim()) ?? 1
+        } else if a == "--width" && i + 1 < args.len() {
+            width_override = (std.num.parse_i64(args[i + 1].trim()) ?? 0).to_u32()
+        } else if a == "--height" && i + 1 < args.len() {
+            height_override = (std.num.parse_i64(args[i + 1].trim()) ?? 0).to_u32()
         }
         i += 1
     }
@@ -42,6 +152,11 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env } fails { std.sys.I
         std.sys.write_text("${golden_out}/blood_catalog_rules_results.json", rules)?
         let msg = "wrote golden results to ${golden_out} (tavern/town/catalog)\n"
         std.sys.Stdio.write_out(msg)?
+    }
+    if !scene.is_empty() {
+        let store = consolord.render_assets.AssetStore.new()
+        let _ = run_scene_render(mut store, scene, out_path, width_override, height_override, tick, bench)?
+        return
     }
 
     let cat = consolord.data.load_catalog()?

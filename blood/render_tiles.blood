@@ -1,0 +1,820 @@
+﻿// HD tilemap, autotiled walls, diagonal walls and terrain detail renderer.
+// Ported from internal/gfx/tileset.go, wall_door.go, diag_wall.go and
+// landscape.go (detailTile / dressGround) for the Blood wave-1 renderer.
+namespace consolord.render_tiles
+
+pub const TILE_PX: i64 = 32
+pub const ZONE_TOWN: u32 = 0u32
+pub const ZONE_WILDS: u32 = 1u32
+pub const ZONE_TAVERN: u32 = 2u32
+pub const ZONE_CHAPEL: u32 = 3u32
+
+const TAVERN_ROWS: [str; 14] = [
+    "############################       ",
+    "#..F.......................#       ",
+    "#.f......K..K............f.#       ",
+    "#..Oh....KKKK.........h....|-------",
+    "#..hth...CCCCCCCCC...hth...|..R...#",
+    "#...h....CCCChCCCC....h....|..R...#",
+    "#........CCChthCCC................#",
+    "#........CCCChCCCC.........|......#",
+    "#...h....CCCCCCCCC....h..O.|....f.#",
+    "#..hth...............hth...|-------",
+    "#...h.................h....#       ",
+    "#.O..........@.............#       ",
+    "#......f...........f.....O.#       ",
+    "############<<<#############       ",
+]
+
+const CHAPEL_ROWS: [str; 19] = [
+    "#############################",
+    "###########.......###########",
+    "#########...........#########",
+    "#######...............#######",
+    "#..........DDDBDDD..........#",
+    "#..........DDDTDDD..........#",
+    "#.........L.SSSSS.L.........#",
+    "#............CKC............#",
+    "#............CCC............#",
+    "#..ppp..ppp..CCC..ppp..ppp..#",
+    "#............CCC............#",
+    "#............CCC............#",
+    "#..ppp..ppp..CCC..ppp..ppp..#",
+    "#............CCC............#",
+    "#............CCC............#",
+    "#.........f..CCC..f.........#",
+    "#....L.......CCC.......L....#",
+    "#............C@C............#",
+    "#############<<<#############",
+]
+
+pub const DIAG_PAD: i64 = 10
+
+pub struct Grid {
+    pub w: u32,
+    pub h: u32,
+    pub tiles: Vec<u8>,
+    pub base: Vec<u8>,
+    pub spawn_x: u32,
+    pub spawn_y: u32,
+}
+
+pub fn Grid.at(g: Grid, x: i64, y: i64) -> u8 {
+    if x < 0 || y < 0 || x >= g.w.to_i64() || y >= g.h.to_i64() { return 32u8 }
+    g.tiles[(y.to_u64() * g.w.to_u64() + x.to_u64())]
+}
+
+pub fn Grid.base_at(g: Grid, x: i64, y: i64) -> u8 {
+    if x < 0 || y < 0 || x >= g.w.to_i64() || y >= g.h.to_i64() { return 32u8 }
+    g.base[(y.to_u64() * g.w.to_u64() + x.to_u64())]
+}
+
+fn is_skip_base(ch: u8, zone: u32) -> bool {
+    if ch == '.' || ch == ',' || ch == '#' || ch == '/' || ch == '\\' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' {
+        return true
+    }
+    if zone == ZONE_TAVERN || zone == ZONE_CHAPEL {
+        if ch == 'C' || ch == 'S' || ch == 'D' || ch == 'T' || ch == 'B' || ch == 'p' || ch == 'L' || ch == 'f' {
+            return true
+        }
+    }
+    false
+}
+
+pub fn grid_from_rows(rows: Vec<str>, zone: u32) -> Grid {
+    let h = rows.len()
+    let w: u64 = if h > 0u64 { rows[0].len() } else { 0u64 }
+    let n = w * h
+    let tiles = Vec.filled<u8>(n, 32u8)
+    let base = Vec.filled<u8>(n, 32u8)
+    let sx: u32 = 2u32
+    let sy: u32 = 2u32
+    for y in 0..h {
+        let row = rows[y]
+        for x in 0..w {
+            let ch = if x < row.len() { row.byte(x) } else { 32u8 }
+            let idx = y * w + x
+            if ch == 64u8 {
+                sx = x.to_u32()
+                sy = y.to_u32()
+                tiles[idx] = 46u8
+                base[idx] = 46u8
+            } else {
+                tiles[idx] = ch
+                base[idx] = ch
+            }
+        }
+    }
+    // Base-terrain inference matching Engine.LoadCurrentMap (internal/game/tilemap.go).
+    for y in 0..h {
+        for x in 0..w {
+            let idx = y * w + x
+            let ch = tiles[idx]
+            if is_skip_base(ch, zone) { continue }
+            let grass: i64 = 0
+            let road: i64 = 0
+            let dirs: [(i64, i64); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            for d in dirs {
+                let nx = x.to_i64() + d.0
+                let ny = y.to_i64() + d.1
+                if nx >= 0 && ny >= 0 && nx < w.to_i64() && ny < h.to_i64() {
+                    let nb = tiles[ny.to_u64() * w + nx.to_u64()]
+                    if nb == ',' || nb == '^' || nb == 'r' || nb == 'u' {
+                        grass += 1
+                    } else if nb == '.' || nb == '=' || nb == '<' || nb == '>' || nb == '_' {
+                        road += 1
+                    }
+                }
+            }
+            if ch == '^' || ch == 'r' || ch == 'u' || grass > road || (zone == ZONE_WILDS && grass >= 1 && road == 0) {
+                base[idx] = 44u8
+            } else {
+                base[idx] = 46u8
+            }
+        }
+    }
+    Grid { w: w.to_u32(), h: h.to_u32(), tiles: move tiles, base: move base, spawn_x: sx, spawn_y: sy }
+}
+
+pub fn grid_tavern() -> Grid {
+    let rows: Vec<str> = Vec.new()
+    for i in 0..14u64 {
+        rows.push(TAVERN_ROWS[i].clone())
+    }
+    grid_from_rows(rows, ZONE_TAVERN)
+}
+
+pub fn grid_chapel() -> Grid {
+    let rows: Vec<str> = Vec.new()
+    for i in 0..19u64 {
+        rows.push(CHAPEL_ROWS[i].clone())
+    }
+    grid_from_rows(rows, ZONE_CHAPEL)
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic tile hash (matches internal/gfx/tileset.go tileHash)
+// ---------------------------------------------------------------------------
+
+pub fn tile_hash(x: i64, y: i64) -> i64 {
+    // Mirror Go's uint32(x) truncation for negative inputs before multiplying.
+    let xu = (x & 0xffffffffi64).to_u64()
+    let yu = (y & 0xffffffffi64).to_u64()
+    let v = ((xu * 0x9e3779b1u64) ^ (yu * 0x85ebca77u64)) & 0xffffffffu64
+    let v2 = (v ^ (v >> 16u64)) & 0xffffffffu64
+    let v3 = (v2 * 0x7feb352du64) & 0xffffffffu64
+    ((v3 ^ (v3 >> 15u64)) & 0x7fffffffu64).to_i64()
+}
+
+// ---------------------------------------------------------------------------
+// Autotile masks (wall_door.go)
+// ---------------------------------------------------------------------------
+
+fn is_wall_or_gate(g: Grid, x: i64, y: i64) -> bool {
+    let ch = g.at(x, y)
+    ch == '#' || ch == '>' || ch == '<' || ch == '1' || ch == '2'
+}
+
+pub fn wall_conn_mask(g: Grid, tx: i64, ty: i64) -> i64 {
+    let m: i64 = 0
+    if is_wall_or_gate(g, tx, ty - 1) { m += 1 }
+    if is_wall_or_gate(g, tx + 1, ty) { m += 2 }
+    if is_wall_or_gate(g, tx, ty + 1) { m += 4 }
+    if is_wall_or_gate(g, tx - 1, ty) { m += 8 }
+    m
+}
+
+pub fn wall_diag_mask(g: Grid, tx: i64, ty: i64) -> i64 {
+    let m: i64 = 0
+    if is_wall_or_gate(g, tx + 1, ty - 1) { m += 1 }
+    if is_wall_or_gate(g, tx + 1, ty + 1) { m += 2 }
+    if is_wall_or_gate(g, tx - 1, ty + 1) { m += 4 }
+    if is_wall_or_gate(g, tx - 1, ty - 1) { m += 8 }
+    m
+}
+
+// ---------------------------------------------------------------------------
+// Palette helpers
+// ---------------------------------------------------------------------------
+
+fn col(hex: u32) -> consolord.render.Rgba { consolord.render.rgb(hex) }
+
+fn draw_stone_block(mut f: consolord.render.Frame, x: i64, y: i64, w: i64, h: i64, seed: i64, cap: bool, deep: bool) {
+    let mortar = col(0x3E362D)
+    let base_hex: u32 = if deep { 0x4E463B } else {
+        match tile_hash(seed, x * 7 + y * 13) % 5 {
+            0 => 0x7A7060u32,
+            1 => 0x837866u32,
+            2 => 0x998E7Au32,
+            3 => 0x61584Bu32,
+            _ => 0x7A7060u32,
+        }
+    }
+    let b = col(base_hex)
+    f.fill_rect_a(x, y, w, h, b.r, b.g, b.b, 255u8)
+    // bevels: top/left highlight, bottom/right shadow
+    let hi = col(if cap { 0xC4B89Fu32 } else { 0xB4A890u32 })
+    let lo = col(0x4E463Bu32)
+    f.fill_rect_a(x, y, w, 1, hi.r, hi.g, hi.b, 255u8)
+    f.fill_rect_a(x, y, 1, h, col(0x998E7A).r, col(0x998E7A).g, col(0x998E7A).b, 255u8)
+    f.fill_rect_a(x, y + h - 1, w, 1, lo.r, lo.g, lo.b, 255u8)
+    f.fill_rect_a(x + w - 1, y, 1, h, lo.r, lo.g, lo.b, 255u8)
+    // grain speckle
+    if tile_hash(seed + 3, x * 3 + y) % 7 == 0 {
+        let sp = col(0x61584Bu32)
+        f.blend_px(x + w / 2, y + h / 2, sp.r, sp.g, sp.b, 255u8)
+    }
+    let _ = mortar
+}
+
+/// Procedural limestone ashlar wall tile (port of RenderHDWallWithCornersRGBA,
+/// simplified bevel/grain while keeping the exact 8px course grid and mask
+/// aware coping rails).
+pub fn draw_wall_tile(mut f: consolord.render.Frame, px: i64, py: i64, mask: i64, diag: i64, variant: i64) {
+    let has_n = mask & 1 != 0
+    let has_s = mask & 4 != 0
+    let has_e = mask & 2 != 0
+    let has_w = mask & 8 != 0
+    let vertical_only = (has_n || has_s) && !has_e && !has_w
+    let pillar = mask == 0
+    // mortar base
+    let mortar = col(0x3E362D)
+    f.fill_rect_a(px, py, 32, 32, mortar.r, mortar.g, mortar.b, 255u8)
+    for course in 0..4i64 {
+        let cy = py + course * 8
+        let deep = course == 3 && !has_s && !vertical_only
+        if vertical_only || pillar {
+            if course % 2 == 0 {
+                draw_stone_block(mut f, px + 6, cy, 9, 7, variant * 101 + course * 17 + 3, course == 0 && !has_n, deep)
+                draw_stone_block(mut f, px + 16, cy, 9, 7, variant * 101 + course * 17 + 7, false, deep)
+            } else {
+                draw_stone_block(mut f, px + 6, cy, 5, 7, variant * 101 + course * 17 + 1, false, deep)
+                draw_stone_block(mut f, px + 12, cy, 7, 7, variant * 101 + course * 17 + 5, false, deep)
+                draw_stone_block(mut f, px + 20, cy, 5, 7, variant * 101 + course * 17 + 9, false, deep)
+            }
+            // 4px coping rails flanking vertical ramparts
+            let rail = col(0x7A7060)
+            let rail_hi = col(0xB4A890)
+            f.fill_rect_a(px, py, 5, 32, rail.r, rail.g, rail.b, 255u8)
+            f.fill_rect_a(px + 1, py, 2, 32, rail_hi.r, rail_hi.g, rail_hi.b, 255u8)
+            f.fill_rect_a(px + 27, py, 5, 32, rail.r, rail.g, rail.b, 255u8)
+            f.fill_rect_a(px + 28, py, 2, 32, rail_hi.r, rail_hi.g, rail_hi.b, 255u8)
+        } else {
+            if course % 2 == 0 {
+                draw_stone_block(mut f, px, cy, 10, 7, variant * 97 + course * 29 + 0, course == 0 && !has_n, deep)
+                draw_stone_block(mut f, px + 11, cy, 10, 7, variant * 97 + course * 29 + 11, false, deep)
+                draw_stone_block(mut f, px + 22, cy, 9, 7, variant * 97 + course * 29 + 22, false, deep)
+            } else {
+                draw_stone_block(mut f, px, cy, 5, 7, variant * 97 + course * 29 + 0, false, deep)
+                draw_stone_block(mut f, px + 6, cy, 10, 7, variant * 97 + course * 29 + 6, false, deep)
+                draw_stone_block(mut f, px + 17, cy, 9, 7, variant * 97 + course * 29 + 17, false, deep)
+                draw_stone_block(mut f, px + 27, cy, 4, 7, variant * 97 + course * 29 + 27, false, deep)
+            }
+        }
+    }
+    // Top coping cap on exposed north edge (rows 0..3) for a crisp silhouette.
+    if !has_n {
+        let cap = col(0xC4B89F)
+        let hi = col(0xB4A890)
+        f.fill_rect_a(px, py, 32, 3, cap.r, cap.g, cap.b, 255u8)
+        f.fill_rect_a(px, py, 32, 1, hi.r, hi.g, hi.b, 255u8)
+    }
+    // Inner-corner miter hints from diag mask (concave corners).
+    if diag != 0 {
+        let ink = col(0x231B17)
+        if diag & 1 != 0 { f.fill_rect_a(px + 29, py, 3, 4, ink.r, ink.g, ink.b, 150u8) }
+        if diag & 2 != 0 { f.fill_rect_a(px + 29, py + 28, 3, 4, ink.r, ink.g, ink.b, 150u8) }
+        if diag & 4 != 0 { f.fill_rect_a(px, py + 28, 3, 4, ink.r, ink.g, ink.b, 150u8) }
+        if diag & 8 != 0 { f.fill_rect_a(px, py, 3, 4, ink.r, ink.g, ink.b, 150u8) }
+    }
+}
+
+/// Simplified stone gatehouse arch tile for > < 1 2 (dark passage + oak leaves).
+pub fn draw_gate_tile(mut f: consolord.render.Frame, px: i64, py: i64, horizontal: bool) {
+    let has_h = horizontal
+    let mask: i64 = if has_h { 2 + 8 } else { 1 + 4 }
+    draw_wall_tile(mut f, px, py, mask, 0, 0)
+    let ink = col(0x231B17)
+    let oak_d = col(0x432918)
+    let oak_m = col(0x754B2C)
+    let oak_l = col(0x8F613B)
+    let brass = col(0xD6A64E)
+    if has_h {
+        // Passage opening occupies full height, 10px wide centered.
+        f.fill_rect_a(px + 10, py + 2, 12, 28, ink.r, ink.g, ink.b, 255u8)
+        f.fill_rect_a(px + 11, py + 3, 4, 26, oak_d.r, oak_d.g, oak_d.b, 255u8)
+        f.fill_rect_a(px + 17, py + 3, 4, 26, oak_d.r, oak_d.g, oak_d.b, 255u8)
+        f.fill_rect_a(px + 11, py + 3, 1, 26, oak_l.r, oak_l.g, oak_l.b, 255u8)
+        f.fill_rect_a(px + 17, py + 3, 1, 26, oak_l.r, oak_l.g, oak_l.b, 255u8)
+        f.fill_rect_a(px + 11, py + 12, 10, 2, oak_m.r, oak_m.g, oak_m.b, 255u8)
+        f.fill_rect_a(px + 15, py + 10, 2, 6, brass.r, brass.g, brass.b, 255u8)
+    } else {
+        f.fill_rect_a(px + 2, py + 10, 28, 12, ink.r, ink.g, ink.b, 255u8)
+        f.fill_rect_a(px + 3, py + 11, 26, 4, oak_d.r, oak_d.g, oak_d.b, 255u8)
+        f.fill_rect_a(px + 3, py + 17, 26, 4, oak_d.r, oak_d.g, oak_d.b, 255u8)
+        f.fill_rect_a(px + 3, py + 11, 26, 1, oak_l.r, oak_l.g, oak_l.b, 255u8)
+        f.fill_rect_a(px + 16, py + 14, 2, 4, brass.r, brass.g, brass.b, 255u8)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Terrain detail pass (tileset.go detailTile)
+// ---------------------------------------------------------------------------
+
+fn detail_tile(mut f: consolord.render.Frame, g: Grid, tx: i64, ty: i64, key: str, sx: i64, sy: i64, anim_frame: i64) {
+    let h = tile_hash(tx, ty)
+    let water = g.base_at(tx, ty) == '~'
+    let c_glint = col(0x8CBFC6)
+    let c_spark = col(0xBEDEE5)
+    let c_tuft = col(0x163211)
+    let c_blade = col(0x708B2D)
+    let c_flower = col(0xE7A563)
+    if water {
+        let phase = (h + anim_frame) % 6
+        if phase < 3 {
+            let u = 4 + h % 20
+            let v = 5 + (h / 23) % 21
+            let w = 3 + phase * 2
+            f.fill_rect_a(sx + u - phase, sy + v, w, 1, c_glint.r, c_glint.g, c_glint.b, 210u8)
+            if phase == 1 {
+                f.fill_rect_a(sx + u + 1, sy + v - 2, 1, 5, c_spark.r, c_spark.g, c_spark.b, 235u8)
+            }
+        }
+    } else if key == "grass" || key == "grass_flower" {
+        let u = 4 + h % 23
+        let v = 4 + (h / 29) % 24
+        f.fill_rect_a(sx + u, sy + v, 4, 2, c_tuft.r, c_tuft.g, c_tuft.b, 115u8)
+        f.fill_rect_a(sx + u + 2, sy + v - 2, 1, 3, c_blade.r, c_blade.g, c_blade.b, 160u8)
+        if h % 9 == 1 {
+            f.fill_rect_a(sx + u + 1, sy + v - 3, 3, 2, c_flower.r, c_flower.g, c_flower.b, 244u8)
+        }
+        return
+    } else if key != "dirt_path" && key != "plaza" && key != "cobble" {
+        return
+    }
+    let dirs: [(i64, i64); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    for d in dirs {
+        let nx = tx + d.0
+        let ny = ty + d.1
+        if nx < 0 || ny < 0 || nx >= g.w.to_i64() || ny >= g.h.to_i64() { continue }
+        let n = g.base_at(nx, ny)
+        let c_edge = col(0x304E1A)
+        let c_bank = col(0x0C1B1D)
+        let cc = c_edge
+        if water {
+            if n == '~' || n == '=' { continue }
+            cc = c_bank
+        } else if n != ',' && n != '^' && n != 'r' && n != 'u' {
+            continue
+        }
+        for i in 0..8i64 {
+            let i4 = i * 4
+            let depth = 2 + tile_hash(h, i) % 5
+            let u = if d.0 != 0 { if d.0 > 0 { 32 - depth } else { 0 } } else { i4 }
+            let v = if d.1 != 0 { if d.1 > 0 { 32 - depth } else { 0 } } else { i4 }
+            let w = if d.0 != 0 { depth } else { 4 }
+            let l = if d.1 != 0 { depth } else { 4 }
+            let alpha: u8 = if water { if n == ',' || n == '^' { 120u8 } else { 140u8 } } else { 136u8 }
+            f.fill_rect_a(sx + u, sy + v, w, l, cc.r, cc.g, cc.b, alpha)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Diagonal wall renderer (D1, exact pixel port of diag_wall.go)
+// ---------------------------------------------------------------------------
+
+fn diag_band_color(x: i64, y: i64, t: i64, variant: i64) -> consolord.render.Rgba {
+    let xn = ((x % 32) + 32) % 32
+    let yn = ((y % 32) + 32) % 32
+    if t == 0 { return col(0x231B17) }
+    if t == 1 { return col(0xC4B89F) }
+    if t == 2 { return col(0xB4A890) }
+    if t == 3 {
+        if tile_hash(variant * 31 + yn / 8, xn / 6) % 5 == 0 { return col(0x998E7A) }
+        return col(0xB4A890)
+    }
+    if t == 4 { return col(0x998E7A) }
+    if t == 5 { return col(0x3E362D) }
+    if t >= 6 && t <= 14 {
+        let rely = yn % 8
+        if rely == 7 { return col(0x3E362D) }
+        let course = yn / 8
+        // Determine block split containing xn.
+        let bx: i64 = if course % 2 == 0 {
+            if xn < 11 { 0 } else if xn < 22 { 11 } else { 22 }
+        } else {
+            if xn < 6 { 0 } else if xn < 17 { 6 } else if xn < 27 { 17 } else { 27 }
+        }
+        let bw: i64 = if course % 2 == 0 {
+            if bx == 22 { 10 } else { 10 }
+        } else {
+            if bx == 27 { 5 } else if bx == 17 { 9 } else if bx == 6 { 10 } else { 5 }
+        }
+        let relx = xn - bx
+        let seed = variant * 97 + course * 29 + bx
+        let base_hex: u32 = 0x7A7060
+        match tile_hash(seed, xn * 7 + yn * 13) % 5 {
+            0 => { base_hex = 0x837866 }
+            1 => { base_hex = 0x998E7A }
+            2 => { base_hex = 0x61584B }
+            _ => { base_hex = 0x7A7060 }
+        }
+        if course == 3 {
+            base_hex = if tile_hash(seed + 3, xn * 5 + yn * 11) % 3 == 0 { 0x4E463B } else { 0x61584B }
+        }
+        let v = tile_hash(seed + relx * 19, yn * 23 + rely * 31) % 17
+        if v == 0 { return col(0xB4A890) }
+        if v == 1 { return col(0x61584B) }
+        if rely == 0 { return col(if course == 3 { 0x7A7060 } else { 0xB4A890 }) }
+        if relx == 0 { return col(if course == 3 { 0x998E7A } else { 0xB4A890 }) }
+        if rely == 6 || relx == bw - 1 { return col(0x61584B) }
+        if variant % 2 == 1 && t >= 11 && t <= 13 && tile_hash(variant * 17 + xn, t * 13 + yn) % 23 == 0 {
+            if tile_hash(variant, xn + yn) % 2 == 0 { return col(0x45572C) }
+            return col(0x62763B)
+        }
+        return col(base_hex)
+    }
+    if t == 15 || t == 16 { return col(0x61584B) }
+    if t == 17 { return col(0x4E463B) }
+    col(0x231B17)
+}
+
+fn diag_cap_color(t: i64, a: i64, a0: i64, a1: i64, variant: i64) -> consolord.render.Rgba {
+    if t <= -2 || t >= 20 || a == a0 || a == a1 { return col(0x231B17) }
+    if t <= 0 { return col(0xC4B89F) }
+    if t <= 2 { return col(0xB4A890) }
+    if t <= 4 { return col(0x998E7A) }
+    if t == 5 { return col(0x3E362D) }
+    if t <= 13 {
+        let base_hex: u32 = 0x7A7060
+        match tile_hash(variant * 67 + a * 3, t * 11) % 6 {
+            0 => { base_hex = 0x837866 }
+            1 => { base_hex = 0x998E7A }
+            2 => { base_hex = 0x61584B }
+            _ => { base_hex = 0x7A7060 }
+        }
+        if t <= 7 {
+            base_hex = if tile_hash(variant * 67 + a, t) % 4 == 0 { 0xB4A890 } else { 0x998E7A }
+        } else if t >= 11 {
+            base_hex = 0x61584B
+        }
+        return col(base_hex)
+    }
+    if t <= 16 { return col(0x61584B) }
+    if t <= 18 { return col(0x4E463B) }
+    col(0x4E463B)
+}
+
+fn is_diag_ch(ch: u8) -> bool { ch == '/' || ch == '\\' }
+
+pub fn diag_run_mask(g: Grid, tx: i64, ty: i64) -> i64 {
+    let ch = g.at(tx, ty)
+    if !is_diag_ch(ch) { return 0 }
+    let m: i64 = 0
+    if ch == '/' {
+        if g.at(tx - 1, ty + 1) == '/' { m += 1 }
+        if g.at(tx + 1, ty - 1) == '/' { m += 2 }
+        if is_wall_or_gate(g, tx - 1, ty) || is_wall_or_gate(g, tx, ty + 1) { m += 4 }
+        if is_wall_or_gate(g, tx + 1, ty) || is_wall_or_gate(g, tx, ty - 1) { m += 8 }
+        if g.at(tx - 1, ty) == '\\' || g.at(tx, ty + 1) == '\\' { m += 16 }
+        if g.at(tx, ty - 1) == '\\' || g.at(tx + 1, ty) == '\\' { m += 32 }
+        return m
+    }
+    if g.at(tx - 1, ty - 1) == '\\' { m += 1 }
+    if g.at(tx + 1, ty + 1) == '\\' { m += 2 }
+    if is_wall_or_gate(g, tx - 1, ty) || is_wall_or_gate(g, tx, ty - 1) { m += 4 }
+    if is_wall_or_gate(g, tx + 1, ty) || is_wall_or_gate(g, tx, ty + 1) { m += 8 }
+    if g.at(tx - 1, ty) == '/' || g.at(tx, ty - 1) == '/' { m += 16 }
+    if g.at(tx, ty + 1) == '/' || g.at(tx + 1, ty) == '/' { m += 32 }
+    m
+}
+
+fn diag_central_pixel(x: i64, y: i64, dir: i64, end_mask: i64, variant: i64) -> Option<consolord.render.Rgba> {
+    let connected_a = end_mask & (1 + 4) != 0
+    let connected_b = end_mask & (2 + 8) != 0
+    let free_a = !connected_a
+    let free_b = !connected_b
+    let ortho_cap_a = end_mask & 4 != 0 && end_mask & 1 == 0
+    let ortho_cap_b = end_mask & 8 != 0 && end_mask & 2 == 0
+    let a_min = if dir == 0 { -31i64 } else { 0i64 }
+    let a_max = if dir == 0 { 31i64 } else { 62i64 }
+    let cut_min = a_min + 11
+    let cap_a0 = cut_min
+    let cap_a1 = cut_min + 6 - 1
+    let cut_max = a_max - 11
+    let cap_b0 = cut_max - 6 + 1
+    let cap_b1 = cut_max
+    let d = if dir == 0 { x + y - 31 } else { x - y }
+    let t = if dir == 0 { d + 9 } else { 9 - d }
+    let a = if dir == 0 { x - y } else { x + y }
+    let in_cap_a = free_a && a >= cap_a0 && a <= cap_a1
+    let in_cap_b = free_b && a >= cap_b0 && a <= cap_b1
+    if in_cap_a || in_cap_b {
+        if t >= -2 && t <= 20 {
+            if in_cap_a { return Option.Some(diag_cap_color(t, a, cap_a0, cap_a1, variant)) }
+            return Option.Some(diag_cap_color(t, a, cap_b0, cap_b1, variant))
+        }
+        return Option.None
+    }
+    if d < -9 || d > 9 { return Option.None }
+    if free_a && a < cut_min { return Option.None }
+    if free_b && a > cut_max { return Option.None }
+    if ortho_cap_a && a >= a_min && a <= a_min + 6 - 1 {
+        return Option.Some(diag_cap_color(t, a, a_min, a_min + 5, variant))
+    }
+    if ortho_cap_b && a >= a_max - 5 && a <= a_max {
+        return Option.Some(diag_cap_color(t, a, a_max - 5, a_max, variant))
+    }
+    Option.Some(diag_band_color(x, y, t, variant))
+}
+
+fn diag_layer_pixel(lx: i64, ly: i64, dir: i64, end_mask: i64, variant: i64) -> Option<consolord.render.Rgba> {
+    let x = lx - DIAG_PAD
+    let y = ly - DIAG_PAD
+    if x >= 0 && x < 32 && y >= 0 && y < 32 {
+        return diag_central_pixel(x, y, dir, end_mask, variant)
+    }
+    let in_h = x >= 0 && x < 32
+    let in_v = y >= 0 && y < 32
+    if !in_h && !in_v { return Option.None }
+    let run_a = end_mask & 1 != 0
+    let run_b = end_mask & 2 != 0
+    let allow = if dir == 0 {
+        (run_a && ((in_h && y >= 32) || (in_v && x < 0))) || (run_b && ((in_h && y < 0) || (in_v && x >= 32)))
+    } else {
+        (run_a && ((in_h && y < 0) || (in_v && x < 0))) || (run_b && ((in_h && y >= 32) || (in_v && x >= 32)))
+    }
+    if !allow { return Option.None }
+    let d = if dir == 0 { x + y - 31 } else { x - y }
+    let t = if dir == 0 { d + 9 } else { 9 - d }
+    if d < -9 || d > 9 { return Option.None }
+    Option.Some(diag_band_color(x, y, t, variant))
+}
+
+pub fn draw_diag_wall(mut f: consolord.render.Frame, g: Grid, tx: i64, ty: i64, cam_x: i64, cam_y: i64) {
+    let ch = g.at(tx, ty)
+    if !is_diag_ch(ch) { return }
+    let dir: i64 = if ch == '\\' { 1 } else { 0 }
+    let end_mask = diag_run_mask(g, tx, ty)
+    let variant = tile_hash(tx, ty) % 4
+    let base_x = tx * TILE_PX - DIAG_PAD - cam_x
+    let base_y = ty * TILE_PX - DIAG_PAD - cam_y
+    let size = 32 + DIAG_PAD * 2
+    for ly in 0..size {
+        for lx in 0..size {
+            let fx = base_x + lx
+            let fy = base_y + ly
+            if fx < 0 || fy < 0 || fx >= f.w.to_i64() || fy >= f.h.to_i64() { continue }
+            match diag_layer_pixel(lx, ly, dir, end_mask, variant) {
+                .Some(c) => f.blend_px(fx, fy, c.r, c.g, c.b, 255u8),
+                .None => (),
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Outdoor terrain + detail pass
+// ---------------------------------------------------------------------------
+
+pub fn select_tile_key(g: Grid, zone: u32, cave: bool, tx: i64, ty: i64, anim_frame: i64) -> str {
+    let ch = g.at(tx, ty)
+    let base = g.base_at(tx, ty)
+    if zone == ZONE_TAVERN {
+        if base == '#' { return "wall".clone() }
+        return "tavern_floor".clone()
+    }
+    if zone == ZONE_CHAPEL {
+        if base == '#' { return "wall".clone() }
+        return "chapel_floor".clone()
+    }
+    if base == '#' {
+        if cave { return "cave_wall".clone() }
+        return "wall".clone()
+    }
+    if base == ':' { return "cliff".clone() }
+    if base == '_' { return "stairs".clone() }
+    if base == '"' { return "wheat".clone() }
+    if base == '~' {
+        if (anim_frame / 2) % 2 == 1 { return "water2".clone() }
+        return "water1".clone()
+    }
+    if base == '=' { return "bridge".clone() }
+    if base == ',' || base == '^' || base == 'r' || base == 'u' {
+        if tile_hash(tx, ty) % 7 == 0 { return "grass_flower".clone() }
+        return "grass".clone()
+    }
+    if cave { return "cave_floor".clone() }
+    if zone == ZONE_WILDS { return "dirt_path".clone() }
+    if (tx + ty) % 2 == 0 && (ch == '.' || ch == '@' || ch == 'M' || ch == 'U' || ch == 'N') {
+        return "plaza".clone()
+    }
+    "cobble".clone()
+}
+
+pub fn floor_key_for_diag(zone: u32, cave: bool, tx: i64, ty: i64) -> str {
+    if zone == ZONE_TAVERN { return "tavern_floor".clone() }
+    if zone == ZONE_CHAPEL { return "chapel_floor".clone() }
+    if zone == ZONE_WILDS {
+        if cave { return "cave_floor".clone() }
+        return "dirt_path".clone()
+    }
+    if (tx + ty) % 2 == 0 { return "plaza".clone() }
+    "cobble".clone()
+}
+
+fn draw_sprite_tile(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, key: str, sx: i64, sy: i64) {
+    let full = "tiles/${key}"
+    match store.ensure(full) {
+        .Some(idx) => {
+            let sp = store.sprites[idx]
+            f.blit_raw(sp.pixels, sp.w, sp.h, sx, sy, false, 255u8, 255u8, 255u8, 255u8)
+        },
+        .None => (),
+    }
+}
+
+/// Renders outdoor terrain tiles + walls + detail + dressGround into `f`.
+/// The caller applies the time-of-day terrain tint after this pass.
+pub fn render_outdoor_terrain(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, zone: u32, cave: bool, cam_x: i64, cam_y: i64, anim_frame: i64, dressed: bool) {
+    let backdrop_hex: u32 = if cave { 0x2E3534 } else { 0x181512 }
+    let bd = col(backdrop_hex)
+    f.clear_rgb(bd.r, bd.g, bd.b)
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for ty in 0..h {
+        for tx in 0..w {
+            let sx = tx * TILE_PX - cam_x
+            let sy = ty * TILE_PX - cam_y
+            if sx <= -TILE_PX || sx >= f.w.to_i64() || sy <= -TILE_PX || sy >= f.h.to_i64() { continue }
+            let base = g.base_at(tx, ty)
+            // Pass 1 diagonal floor cell
+            if is_diag_ch(base) {
+                let gkey = floor_key_for_diag(zone, cave, tx, ty)
+                draw_sprite_tile(mut f, mut store, gkey, sx, sy)
+                continue
+            }
+            let key = select_tile_key(g, zone, cave, tx, ty, anim_frame)
+            if base == '#' && key == "wall" {
+                let mask = wall_conn_mask(g, tx, ty)
+                let diag = wall_diag_mask(g, tx, ty)
+                let variant = tile_hash(tx, ty) % 4
+                if zone == ZONE_TAVERN || zone == ZONE_CHAPEL {
+                    draw_sprite_tile(mut f, mut store, "wall", sx, sy)
+                } else {
+                    draw_wall_tile(mut f, sx, sy, mask, diag, variant)
+                }
+                continue
+            }
+            draw_sprite_tile(mut f, mut store, key, sx, sy)
+            if zone != ZONE_TAVERN && zone != ZONE_CHAPEL {
+                detail_tile(mut f, g, tx, ty, key, sx, sy, anim_frame)
+            }
+            // Grounded contact shadow from north/west stone walls.
+            if !cave && base != '#' {
+                if ty > 0 && g.base_at(tx, ty - 1) == '#' {
+                    f.fill_rect_a(sx, sy, 32, 2, 0x14u8, 0x0Eu8, 0x0Au8, 0x6Eu8)
+                    f.fill_rect_a(sx, sy + 2, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x3Cu8)
+                    f.fill_rect_a(sx, sy + 5, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Au8)
+                }
+                if tx > 0 && g.base_at(tx - 1, ty) == '#' {
+                    f.fill_rect_a(sx, sy, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x48u8)
+                    f.fill_rect_a(sx + 2, sy, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Eu8)
+                }
+            }
+            // Doorway apron under building markers.
+            let ch = g.at(tx, ty)
+            if ch == 'T' || ch == 'A' || ch == 'F' || ch == 'H' || ch == 'D' || ch == 'V' {
+                f.fill_rect_a(sx - 4, sy + 32 - 8, 40, 10, 0x14u8, 0x0Eu8, 0x0Au8, 0x4Au8)
+                f.fill_rect_a(sx + 3, sy + 32 - 6, 26, 5, 0x96u8, 0x8Au8, 0x76u8, 0xCCu8)
+                f.fill_rect_a(sx + 4, sy + 32 - 6, 24, 1, 0xB8u8, 0xACu8, 0x94u8, 0xCCu8)
+            }
+            // Gatehouse arch
+            if ch == '>' || ch == '<' || ch == '1' || ch == '2' {
+                let horiz = wall_conn_mask(g, tx, ty) & (2 + 8) != 0
+                draw_gate_tile(mut f, sx, sy, horiz)
+            }
+        }
+    }
+    // Pass 2 diagonal walls (padded overhang layer)
+    for ty in 0..h {
+        for tx in 0..w {
+            if is_diag_ch(g.base_at(tx, ty)) {
+                draw_diag_wall(mut f, g, tx, ty, cam_x, cam_y)
+            }
+        }
+    }
+    if dressed && zone != ZONE_TAVERN && zone != ZONE_CHAPEL {
+        dress_ground(mut f, mut store, g, cam_x, cam_y)
+    }
+}
+
+fn draw_scaled_prop_center(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, key: str, cx: i64, cy: i64, target_h: i64) {
+    match store.ensure(key) {
+        .Some(idx) => {
+            let sp = store.sprites[idx]
+            let sh = sp.h.to_i64()
+            let sw = sp.w.to_i64()
+            let sc = snap_pixel_scale(target_h.to_f64(), sh.to_f64())
+            let dw = (sw.to_f64() * sc).round().to_i64()
+            let dh = (sh.to_f64() * sc).round().to_i64()
+            let dx = cx - dw / 2
+            let dy = cy - dh / 2
+            f.blit_raw(sp.pixels, sp.w, sp.h, dx, dy, false, 255u8, 255u8, 255u8, 255u8)
+            let _ = dw
+        },
+        .None => (),
+    }
+}
+
+/// Static ground decorations (flowers/reeds, plaza rings, bridge rails).
+fn dress_ground(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, cam_x: i64, cam_y: i64) {
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for ty in 0..h {
+        for tx in 0..w {
+            let c = g.at(tx, ty)
+            let hh = tile_hash(tx, ty)
+            let sx = tx * TILE_PX - cam_x
+            let sy = ty * TILE_PX - cam_y
+            if sx <= -TILE_PX * 3 || sx >= f.w.to_i64() + TILE_PX || sy <= -TILE_PX * 3 || sy >= f.h.to_i64() + TILE_PX { continue }
+            if c == 'U' {
+                // Plaza ring motif around fountain/statue.
+                let px = sx + 16
+                let py = sy + 16
+                let ring_d = col(0x48311B)
+                let ring_l = col(0xB69A62)
+                for r in [73i64, 66, 47] {
+                    // approximate stroke circle with 4 points at cardinal + diagonals
+                    let a = 0i64
+                    while a < 48 {
+                        let ang = a.to_f64() * 0.1309
+                        let ox = (ang.cos() * r.to_f64()).round().to_i64()
+                        let oy = (ang.sin() * r.to_f64()).round().to_i64()
+                        f.blend_px(px + ox, py + oy, ring_d.r, ring_d.g, ring_d.b, 120u8)
+                        f.blend_px(px + ox, py + oy + 1, ring_d.r, ring_d.g, ring_d.b, 120u8)
+                        f.blend_px(px + ox, py + oy, ring_l.r, ring_l.g, ring_l.b, 190u8)
+                        a += 4
+                    }
+                }
+                continue
+            }
+            if c == '=' {
+                let rail = col(0x412A1B)
+                let post = col(0xC78E4D)
+                f.fill_rect_a(sx + 1, sy, 3, 32, rail.r, rail.g, rail.b, 255u8)
+                f.fill_rect_a(sx + 28, sy, 3, 32, rail.r, rail.g, rail.b, 255u8)
+                f.fill_rect_a(sx, sy + 2, 5, 5, post.r, post.g, post.b, 255u8)
+                f.fill_rect_a(sx + 27, sy + 2, 5, 5, post.r, post.g, post.b, 255u8)
+                continue
+            }
+            if c != ',' && c != '.' && c != '~' { continue }
+            let near_water = false
+            if g.base_at(tx + 1, ty) == '~' || g.base_at(tx - 1, ty) == '~' || g.base_at(tx, ty - 1) == '~' || g.base_at(tx, ty + 1) == '~' {
+                near_water = true
+            }
+            let id = "flowers"
+            let size = 10 + hh % 8
+            if near_water && c != '~' && hh % 3 != 0 {
+                id = "reeds"
+                size = 21 + hh % 10
+            } else if c != ',' || hh % 8 != 1 {
+                continue
+            }
+            let key = if id == "reeds" { "props/reeds" } else { "props/flowers" }
+            draw_scaled_prop_center(mut f, mut store, key, sx + 16, sy + 16, size)
+        }
+    }
+}
+
+// snapPixelScale from internal/gfx/render_policy.go
+pub fn snap_pixel_scale(target: f64, src: f64) -> f64 {
+    if src <= 0.0 || target <= 0.0 { return 1.0 }
+    if target >= src {
+        let ratio = target / src
+        let n = ratio.floor()
+        if n < 1.0 { n = 1.0 }
+        return n
+    }
+    let dst = target.round()
+    if dst < 1.0 { dst = 1.0 }
+    dst / src
+}
+
+pub fn blend_toward_hex(hex: u32, target_hex: u32, t: f64) -> consolord.render.Rgba {
+    let a = col(hex)
+    let b = col(target_hex)
+    let tt = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t }
+    consolord.render.Rgba {
+        r: (a.r.to_f64() * (1.0 - tt) + b.r.to_f64() * tt).to_u8(),
+        g: (a.g.to_f64() * (1.0 - tt) + b.g.to_f64() * tt).to_u8(),
+        b: (a.b.to_f64() * (1.0 - tt) + b.b.to_f64() * tt).to_u8(),
+        a: 255u8,
+    }
+}
+
+
+
+
+

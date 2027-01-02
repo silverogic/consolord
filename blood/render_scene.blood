@@ -1,0 +1,921 @@
+﻿// High-fidelity scene compositions: Alderbury town (day/night), tavern
+// interior, chapel interior and wilds diagonal-wall slice. Each function
+// builds an RGBA Frame at HD pixel scale (32 px per tile) with the same
+// anchors, Y-sorting, tints and glows as the Go reference.
+namespace consolord.render_scene
+
+// ---------------------------------------------------------------------------
+// Small drawing helpers
+// ---------------------------------------------------------------------------
+
+fn col(hex: u32) -> consolord.render.Rgba { consolord.render.rgb(hex) }
+
+fn blit_tile(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, key: str, sx: i64, sy: i64) {
+    match store.ensure(key) {
+        .Some(idx) => {
+            let sp = store.sprites[idx]
+            f.blit_raw(sp.pixels, sp.w, sp.h, sx, sy, false, 255u8, 255u8, 255u8, 255u8)
+        },
+        .None => (),
+    }
+}
+
+fn fill_rect_hex(mut f: consolord.render.Frame, x: i64, y: i64, w: i64, h: i64, hex: u32, a: u8) {
+    let c = col(hex)
+    f.fill_rect_a(x, y, w, h, c.r, c.g, c.b, a)
+}
+
+fn blend_rect_hex(mut f: consolord.render.Frame, x: i64, y: i64, w: i64, h: i64, hex: u32, t: f64) {
+    let c = col(hex)
+    let a = consolord.render.clamp_f_u8(t * 255.0)
+    f.fill_rect_a(x, y, w, h, c.r, c.g, c.b, a)
+}
+
+// ---------------------------------------------------------------------------
+// Tavern interior shell
+// ---------------------------------------------------------------------------
+
+fn is_tavern_wall_ch(ch: u8) -> bool {
+    ch == '#' || ch == '|' || ch == '-'
+}
+
+fn is_tavern_window_tx(tx: i64) -> bool { tx == 6i64 || tx == 18i64 || tx == 24i64 }
+
+fn draw_tavern_window(mut f: consolord.render.Frame, ox: i64, oy: i64, tx: i64) {
+    fill_rect_hex(mut f, ox + 6, oy + 4, 20, 15, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox + 7, oy + 5, 18, 13, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox + 7, oy + 5, 18, 1, 0x8F613B, 255u8)
+    fill_rect_hex(mut f, ox + 7, oy + 5, 1, 13, 0x8F613B, 255u8)
+    let glass_x = ox + 8
+    let glass_y = oy + 6
+    for py in 0..3i64 {
+        for px in 0..4i64 {
+            let gx = glass_x + px * 4
+            let gy = glass_y + py * 4
+            let h = consolord.render_tiles.tile_hash(tx * 11 + px * 3, py * 5 + tx) % 5
+            let hex: u32 = if h == 0 { 0xC28A28 } else if h == 1 { 0xF5C85A } else if h == 2 { 0xDEAE44 } else if h == 3 { 0xF8D47A } else { 0xF5C85A }
+            fill_rect_hex(mut f, gx, gy, 3, 3, hex, 255u8)
+            fill_rect_hex(mut f, gx, gy, 1, 1, 0xFFE9A8, 255u8)
+            fill_rect_hex(mut f, gx + 3, gy, 1, 4, 0x231B17, 255u8)
+            fill_rect_hex(mut f, gx, gy + 3, 4, 1, 0x231B17, 255u8)
+        }
+    }
+    fill_rect_hex(mut f, glass_x + 7, glass_y, 2, 12, 0x432918, 255u8)
+    fill_rect_hex(mut f, glass_x, glass_y + 4, 16, 1, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox + 5, oy + 19, 22, 3, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox + 5, oy + 19, 22, 1, 0x8F613B, 255u8)
+    fill_rect_hex(mut f, ox + 5, oy + 21, 22, 1, 0x231B17, 255u8)
+}
+
+fn has_k_below_3(g: consolord.render_tiles.Grid, tx: i64, ty: i64) -> bool {
+    let dy = 1i64
+    while dy <= 3i64 {
+        if g.at(tx, ty + dy) == 'K' { return true }
+        dy += 1
+    }
+    false
+}
+
+fn draw_tavern_back_bar(mut f: consolord.render.Frame, ox: i64, oy: i64, tx: i64) {
+    fill_rect_hex(mut f, ox, oy + 4, 32, 16, 0x2A1B12, 255u8)
+    fill_rect_hex(mut f, ox, oy + 4, 1, 16, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox + 1, oy + 4, 1, 16, 0x5A3821, 255u8)
+    for shelf in 0..2i64 {
+        let sy = oy + if shelf == 0 { 10 } else { 17 }
+        fill_rect_hex(mut f, ox, sy, 32, 2, 0x432918, 255u8)
+        fill_rect_hex(mut f, ox, sy, 32, 1, 0x8F613B, 255u8)
+        fill_rect_hex(mut f, ox, sy + 1, 32, 1, 0x231B17, 255u8)
+    }
+    let bottles: [u32; 5] = [0x5E865A, 0xC28A28, 0x4A6EC8, 0x8A8E90, 0x5E865A]
+    for row in 0..2i64 {
+        let shelf_y = oy + if row == 0 { 10 } else { 17 }
+        let base_y = shelf_y - 1
+        let x = ox + 3
+        let i = 0i64
+        while x < ox + 28 && i < 6 {
+            let bi = consolord.render_tiles.tile_hash(tx * 5 + i, row * 13 + 7) % 5
+            let hh = 5 + consolord.render_tiles.tile_hash(tx * 7 + i * 3 + row * 11, 23) % 3
+            fill_rect_hex(mut f, x + 1, base_y - hh - 1, 1, 2, 0x231B17, 255u8)
+            fill_rect_hex(mut f, x + 1, base_y - hh, 1, 1, 0xD4A56A, 255u8)
+            fill_rect_hex(mut f, x, base_y - hh + 1, 3, hh - 1, 0x231B17, 255u8)
+            fill_rect_hex(mut f, x, base_y - hh + 2, 3, hh - 3, bottles[bi.to_u64()], 255u8)
+            x += 5 + consolord.render_tiles.tile_hash(tx + i * 7, row * 5 + 3) % 2
+            i += 1
+        }
+    }
+    fill_rect_hex(mut f, ox, oy + 5, 32, 1, 0x2C2928, 255u8)
+    for hx in [ox + 6, ox + 22] {
+        fill_rect_hex(mut f, hx, oy + 5, 1, 3, 0x4B4847, 255u8)
+    }
+}
+
+fn draw_wall_sconce(mut f: consolord.render.Frame, cx: i64, cy: i64) {
+    fill_rect_hex(mut f, cx - 2, cy, 5, 5, 0x231B17, 255u8)
+    fill_rect_hex(mut f, cx - 1, cy + 1, 3, 3, 0x4B4847, 255u8)
+    fill_rect_hex(mut f, cx - 1, cy - 4, 3, 4, 0x231B17, 255u8)
+    fill_rect_hex(mut f, cx, cy - 4, 1, 4, 0xFFE9A8, 255u8)
+    fill_rect_hex(mut f, cx - 1, cy - 7, 3, 3, 0x231B17, 255u8)
+    fill_rect_hex(mut f, cx, cy - 7, 1, 2, 0xFFE292, 255u8)
+    fill_rect_hex(mut f, cx, cy - 8, 1, 1, 0xF5C85A, 255u8)
+}
+
+fn draw_tavern_north_wall(mut f: consolord.render.Frame, g: consolord.render_tiles.Grid, tx: i64, ty: i64, ox: i64, oy: i64) {
+    fill_rect_hex(mut f, ox, oy, 32, 32, 0xD6C8B0, 255u8)
+    // plaster patches
+    for i in 0..4i64 {
+        let mx = ox + 4 + consolord.render_tiles.tile_hash(tx * 7 + i, 13 + i * 5) % 24
+        let my = oy + 5 + consolord.render_tiles.tile_hash(tx * 3 + i * 11, 7 + i) % 13
+        let mw = 2 + consolord.render_tiles.tile_hash(tx + i * 5, i * 3 + 1) % 4
+        blend_rect_hex(mut f, mx, my, mw, 1, 0xAC9C84, 0.4f64)
+    }
+    blend_rect_hex(mut f, ox, oy + 4, 32, 1, 0xAC9C84, 0.55f64)
+    blend_rect_hex(mut f, ox, oy + 19, 32, 1, 0xAC9C84, 0.5f64)
+    // oak top plate
+    fill_rect_hex(mut f, ox, oy, 32, 4, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 1, 32, 1, 0x8F613B, 255u8)
+    fill_rect_hex(mut f, ox, oy + 3, 32, 1, 0x231B17, 255u8)
+    // mid rail
+    fill_rect_hex(mut f, ox, oy + 20, 32, 2, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy + 20, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 21, 32, 1, 0x5A3821, 255u8)
+    // stone wainscot band 22..28
+    fill_rect_hex(mut f, ox, oy + 22, 32, 7, 0x3E362D, 255u8)
+    for b in 0..4i64 {
+        let bx = ox + b * 8
+        let bh = consolord.render_tiles.tile_hash(tx * 7 + b, 41) % 4
+        let base_hex: u32 = if bh == 0 { 0x998E7A } else if bh == 1 { 0x837866 } else if bh == 2 { 0x61584B } else { 0x7A7060 }
+        fill_rect_hex(mut f, bx, oy + 22, 7, 6, base_hex, 255u8)
+        fill_rect_hex(mut f, bx, oy + 22, 7, 1, 0xB4A890, 255u8)
+        fill_rect_hex(mut f, bx, oy + 28, 7, 1, 0x4E463B, 255u8)
+    }
+    fill_rect_hex(mut f, ox, oy + 29, 32, 3, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy + 29, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 30, 32, 1, 0x754B2C, 255u8)
+    fill_rect_hex(mut f, ox, oy + 31, 32, 1, 0x231B17, 255u8)
+    // vertical posts
+    if tx % 3 == 0 && !is_tavern_window_tx(tx) && !has_k_below_3(g, tx, ty) {
+        fill_rect_hex(mut f, ox, oy + 4, 7, 28, 0x432918, 255u8)
+        fill_rect_hex(mut f, ox + 1, oy + 4, 2, 28, 0x8F613B, 255u8)
+        fill_rect_hex(mut f, ox + 5, oy + 4, 2, 28, 0x231B17, 255u8)
+        fill_rect_hex(mut f, ox, oy + 4, 1, 28, 0x231B17, 255u8)
+    }
+    if has_k_below_3(g, tx, ty) {
+        draw_tavern_back_bar(mut f, ox, oy, tx)
+    }
+    if is_tavern_window_tx(tx) {
+        draw_tavern_window(mut f, ox, oy, tx)
+    }
+}
+
+fn draw_tavern_side_wall(mut f: consolord.render.Frame, tx: i64, ty: i64, ox: i64, oy: i64) {
+    fill_rect_hex(mut f, ox, oy, 32, 32, 0x3A2418, 255u8)
+    fill_rect_hex(mut f, ox + 1, oy + 2, 30, 28, 0x6E452A, 255u8)
+    for p in 0..4i64 {
+        let px = ox + 2 + p * 7
+        if px + 6 >= ox + 32 { break }
+        let h = consolord.render_tiles.tile_hash(tx * 7 + p, ty * 11 + 3) % 4
+        let base_hex: u32 = if h == 0 { 0x8A5B38 } else if h == 1 { 0x5A3821 } else if h == 2 { 0x7A4F30 } else { 0x6E452A }
+        fill_rect_hex(mut f, px, oy + 4, 5, 23, base_hex, 255u8)
+        fill_rect_hex(mut f, px, oy + 4, 5, 1, 0xA87446, 255u8)
+        fill_rect_hex(mut f, px, oy + 4, 1, 23, 0x8F613B, 255u8)
+        fill_rect_hex(mut f, px + 5, oy + 4, 1, 23, 0x3A2418, 255u8)
+    }
+    fill_rect_hex(mut f, ox, oy + 1, 32, 2, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 3, 32, 1, 0x5A3821, 255u8)
+    fill_rect_hex(mut f, ox, oy + 27, 32, 5, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy + 27, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 28, 32, 1, 0x754B2C, 255u8)
+    fill_rect_hex(mut f, ox, oy + 31, 32, 1, 0x231B17, 255u8)
+    if ty == 3 || ty == 7 {
+        draw_wall_sconce(mut f, ox + 16, oy + 14)
+    }
+}
+
+fn draw_tavern_interior_wall(mut f: consolord.render.Frame, g: consolord.render_tiles.Grid, tx: i64, ty: i64, ch: u8, ox: i64, oy: i64) {
+    if ch == '-' {
+        let below = g.at(tx, ty + 1) == ' '
+        if below {
+            draw_tavern_side_wall(mut f, tx, ty, ox, oy)
+        } else {
+            draw_tavern_north_wall(mut f, g, tx, ty, ox, oy)
+        }
+        return
+    }
+    // vertical partition: oak frame + plaster + wainscot
+    fill_rect_hex(mut f, ox, oy, 32, 32, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox + 2, oy, 28, 32, 0xD6C8B0, 255u8)
+    for i in 0..3i64 {
+        let mx = ox + 5 + consolord.render_tiles.tile_hash(tx * 7 + i, 17 + i * 5) % 20
+        let my = oy + 6 + consolord.render_tiles.tile_hash(tx * 3 + i * 11, 9 + i) % 11
+        blend_rect_hex(mut f, mx, my, 2, 1, 0xAC9C84, 0.4f64)
+    }
+    blend_rect_hex(mut f, ox + 2, oy + 4, 28, 1, 0xAC9C84, 0.55f64)
+    blend_rect_hex(mut f, ox + 2, oy + 17, 28, 1, 0xAC9C84, 0.5f64)
+    fill_rect_hex(mut f, ox, oy, 32, 4, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 1, 32, 1, 0x8F613B, 255u8)
+    fill_rect_hex(mut f, ox, oy + 3, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 18, 32, 2, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy + 18, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 19, 32, 1, 0x5A3821, 255u8)
+    for p in 0..4i64 {
+        let px = ox + 2 + p * 7
+        if px + 6 > ox + 30 { break }
+        let h = consolord.render_tiles.tile_hash(tx * 7 + p, ty * 11 + 5) % 4
+        let base_hex: u32 = if h == 0 { 0x835530 } else if h == 1 { 0x5A3821 } else { 0x6E452A }
+        fill_rect_hex(mut f, px, oy + 20, 5, 9, base_hex, 255u8)
+        fill_rect_hex(mut f, px, oy + 20, 5, 1, 0xA87446, 255u8)
+        fill_rect_hex(mut f, px, oy + 20, 1, 9, 0x8F613B, 255u8)
+        fill_rect_hex(mut f, px + 4, oy + 20, 1, 9, 0x3A2418, 255u8)
+    }
+    fill_rect_hex(mut f, ox, oy + 29, 32, 3, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox, oy + 29, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 30, 32, 1, 0x754B2C, 255u8)
+    fill_rect_hex(mut f, ox, oy + 31, 32, 1, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox, oy + 4, 2, 28, 0x432918, 255u8)
+    fill_rect_hex(mut f, ox + 30, oy + 4, 2, 28, 0x432918, 255u8)
+    if ty == 3 || ty == 7 {
+        draw_wall_sconce(mut f, ox + 16, oy + 14)
+    }
+}
+
+fn draw_tavern_rug(mut f: consolord.render.Frame, rx0: i64, ry0: i64, rx1: i64, ry1: i64) {
+    // rx0..rx1 inclusive tile bounds in world HD pixels
+    let w = rx1 - rx0
+    let h = ry1 - ry0
+    // soft drop shadow around rug
+    for d in 1..=4i64 {
+        let a = (5 - d).to_f64() / 4.0 * 0.34
+        let au = consolord.render.clamp_f_u8(a * 255.0)
+        f.fill_rect_a(rx0 - d, ry0 - d, w + d * 2, 1, 0x14u8, 0x10u8, 0x0Eu8, au)
+        f.fill_rect_a(rx0 - d, ry1 + d - 1, w + d * 2, 1, 0x14u8, 0x10u8, 0x0Eu8, au)
+        f.fill_rect_a(rx0 - d, ry0 - d, 1, h + d * 2, 0x14u8, 0x10u8, 0x0Eu8, au)
+        f.fill_rect_a(rx1 + d - 1, ry0 - d, 1, h + d * 2, 0x14u8, 0x10u8, 0x0Eu8, au)
+    }
+    fill_rect_hex(mut f, rx0, ry0, w, h, 0x74222A, 255u8)
+    // gold braid border
+    fill_rect_hex(mut f, rx0 + 3, ry0 + 3, w - 6, 2, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx0 + 3, ry1 - 5, w - 6, 2, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx0 + 3, ry0 + 3, 2, h - 6, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx1 - 5, ry0 + 3, 2, h - 6, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx0 + 4, ry0 + 4, w - 8, 1, 0xF5C85A, 255u8)
+    fill_rect_hex(mut f, rx0 + 4, ry1 - 5, w - 8, 1, 0xF5C85A, 255u8)
+    fill_rect_hex(mut f, rx0 + 4, ry0 + 4, 1, h - 8, 0xF5C85A, 255u8)
+    fill_rect_hex(mut f, rx1 - 5, ry0 + 4, 1, h - 8, 0xF5C85A, 255u8)
+    // inner dark band + crimson field
+    fill_rect_hex(mut f, rx0 + 6, ry0 + 6, w - 12, h - 12, 0x74222A, 255u8)
+    let fx0 = rx0 + 9
+    let fy0 = ry0 + 9
+    let fw = w - 18
+    let fh = h - 18
+    fill_rect_hex(mut f, fx0, fy0, fw, fh, 0xB63E42, 255u8)
+    // diagonal weave
+    for y in fy0..fy0 + fh {
+        for x in fx0..fx0 + fw {
+            let d = (x + y) % 16
+            if d == 0 {
+                blend_rect_hex(mut f, x, y, 1, 1, 0x74222A, 0.20f64)
+            } else if d == 8 {
+                blend_rect_hex(mut f, x, y, 1, 1, 0xDF7888, 0.10f64)
+            }
+        }
+    }
+    // gold corner squares
+    let corners: [(i64, i64); 4] = [(rx0 + 4, ry0 + 4), (rx1 - 6, ry0 + 4), (rx0 + 4, ry1 - 6), (rx1 - 6, ry1 - 6)]
+    for c in corners {
+        fill_rect_hex(mut f, c.0, c.1, 2, 2, 0xF5C85A, 255u8)
+    }
+    // central medallion (diamond)
+    let cx = (rx0 + rx1) / 2
+    let cy = (ry0 + ry1) / 2
+    for d in 0..14i64 {
+        let span = 14 - d
+        fill_rect_hex(mut f, cx - span, cy - d, span * 2, 1, 0xF5C85A, 255u8)
+        fill_rect_hex(mut f, cx - span, cy + d, span * 2, 1, 0xF5C85A, 255u8)
+        if d < 10 {
+            let s2 = 10 - d
+            fill_rect_hex(mut f, cx - s2, cy - d, s2 * 2, 1, 0x74222A, 255u8)
+            fill_rect_hex(mut f, cx - s2, cy + d, s2 * 2, 1, 0x74222A, 255u8)
+        }
+    }
+    // crest at medallion centre
+    fill_rect_hex(mut f, cx - 8, cy - 3, 16, 6, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, cx - 5, cy - 5, 10, 10, 0xF5C85A, 255u8)
+    fill_rect_hex(mut f, cx - 2, cy - 2, 4, 4, 0x74222A, 255u8)
+}
+
+fn tavern_carpet_bounds(g: consolord.render_tiles.Grid) -> (i64, i64, i64, i64, bool) {
+    let x0: i64 = 9999
+    let y0: i64 = 9999
+    let x1: i64 = -1
+    let y1: i64 = -1
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for y in 0..h {
+        for x in 0..w {
+            if g.at(x, y) == 'C' {
+                if x < x0 { x0 = x }
+                if x > x1 { x1 = x }
+                if y < y0 { y0 = y }
+                if y > y1 { y1 = y }
+            }
+        }
+    }
+    if x1 < 0 || y1 < 0 { return (0i64, 0i64, 0i64, 0i64, false) }
+    (x0, y0, x1, y1, true)
+}
+
+/// Baked tavern shell: floor, walls, rug, ambient tint, glows, prop shadows,
+/// vignette. Furniture and actors are drawn afterwards through draw_items.
+pub fn render_tavern_shell(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: consolord.render_tiles.Grid, items: Vec<consolord.render_sprites.DrawItem>, cam_x: i64, cam_y: i64) {
+    fill_rect_hex(mut f, 0, 0, f.w.to_i64(), f.h.to_i64(), 0x3A2418, 255u8)
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for ty in 0..h {
+        for tx in 0..w {
+            let ch = g.at(tx, ty)
+            let ox = tx * 32 - cam_x
+            let oy = ty * 32 - cam_y
+            if ox <= -32 || oy <= -32 || ox >= f.w.to_i64() || oy >= f.h.to_i64() { continue }
+            if ch == ' ' {
+                fill_rect_hex(mut f, ox, oy, 32, 32, 0x140E0A, 255u8)
+            } else if ch == '#' {
+                if ty == 0 {
+                    draw_tavern_north_wall(mut f, g, tx, ty, ox, oy)
+                } else {
+                    draw_tavern_side_wall(mut f, tx, ty, ox, oy)
+                }
+            } else if ch == '|' || ch == '-' {
+                draw_tavern_interior_wall(mut f, g, tx, ty, ch, ox, oy)
+            } else if ch == '<' {
+                // threshold / exit mat
+                blit_tile(mut f, mut store, "tiles/tavern_floor", ox, oy)
+                fill_rect_hex(mut f, ox, oy + 20, 32, 12, 0x140E0A, 160u8)
+                fill_rect_hex(mut f, ox, oy + 26, 32, 2, 0x8F613B, 255u8)
+            } else {
+                blit_tile(mut f, mut store, "tiles/tavern_floor", ox, oy)
+                // wall-base ambient occlusion
+                if ty > 0 && is_tavern_wall_ch(g.at(tx, ty - 1)) {
+                    blend_rect_hex(mut f, ox, oy, 32, 10, 0x140E0A, 0.30f64)
+                }
+                if tx > 0 && is_tavern_wall_ch(g.at(tx - 1, ty)) {
+                    blend_rect_hex(mut f, ox, oy, 7, 32, 0x140E0A, 0.26f64)
+                }
+                if tx + 1 < w && is_tavern_wall_ch(g.at(tx + 1, ty)) {
+                    blend_rect_hex(mut f, ox + 25, oy, 7, 32, 0x140E0A, 0.26f64)
+                }
+                if ty + 1 < h && is_tavern_wall_ch(g.at(tx, ty + 1)) {
+                    blend_rect_hex(mut f, ox, oy + 28, 32, 4, 0x140E0A, 0.22f64)
+                }
+            }
+        }
+    }
+    let rb = tavern_carpet_bounds(g)
+    if rb.4 {
+        draw_tavern_rug(mut f, rb.0 * 32 - cam_x, rb.1 * 32 - cam_y, (rb.2 + 1) * 32 - cam_x, (rb.3 + 1) * 32 - cam_y)
+    }
+    // warm interior ambient
+    f.blend_toward_all(0xFFu8, 0xDCu8, 0xB4u8, 0.055f64)
+    // glows
+    let warm = (0xF5u8, 0xC8u8, 0x5Au8)
+    for tx in 0..w {
+        if is_tavern_window_tx(tx) {
+            let gx = tx * 32 + 16 - cam_x
+            f.glow(gx, 40 - cam_y, 125, warm.0, warm.1, warm.2, 0.42f64, 32 - cam_y)
+            f.glow(gx, 12 - cam_y, 46, 0xFFu8, 0xE0u8, 0x9Cu8, 0.24f64, 0)
+        }
+    }
+    for it in items {
+        if it.is_interior && it.layer >= 0i64 {
+            let fx = it.foot_x - cam_x
+            let fy = it.ground_y - cam_y
+            if it.prop_id == "tavern_hearth" {
+                f.glow(fx, fy - (it.target_h * 0.42).round().to_i64(), 155, 0xF2u8, 0x8Eu8, 0x36u8, 0.52f64, 12 - cam_y)
+                f.glow(fx, fy - (it.target_h * 0.30).round().to_i64(), 78, 0xFFu8, 0xE2u8, 0x92u8, 0.30f64, 20 - cam_y)
+            } else if it.prop_id == "tavern_bar" {
+                f.glow(fx, fy - (it.target_h * 0.56).round().to_i64(), 128, warm.0, warm.1, warm.2, 0.34f64, 8 - cam_y)
+            } else if it.prop_id == "beer_keg" {
+                f.glow(fx, fy - (it.target_h * 0.72).round().to_i64(), 120, warm.0, warm.1, warm.2, 0.30f64, 8 - cam_y)
+            } else if it.prop_id == "tavern_table_plain" || it.prop_id == "tavern_table" {
+                f.glow(fx, fy - (it.target_h * 0.70).round().to_i64(), 62, warm.0, warm.1, warm.2, 0.26f64, 32 - cam_y)
+            }
+        }
+    }
+    // candelabra sconce glows on rows 3 and 7
+    for ty in [3i64, 7] {
+        if ty > 0 && ty < h {
+            for tx in 0..w {
+                let ch = g.at(tx, ty)
+                if ch == '#' || ch == '|' {
+                    f.glow(tx * 32 + 16 - cam_x, ty * 32 + 8 - cam_y, 84, 0xFFu8, 0xE9u8, 0xA8u8, 0.30f64, 0)
+                }
+            }
+        }
+    }
+    consolord.render_sprites.draw_interior_prop_shadows(mut f, items, cam_x, cam_y)
+    f.vignette(0x12u8, 0x0Fu8, 0x1Au8, 38.0f64, 1.7f64, 0.44f64)
+}
+
+// ---------------------------------------------------------------------------
+// Chapel interior shell
+// ---------------------------------------------------------------------------
+
+fn chapel_wall_at(g: consolord.render_tiles.Grid, x: i64, y: i64) -> bool { g.at(x, y) == '#' }
+
+fn chapel_wall_kind(g: consolord.render_tiles.Grid, tx: i64, ty: i64) -> i64 {
+    let h = g.h.to_i64()
+    let w = g.w.to_i64()
+    if ty + 1 < h && !chapel_wall_at(g, tx, ty + 1) { return 1i64 } // north face
+    if ty > 0 && !chapel_wall_at(g, tx, ty - 1) { return 3i64 } // south face
+    if tx > 0 && !chapel_wall_at(g, tx - 1, ty) { return 2i64 }
+    if tx + 1 < w && !chapel_wall_at(g, tx + 1, ty) { return 2i64 }
+    0i64 // mass
+}
+
+fn draw_chapel_ashlar(mut f: consolord.render.Frame, ox: i64, oy: i64, tx: i64, ty: i64, dark: bool) {
+    fill_rect_hex(mut f, ox, oy, 32, 32, 0x3E362D, 255u8)
+    for course in 0..4i64 {
+        let cy = oy + course * 8
+        let split_even = course % 2 == 0
+        let b0_w: i64 = if split_even { 10i64 } else { 5i64 }
+        let b1_x: i64 = if split_even { 11i64 } else { 6i64 }
+        let b1_w: i64 = if split_even { 10i64 } else { 10i64 }
+        let b2_x: i64 = if split_even { 22i64 } else { 17i64 }
+        let b2_w: i64 = if split_even { 9i64 } else { 9i64 }
+        let b3_x: i64 = if split_even { 32i64 } else { 27i64 }
+        let b3_w: i64 = if split_even { 0i64 } else { 4i64 }
+        let seed = tx * 31 + course * 7 + ty * 11
+        draw_block_local(mut f, ox, cy, b0_w, 7, seed + 0, dark)
+        draw_block_local(mut f, ox + b1_x, cy, b1_w, 7, seed + 1, dark)
+        draw_block_local(mut f, ox + b2_x, cy, b2_w, 7, seed + 2, dark)
+        if b3_w > 0 {
+            draw_block_local(mut f, ox + b3_x, cy, b3_w, 7, seed + 3, dark)
+        }
+    }
+}
+
+fn draw_block_local(mut f: consolord.render.Frame, x: i64, y: i64, w: i64, h: i64, seed: i64, dark: bool) {
+    let hv = consolord.render_tiles.tile_hash(seed, x * 7 + y * 13) % 5
+    let hex: u32 = if dark {
+        if hv == 0 { 0x4E463B } else if hv == 1 { 0x5A5347 } else if hv == 2 { 0x45572C } else { 0x413A32 }
+    } else {
+        if hv == 0 { 0x7A7060 } else if hv == 1 { 0x837866 } else if hv == 2 { 0x998E7A } else if hv == 3 { 0x61584B } else { 0x7A7060 }
+    }
+    fill_rect_hex(mut f, x, y, w, h, hex, 255u8)
+    fill_rect_hex(mut f, x, y, w, 1, if dark { 0x6B6558 } else { 0xB4A890 }, 255u8)
+    fill_rect_hex(mut f, x, y + h - 1, w, 1, 0x231B17, 180u8)
+    fill_rect_hex(mut f, x + w - 1, y, 1, h, 0x231B17, 160u8)
+}
+
+fn draw_chapel_rose_window(mut f: consolord.render.Frame, ox: i64, oy: i64, dx: i64) {
+    // stone frame + coloured glass tracery (approximation of the three-tile rose)
+    fill_rect_hex(mut f, ox, oy, 32, 32, 0x231B17, 255u8)
+    let cx = ox + 16
+    let cy = oy + 16
+    let cols: [u32; 3] = [0x4A6EC8, 0xF5C85A, 0xDF7888]
+    // radial glass petals
+    for i in 0..8i64 {
+        let ang = (i * 45 + 10 + dx * 7).to_f64() * 0.0174533
+        let px = cx + (ang.cos() * 10.0).round().to_i64()
+        let py = cy + (ang.sin() * 10.0).round().to_i64()
+        let ci: i64 = (((i + dx) % 3) + 3) % 3
+        fill_rect_hex(mut f, px - 2, py - 2, 4, 4, cols[ci.to_u64()], 255u8)
+    }
+    fill_rect_hex(mut f, cx - 4, cy - 4, 8, 8, 0xFFE292, 255u8)
+    fill_rect_hex(mut f, cx - 1, cy - 1, 2, 2, 0x231B17, 255u8)
+    // stone tracery ring
+    for i in 0..16i64 {
+        let ang = i.to_f64() * 22.5 * 0.0174533
+        let px = cx + (ang.cos() * 15.0).round().to_i64()
+        let py = cy + (ang.sin() * 15.0).round().to_i64()
+        fill_rect_hex(mut f, px, py, 2, 2, 0x998E7A, 255u8)
+    }
+}
+
+fn draw_chapel_lancet(mut f: consolord.render.Frame, ox: i64, oy: i64) {
+    fill_rect_hex(mut f, ox + 10, oy + 4, 12, 22, 0x231B17, 255u8)
+    fill_rect_hex(mut f, ox + 11, oy + 5, 10, 20, 0x2E468E, 255u8)
+    fill_rect_hex(mut f, ox + 13, oy + 7, 6, 16, 0x4A6EC8, 255u8)
+    fill_rect_hex(mut f, ox + 15, oy + 9, 2, 12, 0xFFCE66, 255u8)
+    fill_rect_hex(mut f, ox + 11, oy + 26, 10, 2, 0x998E7A, 255u8)
+}
+
+fn draw_chapel_pilaster(mut f: consolord.render.Frame, ox: i64, oy: i64) {
+    fill_rect_hex(mut f, ox + 9, oy, 14, 32, 0x7A7060, 255u8)
+    fill_rect_hex(mut f, ox + 9, oy, 2, 32, 0xB4A890, 255u8)
+    fill_rect_hex(mut f, ox + 21, oy, 2, 32, 0x4E463B, 255u8)
+    fill_rect_hex(mut f, ox + 6, oy + 2, 20, 4, 0x998E7A, 255u8)
+    fill_rect_hex(mut f, ox + 6, oy + 26, 20, 4, 0x837866, 255u8)
+}
+
+fn draw_chapel_wall_face(mut f: consolord.render.Frame, g: consolord.render_tiles.Grid, tx: i64, ty: i64, kind: i64, ox: i64, oy: i64) {
+    let cx = g.w.to_i64() / 2
+    if kind == 0i64 {
+        draw_chapel_ashlar(mut f, ox, oy, tx, ty, true)
+        return
+    }
+    if kind == 2i64 {
+        // side wall: vertical darker stone with pilaster
+        draw_chapel_ashlar(mut f, ox, oy, tx, ty, true)
+        draw_chapel_pilaster(mut f, ox, oy)
+        return
+    }
+    draw_chapel_ashlar(mut f, ox, oy, tx, ty, false)
+    if ty == 0 {
+        if tx >= cx - 1 && tx <= cx + 1 {
+            draw_chapel_rose_window(mut f, ox, oy, tx - cx)
+        } else if tx == cx - 3 || tx == cx + 3 {
+            draw_chapel_lancet(mut f, ox, oy)
+        } else if tx == cx - 2 || tx == cx + 2 {
+            draw_chapel_pilaster(mut f, ox, oy)
+        }
+    } else if ty == 3 && (tx == cx - 9 || tx == cx + 9) {
+        // banners on apse side
+        fill_rect_hex(mut f, ox + 10, oy + 2, 12, 24, 0xB63E42, 255u8)
+        fill_rect_hex(mut f, ox + 12, oy + 6, 8, 3, 0xF5C85A, 255u8)
+        fill_rect_hex(mut f, ox + 10, oy + 26, 12, 2, 0xF5C85A, 255u8)
+    }
+}
+
+fn is_chapel_dais_at(g: consolord.render_tiles.Grid, x: i64, y: i64) -> bool {
+    let ch = g.at(x, y)
+    ch == 'D' || ch == 'B' || ch == 'T'
+}
+fn draw_chapel_dais_tile(mut f: consolord.render.Frame, g: consolord.render_tiles.Grid, tx: i64, ty: i64, ox: i64, oy: i64) {
+    let base_hex: u32 = if (tx + ty) % 2 == 1 { 0xCFC3AA } else { 0xEAE1CD }
+    fill_rect_hex(mut f, ox, oy, 32, 32, base_hex, 255u8)
+    for py in 0..32i64 {
+        for px in 0..32i64 {
+            let sd = consolord.render_tiles.tile_hash(tx * 13 + 5, ty * 17 + 7)
+            if (px * 3 + py * 2 + sd % 19) % 43 == 0 {
+                blend_rect_hex(mut f, ox + px, oy + py, 1, 1, 0x61584B, 0.30f64)
+            } else if (px * 2 + py * 3 + sd % 23) % 47 == 0 {
+                blend_rect_hex(mut f, ox + px, oy + py, 1, 1, 0xC4B89F, 0.40f64)
+            }
+        }
+    }
+
+    // north edge trim
+    if !is_chapel_dais_at(g, tx, ty - 1) {
+        fill_rect_hex(mut f, ox, oy, 32, 2, 0xC28A28, 255u8)
+        fill_rect_hex(mut f, ox, oy, 32, 1, 0xF5C85A, 255u8)
+    }
+    if !is_chapel_dais_at(g, tx - 1, ty) {
+        fill_rect_hex(mut f, ox, oy, 2, 20, 0xC28A28, 255u8)
+        fill_rect_hex(mut f, ox, oy, 1, 20, 0xF5C85A, 255u8)
+        blend_rect_hex(mut f, ox + 2, oy, 2, 20, 0x61584B, 0.45f64)
+    }
+    if !is_chapel_dais_at(g, tx + 1, ty) {
+        fill_rect_hex(mut f, ox + 30, oy, 2, 20, 0xC28A28, 255u8)
+        fill_rect_hex(mut f, ox + 31, oy, 1, 20, 0xF5C85A, 255u8)
+        blend_rect_hex(mut f, ox + 28, oy, 2, 20, 0x61584B, 0.45f64)
+    }
+    if !is_chapel_dais_at(g, tx, ty + 1) {
+        let ry = oy + 20
+        fill_rect_hex(mut f, ox, ry, 32, 12, 0x7A7060, 255u8)
+        fill_rect_hex(mut f, ox, ry, 32, 1, 0xC4B89F, 255u8)
+        fill_rect_hex(mut f, ox, ry + 1, 32, 2, 0xC28A28, 255u8)
+        fill_rect_hex(mut f, ox, ry + 1, 32, 1, 0xF5C85A, 255u8)
+        draw_block_local(mut f, ox + 2, ry + 4, 13, 5, tx * 7 + ty, false)
+        draw_block_local(mut f, ox + 17, ry + 4, 13, 5, tx * 9 + ty + 3, false)
+        fill_rect_hex(mut f, ox, ry + 9, 32, 3, 0x101422, 150u8)
+    }
+}
+
+fn draw_chapel_steps(mut f: consolord.render.Frame, ox: i64, oy: i64, left_open: bool, right_open: bool) {
+    let treads: [u32; 3] = [0xE0D7C3, 0xCDC2AB, 0xBAAE95]
+    for py in 0..32i64 {
+        let band: u64 = if py >= 22 { 2u64 } else if py >= 11 { 1u64 } else { 0u64 }
+        let base = col(treads[band])
+        fill_rect_hex(mut f, ox, oy + py, 32, 1, treads[band], 255u8)
+        if py == 1 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0x101422, 0.30f64) }
+        if py == 11 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0x101422, 0.48f64) }
+        if py == 12 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0xC4B89F, 0.42f64) }
+        if py == 22 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0x101422, 0.50f64) }
+        if py == 23 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0xC4B89F, 0.32f64) }
+        if py == 31 { blend_rect_hex(mut f, ox, oy + py, 32, 1, 0x101422, 0.45f64) }
+        let _ = base
+    }
+    fill_rect_hex(mut f, ox, oy, 32, 1, 0x61584B, 255u8)
+    if left_open {
+        fill_rect_hex(mut f, ox, oy, 2, 32, 0x6B6558, 255u8)
+        fill_rect_hex(mut f, ox, oy, 1, 32, 0x231B17, 255u8)
+    }
+    if right_open {
+        fill_rect_hex(mut f, ox + 30, oy, 2, 32, 0x574F44, 255u8)
+        fill_rect_hex(mut f, ox + 31, oy, 1, 32, 0x231B17, 255u8)
+    }
+}
+
+fn draw_chapel_runner(mut f: consolord.render.Frame, g: consolord.render_tiles.Grid, rx0: i64, ry0: i64, rx1: i64, ry1: i64) {
+    // crimson runner with gold braid borders + lozenge chain
+    let w = rx1 - rx0
+    let h = ry1 - ry0
+    fill_rect_hex(mut f, rx0, ry0, w, h, 0x74222A, 255u8)
+    fill_rect_hex(mut f, rx0 + 2, ry0, 2, h, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx1 - 4, ry0, 2, h, 0xC28A28, 255u8)
+    fill_rect_hex(mut f, rx0 + 3, ry0, 1, h, 0xF5C85A, 255u8)
+    fill_rect_hex(mut f, rx1 - 4, ry0, 1, h, 0xF5C85A, 255u8)
+    // inner field
+    fill_rect_hex(mut f, rx0 + 4, ry0, w - 8, h, 0xB63E42, 255u8)
+    // diagonal weave
+    for y in ry0..ry1 {
+        for x in rx0 + 4..rx1 - 4 {
+            let d = (x + y) % 16
+            if d == 0 { blend_rect_hex(mut f, x, y, 1, 1, 0x74222A, 0.20f64) }
+            else if d == 8 { blend_rect_hex(mut f, x, y, 1, 1, 0xDF7888, 0.10f64) }
+        }
+    }
+    // lozenge motifs along the centre
+    let cx = (rx0 + rx1) / 2
+    let y0 = ry0 + 18
+    let step = 46i64
+    let count = (h - 36) / step
+    for i in 0..count {
+        let cy = ry0 + 24 + i * step + step / 2
+        for d in 0..7i64 {
+            let span = 7 - d
+            fill_rect_hex(mut f, cx - span, cy - d, span * 2, 1, 0xF5C85A, 255u8)
+            fill_rect_hex(mut f, cx - span, cy + d, span * 2, 1, 0xF5C85A, 255u8)
+            if d < 4 {
+                let s2 = 4 - d
+                fill_rect_hex(mut f, cx - s2, cy - d, s2 * 2, 1, 0x74222A, 255u8)
+                fill_rect_hex(mut f, cx - s2, cy + d, s2 * 2, 1, 0x74222A, 255u8)
+            }
+        }
+    }
+}
+
+fn chapel_carpet_bounds(g: consolord.render_tiles.Grid) -> (i64, i64, i64, i64, bool) {
+    let x0: i64 = 9999
+    let y0: i64 = 9999
+    let x1: i64 = -1
+    let y1: i64 = -1
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for y in 0..h {
+        for x in 0..w {
+            if g.at(x, y) == 'C' {
+                if x < x0 { x0 = x }
+                if x > x1 { x1 = x }
+                if y < y0 { y0 = y }
+                if y > y1 { y1 = y }
+            }
+        }
+    }
+    if x1 < 0 || y1 < 0 { return (0i64, 0i64, 0i64, 0i64, false) }
+    (x0, y0, x1, y1, true)
+}
+
+fn chapel_marker_row(g: consolord.render_tiles.Grid, ch: u8, first: bool) -> (i64, bool) {
+    let found: i64 = -1
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for y in 0..h {
+        let has = false
+        for x in 0..w {
+            if g.at(x, y) == ch { has = true }
+        }
+        if has {
+            found = y
+            if first { return (y, true) }
+        }
+    }
+    if found >= 0 { return (found, true) }
+    (0i64, false)
+}
+
+pub fn render_chapel_shell(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: consolord.render_tiles.Grid, items: Vec<consolord.render_sprites.DrawItem>, cam_x: i64, cam_y: i64) {
+    fill_rect_hex(mut f, 0, 0, f.w.to_i64(), f.h.to_i64(), 0x3A2418, 255u8)
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for ty in 0..h {
+        for tx in 0..w {
+            let ch = g.at(tx, ty)
+            let ox = tx * 32 - cam_x
+            let oy = ty * 32 - cam_y
+            if ox <= -32 || oy <= -32 || ox >= f.w.to_i64() || oy >= f.h.to_i64() { continue }
+            if ch == '#' {
+                let kind = chapel_wall_kind(g, tx, ty)
+                draw_chapel_wall_face(mut f, g, tx, ty, kind, ox, oy)
+            } else if ch == 'D' || ch == 'B' || ch == 'T' {
+                draw_chapel_dais_tile(mut f, g, tx, ty, ox, oy)
+            } else if ch == 'S' {
+                draw_chapel_steps(mut f, ox, oy, g.at(tx - 1, ty) != 'S', g.at(tx + 1, ty) != 'S')
+            } else if ch == '<' {
+                blit_tile(mut f, mut store, "tiles/chapel_floor", ox, oy)
+                fill_rect_hex(mut f, ox, oy + 18, 32, 14, 0x101422, 170u8)
+                fill_rect_hex(mut f, ox, oy + 26, 32, 2, 0xF5C85A, 255u8)
+            } else {
+                blit_tile(mut f, mut store, "tiles/chapel_floor", ox, oy)
+                // wall-base cool AO
+                if ty > 0 && g.at(tx, ty - 1) == '#' {
+                    blend_rect_hex(mut f, ox, oy, 32, 8, 0x101422, 0.30f64)
+                }
+                if tx > 0 && g.at(tx - 1, ty) == '#' {
+                    blend_rect_hex(mut f, ox, oy, 6, 32, 0x101422, 0.26f64)
+                }
+                if tx + 1 < w && g.at(tx + 1, ty) == '#' {
+                    blend_rect_hex(mut f, ox + 26, oy, 6, 32, 0x101422, 0.26f64)
+                }
+                if ty + 1 < h && g.at(tx, ty + 1) == '#' {
+                    blend_rect_hex(mut f, ox, oy + 28, 32, 4, 0x101422, 0.20f64)
+                }
+            }
+        }
+    }
+    let rb = chapel_carpet_bounds(g)
+    if rb.4 {
+        draw_chapel_runner(mut f, g, rb.0 * 32 - cam_x, rb.1 * 32 - cam_y, (rb.2 + 1) * 32 - cam_x, (rb.3 + 1) * 32 - cam_y)
+    }
+    // cool interior ambient
+    f.blend_toward_all(0xB8u8, 0xC8u8, 0xE2u8, 0.075f64)
+    // stained glass beams from rose window
+    let axis_x = (w / 2) * 32 + 16 - cam_x
+    let dais = chapel_marker_row(g, 'D', true)
+    let reach: i64 = if dais.1 { dais.0 * 32 + 42 - cam_y } else { 170 - cam_y }
+    let top_y = 34 - cam_y
+    let beam_len = reach - top_y
+    if beam_len > 0 {
+        f.beam(axis_x - 16, top_y, reach, 8.5f64, 0.0f64, 0x6Eu8, 0x90u8, 0xE8u8, 0.34f64)
+        f.beam(axis_x, top_y, reach, 9.5f64, 0.0f64, 0xFFu8, 0xCEu8, 0x66u8, 0.32f64)
+        f.beam(axis_x + 16, top_y, reach, 8.5f64, 0.0f64, 0xE8u8, 0x6Au8, 0x78u8, 0.28f64)
+        for side in [-3i64, 3] {
+            let lx = (w / 2 + side) * 32 + 16 - cam_x
+            let slope = if side > 0 { -0.36 } else { 0.36 }
+            let lreach = if reach - 6 < 90 - cam_y { 90 - cam_y } else { reach - 6 }
+            f.beam(lx - 7, top_y, lreach, 6.5f64, slope, 0x6Eu8, 0x90u8, 0xE8u8, 0.28f64)
+            f.beam(lx, top_y, lreach, 7.0f64, slope, 0xFFu8, 0xCEu8, 0x66u8, 0.26f64)
+            f.beam(lx + 7, top_y, lreach, 6.5f64, slope, 0xE8u8, 0x6Au8, 0x78u8, 0.22f64)
+        }
+    }
+    // rose halo
+    f.glow(axis_x, 34 - cam_y, 118, 0xA8u8, 0xC0u8, 0xF2u8, 0.22f64, 24 - cam_y)
+    // floor pools over dais / steps
+    let pool_y = if dais.1 { dais.0 * 32 + 22 - cam_y } else { 150 - cam_y }
+    f.soft_ellipse_light(axis_x.to_f64() - 14.0, pool_y.to_f64(), 20.0f64, 28.0f64, 0x6Eu8, 0x90u8, 0xE8u8, 0.21f64, 32 - cam_y)
+    f.soft_ellipse_light(axis_x.to_f64(), (pool_y + 2).to_f64(), 23.0f64, 31.0f64, 0xFFu8, 0xCEu8, 0x66u8, 0.19f64, 32 - cam_y)
+    f.soft_ellipse_light(axis_x.to_f64() + 14.0, pool_y.to_f64(), 20.0f64, 28.0f64, 0xE8u8, 0x6Au8, 0x78u8, 0.18f64, 32 - cam_y)
+    for side in [-3i64, 3] {
+        let lx = axis_x + side * 32
+        let ly = if pool_y - 16 < 44 - cam_y { 44 - cam_y } else { pool_y - 16 }
+        f.soft_ellipse_light((lx - 10).to_f64(), ly.to_f64(), 14.0f64, 20.0f64, 0x6Eu8, 0x90u8, 0xE8u8, 0.16f64, 32 - cam_y)
+        f.soft_ellipse_light(lx.to_f64(), (ly + 2).to_f64(), 16.0f64, 22.0f64, 0xFFu8, 0xCEu8, 0x66u8, 0.14f64, 32 - cam_y)
+        f.soft_ellipse_light((lx + 10).to_f64(), ly.to_f64(), 14.0f64, 20.0f64, 0xE8u8, 0x6Au8, 0x78u8, 0.14f64, 32 - cam_y)
+    }
+    let steps = chapel_marker_row(g, 'S', true)
+    if steps.1 {
+        f.soft_ellipse_light(axis_x.to_f64(), (steps.0 * 32 + 42 - cam_y).to_f64(), 28.0f64, 20.0f64, 0xFFu8, 0xE2u8, 0xB0u8, 0.10f64, 32 - cam_y)
+    }
+    // prop-derived glows
+    for it in items {
+        if it.is_interior && it.layer >= 0i64 {
+            let fx = it.foot_x - cam_x
+            let fy = it.ground_y - cam_y
+            if it.prop_id == "chapel_candelabra" {
+                f.glow(fx, fy - (it.target_h * 0.78).round().to_i64(), 92, 0xFFu8, 0xD0u8, 0x7Au8, 0.36f64, 0)
+            } else if it.prop_id == "chapel_pulpit" {
+                f.glow(fx, fy - (it.target_h * 0.72).round().to_i64(), 96, 0xFFu8, 0xDDu8, 0x96u8, 0.34f64, 6 - cam_y)
+            }
+        }
+    }
+    // side wall sconce glows on derived rows (steps, middle pew row, below fonts)
+    let sconce_set: Vec<i64> = Vec.new()
+    if steps.1 { sconce_set.push(steps.0) }
+    let pmin: i64 = -1
+    let pmax: i64 = -1
+    for y in 0..h {
+        for x in 0..w {
+            if g.at(x, y) == 'p' {
+                if pmin < 0 { pmin = y }
+                pmax = y
+            }
+        }
+    }
+    if pmin >= 0 { sconce_set.push((pmin + pmax) / 2) }
+    let fr = chapel_marker_row(g, 'f', true)
+    if fr.1 { sconce_set.push(fr.0 + 1) }
+    for ty in sconce_set {
+        if ty > 0 && ty < h && g.at(0, ty) == '#' {
+            f.glow(0 * 32 + 16 - cam_x, ty * 32 + 8 - cam_y, 82, 0xFFu8, 0xD8u8, 0x94u8, 0.30f64, 0)
+        }
+        if ty > 0 && ty < h && g.at(w - 1, ty) == '#' {
+            f.glow((w - 1) * 32 + 16 - cam_x, ty * 32 + 8 - cam_y, 82, 0xFFu8, 0xD8u8, 0x94u8, 0.30f64, 0)
+        }
+    }
+    consolord.render_sprites.draw_interior_prop_shadows(mut f, items, cam_x, cam_y)
+    f.vignette(0x0Cu8, 0x11u8, 0x1Eu8, 38.0f64, 1.7f64, 0.44f64)
+}
+
+// ---------------------------------------------------------------------------
+// Public scene composition functions
+// ---------------------------------------------------------------------------
+
+fn tint_for_time(time_mode: u32) -> (f64, f64, f64) {
+    if time_mode == consolord.render_sprites.TIME_MORNING { return (1.03f64, 0.99f64, 0.94f64) }
+    if time_mode == consolord.render_sprites.TIME_EVENING { return (1.06f64, 0.90f64, 0.78f64) }
+    if time_mode == consolord.render_sprites.TIME_NIGHT { return (0.42f64, 0.53f64, 0.78f64) }
+    (1.0f64, 1.0f64, 1.0f64)
+}
+
+pub fn render_outdoor(
+    mut store: consolord.render_assets.AssetStore,
+    rows: Vec<str>,
+    city: str,
+    zone: u32,
+    view_w: u32,
+    view_h: u32,
+    cam_x: i64,
+    cam_y: i64,
+    time_mode: u32,
+    tick: i64,
+    with_player_knight: bool,
+    with_alderbury_npcs: bool,
+    with_motes: bool,
+) -> consolord.render.Frame {
+    let g = consolord.render_tiles.grid_from_rows(rows, zone)
+    let cave = zone == consolord.render_tiles.ZONE_WILDS && (city == "eisenberg" || city == "winchester")
+    let f = consolord.render.Frame.new(view_w, view_h)
+    consolord.render_tiles.render_outdoor_terrain(mut f, mut store, g, zone, cave, cam_x, cam_y, 0i64, true)
+    let tint = tint_for_time(time_mode)
+    f.mul_tint(tint.0, tint.1, tint.2)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_outdoor_items(mut items, g, city, zone)
+    if with_alderbury_npcs && city == "alderbury" && zone == consolord.render_tiles.ZONE_TOWN {
+        // Roster positions from internal/data/npc_roster.yaml (Alderbury):
+        // farmer Hugo (20,14) facing up, merchant Matilda (24,11) facing left.
+        consolord.render_sprites.emit_actor(mut items, "characters/npc_farmer_up", 20, 14, false, true, 0i64)
+        consolord.render_sprites.emit_actor(mut items, "characters/npc_merchant_right", 24, 11, true, true, 0i64)
+    }
+    if with_player_knight {
+        consolord.render_sprites.emit_actor(mut items, "characters/player_knight_down", g.spawn_x.to_i64(), g.spawn_y.to_i64(), false, false, 0i64)
+    }
+    consolord.render_sprites.draw_items(mut f, mut store, items, time_mode, cam_x, cam_y)
+    if with_motes && (zone == consolord.render_tiles.ZONE_TOWN || zone == consolord.render_tiles.ZONE_WILDS) {
+        consolord.render_sprites.draw_motes(mut f, tick, time_mode == consolord.render_sprites.TIME_NIGHT)
+    }
+    f
+}
+
+pub fn render_alderbury_town(mut store: consolord.render_assets.AssetStore, rows: Vec<str>, view_w: u32, view_h: u32, cam_x: i64, cam_y: i64, time_mode: u32, tick: i64) -> consolord.render.Frame {
+    render_outdoor(mut store, rows, "alderbury", consolord.render_tiles.ZONE_TOWN, view_w, view_h, cam_x, cam_y, time_mode, tick, true, true, true)
+}
+
+pub fn render_alderbury_wilds(mut store: consolord.render_assets.AssetStore, rows: Vec<str>, view_w: u32, view_h: u32, cam_x: i64, cam_y: i64, time_mode: u32, tick: i64, with_player: bool) -> consolord.render.Frame {
+    render_outdoor(mut store, rows, "alderbury", consolord.render_tiles.ZONE_WILDS, view_w, view_h, cam_x, cam_y, time_mode, tick, with_player, false, true)
+}
+
+pub fn render_tavern(mut store: consolord.render_assets.AssetStore, view_w: u32, view_h: u32, cam_x: i64, cam_y: i64, tick: i64) -> consolord.render.Frame {
+    let g = consolord.render_tiles.grid_tavern()
+    let f = consolord.render.Frame.new(view_w, view_h)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_interior_items(mut items, g, consolord.render_tiles.ZONE_TAVERN)
+    // Roster tavern keeper Borin at (10,2) facing down (npc_roster.yaml).
+    consolord.render_sprites.emit_actor(mut items, "characters/npc_innkeeper_down", 10, 2, false, false, 0i64)
+    // Player at '@' spawn (13,11), knight facing down.
+    consolord.render_sprites.emit_actor(mut items, "characters/player_knight_down", g.spawn_x.to_i64(), g.spawn_y.to_i64(), false, false, 0i64)
+    render_tavern_shell(mut f, mut store, g, items, cam_x, cam_y)
+    consolord.render_sprites.draw_items(mut f, mut store, items, consolord.render_sprites.TIME_EVENING, cam_x, cam_y)
+    f
+}
+
+pub fn render_chapel(mut store: consolord.render_assets.AssetStore, view_w: u32, view_h: u32, cam_x: i64, cam_y: i64, tick: i64) -> consolord.render.Frame {
+    let g = consolord.render_tiles.grid_chapel()
+    let f = consolord.render.Frame.new(view_w, view_h)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_interior_items(mut items, g, consolord.render_tiles.ZONE_CHAPEL)
+    // Bishop on the dais marker 'B' (elevation 12px -> groundY 146 for row 4).
+    let bx: i64 = 14
+    let by: i64 = 4
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for y in 0..h {
+        for x in 0..w {
+            if g.at(x, y) == 'B' {
+                bx = x
+                by = y
+            }
+        }
+    }
+    consolord.render_sprites.emit_actor(mut items, "characters/bishop_down", bx, by, false, false, 12i64)
+    consolord.render_sprites.emit_actor(mut items, "characters/player_knight_down", g.spawn_x.to_i64(), g.spawn_y.to_i64(), false, false, 0i64)
+    render_chapel_shell(mut f, mut store, g, items, cam_x, cam_y)
+    consolord.render_sprites.draw_items(mut f, mut store, items, consolord.render_sprites.TIME_EVENING, cam_x, cam_y)
+    f
+}
+
+/// Camera center helper matching explore camera clamping (view in HD px).
+pub fn camera_center(world_w: i64, world_h: i64, view_w: i64, view_h: i64, focus_x: i64, focus_y: i64) -> (i64, i64) {
+    let cx = focus_x - view_w / 2
+    let cy = focus_y - view_h / 2
+    let x = if world_w <= view_w { -(view_w - world_w) / 2 } else if cx < 0 { 0 } else if cx > world_w - view_w { world_w - view_w } else { cx }
+    let y = if world_h <= view_h { -(view_h - world_h) / 2 } else if cy < 0 { 0 } else if cy > world_h - view_h { world_h - view_h } else { cy }
+    (x, y)
+}
+
+/// World pixel size of a tile grid.
+pub fn world_size(g: consolord.render_tiles.Grid) -> (i64, i64) {
+    (g.w.to_i64() * 32, g.h.to_i64() * 32)
+}
+

@@ -3,5 +3,6 @@ Package {
     version: "0.1.0"
     entry: "consolord.main"
     deps: [Dep { name: "yaml", source: .Blood }, Dep { name: "image", source: .Blood }]
-    ffi: Ffi { symbols: ["bd_*"] }
+    // WebAssembly UI (bd_*) and renderer (cr_*) export symbols.
+    ffi: Ffi { symbols: ["bd_*", "cr_*"] }
 }

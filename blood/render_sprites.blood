@@ -1,0 +1,611 @@
+﻿// Entity emission and Y-sorted sprite drawing: buildings, props, characters,
+// interior furniture, shadows, tint and glows. Mirrors the draw-list part of
+// internal/gfx/app.go, interior.go and ui/mapview.go.
+namespace consolord.render_sprites
+
+pub const TIME_MORNING: u32 = 0u32
+pub const TIME_NOON: u32 = 1u32
+pub const TIME_EVENING: u32 = 2u32
+pub const TIME_NIGHT: u32 = 3u32
+
+pub struct DrawItem {
+    pub sprite_key: str,
+    pub target_h: f64,
+    pub anchor_x: f64,
+    pub flip: bool,
+    pub foot_x: i64,
+    pub ground_y: i64,
+    pub layer: i64,
+    pub night_fx: bool,
+    pub is_building: bool,
+    pub is_tree: bool,
+    pub is_interior: bool,
+    pub glow: bool,
+    pub lantern: bool,
+    pub prop_id: str,
+    pub building_id: str,
+    pub tile_x: i64,
+    pub tile_y: i64,
+}
+
+pub fn DrawItem.new(sprite_key: str, target_h: f64, foot_x: i64, ground_y: i64) -> DrawItem {
+    DrawItem {
+        sprite_key: sprite_key.clone(), target_h, anchor_x: 0.5f64, flip: false,
+        foot_x, ground_y, layer: 0i64, night_fx: false, is_building: false,
+        is_tree: false, is_interior: false, glow: false, lantern: false,
+        prop_id: "".clone(), building_id: "".clone(), tile_x: 0i64, tile_y: 0i64,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Metadata tables
+// ---------------------------------------------------------------------------
+
+pub struct BuildingMeta {
+    pub door_ax: f64,
+    pub target_h: f64,
+    pub variants: i64,
+}
+
+pub fn building_meta(id: str) -> BuildingMeta {
+    if id == "tavern" { return BuildingMeta { door_ax: 0.325f64, target_h: 188.0f64, variants: 2i64 } }
+    if id == "cottage" { return BuildingMeta { door_ax: 0.5f64, target_h: 156.0f64, variants: 2i64 } }
+    if id == "market" { return BuildingMeta { door_ax: 0.5f64, target_h: 112.0f64, variants: 2i64 } }
+    if id == "smithy" { return BuildingMeta { door_ax: 0.5f64, target_h: 188.0f64, variants: 2i64 } }
+    if id == "chapel" { return BuildingMeta { door_ax: 0.5f64, target_h: 204.0f64, variants: 2i64 } }
+    if id == "dock_warehouse" { return BuildingMeta { door_ax: 0.5f64, target_h: 188.0f64, variants: 2i64 } }
+    if id == "watchtower" { return BuildingMeta { door_ax: 0.5f64, target_h: 204.0f64, variants: 2i64 } }
+    BuildingMeta { door_ax: 0.5f64, target_h: 156.0f64, variants: 1i64 }
+}
+
+pub fn building_variant_for_tile(id: str, city: str, tile_x: i64, tile_y: i64) -> i64 {
+    let n = building_meta(id).variants
+    if n <= 1i64 { return 0i64 }
+    let city_idx: i64 = if city == "bruges" { 1 } else if city == "eisenberg" { 2 } else if city == "winchester" { 3 } else { 0 }
+    let idl = id.len().to_i64()
+    let cityl = city.len().to_i64()
+    let h = consolord.render_tiles.tile_hash(tile_x * 31 + tile_y * 17 + idl * 11 + city_idx * 29, tile_x * 3 + tile_y * 5 + cityl * 7)
+    let hh = if h < 0 { -h } else { h }
+    hh % n
+}
+
+pub fn building_sprite_key(city: str, id: str, variant: i64) -> str {
+    if variant <= 0 {
+        if city == "alderbury" || city == "" {
+            return "buildings/${id}"
+        }
+        return "buildings/${city}_${id}"
+    }
+    if city == "alderbury" || city == "" {
+        return "buildings/alderbury_${id}_v${variant}"
+    }
+    return "buildings/${city}_${id}_v${variant}"
+}
+
+pub fn hd_prop_height(id: str) -> f64 {
+    if id == "tavern_bar" { return 92.0 }
+    if id == "tavern_hearth" { return 84.0 }
+    if id == "tavern_table" { return 64.0 }
+    if id == "tavern_bed" { return 76.0 }
+    if id == "chapel_altar" { return 98.0 }
+    if id == "chapel_pew" { return 56.0 }
+    if id == "chapel_candelabra" { return 72.0 }
+    if id == "chapel_font" { return 60.0 }
+    if id == "chapel_pulpit" { return 84.0 }
+    if id == "statue" { return 100.0 }
+    if id == "stall" { return 107.0 }
+    if id == "pithead" || id == "column" { return 79.0 }
+    if id == "shells" || id == "fruit" { return 25.0 }
+    if id == "tree" || id == "blossom" || id == "oak" || id == "apple" || id == "willow" || id == "lime" { return 92.0 }
+    if id == "fir" || id == "spruce" { return 115.0 }
+    if id == "arch" { return 97.0 }
+    if id == "tent" { return 62.0 }
+    if id == "fence" || id == "mushrooms" { return 20.0 }
+    if id == "barrel" || id == "planter" || id == "stump" { return 30.0 }
+    if id == "anvil" { return 36.0 }
+    if id == "banner" { return 66.0 }
+    if id == "fountain" { return 88.0 }
+    if id == "well" || id == "cart" { return 58.0 }
+    if id == "bench" { return 40.0 }
+    40.0
+}
+
+fn regional_prop(id: str, city: str, zone: u32, x: i64, y: i64) -> str {
+    let h = consolord.render_tiles.tile_hash(x, y)
+    if zone == consolord.render_tiles.ZONE_TOWN {
+        if id == "fountain" { return "statue".clone() }
+        if id == "crates" && city == "bruges" { return "nets".clone() }
+        if id == "crates" && city == "eisenberg" { return "orecart".clone() }
+        if id == "barrel" && city == "alderbury" { return "fruit".clone() }
+        return id.clone()
+    }
+    if zone != consolord.render_tiles.ZONE_WILDS { return id.clone() }
+    if city == "eisenberg" {
+        if id == "crates" { return "orecart".clone() }
+        if id == "boulder" {
+            if h % 3 == 0 { return "rocks".clone() }
+            return "crystal".clone()
+        }
+        if id == "ruin_pillar" { return "pithead".clone() }
+    } else if city == "winchester" {
+        if id == "lantern" { return "candles".clone() }
+        if id == "ruin_pillar" {
+            if h % 2 == 0 { return "column".clone() }
+            return "sarcophagus".clone()
+        }
+        if id == "boulder" { return "grave".clone() }
+    } else if city == "bruges" {
+        if id == "stump" { return "driftwood".clone() }
+        if id == "crates" { return "nets".clone() }
+        if id == "boulder" { return "driftwood".clone() }
+        if id == "mushrooms" { return "shells".clone() }
+        if id == "ruin_pillar" { return "column".clone() }
+    }
+    id.clone()
+}
+
+// ---------------------------------------------------------------------------
+// Draw-item emission
+// ---------------------------------------------------------------------------
+
+fn emit_prop(mut items: Vec<DrawItem>, id: str, tx: i64, ty: i64, city: str, zone: u32, foot_dx: i64) {
+    let base_id = if id == "tree" {
+        let h = consolord.render_tiles.tile_hash(tx, ty)
+        let opts: [str; 6] = if zone == consolord.render_tiles.ZONE_TOWN {
+            ["oak".clone(), "apple".clone(), "blossom".clone(), "oak".clone(), "willow".clone(), "oak".clone()]
+        } else {
+            ["oak".clone(), "fir".clone(), "lime".clone(), "spruce".clone(), "oak".clone(), "fir".clone()]
+        }
+        opts[(h % 6).to_u64()].clone()
+    } else if id == "ruin_pillar" && city == "alderbury" {
+        "arch".clone()
+    } else {
+        id.clone()
+    }
+    let rid = regional_prop(base_id, city, zone, tx, ty)
+    let it = DrawItem.new("props/${rid}", hd_prop_height(rid), tx * 32 + 16 + foot_dx, ty * 32 + 30)
+    it.tile_x = tx
+    it.tile_y = ty
+    it.prop_id = rid.clone()
+    it.is_tree = id == "tree" || base_id == "oak" || base_id == "apple" || base_id == "blossom" || base_id == "willow" || base_id == "fir" || base_id == "lime" || base_id == "spruce"
+    it.lantern = rid == "lantern"
+    it.glow = rid == "candles" || rid == "crystal" || rid == "statue" || rid == "campfire" || rid == "fountain" || rid == "lantern" || rid == "tavern_hearth"
+    it.night_fx = !(rid == "campfire") && !rid.starts_with("tavern_") && !rid.starts_with("chapel_")
+    items.push(it)
+}
+
+/// Emits outdoor building/prop entities for the grid, mirroring
+/// ui.RenderFullMapRGBAWithHD's symbol table + app.go overrides.
+pub fn emit_outdoor_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Grid, city: str, zone: u32) {
+    let cave = zone == consolord.render_tiles.ZONE_WILDS && (city == "eisenberg" || city == "winchester")
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    for ty in 0..h {
+        for tx in 0..w {
+            let ch = g.at(tx, ty)
+            if ch == 'T' || ch == 'H' || ch == 'F' || ch == 'A' || ch == 'D' || ch == 'V' {
+                let id = if ch == 'T' { "tavern" }
+                    else if ch == 'H' { "cottage" }
+                    else if ch == 'F' { "smithy" }
+                    else if ch == 'A' { "chapel" }
+                    else if ch == 'D' { "dock_warehouse" }
+                    else { "watchtower" }
+                let variant = building_variant_for_tile(id, city, tx, ty)
+                let meta = building_meta(id)
+                let it = DrawItem.new(building_sprite_key(city, id, variant), meta.target_h, tx * 32 + 16, ty * 32 + 30)
+                it.anchor_x = meta.door_ax
+                it.is_building = true
+                it.building_id = id.clone()
+                it.tile_x = tx
+                it.tile_y = ty
+                it.night_fx = id != "smithy" && id != "tavern" && id != "chapel"
+                items.push(it)
+            } else if ch == 'M' {
+                if tx >= 29 {
+                    emit_prop(mut items, "stall", tx, ty, city, zone, 0)
+                } else {
+                    let variant = building_variant_for_tile("market", city, tx, ty)
+                    let meta = building_meta("market")
+                    let it = DrawItem.new(building_sprite_key(city, "market", variant), meta.target_h, tx * 32 + 16, ty * 32 + 30)
+                    it.anchor_x = meta.door_ax
+                    it.is_building = true
+                    it.building_id = "market".clone()
+                    it.tile_x = tx
+                    it.tile_y = ty
+                    it.night_fx = true
+                    items.push(it)
+                }
+            } else if ch == 'B' && zone == consolord.render_tiles.ZONE_TOWN {
+                emit_prop(mut items, "quest_board", tx, ty, city, zone, 0)
+            } else if ch == 'W' {
+                emit_prop(mut items, "well", tx, ty, city, zone, 0)
+            } else if ch == 'U' {
+                emit_prop(mut items, "fountain", tx, ty, city, zone, 0)
+            } else if ch == 'L' {
+                emit_prop(mut items, "lantern", tx, ty, city, zone, 0)
+            } else if ch == 'O' {
+                emit_prop(mut items, "barrel", tx, ty, city, zone, 0)
+            } else if ch == 'f' {
+                emit_prop(mut items, "planter", tx, ty, city, zone, 0)
+            } else if ch == 'c' {
+                emit_prop(mut items, "cart", tx, ty, city, zone, 0)
+            } else if ch == 'x' {
+                emit_prop(mut items, "crates", tx, ty, city, zone, 0)
+            } else if ch == 'y' {
+                emit_prop(mut items, "haystack", tx, ty, city, zone, 0)
+            } else if ch == 'P' {
+                emit_prop(mut items, "banner", tx, ty, city, zone, 0)
+            } else if ch == 'b' {
+                if tx > 0 && g.at(tx - 1, ty) == 'b' { continue }
+                let dx: i64 = if tx + 1 < w && g.at(tx + 1, ty) == 'b' { 16 } else { -16 }
+                emit_prop(mut items, "bench", tx, ty, city, zone, dx)
+            } else if ch == 'a' {
+                emit_prop(mut items, "anvil", tx, ty, city, zone, 0)
+            } else if ch == 'I' {
+                emit_prop(mut items, "fence", tx, ty, city, zone, 0)
+            } else if ch == 'r' {
+                emit_prop(mut items, "boulder", tx, ty, city, zone, 0)
+            } else if ch == 'u' {
+                emit_prop(mut items, "stump", tx, ty, city, zone, 0)
+            } else if ch == 'X' {
+                emit_prop(mut items, "campfire", tx, ty, city, zone, 0)
+            } else if ch == 'Z' {
+                emit_prop(mut items, "tent", tx, ty, city, zone, 0)
+            } else if ch == 'E' {
+                emit_prop(mut items, "ruin_pillar", tx, ty, city, zone, 0)
+            } else if ch == '^' {
+                emit_prop(mut items, "tree", tx, ty, city, zone, 0)
+            } else if ch == '*' {
+                emit_prop(mut items, "mushrooms", tx, ty, city, zone, 0)
+            } else if ch == '$' {
+                emit_prop(mut items, "chest", tx, ty, city, zone, 0)
+            } else if cave && ch == '#' {
+                // handled by terrain
+            } else {
+                let _ = ch
+            }
+        }
+    }
+}
+
+pub fn emit_actor(mut items: Vec<DrawItem>, sprite_key: str, tx: i64, ty: i64, flip: bool, night_fx: bool, elevation: i64) {
+    let it = DrawItem.new(sprite_key, 72.0f64, tx * 32 + 16, ty * 32 + 30 - elevation)
+    it.anchor_x = 0.5f64
+    it.flip = flip
+    it.night_fx = night_fx
+    it.tile_x = tx
+    it.tile_y = ty
+    it.layer = 0i64
+    items.push(it)
+}
+
+// ---------------------------------------------------------------------------
+// Interior props (InteriorProps in internal/gfx/interior.go)
+// ---------------------------------------------------------------------------
+
+fn is_k(g: consolord.render_tiles.Grid, x: i64, y: i64) -> bool { g.at(x, y) == 'K' }
+
+fn classify_counter_tile(g: consolord.render_tiles.Grid, x: i64, y: i64) -> str {
+    let left = is_k(g, x - 1, y)
+    let right = is_k(g, x + 1, y)
+    let up = is_k(g, x, y - 1)
+    let down = is_k(g, x, y + 1)
+    if !up && down {
+        if is_k(g, x + 1, y + 1) || !is_k(g, x - 1, y + 1) { return "tavern_counter_arm_left".clone() }
+        return "tavern_counter_arm_right".clone()
+    }
+    if up && down && !left && !right {
+        if is_k(g, x + 1, y + 1) { return "tavern_counter_arm_left".clone() }
+        return "tavern_counter_arm_right".clone()
+    }
+    if up && right && !left { return "tavern_counter_corner_left".clone() }
+    if up && left && !right { return "tavern_counter_corner_right".clone() }
+    if left && right { return "tavern_counter_h".clone() }
+    if right && !left { return "tavern_counter_corner_left".clone() }
+    if left && !right { return "tavern_counter_corner_right".clone() }
+    "tavern_counter_h".clone()
+}
+
+fn interior_prop(mut items: Vec<DrawItem>, id: str, foot_x: i64, foot_y: i64, target_h: f64, layer: i64, flip: bool, tx: i64, ty: i64) {
+    let it = DrawItem.new("props/${id}", target_h, foot_x, foot_y)
+    it.anchor_x = 0.5f64
+    it.layer = layer
+    it.flip = flip
+    it.is_interior = true
+    it.is_building = false
+    it.is_tree = false
+    it.night_fx = false
+    it.prop_id = id.clone()
+    it.tile_x = tx
+    it.tile_y = ty
+    items.push(it)
+}
+
+fn chair_facing(g: consolord.render_tiles.Grid, x: i64, y: i64) -> str {
+    // order: up, down, left, right (matches seatFacingForMarker)
+    let up = g.at(x, y - 1)
+    if up == 't' || up == 'K' { return "up".clone() }
+    let down = g.at(x, y + 1)
+    if down == 't' || down == 'K' { return "down".clone() }
+    let left = g.at(x - 1, y)
+    if left == 't' || left == 'K' { return "left".clone() }
+    let right = g.at(x + 1, y)
+    if right == 't' || right == 'K' { return "right".clone() }
+    "down".clone()
+}
+
+pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Grid, zone: u32) {
+    let w = g.w.to_i64()
+    let h = g.h.to_i64()
+    if zone == consolord.render_tiles.ZONE_TAVERN {
+        // K counter + beer overlays
+        let front_x0: i64 = 0
+        let front_x1: i64 = 0
+        let front_y: i64 = 0
+        let has_front = false
+        let first_front = true
+        for ty in 0..h {
+            for tx in 0..w {
+                let ch = g.at(tx, ty)
+                if ch == 'K' {
+                    let id = classify_counter_tile(g, tx, ty)
+                    interior_prop(mut items, id, tx * 32 + 16, ty * 32 + 30, 44.0f64, 0i64, false, tx, ty)
+                    if !is_k(g, tx, ty + 1) {
+                        if first_front {
+                            front_x0 = tx
+                            front_x1 = tx
+                            front_y = ty
+                            has_front = true
+                            first_front = false
+                        } else {
+                            if tx < front_x0 { front_x0 = tx }
+                            if tx > front_x1 { front_x1 = tx }
+                        }
+                    }
+                }
+            }
+        }
+        if has_front && front_x1 >= front_x0 {
+            let run_w = (front_x1 - front_x0 + 1) * 32
+            let base_x = front_x0 * 32
+            let foot_y = front_y * 32 + 30
+            // beer_keg dx16 target64, beer_mug 37/84/105 target48, beer_mugs 58 target48
+            if 16 <= run_w { interior_prop(mut items, "beer_keg", base_x + 16, foot_y, 64.0f64, 1i64, false, front_x0 + 16 / 32, front_y) }
+            if 37 <= run_w { interior_prop(mut items, "beer_mug", base_x + 37, foot_y, 48.0f64, 1i64, false, front_x0 + 37 / 32, front_y) }
+            if 58 <= run_w { interior_prop(mut items, "beer_mugs", base_x + 58, foot_y, 48.0f64, 1i64, false, front_x0 + 58 / 32, front_y) }
+            if 84 <= run_w { interior_prop(mut items, "beer_mug", base_x + 84, foot_y, 48.0f64, 1i64, false, front_x0 + 84 / 32, front_y) }
+            if 105 <= run_w { interior_prop(mut items, "beer_mug", base_x + 105, foot_y, 48.0f64, 1i64, false, front_x0 + 105 / 32, front_y) }
+        }
+        // vertical R runs -> tavern_bed
+        for tx in 0..w {
+            let y = 0i64
+            while y < h {
+                if g.at(tx, y) == 'R' {
+                    let y1 = y
+                    while y1 + 1 < h && g.at(tx, y1 + 1) == 'R' { y1 += 1 }
+                    interior_prop(mut items, "tavern_bed", tx * 32 + 16, y1 * 32 + 30, 76.0f64, 0i64, false, tx, y1)
+                    y = y1 + 1
+                } else {
+                    y += 1
+                }
+            }
+        }
+        for ty in 0..h {
+            for tx in 0..w {
+                let ch = g.at(tx, ty)
+                if ch == 'F' {
+                    interior_prop(mut items, "tavern_hearth", tx * 32 + 16, ty * 32 + 30, 84.0f64, 0i64, false, tx, ty)
+                } else if ch == 't' {
+                    interior_prop(mut items, "tavern_table_plain", tx * 32 + 16, ty * 32 + 30, 56.0f64, 0i64, false, tx, ty)
+                } else if ch == 'O' {
+                    interior_prop(mut items, "barrel", tx * 32 + 16, ty * 32 + 30, 30.0f64, 0i64, false, tx, ty)
+                } else if ch == 'f' {
+                    interior_prop(mut items, "planter", tx * 32 + 16, ty * 32 + 24, 40.0f64, 0i64, false, tx, ty)
+                }
+            }
+        }
+        // chairs from 'h'
+        for ty in 0..h {
+            for tx in 0..w {
+                if g.at(tx, ty) != 'h' { continue }
+                let facing = chair_facing(g, tx, ty)
+                let variant = if facing == "left" || facing == "right" { "side" } else { facing.clone() }
+                let flip = facing == "left"
+                let fx = tx * 32 + 16
+                let fy = ty * 32 + 30
+                interior_prop(mut items, "tavern_chair_${variant}_back", fx, fy, 32.0f64, -1i64, flip, tx, ty)
+                interior_prop(mut items, "tavern_chair_${variant}_front", fx, fy, 32.0f64, 1i64, flip, tx, ty)
+            }
+        }
+    } else if zone == consolord.render_tiles.ZONE_CHAPEL {
+        for ty in 0..h {
+            for tx in 0..w {
+                let ch = g.at(tx, ty)
+                if ch == 'T' {
+                    interior_prop(mut items, "chapel_pulpit", tx * 32 + 16, ty * 32 + 30, 84.0f64, 0i64, false, tx, ty)
+                } else if ch == 'L' {
+                    interior_prop(mut items, "chapel_candelabra", tx * 32 + 16, ty * 32 + 30, 72.0f64, 0i64, false, tx, ty)
+                } else if ch == 'f' {
+                    interior_prop(mut items, "chapel_font", tx * 32 + 16, ty * 32 + 24, 60.0f64, 0i64, false, tx, ty)
+                }
+            }
+        }
+        // horizontal p runs -> one pew layer pair per contiguous run
+        for ty in 0..h {
+            let x = 0i64
+            while x < w {
+                if g.at(x, ty) == 'p' {
+                    let x1 = x
+                    while x1 + 1 < w && g.at(x1 + 1, ty) == 'p' { x1 += 1 }
+                    let cx = ((x + x1 + 1) * 32) / 2
+                    let base_y = ty * 32 + 30
+                    let mid = x + (x1 - x) / 2
+                    interior_prop(mut items, "chapel_pew_up_back", cx, base_y, 56.0f64, -1i64, false, mid, ty)
+                    interior_prop(mut items, "chapel_pew_up_front", cx, base_y, 56.0f64, 1i64, false, mid, ty)
+                    x = x1 + 1
+                } else {
+                    x += 1
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Shadow helpers and draw pass
+// ---------------------------------------------------------------------------
+
+fn prop_shadow_footprint(id: str) -> (f64, f64, f64, f64) {
+    if id.starts_with("tavern_chair_") { return (10.0f64, 4.0f64, -1.0f64, 0.36f64) }
+    if id.starts_with("chapel_pew") { return (42.0f64, 8.0f64, -2.0f64, 0.40f64) }
+    if id == "tavern_hearth" { return (34.0f64, 9.0f64, -2.0f64, 0.42f64) }
+    if id == "tavern_bar" { return (56.0f64, 10.0f64, -3.0f64, 0.44f64) }
+    if id == "tavern_counter_h" || id == "tavern_counter_corner_left" || id == "tavern_counter_corner_right" { return (16.0f64, 4.0f64, -2.0f64, 0.32f64) }
+    if id == "tavern_counter_arm_left" || id == "tavern_counter_arm_right" { return (12.0f64, 5.0f64, -2.0f64, 0.30f64) }
+    if id == "beer_keg" { return (11.0f64, 4.0f64, -1.0f64, 0.26f64) }
+    if id == "beer_mug" { return (5.0f64, 3.0f64, -1.0f64, 0.22f64) }
+    if id == "beer_mugs" { return (10.0f64, 3.0f64, -1.0f64, 0.22f64) }
+    if id == "tavern_table_plain" { return (32.0f64, 8.0f64, -2.0f64, 0.42f64) }
+    if id == "tavern_table" { return (44.0f64, 10.0f64, -2.0f64, 0.42f64) }
+    if id == "tavern_bed" { return (24.0f64, 18.0f64, -12.0f64, 0.40f64) }
+    if id == "barrel" { return (15.0f64, 6.0f64, -1.0f64, 0.42f64) }
+    if id == "planter" { return (20.0f64, 6.0f64, -1.0f64, 0.34f64) }
+    if id == "chapel_pulpit" { return (26.0f64, 8.0f64, -2.0f64, 0.40f64) }
+    if id == "chapel_pew" { return (42.0f64, 8.0f64, -2.0f64, 0.40f64) }
+    if id == "chapel_candelabra" { return (12.0f64, 4.0f64, -1.0f64, 0.34f64) }
+    if id == "chapel_font" { return (16.0f64, 5.0f64, -1.0f64, 0.34f64) }
+    (16.0f64, 6.0f64, -1.0f64, 0.36f64)
+}
+
+pub fn draw_interior_prop_shadows(mut f: consolord.render.Frame, items: Vec<DrawItem>, cam_x: i64, cam_y: i64) {
+    for it in items {
+        if !it.is_interior || it.layer < 0i64 { continue }
+        let fp = prop_shadow_footprint(it.prop_id)
+        f.soft_ellipse_shadow(it.foot_x.to_f64() - cam_x.to_f64(), it.ground_y.to_f64() + fp.2 - cam_y.to_f64(), fp.0, fp.1, fp.3)
+    }
+}
+
+pub fn sorted_indices(items: Vec<DrawItem>) -> Vec<u64> {
+    let order = Vec.new<u64>()
+    for i in 0..items.len() { order.push(i) }
+    for i in 1..order.len() {
+        let key = order[i]
+        let ky = items[key].ground_y
+        let kl = items[key].layer
+        let j = i
+        while j > 0 {
+            let p = order[j - 1]
+            let py = items[p].ground_y
+            let pl = items[p].layer
+            let shift = py > ky || (py == ky && pl > kl)
+            if !shift { break }
+            order[j] = p
+            j -= 1
+        }
+        order[j] = key
+    }
+    order
+}
+
+@inline
+fn tint_for_item(it: DrawItem, time_mode: u32) -> (u8, u8, u8) {
+    if time_mode == TIME_NIGHT && (it.night_fx || it.is_building || it.is_tree) {
+        return (122u8, 150u8, 207u8)
+    }
+    (255u8, 255u8, 255u8)
+}
+
+/// Sorted entity draw pass. Coordinates are screen pixels (camera subtracted).
+pub fn draw_items(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, items: Vec<DrawItem>, time_mode: u32, cam_x: i64, cam_y: i64) {
+    let order = sorted_indices(items)
+    for oi in 0..order.len() {
+        let it = items[order[oi]]
+        if it.is_interior {
+            // Interior props already use map pixel coordinates.
+        }
+        let fx = it.foot_x - cam_x
+        let gy = it.ground_y - cam_y
+        // Cull offscreen.
+        if fx < -320 || fx > f.w.to_i64() + 320 || gy < -64 || gy > f.h.to_i64() + 200 { continue }
+        match store.ensure(it.sprite_key) {
+            .None => continue,
+            .Some(idx) => {
+                let sp = store.sprites[idx]
+                let sh = sp.h.to_f64()
+                let sw = sp.w.to_f64()
+                let sc = consolond_sc(it.target_h, sh)
+                let dw = (sw * sc).round().to_i64()
+                let dh = (sh * sc).round().to_i64()
+                if dw <= 0 || dh <= 0 { continue }
+                let ax = if it.anchor_x <= 0.0 { 0.5 } else { it.anchor_x }
+                let x0 = (fx.to_f64() - dw.to_f64() * ax).round().to_i64()
+                let y0 = gy - dh
+                // Ground / contact shadow (not interior props: shadows baked in shell).
+                if !it.is_interior {
+                    if it.is_building {
+                        let rx = dw.to_f64() * 0.43
+                        f.soft_ellipse_shadow(fx.to_f64() - cam_x.to_f64() * 0.0, (gy - 2).to_f64(), rx, 11.0f64, 0.34f64)
+                        // directional cast shadow hint to the right/below
+                        f.soft_ellipse_shadow(fx.to_f64() + rx * 0.22, (gy + 2).to_f64(), rx * 0.84, 8.0f64, 0.20f64)
+                    } else {
+                        let rx = (dw.to_f64() * 0.27).max(7.0f64)
+                        let ry = (dw.to_f64() * 0.09).max(3.0f64)
+                        if it.is_tree {
+                            f.soft_ellipse_shadow(fx.to_f64(), (gy - 2).to_f64(), rx * 1.1, ry * 1.1, 0.38f64)
+                        } else {
+                            f.soft_ellipse_shadow(fx.to_f64(), (gy - 2).to_f64(), rx, ry, 0.36f64)
+                        }
+                    }
+                }
+                let tint = tint_for_item(it, time_mode)
+                f.blit_scaled(sp.pixels, sp.w, sp.h, x0, y0, dw, dh, it.flip, tint.0, tint.1, tint.2, 255u8)
+                // Glows at evening/night (and warm building door spill).
+                let dark = time_mode == TIME_NIGHT || time_mode == TIME_EVENING
+                if it.is_building {
+                    if dark {
+                        let door_x = (fx.to_f64() + 0.0).round().to_i64()
+                        let door_y = gy - (it.target_h * 0.35).round().to_i64()
+                        f.glow(door_x, door_y, if time_mode == TIME_NIGHT { 42 } else { 28 }, 255u8, 196u8, 108u8, if time_mode == TIME_NIGHT { 0.20 } else { 0.12 }, 0)
+                        // warm window panes across the facade
+                        let wx1 = (fx.to_f64() - dw.to_f64() * ax + dw.to_f64() * 0.28).round().to_i64()
+                        let wx2 = (fx.to_f64() - dw.to_f64() * ax + dw.to_f64() * 0.72).round().to_i64()
+                        let wy = gy - (it.target_h * 0.42).round().to_i64()
+                        let ws = if time_mode == TIME_NIGHT { 0.16 } else { 0.08 }
+                        f.glow(wx1, wy, 11, 255u8, 204u8, 120u8, ws, 0)
+                        f.glow(wx2, wy, 11, 255u8, 204u8, 120u8, ws, 0)
+                    }
+                } else if it.glow {
+                    let height = if it.lantern { 0.76f64 } else { 0.36f64 }
+                    let gcy = gy - (it.target_h * height).round().to_i64()
+                    let radius = if time_mode == TIME_NIGHT { 48i64 } else if time_mode == TIME_EVENING { 34i64 } else { 26i64 }
+                    let strength = if time_mode == TIME_NIGHT { 0.30f64 } else if time_mode == TIME_EVENING { 0.18f64 } else { 0.10f64 }
+                    f.glow(fx, gcy, radius, 255u8, 200u8, 110u8, strength, 0)
+                }
+            },
+        }
+    }
+}
+
+fn consolond_sc(target_h: f64, src_h: f64) -> f64 {
+    consolord.render_tiles.snap_pixel_scale(target_h, src_h)
+}
+
+/// Draws the deterministic ambient "motes" overlay for outdoor scenes
+/// (simplified from tileset.go drawMotes: 32 tiny drifting specks).
+pub fn draw_motes(mut f: consolord.render.Frame, tick: i64, night: bool) {
+    let w = f.w.to_i64()
+    let h = f.h.to_i64()
+    for i in 0..32i64 {
+        let hh = consolord.render_tiles.tile_hash(i, 42)
+        let x = (hh + tick / (3 + i % 5)) % w
+        let y = (hh / 37 + tick / (5 + i % 6)) % h
+        if night {
+            let a = 120i64 + ((i * 37) % 60)
+            f.blend_px(x, y, 180u8, 180u8, 120u8, a.to_u8())
+        } else {
+            f.blend_px(x, y, 0x6Bu8, 0x59u8, 0x41u8, 0x72u8)
+        }
+    }
+}
+
+

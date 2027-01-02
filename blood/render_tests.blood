@@ -1,0 +1,473 @@
+﻿namespace consolord.render_tests
+
+fn px_at(f: consolord.render.Frame, x: u64, y: u64) -> (u8, u8, u8, u8) {
+    let i = (y * f.w.to_u64() + x) * 4u64
+    (f.pixels[i], f.pixels[i + 1u64], f.pixels[i + 2u64], f.pixels[i + 3u64])
+}
+
+fn avg_luma(f: consolord.render.Frame) -> u64 {
+    let total: u64 = 0u64
+    let count: u64 = 0u64
+    let n = f.pixels.len()
+    let i: u64 = 0u64
+    while i + 3u64 < n {
+        total += f.pixels[i].to_u64() + f.pixels[i + 1u64].to_u64() + f.pixels[i + 2u64].to_u64()
+        count += 3u64
+        i += 4096u64
+    }
+    if count == 0u64 { 0u64 } else { total / count }
+}
+
+// ---------------------------------------------------------------------------
+// Assets and image decode
+// ---------------------------------------------------------------------------
+
+test "embedded render assets decode and cache" {
+    assert consolord.assets_gen.asset_count() == 142u64
+    let keys = consolord.assets_gen.all_keys()
+    assert keys.len() == 142u64
+    assert consolord.render_assets.decode_asset("does/not/exist").is_none()
+
+    let store = consolord.render_assets.AssetStore.new()
+    assert store.count() == 0u64
+    let gi = store.ensure("tiles/grass") ?? 999u64
+    assert gi == 0u64
+    assert store.count() == 1u64
+    assert store.sprites[gi].w == 32u32
+    assert store.sprites[gi].h == 32u32
+    assert store.sprites[gi].pixels.len() == 4096u64
+    // cached second lookup does not decode again
+    assert (store.ensure("tiles/grass") ?? 999u64) == gi
+    assert store.count() == 1u64
+
+    let ci = store.ensure("props/tavern_counter_h") ?? 999u64
+    assert store.sprites[ci].w == 32u32 && store.sprites[ci].h == 44u32
+    let ti = store.ensure("buildings/tavern") ?? 999u64
+    assert store.sprites[ti].w == 280u32 && store.sprites[ti].h == 188u32
+    let ch = store.ensure("characters/player_knight_down") ?? 999u64
+    assert store.sprites[ch].w == 128u32 && store.sprites[ch].h == 160u32
+    let pd = store.ensure("paperdoll/head/iron_helm") ?? 999u64
+    assert store.sprites[pd].w == 128u32 && store.sprites[pd].h == 160u32
+    let chap_pew = store.ensure("props/chapel_pew_up_back") ?? 999u64
+    assert store.sprites[chap_pew].w == 128u32
+    assert store.count() == 6u64
+    assert store.total_rgba_bytes() > 200_000u64
+
+    // sprite pixel alpha preserved: an opaque pixel exists in the tavern building
+    let opaque: bool = false
+    let pix = store.sprites[ti].pixels
+    let k: u64 = 3u64
+    while k < pix.len() {
+        if pix[k] > 0u8 { opaque = true }
+        k += 4096u64
+    }
+    assert opaque
+}
+
+// ---------------------------------------------------------------------------
+// Core raster operations
+// ---------------------------------------------------------------------------
+
+test "blit_raw alpha blend clipping and tint" {
+    let f = consolord.render.Frame.new(4, 2)
+    f.clear_rgb(255u8, 255u8, 255u8)
+    let src: Vec<u8> = Vec.new()
+    src.push(255u8)
+src.push(0u8)
+src.push(0u8)
+src.push(128u8)
+    f.blit_raw(src, 1u32, 1u32, 1, 0, false, 255u8, 255u8, 255u8, 255u8)
+    let p = px_at(f, 1, 0)
+    assert p.0 == 255u8
+    assert p.1 > 125u8 && p.1 < 130u8
+    assert p.2 > 125u8 && p.2 < 130u8
+    assert p.3 == 255u8
+    // clipped offscreen pixels do nothing
+    f.blit_raw(src, 1u32, 1u32, -1, -1, false, 255u8, 255u8, 255u8, 255u8)
+    assert px_at(f, 0, 0).0 == 255u8
+
+    // tint multiplier: 255 * 128/255 = 128
+    let g = consolord.render.Frame.new(2, 1)
+    g.clear_rgb(0u8, 0u8, 0u8)
+    let red: Vec<u8> = Vec.new()
+    red.push(255u8)
+red.push(100u8)
+red.push(50u8)
+red.push(255u8)
+    g.blit_raw(red, 1u32, 1u32, 0, 0, false, 128u8, 255u8, 255u8, 255u8)
+    let q = px_at(g, 0, 0)
+    assert q.0 == 128u8
+    assert q.1 == 100u8
+    assert q.2 == 50u8
+
+    // global alpha 128 over black halves the colour
+    g.blit_raw(red, 1u32, 1u32, 1, 0, false, 255u8, 255u8, 255u8, 128u8)
+    let r = px_at(g, 1, 0)
+    assert r.0 > 126u8 && r.0 < 130u8
+    assert r.1 > 48u8 && r.1 < 52u8
+}
+
+test "nearest scaled blit flip and tint match scale policy" {
+    let src: Vec<u8> = Vec.new()
+    // 2x2 opaque: A B / C D
+    src.push(10u8)
+src.push(20u8)
+src.push(30u8)
+src.push(255u8)
+    src.push(40u8)
+src.push(50u8)
+src.push(60u8)
+src.push(255u8)
+    src.push(70u8)
+src.push(80u8)
+src.push(90u8)
+src.push(255u8)
+    src.push(100u8)
+src.push(110u8)
+src.push(120u8)
+src.push(255u8)
+    let f = consolord.render.Frame.new(4, 4)
+    f.clear_rgb(0u8, 0u8, 0u8)
+    f.blit_scaled(src, 2u32, 2u32, 0, 0, 4, 4, false, 255u8, 255u8, 255u8, 255u8)
+    assert px_at(f, 0, 0) == (10u8, 20u8, 30u8, 255u8)
+    assert px_at(f, 1, 0) == (10u8, 20u8, 30u8, 255u8)
+    assert px_at(f, 2, 0) == (40u8, 50u8, 60u8, 255u8)
+    assert px_at(f, 0, 2) == (70u8, 80u8, 90u8, 255u8)
+    assert px_at(f, 3, 3) == (100u8, 110u8, 120u8, 255u8)
+
+    // horizontal flip
+    let h = consolord.render.Frame.new(4, 4)
+    h.clear_rgb(0u8, 0u8, 0u8)
+    h.blit_scaled(src, 2u32, 2u32, 0, 0, 4, 4, true, 255u8, 255u8, 255u8, 255u8)
+    assert px_at(h, 0, 0) == (40u8, 50u8, 60u8, 255u8)
+    assert px_at(h, 2, 0) == (10u8, 20u8, 30u8, 255u8)
+    assert px_at(h, 0, 2) == (100u8, 110u8, 120u8, 255u8)
+
+    // tint
+    let t = consolord.render.Frame.new(2, 2)
+    t.clear_rgb(0u8, 0u8, 0u8)
+    t.blit_scaled(src, 2u32, 2u32, 0, 0, 2, 2, false, 128u8, 128u8, 128u8, 255u8)
+    let p = px_at(t, 0, 0)
+    assert p.0 == 5u8 && p.1 == 10u8 && p.2 == 15u8
+
+    // snapPixelScale policy: downscale snaps destination to round(target)/src
+    assert consolord.render_tiles.snap_pixel_scale(72.0f64, 160.0f64) == 72.0f64 / 160.0f64
+    assert consolord.render_tiles.snap_pixel_scale(40.0f64, 63.0f64) == 40.0f64 / 63.0f64
+    // upscale snaps to integer >= 1
+    assert consolord.render_tiles.snap_pixel_scale(100.0f64, 32.0f64) == 3.0f64
+    assert consolord.render_tiles.snap_pixel_scale(1.0f64, 32.0f64) == 1.0f64 / 32.0f64
+}
+
+test "tint shadow glow light vignette and hash" {
+    let f = consolord.render.Frame.new(16, 16)
+    f.clear_rgb(100u8, 100u8, 100u8)
+    let before = px_at(f, 8, 8)
+    f.soft_ellipse_shadow(8.0f64, 8.0f64, 6.0f64, 4.0f64, 0.8f64)
+    let after = px_at(f, 8, 8)
+    assert after.0 < before.0
+    assert px_at(f, 0, 0) == before
+    f.soft_ellipse_light(8.0f64, 8.0f64, 6.0f64, 4.0f64, 255u8, 200u8, 100u8, 0.5f64, 0)
+    let lit = px_at(f, 8, 8)
+    assert lit.0 > after.0
+    // glow brightens, bounded outside radius
+    let g = consolord.render.Frame.new(32, 32)
+    g.clear_rgb(20u8, 20u8, 20u8)
+    g.glow(16, 16, 8, 255u8, 220u8, 120u8, 0.5f64, 0)
+    assert px_at(g, 16, 16).0 > 20u8
+    assert px_at(g, 0, 0).0 == 20u8
+    // vignette darkens corners only
+    let v = consolord.render.Frame.new(64, 64)
+    v.clear_rgb(200u8, 200u8, 200u8)
+    v.vignette(0u8, 0u8, 0u8, 20.0f64, 1.7f64, 0.6f64)
+    assert px_at(v, 0, 0).0 < px_at(v, 32, 32).0
+    assert px_at(v, 32, 32).0 == 200u8
+    // mul_tint applies channel scales over the whole frame
+    let t = consolord.render.Frame.new(2, 1)
+    t.clear_rgb(200u8, 100u8, 50u8)
+    t.mul_tint(0.5f64, 0.5f64, 0.5f64)
+    assert px_at(t, 0, 0) == (100u8, 50u8, 25u8, 255u8)
+    // deterministic hash changes on pixel edit
+    let h1 = f.fnv_hash()
+    let h2 = f.fnv_hash()
+    assert h1 == h2
+    f.set_pixel(0, 0, consolord.render.Rgba { r: 1u8, g: 2u8, b: 3u8, a: 255u8 })
+    assert f.fnv_hash() != h1
+    assert f.sample_distinct_colors(1u64) > 1u64
+}
+
+// ---------------------------------------------------------------------------
+// Tilemap / collision-adjacent geometry
+// ---------------------------------------------------------------------------
+
+test "current main maps parse with expected dimensions spawns and diagonal cells" {
+    let town = consolord.render_tiles.grid_from_rows(consolord.maps_gen.alderbury_town_rows(), consolord.render_tiles.ZONE_TOWN)
+    assert town.w == 60u32 && town.h == 28u32
+    assert town.spawn_x == 22u32 && town.spawn_y == 12u32
+    assert town.at(22, 12) == '.' && town.base_at(22, 12) == '.'
+    assert town.at(1, 1) == ',' && town.base_at(1, 1) == ','
+    assert town.at(16, 8) == 'T'
+    assert town.at(24, 8) == 'M' && town.at(30, 8) == 'M'
+    assert town.at(33, 8) == 'B' && town.at(38, 8) == 'A'
+    assert town.at(59, 12) == '>'
+    let diag_town: u64 = 0u64
+    for y in 0..28u64 {
+        for x in 0..60u64 {
+            let ch = town.at(x.to_i64(), y.to_i64())
+            if ch == '/' || ch == '\\' { diag_town += 1u64 }
+        }
+    }
+    assert diag_town == 16u64
+    // an east-field diagonal cell has base unchanged (terrain under it is cobble)
+    let dx: i64 = 54i64
+    let dy: i64 = 2i64
+    assert town.at(dx, dy) == '/'
+    assert town.base_at(dx, dy) == '/'
+
+    let wilds = consolord.render_tiles.grid_from_rows(consolord.maps_gen.alderbury_wilds_rows(), consolord.render_tiles.ZONE_WILDS)
+    assert wilds.w == 62u32 && wilds.h == 32u32
+    assert wilds.spawn_x == 10u32 && wilds.spawn_y == 10u32
+    assert wilds.at(10, 10) == '.'
+    let diag_wilds: u64 = 0u64
+    for y in 0..32u64 {
+        for x in 0..62u64 {
+            let ch = wilds.at(x.to_i64(), y.to_i64())
+            if ch == '/' || ch == '\\' { diag_wilds += 1u64 }
+        }
+    }
+    assert diag_wilds == 8u64
+
+    let tav = consolord.render_tiles.grid_tavern()
+    assert tav.w == 35u32 && tav.h == 14u32
+    assert tav.spawn_x == 13u32 && tav.spawn_y == 11u32
+    assert tav.at(11, 3) == 'K'
+    assert tav.at(10, 4) == 'C'
+    assert tav.at(30, 4) == 'R'
+
+    let chap = consolord.render_tiles.grid_chapel()
+    assert chap.w == 29u32 && chap.h == 19u32
+    assert chap.spawn_x == 14u32 && chap.spawn_y == 17u32
+    assert chap.at(14, 4) == 'B'
+    assert chap.at(14, 5) == 'T'
+    assert chap.at(14, 7) == 'K'
+    assert chap.at(14, 8) == 'C'
+    assert chap.at(3, 9) == 'p' && chap.at(18, 12) == 'p'
+    assert chap.at(10, 6) == 'L'
+}
+
+test "tile hash wall masks and tile selection match Go" {
+    assert consolord.render_tiles.tile_hash(0, 0) == 0
+    assert consolord.render_tiles.tile_hash(1, 2) == 1774786304
+    assert consolord.render_tiles.tile_hash(22, 12) == 1951198293
+    assert consolord.render_tiles.tile_hash(16, 8) == 42891955
+
+    let rows: Vec<str> = Vec.new()
+    rows.push("###".clone())
+    rows.push("#.#".clone())
+    rows.push("###".clone())
+    let g = consolord.render_tiles.grid_from_rows(rows, consolord.render_tiles.ZONE_TOWN)
+    assert consolord.render_tiles.wall_conn_mask(g, 0, 0) == 6
+    assert consolord.render_tiles.wall_diag_mask(g, 0, 0) == 0
+    assert consolord.render_tiles.wall_conn_mask(g, 0, 1) == 5
+    assert consolord.render_tiles.wall_diag_mask(g, 0, 1) == 3
+
+    let town = consolord.render_tiles.grid_from_rows(consolord.maps_gen.alderbury_town_rows(), consolord.render_tiles.ZONE_TOWN)
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 1, 1, 0) == "grass"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 10, 12, 0) == "plaza"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 11, 12, 0) == "cobble"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 0, 0, 0) == "wall"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 21, 16, 0) == "water1"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 21, 16, 2) == "water2"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 25, 16, 0) == "bridge"
+    assert consolord.render_tiles.select_tile_key(town, consolord.render_tiles.ZONE_TOWN, false, 54, 3, 0) == "wheat"
+    // diagonal cell selects its underlying floor key
+    assert consolord.render_tiles.floor_key_for_diag(consolord.render_tiles.ZONE_TOWN, false, 54, 2) == "plaza"
+    assert consolord.render_tiles.floor_key_for_diag(consolord.render_tiles.ZONE_TOWN, false, 57, 2) == "cobble"
+
+    let wilds = consolord.render_tiles.grid_from_rows(consolord.maps_gen.alderbury_wilds_rows(), consolord.render_tiles.ZONE_WILDS)
+    assert consolord.render_tiles.select_tile_key(wilds, consolord.render_tiles.ZONE_WILDS, false, 1, 4, 0) == "grass"
+    assert consolord.render_tiles.select_tile_key(wilds, consolord.render_tiles.ZONE_WILDS, false, 30, 4, 0) == "dirt_path"
+
+    let tav = consolord.render_tiles.grid_tavern()
+    assert consolord.render_tiles.select_tile_key(tav, consolord.render_tiles.ZONE_TAVERN, false, 0, 0, 0) == "wall"
+    assert consolord.render_tiles.select_tile_key(tav, consolord.render_tiles.ZONE_TAVERN, false, 1, 1, 0) == "tavern_floor"
+    let chap = consolord.render_tiles.grid_chapel()
+    assert consolord.render_tiles.select_tile_key(chap, consolord.render_tiles.ZONE_CHAPEL, false, 0, 0, 0) == "wall"
+    assert consolord.render_tiles.select_tile_key(chap, consolord.render_tiles.ZONE_CHAPEL, false, 14, 1, 0) == "chapel_floor"
+}
+
+test "diagonal wall masks and pixels draw on wilds cells" {
+    let wilds = consolord.render_tiles.grid_from_rows(consolord.maps_gen.alderbury_wilds_rows(), consolord.render_tiles.ZONE_WILDS)
+    let sx: i64 = 39i64
+    let sy: i64 = 26i64
+    // locate a concrete diagonal cell in the wilds map dynamically
+    let found: i64 = -1i64
+    let fy: i64 = -1i64
+    for y in 0..32i64 {
+        for x in 0..62i64 {
+            let ch = wilds.at(x, y)
+            if found < 0 && (ch == '/' || ch == '\\') {
+                found = x
+                fy = y
+            }
+        }
+    }
+    assert found >= 0 && fy >= 0
+    let mask = consolord.render_tiles.diag_run_mask(wilds, found, fy)
+    assert mask >= 0
+    let f = consolord.render.Frame.new(32, 32)
+    f.clear_rgb(0x18u8, 0x15u8, 0x12u8)
+    let h0 = f.fnv_hash()
+    consolord.render_tiles.draw_diag_wall(mut f, wilds, found, fy, found * 32, fy * 32)
+    assert f.fnv_hash() != h0
+    let mut_changed: u64 = 0u64
+    let i: u64 = 0u64
+    while i + 3u64 < f.pixels.len() {
+        if f.pixels[i] != 0x18u8 || f.pixels[i + 1u64] != 0x15u8 || f.pixels[i + 2u64] != 0x12u8 {
+            mut_changed += 1u64
+        }
+        i += 4u64
+    }
+    assert mut_changed > 150u64
+    assert sx > 0i64 && sy > 0i64
+}
+
+// ---------------------------------------------------------------------------
+// Y-sort and interior prop emission
+// ---------------------------------------------------------------------------
+
+test "y-sort orders by ground_y then layer with stable ties" {
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let a = consolord.render_sprites.DrawItem.new("a", 10.0f64, 0, 100)
+    let b = consolord.render_sprites.DrawItem.new("b", 10.0f64, 0, 90)
+    b.layer = 1i64
+    let c = consolord.render_sprites.DrawItem.new("c", 10.0f64, 0, 100)
+    c.layer = -1i64
+    let d = consolord.render_sprites.DrawItem.new("d", 10.0f64, 0, 100)
+    d.layer = 1i64
+    let e = consolord.render_sprites.DrawItem.new("e", 10.0f64, 0, 100)
+    items.push(a)
+items.push(b)
+items.push(c)
+items.push(d)
+items.push(e)
+    let order = consolord.render_sprites.sorted_indices(items)
+    assert order.len() == 5u64
+    assert order[0] == 1u64 // b ground 90
+    assert order[1] == 2u64 // c layer -1
+    assert order[2] == 0u64 // a layer 0 before e (stable)
+    assert order[3] == 4u64 // e layer 0
+    assert order[4] == 3u64 // d layer +1
+}
+
+test "tavern and chapel interior props match Go emission counts and layers" {
+    let tav = consolord.render_tiles.grid_tavern()
+    let titems: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_interior_items(mut titems, tav, consolord.render_tiles.ZONE_TAVERN)
+    assert titems.len() == 67u64
+    let counter: u64 = 0u64
+    let beer: u64 = 0u64
+    let chairs: u64 = 0u64
+    let back: u64 = 0u64
+    let front: u64 = 0u64
+    let beds: u64 = 0u64
+    let hearth: u64 = 0u64
+    for it in titems {
+        if it.prop_id.starts_with("tavern_counter_") { counter += 1u64 }
+        if it.prop_id == "beer_keg" || it.prop_id == "beer_mug" || it.prop_id == "beer_mugs" { beer += 1u64 }
+        if it.prop_id.starts_with("tavern_chair_") { chairs += 1u64 }
+        if it.layer == -1i64 { back += 1u64 }
+        if it.layer == 1i64 { front += 1u64 }
+        if it.prop_id == "tavern_bed" { beds += 1u64 }
+        if it.prop_id == "tavern_hearth" { hearth += 1u64 }
+    }
+    assert counter == 6u64
+    assert beer == 5u64
+    assert chairs == 40u64
+    assert back == 20u64
+    assert front == 25u64 // chairs front 20 + beer overlays 5
+    assert beds == 1u64
+    assert hearth == 1u64
+
+    let chap = consolord.render_tiles.grid_chapel()
+    let citems: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_interior_items(mut citems, chap, consolord.render_tiles.ZONE_CHAPEL)
+    assert citems.len() == 23u64
+    let pew_back: u64 = 0u64
+    let pew_front: u64 = 0u64
+    let pulpit: u64 = 0u64
+    let candelabra: u64 = 0u64
+    let font: u64 = 0u64
+    for it in citems {
+        if it.prop_id == "chapel_pew_up_back" { pew_back += 1u64 }
+        if it.prop_id == "chapel_pew_up_front" { pew_front += 1u64 }
+        if it.prop_id == "chapel_pulpit" { pulpit += 1u64 }
+        if it.prop_id == "chapel_candelabra" { candelabra += 1u64 }
+        if it.prop_id == "chapel_font" { font += 1u64 }
+    }
+    assert pew_back == 8u64 && pew_front == 8u64
+    assert pulpit == 1u64 && candelabra == 4u64 && font == 2u64
+}
+
+// ---------------------------------------------------------------------------
+// Scene renders
+// ---------------------------------------------------------------------------
+
+test "tavern scene renders deterministically" {
+    let store = consolord.render_assets.AssetStore.new()
+    let f = consolord.render_scene.render_tavern(mut store, 96u32, 64u32, 270i64, 80i64, 0i64)
+    assert f.w == 96u32 && f.h == 64u32
+    assert f.pixels.len() == 96u64 * 64u64 * 4u64
+    assert f.pixels[3] == 255u8
+    assert f.sample_distinct_colors(3u64) > 80u64
+    assert store.count() >= 10u64
+    assert store.total_rgba_bytes() > 150_000u64
+    let h1 = f.fnv_hash()
+    let f2 = consolord.render_scene.render_tavern(mut store, 96u32, 64u32, 270i64, 80i64, 0i64)
+    assert f2.fnv_hash() == h1
+}
+
+test "chapel scene renders deterministically" {
+    let store = consolord.render_assets.AssetStore.new()
+    let f = consolord.render_scene.render_chapel(mut store, 96u32, 64u32, 416i64, 200i64, 0i64)
+    assert f.w == 96u32 && f.h == 64u32
+    assert f.sample_distinct_colors(3u64) > 60u64
+    let h1 = f.fnv_hash()
+    let f2 = consolord.render_scene.render_chapel(mut store, 96u32, 64u32, 416i64, 200i64, 0i64)
+    assert f2.fnv_hash() == h1
+    // centre runner pixel is crimson-ish
+    let p = px_at(f, 48u64, 40u64)
+    assert p.0 > p.1 && p.0 > p.2
+}
+
+test "alderbury town day and night scenes render deterministically" {
+    let rows = consolord.maps_gen.alderbury_town_rows()
+    let store = consolord.render_assets.AssetStore.new()
+    let day = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NOON, 0i64)
+    assert day.w == 96u32 && day.h == 64u32
+    assert day.sample_distinct_colors(3u64) > 70u64
+    let h1 = day.fnv_hash()
+    let day2 = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NOON, 0i64)
+    assert day2.fnv_hash() == h1
+    let night = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NIGHT, 0i64)
+    assert night.fnv_hash() != h1
+    assert avg_luma(day) > avg_luma(night)
+    assert avg_luma(night) > 0u64
+    assert store.count() >= 10u64
+    let c0 = consolord.render_scene.camera_center(1920i64, 896i64, 1280i64, 720i64, 0i64, 0i64)
+    assert c0.0 == 0i64 && c0.1 == 0i64
+    let c1 = consolord.render_scene.camera_center(1920i64, 896i64, 1280i64, 720i64, 1920i64, 896i64)
+    assert c1.0 == 640i64 && c1.1 == 176i64
+}
+
+test "wilds diagonal slice renders non-empty" {
+    let rows = consolord.maps_gen.alderbury_wilds_rows()
+    let store = consolord.render_assets.AssetStore.new()
+    let f = consolord.render_scene.render_alderbury_wilds(mut store, rows, 96u32, 64u32, 1240i64, 830i64, consolord.render_sprites.TIME_NOON, 0i64, false)
+    assert f.w == 96u32 && f.h == 64u32
+    assert f.sample_distinct_colors(3u64) > 50u64
+    let h1 = f.fnv_hash()
+    let f2 = consolord.render_scene.render_alderbury_wilds(mut store, consolord.maps_gen.alderbury_wilds_rows(), 96u32, 64u32, 1240i64, 830i64, consolord.render_sprites.TIME_NOON, 0i64, false)
+    assert f2.fnv_hash() == h1
+}
+
+
