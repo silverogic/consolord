@@ -133,7 +133,7 @@ type App struct {
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 	snd := NewSoundEngine()
-	snd.PlayBGM(TrackChapel)
+	snd.PlayBGM(TrackSelect)
 	hd := make(map[string]bool)
 	if assets != nil {
 		for id := range assets.Buildings {
@@ -192,7 +192,7 @@ func (a *App) playerRenderer() CharacterRenderer {
 
 func (a *App) syncBGM() {
 	if a.creating || a.engine == nil {
-		a.sound.PlayBGM(TrackChapel)
+		a.sound.PlayBGM(TrackSelect)
 		return
 	}
 	switch {
