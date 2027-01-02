@@ -1,0 +1,6593 @@
+{
+  "schema": "consolord.blood_ui_refs.v1",
+  "generated_by": "go run ./cmd/uiref -out docs/BLOOD_PORT_SPECS/export/ui_refs",
+  "canvas_wh": [
+    1280,
+    720
+  ],
+  "native_canvas_wh": [
+    1600,
+    900
+  ],
+  "presentation": "App logical canvas is 1600x900 (ScreenW/ScreenH, app.go); each offscreen frame is presented to the 1280x720 final screen with nearest-neighbor filtering and uniform 0.8 scale (same path as a 1280x720 Ebiten window). key_rects_native_1600x900 uses native px; key_rects_1280x720 = same rects * 0.8 rounded.",
+  "palette": [
+    {
+      "name": "colBg",
+      "hex": "#161311",
+      "role": "root background / explore viewport base"
+    },
+    {
+      "name": "colPanelBg",
+      "hex": "#1F1B17",
+      "role": "medieval panel fill"
+    },
+    {
+      "name": "colBorder",
+      "hex": "#5A5043",
+      "role": "1.5px box border"
+    },
+    {
+      "name": "colGold",
+      "hex": "#EBBE5E",
+      "role": "accent text, gold gauge, selected border"
+    },
+    {
+      "name": "colCream",
+      "hex": "#F2EAD8",
+      "role": "primary body text"
+    },
+    {
+      "name": "colMuted",
+      "hex": "#968E80",
+      "role": "secondary / hint text"
+    },
+    {
+      "name": "colRed",
+      "hex": "#E0626A",
+      "role": "HP gauge, danger, boom price"
+    },
+    {
+      "name": "colAmber",
+      "hex": "#DF9C58",
+      "role": "hunger gauge, skill text, market desc"
+    },
+    {
+      "name": "colCyan",
+      "hex": "#5EBECA",
+      "role": "stamina gauge, secondary emphasis"
+    },
+    {
+      "name": "colGreen",
+      "hex": "#96CA72",
+      "role": "positive/success prompts, cheap price"
+    },
+    {
+      "name": "colBarBg",
+      "hex": "#2E2822",
+      "role": "gauge track / inactive tab"
+    },
+    {
+      "name": "colSelectBg",
+      "hex": "#362D22",
+      "role": "selected row/card background"
+    },
+    {
+      "name": "colPromptBg",
+      "hex": "#12100E",
+      "role": "name field / command bar / dark card fill"
+    },
+    {
+      "name": "colFrameOuter",
+      "hex": "#3E3226",
+      "role": "panel outer 2px border"
+    },
+    {
+      "name": "colFrameInner",
+      "hex": "#7A6446",
+      "role": "panel inner 1px border"
+    },
+    {
+      "name": "colFrameHi",
+      "hex": "#C8A464",
+      "role": "panel corner rivet (non-gold)"
+    },
+    {
+      "name": "colRivet",
+      "hex": "#EBBE5E",
+      "role": "panel corner rivet (gold accent)"
+    },
+    {
+      "name": "colPanelDeep",
+      "hex": "#1A1613",
+      "role": "deep panel tone"
+    },
+    {
+      "name": "colHeaderBand",
+      "hex": "#28211B",
+      "role": "header band tone"
+    },
+    {
+      "name": "panelHighlight",
+      "hex": "#FFE6B82A",
+      "role": "1px warm highlight stripe on panels/boxes"
+    },
+    {
+      "name": "medallionBg",
+      "hex": "#242C24",
+      "role": "hero medallion fill"
+    },
+    {
+      "name": "creationPreviewBg",
+      "hex": "#1D241D",
+      "role": "creation preview frame fill"
+    },
+    {
+      "name": "inventoryPaneBg",
+      "hex": "#181512",
+      "role": "inventory left/right pane fill"
+    },
+    {
+      "name": "inventoryPreviewBg",
+      "hex": "#243024",
+      "role": "inventory fitting-room fill"
+    },
+    {
+      "name": "inventorySlotBg",
+      "hex": "#221E1A",
+      "role": "unselected equipment slot fill"
+    },
+    {
+      "name": "inventoryTooltipBg",
+      "hex": "#13110F",
+      "role": "inventory tooltip fill"
+    },
+    {
+      "name": "dialogueBg",
+      "hex": "#181411F4",
+      "role": "dialogue box translucent fill"
+    },
+    {
+      "name": "arenaBg",
+      "hex": "#1A1614",
+      "role": "combat arena frame fill"
+    }
+  ],
+  "shots": [
+    {
+      "name": "creation_ko",
+      "file": "creation_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation/title screen: name field, 5 class cards (base + 4 classes), paper-doll preview, custom/stat/skill panel (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": false,
+        "class_cursor": 1,
+        "name_buf": "알드릭",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=1 class=knight name_buf=\"알드릭\" stylist_open=false",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "CustomRow1": [
+          1079,
+          530,
+          453,
+          18
+        ],
+        "CustomRow2": [
+          1079,
+          554,
+          453,
+          18
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "SkillDesc": [
+          1079,
+          704,
+          453,
+          152
+        ],
+        "SkillTitle": [
+          1079,
+          672,
+          453,
+          22
+        ],
+        "StatsRow1": [
+          1079,
+          594,
+          453,
+          22
+        ],
+        "StatsRow2": [
+          1079,
+          626,
+          453,
+          22
+        ],
+        "TabPrompt": [
+          1079,
+          500,
+          453,
+          22
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "CustomRow1": [
+          863,
+          424,
+          362,
+          14
+        ],
+        "CustomRow2": [
+          863,
+          443,
+          362,
+          14
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "SkillDesc": [
+          863,
+          563,
+          362,
+          122
+        ],
+        "SkillTitle": [
+          863,
+          538,
+          362,
+          18
+        ],
+        "StatsRow1": [
+          863,
+          475,
+          362,
+          18
+        ],
+        "StatsRow2": [
+          863,
+          501,
+          362,
+          18
+        ],
+        "TabPrompt": [
+          863,
+          400,
+          362,
+          18
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "creation_en",
+      "file": "creation_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation/title screen: name field, 5 class cards (base + 4 classes), paper-doll preview, custom/stat/skill panel (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": false,
+        "class_cursor": 1,
+        "name_buf": "Aldric",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=1 class=knight name_buf=\"Aldric\" stylist_open=false",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "CustomRow1": [
+          1079,
+          530,
+          453,
+          18
+        ],
+        "CustomRow2": [
+          1079,
+          554,
+          453,
+          18
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "SkillDesc": [
+          1079,
+          704,
+          453,
+          152
+        ],
+        "SkillTitle": [
+          1079,
+          672,
+          453,
+          22
+        ],
+        "StatsRow1": [
+          1079,
+          594,
+          453,
+          22
+        ],
+        "StatsRow2": [
+          1079,
+          626,
+          453,
+          22
+        ],
+        "TabPrompt": [
+          1079,
+          500,
+          453,
+          22
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "CustomRow1": [
+          863,
+          424,
+          362,
+          14
+        ],
+        "CustomRow2": [
+          863,
+          443,
+          362,
+          14
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "SkillDesc": [
+          863,
+          563,
+          362,
+          122
+        ],
+        "SkillTitle": [
+          863,
+          538,
+          362,
+          18
+        ],
+        "StatsRow1": [
+          863,
+          475,
+          362,
+          18
+        ],
+        "StatsRow2": [
+          863,
+          501,
+          362,
+          18
+        ],
+        "TabPrompt": [
+          863,
+          400,
+          362,
+          18
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "creation_base_ko",
+      "file": "creation_base_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation with base body class selected (bald base preview and base control help) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "알드릭",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=0 class=base name_buf=\"알드릭\" stylist_open=false",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "CustomRow1": [
+          1079,
+          530,
+          453,
+          18
+        ],
+        "CustomRow2": [
+          1079,
+          554,
+          453,
+          18
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "SkillDesc": [
+          1079,
+          704,
+          453,
+          152
+        ],
+        "SkillTitle": [
+          1079,
+          672,
+          453,
+          22
+        ],
+        "StatsRow1": [
+          1079,
+          594,
+          453,
+          22
+        ],
+        "StatsRow2": [
+          1079,
+          626,
+          453,
+          22
+        ],
+        "TabPrompt": [
+          1079,
+          500,
+          453,
+          22
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "CustomRow1": [
+          863,
+          424,
+          362,
+          14
+        ],
+        "CustomRow2": [
+          863,
+          443,
+          362,
+          14
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "SkillDesc": [
+          863,
+          563,
+          362,
+          122
+        ],
+        "SkillTitle": [
+          863,
+          538,
+          362,
+          18
+        ],
+        "StatsRow1": [
+          863,
+          475,
+          362,
+          18
+        ],
+        "StatsRow2": [
+          863,
+          501,
+          362,
+          18
+        ],
+        "TabPrompt": [
+          863,
+          400,
+          362,
+          18
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "creation_base_en",
+      "file": "creation_base_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation with base body class selected (bald base preview and base control help) (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "Aldric",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=0 class=base name_buf=\"Aldric\" stylist_open=false",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "CustomRow1": [
+          1079,
+          530,
+          453,
+          18
+        ],
+        "CustomRow2": [
+          1079,
+          554,
+          453,
+          18
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "SkillDesc": [
+          1079,
+          704,
+          453,
+          152
+        ],
+        "SkillTitle": [
+          1079,
+          672,
+          453,
+          22
+        ],
+        "StatsRow1": [
+          1079,
+          594,
+          453,
+          22
+        ],
+        "StatsRow2": [
+          1079,
+          626,
+          453,
+          22
+        ],
+        "TabPrompt": [
+          1079,
+          500,
+          453,
+          22
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "CustomRow1": [
+          863,
+          424,
+          362,
+          14
+        ],
+        "CustomRow2": [
+          863,
+          443,
+          362,
+          14
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "SkillDesc": [
+          863,
+          563,
+          362,
+          122
+        ],
+        "SkillTitle": [
+          863,
+          538,
+          362,
+          18
+        ],
+        "StatsRow1": [
+          863,
+          475,
+          362,
+          18
+        ],
+        "StatsRow2": [
+          863,
+          501,
+          362,
+          18
+        ],
+        "TabPrompt": [
+          863,
+          400,
+          362,
+          18
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "creation_stylist_ko",
+      "file": "creation_stylist_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation stylist overlay (12 appearance rows, build comparison, preview controls) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": true,
+        "class_cursor": 1,
+        "name_buf": "알드릭",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=1 class=knight name_buf=\"알드릭\" stylist_open=true",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "StylistActionPanel": [
+          1063,
+          516,
+          485,
+          360
+        ],
+        "StylistCompareRow": [
+          68,
+          660,
+          1492,
+          180
+        ],
+        "StylistLeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "StylistRow1": [
+          65,
+          180,
+          436,
+          62
+        ],
+        "StylistRow10": [
+          525,
+          411,
+          436,
+          62
+        ],
+        "StylistRow11": [
+          525,
+          488,
+          436,
+          62
+        ],
+        "StylistRow12": [
+          525,
+          565,
+          436,
+          62
+        ],
+        "StylistRow2": [
+          65,
+          257,
+          436,
+          62
+        ],
+        "StylistRow3": [
+          65,
+          334,
+          436,
+          62
+        ],
+        "StylistRow4": [
+          65,
+          411,
+          436,
+          62
+        ],
+        "StylistRow5": [
+          65,
+          488,
+          436,
+          62
+        ],
+        "StylistRow6": [
+          65,
+          565,
+          436,
+          62
+        ],
+        "StylistRow7": [
+          525,
+          180,
+          436,
+          62
+        ],
+        "StylistRow8": [
+          525,
+          257,
+          436,
+          62
+        ],
+        "StylistRow9": [
+          525,
+          334,
+          436,
+          62
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "StylistActionPanel": [
+          850,
+          413,
+          388,
+          288
+        ],
+        "StylistCompareRow": [
+          54,
+          528,
+          1194,
+          144
+        ],
+        "StylistLeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "StylistRow1": [
+          52,
+          144,
+          349,
+          50
+        ],
+        "StylistRow10": [
+          420,
+          329,
+          349,
+          50
+        ],
+        "StylistRow11": [
+          420,
+          390,
+          349,
+          50
+        ],
+        "StylistRow12": [
+          420,
+          452,
+          349,
+          50
+        ],
+        "StylistRow2": [
+          52,
+          206,
+          349,
+          50
+        ],
+        "StylistRow3": [
+          52,
+          267,
+          349,
+          50
+        ],
+        "StylistRow4": [
+          52,
+          329,
+          349,
+          50
+        ],
+        "StylistRow5": [
+          52,
+          390,
+          349,
+          50
+        ],
+        "StylistRow6": [
+          52,
+          452,
+          349,
+          50
+        ],
+        "StylistRow7": [
+          420,
+          144,
+          349,
+          50
+        ],
+        "StylistRow8": [
+          420,
+          206,
+          349,
+          50
+        ],
+        "StylistRow9": [
+          420,
+          267,
+          349,
+          50
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "creation_stylist_en",
+      "file": "creation_stylist_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Character creation stylist overlay (12 appearance rows, build comparison, preview controls) (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "",
+        "minutes": 0,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "",
+        "creating": true,
+        "stylist_open": true,
+        "class_cursor": 1,
+        "name_buf": "Aldric",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "creation screen (title/main menu; no separate title screen) class_cursor=1 class=knight name_buf=\"Aldric\" stylist_open=true",
+      "key_rects_native_1600x900": {
+        "ClassCard1": [
+          56,
+          264,
+          937,
+          110
+        ],
+        "ClassCard2": [
+          56,
+          386,
+          937,
+          110
+        ],
+        "ClassCard3": [
+          56,
+          508,
+          937,
+          110
+        ],
+        "ClassCard4": [
+          56,
+          630,
+          937,
+          110
+        ],
+        "ClassCard5": [
+          56,
+          752,
+          937,
+          110
+        ],
+        "ClassTitle": [
+          1063,
+          40,
+          485,
+          32
+        ],
+        "LeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "NameField": [
+          148,
+          162,
+          310,
+          34
+        ],
+        "PreviewFrame": [
+          1071,
+          78,
+          469,
+          408
+        ],
+        "PreviewViewport": [
+          1075,
+          82,
+          461,
+          400
+        ],
+        "RightPanel": [
+          1039,
+          24,
+          533,
+          852
+        ],
+        "StylistActionPanel": [
+          1063,
+          516,
+          485,
+          360
+        ],
+        "StylistCompareRow": [
+          68,
+          660,
+          1492,
+          180
+        ],
+        "StylistLeftPanel": [
+          28,
+          24,
+          993,
+          852
+        ],
+        "StylistRow1": [
+          65,
+          180,
+          436,
+          62
+        ],
+        "StylistRow10": [
+          525,
+          411,
+          436,
+          62
+        ],
+        "StylistRow11": [
+          525,
+          488,
+          436,
+          62
+        ],
+        "StylistRow12": [
+          525,
+          565,
+          436,
+          62
+        ],
+        "StylistRow2": [
+          65,
+          257,
+          436,
+          62
+        ],
+        "StylistRow3": [
+          65,
+          334,
+          436,
+          62
+        ],
+        "StylistRow4": [
+          65,
+          411,
+          436,
+          62
+        ],
+        "StylistRow5": [
+          65,
+          488,
+          436,
+          62
+        ],
+        "StylistRow6": [
+          65,
+          565,
+          436,
+          62
+        ],
+        "StylistRow7": [
+          525,
+          180,
+          436,
+          62
+        ],
+        "StylistRow8": [
+          525,
+          257,
+          436,
+          62
+        ],
+        "StylistRow9": [
+          525,
+          334,
+          436,
+          62
+        ]
+      },
+      "key_rects_1280x720": {
+        "ClassCard1": [
+          45,
+          211,
+          750,
+          88
+        ],
+        "ClassCard2": [
+          45,
+          309,
+          750,
+          88
+        ],
+        "ClassCard3": [
+          45,
+          406,
+          750,
+          88
+        ],
+        "ClassCard4": [
+          45,
+          504,
+          750,
+          88
+        ],
+        "ClassCard5": [
+          45,
+          602,
+          750,
+          88
+        ],
+        "ClassTitle": [
+          850,
+          32,
+          388,
+          26
+        ],
+        "LeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "NameField": [
+          118,
+          130,
+          248,
+          27
+        ],
+        "PreviewFrame": [
+          857,
+          62,
+          375,
+          326
+        ],
+        "PreviewViewport": [
+          860,
+          66,
+          369,
+          320
+        ],
+        "RightPanel": [
+          831,
+          19,
+          426,
+          682
+        ],
+        "StylistActionPanel": [
+          850,
+          413,
+          388,
+          288
+        ],
+        "StylistCompareRow": [
+          54,
+          528,
+          1194,
+          144
+        ],
+        "StylistLeftPanel": [
+          22,
+          19,
+          794,
+          682
+        ],
+        "StylistRow1": [
+          52,
+          144,
+          349,
+          50
+        ],
+        "StylistRow10": [
+          420,
+          329,
+          349,
+          50
+        ],
+        "StylistRow11": [
+          420,
+          390,
+          349,
+          50
+        ],
+        "StylistRow12": [
+          420,
+          452,
+          349,
+          50
+        ],
+        "StylistRow2": [
+          52,
+          206,
+          349,
+          50
+        ],
+        "StylistRow3": [
+          52,
+          267,
+          349,
+          50
+        ],
+        "StylistRow4": [
+          52,
+          329,
+          349,
+          50
+        ],
+        "StylistRow5": [
+          52,
+          390,
+          349,
+          50
+        ],
+        "StylistRow6": [
+          52,
+          452,
+          349,
+          50
+        ],
+        "StylistRow7": [
+          420,
+          144,
+          349,
+          50
+        ],
+        "StylistRow8": [
+          420,
+          206,
+          349,
+          50
+        ],
+        "StylistRow9": [
+          420,
+          267,
+          349,
+          50
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "explore_town_ko",
+      "file": "explore_town_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Explore town HUD + prompt line at Alderbury noon (player just south of tavern door) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "explore",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=explore day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "ExploreViewport": [
+          20,
+          90,
+          1168,
+          730
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "PromptLine": [
+          26,
+          828,
+          1156,
+          16
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "ExploreViewport": [
+          16,
+          72,
+          934,
+          584
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "PromptLine": [
+          21,
+          662,
+          925,
+          13
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "explore_town_en",
+      "file": "explore_town_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Explore town HUD + prompt line at Alderbury noon (player just south of tavern door) (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "explore",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=explore day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "ExploreViewport": [
+          20,
+          90,
+          1168,
+          730
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "PromptLine": [
+          26,
+          828,
+          1156,
+          16
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "ExploreViewport": [
+          16,
+          72,
+          934,
+          584
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "PromptLine": [
+          21,
+          662,
+          925,
+          13
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "dialogue_ko",
+      "file": "dialogue_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Town dialogue overlay with NPC miller_thomas (portrait, name/role, page counter, next prompt) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "dialogue",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "miller_thomas",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=dialogue day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 dialogue_npc=miller_thomas dialogue_idx=0",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "DialogueBox": [
+          30,
+          672,
+          1148,
+          168
+        ],
+        "DialoguePortrait": [
+          48,
+          692,
+          128,
+          128
+        ],
+        "DialogueText": [
+          194,
+          724,
+          960,
+          86
+        ],
+        "ExploreViewport": [
+          20,
+          90,
+          1168,
+          730
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "PromptLine": [
+          26,
+          828,
+          1156,
+          16
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "DialogueBox": [
+          24,
+          538,
+          918,
+          134
+        ],
+        "DialoguePortrait": [
+          38,
+          554,
+          102,
+          102
+        ],
+        "DialogueText": [
+          155,
+          579,
+          768,
+          69
+        ],
+        "ExploreViewport": [
+          16,
+          72,
+          934,
+          584
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "PromptLine": [
+          21,
+          662,
+          925,
+          13
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "dialogue_en",
+      "file": "dialogue_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Town dialogue overlay with NPC miller_thomas (portrait, name/role, page counter, next prompt) (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "dialogue",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "miller_thomas",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=dialogue day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 dialogue_npc=miller_thomas dialogue_idx=0",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "DialogueBox": [
+          30,
+          672,
+          1148,
+          168
+        ],
+        "DialoguePortrait": [
+          48,
+          692,
+          128,
+          128
+        ],
+        "DialogueText": [
+          194,
+          724,
+          960,
+          86
+        ],
+        "ExploreViewport": [
+          20,
+          90,
+          1168,
+          730
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "PromptLine": [
+          26,
+          828,
+          1156,
+          16
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "DialogueBox": [
+          24,
+          538,
+          918,
+          134
+        ],
+        "DialoguePortrait": [
+          38,
+          554,
+          102,
+          102
+        ],
+        "DialogueText": [
+          155,
+          579,
+          768,
+          69
+        ],
+        "ExploreViewport": [
+          16,
+          72,
+          934,
+          584
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "PromptLine": [
+          21,
+          662,
+          925,
+          13
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "combat_ko",
+      "file": "combat_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Combat screen versus wolf (Alderbury wilds backdrop, hero vs enemy, enemy HP, 5 action options) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "wilds",
+        "minutes": 720,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "combat",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "wolf",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=wilds screen=combat day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=10,10(spawn) monster=wolf",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "CombatArena": [
+          34,
+          140,
+          1140,
+          294
+        ],
+        "CombatArenaArt": [
+          35,
+          141,
+          1138,
+          292
+        ],
+        "CombatEnemyGauge": [
+          604,
+          452,
+          280,
+          20
+        ],
+        "CombatEnemyStats": [
+          50,
+          453,
+          360,
+          20
+        ],
+        "CombatOptions": [
+          50,
+          494,
+          538,
+          140
+        ],
+        "CombatSkillDesc": [
+          604,
+          520,
+          534,
+          72
+        ],
+        "CombatSkipHint": [
+          604,
+          608,
+          300,
+          20
+        ],
+        "CombatTitle": [
+          34,
+          100,
+          1140,
+          30
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "CombatArena": [
+          27,
+          112,
+          912,
+          235
+        ],
+        "CombatArenaArt": [
+          28,
+          113,
+          910,
+          234
+        ],
+        "CombatEnemyGauge": [
+          483,
+          362,
+          224,
+          16
+        ],
+        "CombatEnemyStats": [
+          40,
+          362,
+          288,
+          16
+        ],
+        "CombatOptions": [
+          40,
+          395,
+          430,
+          112
+        ],
+        "CombatSkillDesc": [
+          483,
+          416,
+          427,
+          58
+        ],
+        "CombatSkipHint": [
+          483,
+          486,
+          240,
+          16
+        ],
+        "CombatTitle": [
+          27,
+          80,
+          912,
+          24
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "combat_en",
+      "file": "combat_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Combat screen versus wolf (Alderbury wilds backdrop, hero vs enemy, enemy HP, 5 action options) (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "wilds",
+        "minutes": 720,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "combat",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "wolf",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=wilds screen=combat day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=10,10(spawn) monster=wolf",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "CombatArena": [
+          34,
+          140,
+          1140,
+          294
+        ],
+        "CombatArenaArt": [
+          35,
+          141,
+          1138,
+          292
+        ],
+        "CombatEnemyGauge": [
+          604,
+          452,
+          280,
+          20
+        ],
+        "CombatEnemyStats": [
+          50,
+          453,
+          360,
+          20
+        ],
+        "CombatOptions": [
+          50,
+          494,
+          538,
+          140
+        ],
+        "CombatSkillDesc": [
+          604,
+          520,
+          534,
+          72
+        ],
+        "CombatSkipHint": [
+          604,
+          608,
+          300,
+          20
+        ],
+        "CombatTitle": [
+          34,
+          100,
+          1140,
+          30
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "CombatArena": [
+          27,
+          112,
+          912,
+          235
+        ],
+        "CombatArenaArt": [
+          28,
+          113,
+          910,
+          234
+        ],
+        "CombatEnemyGauge": [
+          483,
+          362,
+          224,
+          16
+        ],
+        "CombatEnemyStats": [
+          40,
+          362,
+          288,
+          16
+        ],
+        "CombatOptions": [
+          40,
+          395,
+          430,
+          112
+        ],
+        "CombatSkillDesc": [
+          483,
+          416,
+          427,
+          58
+        ],
+        "CombatSkipHint": [
+          483,
+          486,
+          240,
+          16
+        ],
+        "CombatTitle": [
+          27,
+          80,
+          912,
+          24
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "inventory_ko",
+      "file": "inventory_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Inventory/equipment fitting room: all-items list selected, 4-direction preview, 6 equip slots, tooltip (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "inventory",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=inventory day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 inv_cat=all inv_cursor=0 inv_slot_cursor=0 inv_focus_equip=false",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "InvCategoryTab1": [
+          488,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab2": [
+          658,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab3": [
+          828,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab4": [
+          998,
+          138,
+          166,
+          30
+        ],
+        "InvEquipSlot1": [
+          42,
+          466,
+          402,
+          52
+        ],
+        "InvEquipSlot2": [
+          42,
+          524,
+          402,
+          52
+        ],
+        "InvEquipSlot3": [
+          42,
+          582,
+          402,
+          52
+        ],
+        "InvEquipSlot4": [
+          42,
+          640,
+          402,
+          52
+        ],
+        "InvEquipSlot5": [
+          42,
+          698,
+          402,
+          52
+        ],
+        "InvEquipSlot6": [
+          42,
+          756,
+          402,
+          52
+        ],
+        "InvHeader": [
+          30,
+          94,
+          1148,
+          24
+        ],
+        "InvItemList": [
+          486,
+          180,
+          682,
+          518
+        ],
+        "InvLeftPane": [
+          28,
+          126,
+          430,
+          712
+        ],
+        "InvPreviewBox": [
+          42,
+          138,
+          402,
+          290
+        ],
+        "InvPreviewDirLabel": [
+          56,
+          146,
+          374,
+          20
+        ],
+        "InvPreviewSafeArea": [
+          50,
+          170,
+          386,
+          250
+        ],
+        "InvRightPane": [
+          474,
+          126,
+          706,
+          712
+        ],
+        "InvStatsBar": [
+          46,
+          438,
+          394,
+          20
+        ],
+        "InvTooltipBox": [
+          488,
+          708,
+          678,
+          118
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "InvCategoryTab1": [
+          390,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab2": [
+          526,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab3": [
+          662,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab4": [
+          798,
+          110,
+          133,
+          24
+        ],
+        "InvEquipSlot1": [
+          34,
+          373,
+          322,
+          42
+        ],
+        "InvEquipSlot2": [
+          34,
+          419,
+          322,
+          42
+        ],
+        "InvEquipSlot3": [
+          34,
+          466,
+          322,
+          42
+        ],
+        "InvEquipSlot4": [
+          34,
+          512,
+          322,
+          42
+        ],
+        "InvEquipSlot5": [
+          34,
+          558,
+          322,
+          42
+        ],
+        "InvEquipSlot6": [
+          34,
+          605,
+          322,
+          42
+        ],
+        "InvHeader": [
+          24,
+          75,
+          918,
+          19
+        ],
+        "InvItemList": [
+          389,
+          144,
+          546,
+          414
+        ],
+        "InvLeftPane": [
+          22,
+          101,
+          344,
+          570
+        ],
+        "InvPreviewBox": [
+          34,
+          110,
+          322,
+          232
+        ],
+        "InvPreviewDirLabel": [
+          45,
+          117,
+          299,
+          16
+        ],
+        "InvPreviewSafeArea": [
+          40,
+          136,
+          309,
+          200
+        ],
+        "InvRightPane": [
+          379,
+          101,
+          565,
+          570
+        ],
+        "InvStatsBar": [
+          37,
+          350,
+          315,
+          16
+        ],
+        "InvTooltipBox": [
+          390,
+          566,
+          542,
+          94
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "inventory_en",
+      "file": "inventory_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Inventory/equipment fitting room: all-items list selected, 4-direction preview, 6 equip slots, tooltip (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "inventory",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=inventory day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 inv_cat=all inv_cursor=0 inv_slot_cursor=0 inv_focus_equip=false",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "InvCategoryTab1": [
+          488,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab2": [
+          658,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab3": [
+          828,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab4": [
+          998,
+          138,
+          166,
+          30
+        ],
+        "InvEquipSlot1": [
+          42,
+          466,
+          402,
+          52
+        ],
+        "InvEquipSlot2": [
+          42,
+          524,
+          402,
+          52
+        ],
+        "InvEquipSlot3": [
+          42,
+          582,
+          402,
+          52
+        ],
+        "InvEquipSlot4": [
+          42,
+          640,
+          402,
+          52
+        ],
+        "InvEquipSlot5": [
+          42,
+          698,
+          402,
+          52
+        ],
+        "InvEquipSlot6": [
+          42,
+          756,
+          402,
+          52
+        ],
+        "InvHeader": [
+          30,
+          94,
+          1148,
+          24
+        ],
+        "InvItemList": [
+          486,
+          180,
+          682,
+          518
+        ],
+        "InvLeftPane": [
+          28,
+          126,
+          430,
+          712
+        ],
+        "InvPreviewBox": [
+          42,
+          138,
+          402,
+          290
+        ],
+        "InvPreviewDirLabel": [
+          56,
+          146,
+          374,
+          20
+        ],
+        "InvPreviewSafeArea": [
+          50,
+          170,
+          386,
+          250
+        ],
+        "InvRightPane": [
+          474,
+          126,
+          706,
+          712
+        ],
+        "InvStatsBar": [
+          46,
+          438,
+          394,
+          20
+        ],
+        "InvTooltipBox": [
+          488,
+          708,
+          678,
+          118
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "InvCategoryTab1": [
+          390,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab2": [
+          526,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab3": [
+          662,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab4": [
+          798,
+          110,
+          133,
+          24
+        ],
+        "InvEquipSlot1": [
+          34,
+          373,
+          322,
+          42
+        ],
+        "InvEquipSlot2": [
+          34,
+          419,
+          322,
+          42
+        ],
+        "InvEquipSlot3": [
+          34,
+          466,
+          322,
+          42
+        ],
+        "InvEquipSlot4": [
+          34,
+          512,
+          322,
+          42
+        ],
+        "InvEquipSlot5": [
+          34,
+          558,
+          322,
+          42
+        ],
+        "InvEquipSlot6": [
+          34,
+          605,
+          322,
+          42
+        ],
+        "InvHeader": [
+          24,
+          75,
+          918,
+          19
+        ],
+        "InvItemList": [
+          389,
+          144,
+          546,
+          414
+        ],
+        "InvLeftPane": [
+          22,
+          101,
+          344,
+          570
+        ],
+        "InvPreviewBox": [
+          34,
+          110,
+          322,
+          232
+        ],
+        "InvPreviewDirLabel": [
+          45,
+          117,
+          299,
+          16
+        ],
+        "InvPreviewSafeArea": [
+          40,
+          136,
+          309,
+          200
+        ],
+        "InvRightPane": [
+          379,
+          101,
+          565,
+          570
+        ],
+        "InvStatsBar": [
+          37,
+          350,
+          315,
+          16
+        ],
+        "InvTooltipBox": [
+          390,
+          566,
+          542,
+          94
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "inventory_equip_ko",
+      "file": "inventory_equip_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Inventory with equipment slots focused (head slot selected, unequip tooltip) (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "inventory",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": true,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=inventory day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 inv_cat=all inv_cursor=0 inv_slot_cursor=0 inv_focus_equip=true",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "InvCategoryTab1": [
+          488,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab2": [
+          658,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab3": [
+          828,
+          138,
+          166,
+          30
+        ],
+        "InvCategoryTab4": [
+          998,
+          138,
+          166,
+          30
+        ],
+        "InvEquipSlot1": [
+          42,
+          466,
+          402,
+          52
+        ],
+        "InvEquipSlot2": [
+          42,
+          524,
+          402,
+          52
+        ],
+        "InvEquipSlot3": [
+          42,
+          582,
+          402,
+          52
+        ],
+        "InvEquipSlot4": [
+          42,
+          640,
+          402,
+          52
+        ],
+        "InvEquipSlot5": [
+          42,
+          698,
+          402,
+          52
+        ],
+        "InvEquipSlot6": [
+          42,
+          756,
+          402,
+          52
+        ],
+        "InvHeader": [
+          30,
+          94,
+          1148,
+          24
+        ],
+        "InvItemList": [
+          486,
+          180,
+          682,
+          518
+        ],
+        "InvLeftPane": [
+          28,
+          126,
+          430,
+          712
+        ],
+        "InvPreviewBox": [
+          42,
+          138,
+          402,
+          290
+        ],
+        "InvPreviewDirLabel": [
+          56,
+          146,
+          374,
+          20
+        ],
+        "InvPreviewSafeArea": [
+          50,
+          170,
+          386,
+          250
+        ],
+        "InvRightPane": [
+          474,
+          126,
+          706,
+          712
+        ],
+        "InvStatsBar": [
+          46,
+          438,
+          394,
+          20
+        ],
+        "InvTooltipBox": [
+          488,
+          708,
+          678,
+          118
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "InvCategoryTab1": [
+          390,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab2": [
+          526,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab3": [
+          662,
+          110,
+          133,
+          24
+        ],
+        "InvCategoryTab4": [
+          798,
+          110,
+          133,
+          24
+        ],
+        "InvEquipSlot1": [
+          34,
+          373,
+          322,
+          42
+        ],
+        "InvEquipSlot2": [
+          34,
+          419,
+          322,
+          42
+        ],
+        "InvEquipSlot3": [
+          34,
+          466,
+          322,
+          42
+        ],
+        "InvEquipSlot4": [
+          34,
+          512,
+          322,
+          42
+        ],
+        "InvEquipSlot5": [
+          34,
+          558,
+          322,
+          42
+        ],
+        "InvEquipSlot6": [
+          34,
+          605,
+          322,
+          42
+        ],
+        "InvHeader": [
+          24,
+          75,
+          918,
+          19
+        ],
+        "InvItemList": [
+          389,
+          144,
+          546,
+          414
+        ],
+        "InvLeftPane": [
+          22,
+          101,
+          344,
+          570
+        ],
+        "InvPreviewBox": [
+          34,
+          110,
+          322,
+          232
+        ],
+        "InvPreviewDirLabel": [
+          45,
+          117,
+          299,
+          16
+        ],
+        "InvPreviewSafeArea": [
+          40,
+          136,
+          309,
+          200
+        ],
+        "InvRightPane": [
+          379,
+          101,
+          565,
+          570
+        ],
+        "InvStatsBar": [
+          37,
+          350,
+          315,
+          16
+        ],
+        "InvTooltipBox": [
+          390,
+          566,
+          542,
+          94
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "tavern_ko",
+      "file": "tavern_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Tavern facility screen: title, keeper greeting/portrait, interior illustration, 4 menu items + rest/rumor/leave (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "tavern",
+        "minutes": 600,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "tavern",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=tavern screen=tavern day_minutes=600 time=noon seed=42 class=knight player=Aldric tile=13,11(spawn)",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TavernGreeting": [
+          34,
+          132,
+          1140,
+          48
+        ],
+        "TavernInteriorImage": [
+          34,
+          180,
+          308,
+          210
+        ],
+        "TavernKeeperInfo": [
+          176,
+          414,
+          168,
+          110
+        ],
+        "TavernKeeperPortrait": [
+          34,
+          408,
+          128,
+          128
+        ],
+        "TavernMenu": [
+          366,
+          176,
+          808,
+          656
+        ],
+        "TavernTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TavernGreeting": [
+          27,
+          106,
+          912,
+          38
+        ],
+        "TavernInteriorImage": [
+          27,
+          144,
+          246,
+          168
+        ],
+        "TavernKeeperInfo": [
+          141,
+          331,
+          134,
+          88
+        ],
+        "TavernKeeperPortrait": [
+          27,
+          326,
+          102,
+          102
+        ],
+        "TavernMenu": [
+          293,
+          141,
+          646,
+          525
+        ],
+        "TavernTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "tavern_en",
+      "file": "tavern_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Tavern facility screen: title, keeper greeting/portrait, interior illustration, 4 menu items + rest/rumor/leave (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "tavern",
+        "minutes": 600,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "tavern",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=tavern screen=tavern day_minutes=600 time=noon seed=42 class=knight player=Aldric tile=13,11(spawn)",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TavernGreeting": [
+          34,
+          132,
+          1140,
+          48
+        ],
+        "TavernInteriorImage": [
+          34,
+          180,
+          308,
+          210
+        ],
+        "TavernKeeperInfo": [
+          176,
+          414,
+          168,
+          110
+        ],
+        "TavernKeeperPortrait": [
+          34,
+          408,
+          128,
+          128
+        ],
+        "TavernMenu": [
+          366,
+          176,
+          808,
+          656
+        ],
+        "TavernTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TavernGreeting": [
+          27,
+          106,
+          912,
+          38
+        ],
+        "TavernInteriorImage": [
+          27,
+          144,
+          246,
+          168
+        ],
+        "TavernKeeperInfo": [
+          141,
+          331,
+          134,
+          88
+        ],
+        "TavernKeeperPortrait": [
+          27,
+          326,
+          102,
+          102
+        ],
+        "TavernMenu": [
+          293,
+          141,
+          646,
+          525
+        ],
+        "TavernTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "market_ko",
+      "file": "market_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Market trade screen: title, merchant portrait, fixed 5 columns, 13-row item list, description + key hint (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "market",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=market day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 market_cursor=0 market_items=19",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "MarketColumns": [
+          46,
+          148,
+          1128,
+          18
+        ],
+        "MarketDesc": [
+          34,
+          812,
+          1140,
+          20
+        ],
+        "MarketKeyHint": [
+          34,
+          836,
+          1140,
+          18
+        ],
+        "MarketPortrait": [
+          1106,
+          92,
+          64,
+          64
+        ],
+        "MarketRows": [
+          30,
+          174,
+          1148,
+          416
+        ],
+        "MarketSubtitle": [
+          34,
+          124,
+          1040,
+          18
+        ],
+        "MarketTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "MarketColumns": [
+          37,
+          118,
+          902,
+          14
+        ],
+        "MarketDesc": [
+          27,
+          650,
+          912,
+          16
+        ],
+        "MarketKeyHint": [
+          27,
+          669,
+          912,
+          14
+        ],
+        "MarketPortrait": [
+          885,
+          74,
+          51,
+          51
+        ],
+        "MarketRows": [
+          24,
+          139,
+          918,
+          333
+        ],
+        "MarketSubtitle": [
+          27,
+          99,
+          832,
+          14
+        ],
+        "MarketTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "market_en",
+      "file": "market_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Market trade screen: title, merchant portrait, fixed 5 columns, 13-row item list, description + key hint (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "market",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=market day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 market_cursor=0 market_items=19",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "MarketColumns": [
+          46,
+          148,
+          1128,
+          18
+        ],
+        "MarketDesc": [
+          34,
+          812,
+          1140,
+          20
+        ],
+        "MarketKeyHint": [
+          34,
+          836,
+          1140,
+          18
+        ],
+        "MarketPortrait": [
+          1106,
+          92,
+          64,
+          64
+        ],
+        "MarketRows": [
+          30,
+          174,
+          1148,
+          416
+        ],
+        "MarketSubtitle": [
+          34,
+          124,
+          1040,
+          18
+        ],
+        "MarketTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "MarketColumns": [
+          37,
+          118,
+          902,
+          14
+        ],
+        "MarketDesc": [
+          27,
+          650,
+          912,
+          16
+        ],
+        "MarketKeyHint": [
+          27,
+          669,
+          912,
+          14
+        ],
+        "MarketPortrait": [
+          885,
+          74,
+          51,
+          51
+        ],
+        "MarketRows": [
+          24,
+          139,
+          918,
+          333
+        ],
+        "MarketSubtitle": [
+          27,
+          99,
+          832,
+          14
+        ],
+        "MarketTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "chapel_ko",
+      "file": "chapel_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Chapel facility screen: title, bishop portrait/bio, prayer + donate-heal option boxes, leave hint (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "chapel",
+        "minutes": 600,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "chapel",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=chapel screen=chapel day_minutes=600 time=noon seed=42 class=knight player=Aldric tile=14,17(spawn)",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "ChapelBishopInfo": [
+          34,
+          364,
+          180,
+          72
+        ],
+        "ChapelGreeting": [
+          34,
+          134,
+          1116,
+          22
+        ],
+        "ChapelLeaveHint": [
+          238,
+          386,
+          936,
+          20
+        ],
+        "ChapelOption1": [
+          226,
+          188,
+          944,
+          74
+        ],
+        "ChapelOption2": [
+          226,
+          280,
+          944,
+          74
+        ],
+        "ChapelPortrait": [
+          34,
+          192,
+          160,
+          160
+        ],
+        "ChapelTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "ChapelBishopInfo": [
+          27,
+          291,
+          144,
+          58
+        ],
+        "ChapelGreeting": [
+          27,
+          107,
+          893,
+          18
+        ],
+        "ChapelLeaveHint": [
+          190,
+          309,
+          749,
+          16
+        ],
+        "ChapelOption1": [
+          181,
+          150,
+          755,
+          59
+        ],
+        "ChapelOption2": [
+          181,
+          224,
+          755,
+          59
+        ],
+        "ChapelPortrait": [
+          27,
+          154,
+          128,
+          128
+        ],
+        "ChapelTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "chapel_en",
+      "file": "chapel_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Chapel facility screen: title, bishop portrait/bio, prayer + donate-heal option boxes, leave hint (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "chapel",
+        "minutes": 600,
+        "player_x": 0,
+        "player_y": 0,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "chapel",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=chapel screen=chapel day_minutes=600 time=noon seed=42 class=knight player=Aldric tile=14,17(spawn)",
+      "key_rects_native_1600x900": {
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "ChapelBishopInfo": [
+          34,
+          364,
+          180,
+          72
+        ],
+        "ChapelGreeting": [
+          34,
+          134,
+          1116,
+          22
+        ],
+        "ChapelLeaveHint": [
+          238,
+          386,
+          936,
+          20
+        ],
+        "ChapelOption1": [
+          226,
+          188,
+          944,
+          74
+        ],
+        "ChapelOption2": [
+          226,
+          280,
+          944,
+          74
+        ],
+        "ChapelPortrait": [
+          34,
+          192,
+          160,
+          160
+        ],
+        "ChapelTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "ChapelBishopInfo": [
+          27,
+          291,
+          144,
+          58
+        ],
+        "ChapelGreeting": [
+          27,
+          107,
+          893,
+          18
+        ],
+        "ChapelLeaveHint": [
+          190,
+          309,
+          749,
+          16
+        ],
+        "ChapelOption1": [
+          181,
+          150,
+          755,
+          59
+        ],
+        "ChapelOption2": [
+          181,
+          224,
+          755,
+          59
+        ],
+        "ChapelPortrait": [
+          27,
+          154,
+          128,
+          128
+        ],
+        "ChapelTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "board_ko",
+      "file": "board_ko.png",
+      "locale": "ko",
+      "width": 1280,
+      "height": 720,
+      "description": "Quest board screen: title, guildmaster portrait, 2 Alderbury quest cards (active + ready states), patron line (Korean)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "board",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=board day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 quests=2(first=active,second=ready)",
+      "key_rects_native_1600x900": {
+        "BoardPatronLine": [
+          34,
+          826,
+          1140,
+          18
+        ],
+        "BoardPortrait": [
+          1110,
+          90,
+          56,
+          56
+        ],
+        "BoardQuestCard1": [
+          34,
+          152,
+          1140,
+          108
+        ],
+        "BoardQuestCard2": [
+          34,
+          276,
+          1140,
+          108
+        ],
+        "BoardQuestCard3": [
+          34,
+          400,
+          1140,
+          108
+        ],
+        "BoardSubtitle": [
+          34,
+          124,
+          1044,
+          18
+        ],
+        "BoardTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BoardPatronLine": [
+          27,
+          661,
+          912,
+          14
+        ],
+        "BoardPortrait": [
+          888,
+          72,
+          45,
+          45
+        ],
+        "BoardQuestCard1": [
+          27,
+          122,
+          912,
+          86
+        ],
+        "BoardQuestCard2": [
+          27,
+          221,
+          912,
+          86
+        ],
+        "BoardQuestCard3": [
+          27,
+          320,
+          912,
+          86
+        ],
+        "BoardSubtitle": [
+          27,
+          99,
+          835,
+          14
+        ],
+        "BoardTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    },
+    {
+      "name": "board_en",
+      "file": "board_en.png",
+      "locale": "en",
+      "width": 1280,
+      "height": 720,
+      "description": "Quest board screen: title, guildmaster portrait, 2 Alderbury quest cards (active + ready states), patron line (English)",
+      "config": {
+        "city_id": "alderbury",
+        "zone": "town",
+        "minutes": 720,
+        "player_x": 16,
+        "player_y": 9,
+        "player_name": "Aldric",
+        "class_id": "knight",
+        "screen": "board",
+        "creating": false,
+        "stylist_open": false,
+        "class_cursor": 0,
+        "name_buf": "",
+        "dialogue_npc": "",
+        "dialogue_idx": 0,
+        "combat_monster": "",
+        "market_cursor": 0,
+        "inv_cat_idx": 0,
+        "inv_cursor": 0,
+        "inv_slot_cursor": 0,
+        "inv_focus_equip": false,
+        "hide_side": false,
+        "tick": 10,
+        "facing": 0
+      },
+      "fixture": "city=alderbury zone=town screen=board day_minutes=720 time=noon seed=42 class=knight player=Aldric tile=16,9 quests=2(first=active,second=ready)",
+      "key_rects_native_1600x900": {
+        "BoardPatronLine": [
+          34,
+          826,
+          1140,
+          18
+        ],
+        "BoardPortrait": [
+          1110,
+          90,
+          56,
+          56
+        ],
+        "BoardQuestCard1": [
+          34,
+          152,
+          1140,
+          108
+        ],
+        "BoardQuestCard2": [
+          34,
+          276,
+          1140,
+          108
+        ],
+        "BoardQuestCard3": [
+          34,
+          400,
+          1140,
+          108
+        ],
+        "BoardSubtitle": [
+          34,
+          124,
+          1044,
+          18
+        ],
+        "BoardTitle": [
+          34,
+          100,
+          1140,
+          28
+        ],
+        "BottomBar": [
+          10,
+          862,
+          1580,
+          32
+        ],
+        "GaugeSlot1": [
+          86,
+          42,
+          288,
+          20
+        ],
+        "GaugeSlot2": [
+          386,
+          42,
+          298,
+          20
+        ],
+        "GaugeSlot3": [
+          696,
+          42,
+          308,
+          20
+        ],
+        "GaugeSlot4": [
+          1016,
+          42,
+          308,
+          20
+        ],
+        "GoldArea": [
+          1340,
+          42,
+          236,
+          20
+        ],
+        "HeaderArea": [
+          86,
+          13,
+          1490,
+          21
+        ],
+        "MainArea": [
+          10,
+          80,
+          1188,
+          776
+        ],
+        "Medallion": [
+          18,
+          12,
+          56,
+          56
+        ],
+        "SidePanel": [
+          1208,
+          80,
+          382,
+          776
+        ],
+        "TopBar": [
+          10,
+          6,
+          1580,
+          68
+        ]
+      },
+      "key_rects_1280x720": {
+        "BoardPatronLine": [
+          27,
+          661,
+          912,
+          14
+        ],
+        "BoardPortrait": [
+          888,
+          72,
+          45,
+          45
+        ],
+        "BoardQuestCard1": [
+          27,
+          122,
+          912,
+          86
+        ],
+        "BoardQuestCard2": [
+          27,
+          221,
+          912,
+          86
+        ],
+        "BoardQuestCard3": [
+          27,
+          320,
+          912,
+          86
+        ],
+        "BoardSubtitle": [
+          27,
+          99,
+          835,
+          14
+        ],
+        "BoardTitle": [
+          27,
+          80,
+          912,
+          22
+        ],
+        "BottomBar": [
+          8,
+          690,
+          1264,
+          26
+        ],
+        "GaugeSlot1": [
+          69,
+          34,
+          230,
+          16
+        ],
+        "GaugeSlot2": [
+          309,
+          34,
+          238,
+          16
+        ],
+        "GaugeSlot3": [
+          557,
+          34,
+          246,
+          16
+        ],
+        "GaugeSlot4": [
+          813,
+          34,
+          246,
+          16
+        ],
+        "GoldArea": [
+          1072,
+          34,
+          189,
+          16
+        ],
+        "HeaderArea": [
+          69,
+          10,
+          1192,
+          17
+        ],
+        "MainArea": [
+          8,
+          64,
+          950,
+          621
+        ],
+        "Medallion": [
+          14,
+          10,
+          45,
+          45
+        ],
+        "SidePanel": [
+          966,
+          64,
+          306,
+          621
+        ],
+        "TopBar": [
+          8,
+          5,
+          1264,
+          54
+        ]
+      },
+      "notes": [
+        "rendered by the live App.Draw path (drawCreation / drawGame + screen panels) into an offscreen 1600x900 image; no mockups",
+        "presented to 1280x720 via nearest-neighbor 0.8x scale with integer-snapped translation (matches App.DrawFinalScreen pixel filtering)",
+        "deterministic fixtures: seed=42, fixed tick, fixed day minutes, fixed cursor/selection; no time.Now()/random input",
+        "key_rects_* values are [x, y, width, height] in pixels; see ui_layout_spec.md for typography and i18n key mapping"
+      ]
+    }
+  ]
+}

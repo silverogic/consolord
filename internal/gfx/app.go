@@ -132,7 +132,10 @@ type App struct {
 }
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
-	snd := NewSoundEngine()
+	return newAppWithSound(cat, bundle, assets, NewSoundEngine())
+}
+
+func newAppWithSound(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets, snd *SoundEngine) *App {
 	snd.PlayBGM(TrackSelect)
 	hd := make(map[string]bool)
 	if assets != nil {

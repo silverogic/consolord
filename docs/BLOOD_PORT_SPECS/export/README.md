@@ -1,4 +1,4 @@
-# Blood port — asset manifest & Go reference renders
+﻿# Blood port — asset manifest & Go reference renders
 
 Render-parity reference material for the Blood-language port (Phase 2).
 Everything here is generated from the Go implementation on `main` — nothing is
@@ -12,6 +12,9 @@ hand-authored.
 | `ref/ref_tavern_interior.png` + `.json` | Tavern hall: baked shell + ㄷ-counter + kegs/mugs + chairs + bartender NPC + player (1312×640, 96 px padding). |
 | `ref/ref_chapel_interior.png` + `.json` | Chapel: pew back/front layer pairs + pulpit/candelabra/font + bishop actor + player (1120×800). |
 | `audio/` — `*.wav` + `audio_manifest.json` + `audio_spec.md` | All 9 BGM tracks and 12 SFX rendered to 22050 Hz 16-bit stereo WAV by the Go synth (`internal/gfx/sound.go`), plus per-track duration/loop/volume/recipe metadata and a re-synthesis spec. |
+| `ui_refs/*.png` + `manifest.json` | 23 live-`App.Draw` UI captures at 1280x720 (ko + en for creation/title, creation base, stylist overlay, explore town+prompt, dialogue, combat, inventory + equip focus, tavern, market, chapel, quest board). Manifest records resolved fixture/config, dimensions, palette, and key rects in both native 1600x900 and 1280x720 px. |
+| `ui_layout_spec.md` | Canvas/scaling, palette, HUD/panel rects, typography sizes/alignment, screen flow/key hints, per-screen content-to-i18n/data mapping with Go file:line references, known gaps. |
+| `korean_glyphs.json` + `korean_glyphs.txt` | Sorted distinct non-ASCII glyph inventory from `ko.yaml`, `internal/data/*.yaml`, and Go string literals (557 glyphs: 539 Hangul syllables + punctuation/symbols; 95 printable ASCII used), plus `font.otf` metadata (Unifont 15.1.01, OpenType CFF, 5,105,304 bytes, OFL 1.1 / GPLv2+ embedding exception, full 11,172-syllable Hangul coverage) and Blood atlas coverage recommendation. |
 
 ## Manifest schema (`asset_manifest.json`)
 
@@ -103,6 +106,26 @@ Deterministic: fixed RNG seeds and float64 mixing — re-running reproduces
 byte-identical WAVs. See `audio/audio_spec.md` for synthesis recipes, BGM
 track purpose/key/tempo/instrumentation, SFX semantic triggers, and the
 known `PlaySFX("heal")` unregistered-SFX gap.
+## UI reference captures (`ui_refs/`)
+
+Rendered by the real Go `App.Draw` path into an offscreen 1600x900 image, then
+presented to 1280x720 with the same nearest-neighbor 0.8x scaling as
+`App.DrawFinalScreen`. Deterministic fixtures (seed 42, fixed tick/time/tile/
+cursor). Requires a GL/display context for the brief Ebiten run; no mockups.
+
+```sh
+go run ./cmd/uiref -out docs/BLOOD_PORT_SPECS/export/ui_refs
+```
+
+Korean glyph + font report:
+
+```sh
+go run ./cmd/koglyphs -out-dir docs/BLOOD_PORT_SPECS/export
+```
+
+See `ui_layout_spec.md` for palette, rects, typography, key hints, content
+mapping and known Go UI quirks (creation 5-card overflow, hardcoded English
+strings, market key-hint mismatch, etc.).
 
 ## Regenerating the manifest
 
