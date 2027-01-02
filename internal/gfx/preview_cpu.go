@@ -320,6 +320,18 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	if baseHairStyle == "" || baseHairStyle == "bald" {
 		baseHairStyle = "short_spiky"
 	}
+	// Hats/headgear are authored around the idle head anchor. In moving side
+	// poses (especially run) the body lean pushes the head/face forward, so
+	// shift the headgear by the same projected head-center delta that the face,
+	// hair, beard and base head already receive. Smooth per pose (no binary
+	// run switch): idle is unchanged, walk tracks its slight lean, run tracks
+	// the full forward jutting profile in every direction.
+	headAnchorDX, headAnchorDY := headDX, headDY
+	if delta := HeadAnchorDeltaForPose(pose, charSpec); delta.X != 0 || delta.Y != 0 {
+		headAnchorDX += delta.X
+		headAnchorDY += delta.Y
+	}
+
 	if headWear.Mode == WearModeCap {
 		if spec.HairStyle != "bald" {
 			hairLayer := RenderHairLayerCPU(baseHairStyle, spec.HairColor, pose, charSpec, true)
@@ -327,11 +339,11 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 			// a dark band under the brim either.
 			blitScaled(hairLayer, image.Rectangle{}, headDX, headDY, 1, 1, 0, 0, color.RGBA{}, false, false)
 		}
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.CapY, fit.CapScaleX, fit.CapScaleY, cx, float64(LegacyWearableSockets.BrowLineY), color.RGBA{}, false, false)
+		blitScaled(headImg, image.Rectangle{}, headAnchorDX, headAnchorDY+fit.CapY, fit.CapScaleX, fit.CapScaleY, cx, float64(LegacyWearableSockets.BrowLineY), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeFullHelm {
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HelmY, fit.HelmScaleX, fit.HelmScaleY, cx, float64(LegacyWearableSockets.NeckY/2), color.RGBA{}, false, false)
+		blitScaled(headImg, image.Rectangle{}, headAnchorDX, headAnchorDY+fit.HelmY, fit.HelmScaleX, fit.HelmScaleY, cx, float64(LegacyWearableSockets.NeckY/2), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeHood {
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
+		blitScaled(headImg, image.Rectangle{}, headAnchorDX, headAnchorDY+fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeHair {
 		style := headID
 		if style == "" {
@@ -342,7 +354,7 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 			blitScaled(hairLayer, image.Rectangle{}, headDX, headDY, 1, 1, 0, 0, color.RGBA{}, false, true)
 		}
 	} else {
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
+		blitScaled(headImg, image.Rectangle{}, headAnchorDX, headAnchorDY+fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
 	}
 
 	// 6. Silhouette-distinct Weapon: Palm -> Weapon -> Fingers (grip)

@@ -49,6 +49,16 @@ func headCenterForPose(pose MotionPose, spec CharacterSpec) image.Point {
 	return image.Pt(pt.X*scale, pt.Y*scale)
 }
 
+// HeadAnchorDeltaForPose returns the canvas-pixel offset of the projected head
+// center relative to the idle head anchor for the same facing. Procedural face,
+// hair and beard layers are re-rendered at the pose's head center; static
+// headgear sprites must apply this same delta to follow the leaning head.
+func HeadAnchorDeltaForPose(pose MotionPose, spec CharacterSpec) image.Point {
+	cur := headCenterForPose(pose, spec)
+	idle := headCenterForPose(MotionPose{Action: MotionIdle, Facing: pose.Facing, ScaleY: 1}, spec)
+	return cur.Sub(idle)
+}
+
 func hairRampNRGBA(hairColor string) [4]color.NRGBA {
 	if hairColor == "" {
 		hairColor = "brown"
