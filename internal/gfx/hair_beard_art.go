@@ -1629,7 +1629,7 @@ func renderBeardArt(beardID string, out *image.NRGBA, ramp [4]color.NRGBA, cx, c
 			if ox >= 4 && oy <= 6 {
 				return true // upper side face (eye/nose)
 			}
-			if ox >= 7 && ox <= 9 && oy >= 8 && oy <= 9 {
+			if ox >= sideEyeCenter/2-1 && ox <= sideEyeCenter/2+1 && oy >= 8 && oy <= 9 {
 				return true // side-profile mouth
 			}
 			return false

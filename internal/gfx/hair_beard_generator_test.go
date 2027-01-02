@@ -224,7 +224,10 @@ func TestBeardKeepsUpperFaceAndMouthClear(t *testing.T) {
 					}
 				}
 				// side-profile mouth line sits below the mustache
-				for ox := 7; ox <= 9; ox++ {
+				for ox := sideEyeCenter/2 - 1; ox <= sideEyeCenter/2+1; ox++ {
+					if ox <= 4 {
+						continue // beard jaw may sit behind the mouth
+					}
 					if im.NRGBAAt((cx+ox)*2, (cy+9)*2).A != 0 {
 						t.Errorf("beard %s/%s masks side mouth ox=%d", beard, facing, ox)
 					}

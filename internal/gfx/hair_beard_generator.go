@@ -163,11 +163,13 @@ func RenderFaceLayerCPU(faceID, eyewear, hairColor string, pose MotionPose, spec
 	switch faceID {
 	case "determined":
 		if side {
-			setLogical2(out, cx+7, cy+1, browCol)
-			setLogical2(out, cx+8, cy+1, browCol)
-			setLogical2(out, cx+9, cy+2, browCol)
-			setLogical2(out, cx+8, cy+9, ink)
-			setLogical2(out, cx+9, cy+9, ink)
+			// Side-profile eye is centred at sideEyeCenter atlas px = sideEyeCenter/2 logical px.
+			sx := cx + sideEyeCenter/2
+			setLogical2(out, sx-1, cy+1, browCol)
+			setLogical2(out, sx, cy+1, browCol)
+			setLogical2(out, sx+1, cy+2, browCol)
+			setLogical2(out, sx, cy+9, ink)
+			setLogical2(out, sx+1, cy+9, ink)
 		} else {
 			// Angled fierce eyebrows above eyes (eyes at cy+2..cy+6, x=cx±5)
 			setLogical2(out, cx-7, cy, browCol)
@@ -215,7 +217,7 @@ func RenderFaceLayerCPU(faceID, eyewear, hairColor string, pose MotionPose, spec
 			setLogical2(out, lx-1, ly-1, glint)
 		}
 		if side {
-			drawLens(cx+8, cy+4)
+			drawLens(cx+sideEyeCenter/2, cy+4)
 		} else {
 			drawLens(cx-5, cy+4)
 			drawLens(cx+5, cy+4)

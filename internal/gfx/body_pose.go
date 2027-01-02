@@ -652,7 +652,7 @@ func (c portrait) drawOrganicTorso(neck, chest, hip image.Point, side bool, dir 
 			y := int(math.Round(cy + py*sf))
 
 			// Normalized horizontal coordinate u in [-1, 1]
-			u := (sf + leftW)/span*2.0 - 1.0
+			u := (sf+leftW)/span*2.0 - 1.0
 			// 3-tone directional lighting (top-left light source)
 			lit := -u*0.70 + (0.30 - t*0.35)
 			if dir == DirUp {
@@ -713,7 +713,7 @@ func (c portrait) drawOrganicShorts(hip, legL, legR image.Point, side bool, widt
 			if y == topY && (sf < -leftW+1.0 || sf > rightW-1.0) {
 				continue
 			}
-			u := (sf + leftW)/span*2.0 - 1.0
+			u := (sf+leftW)/span*2.0 - 1.0
 			lit := -u*0.65 + (0.28 - t*0.45)
 			col := p[2]
 			if y == topY || y == botY || sf < -leftW+1.0 || sf > rightW-1.0 {
@@ -907,11 +907,15 @@ var heads = sync.OnceValue(func() map[FacingDir]*image.NRGBA {
 // Eye shape in head-atlas pixels: a 5px-wide, 10px-tall rectangle.
 // Each corner is cut by one pixel so the eyes read as softly rounded
 // rectangles without changing their size, spacing, or dot-eye style.
+// sideEyeCenter shifts the profile eye inward (was 16) so ~5 atlas px
+// (~2 display px at 72px sprite height) of skin sits between the eye and
+// the front face outline.
 const (
-	eyeHalfWidth = 2
-	eyeTop       = 3
-	eyeBottom    = 12
-	eyeBlinkTop  = 10
+	eyeHalfWidth  = 2
+	eyeTop        = 3
+	eyeBottom     = 12
+	eyeBlinkTop   = 10
+	sideEyeCenter = 10
 )
 
 func eyeOffset(dir FacingDir, x int) (int, bool) {
@@ -922,7 +926,7 @@ func eyeOffset(dir FacingDir, x int) (int, bool) {
 			return h, true
 		}
 	case DirLeft, DirRight:
-		h := x - 16
+		h := x - sideEyeCenter
 		if absPixel(h) <= eyeHalfWidth {
 			return h, true
 		}
