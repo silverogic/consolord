@@ -207,7 +207,6 @@ NPC를 플레이어와 **다른 렌더러로 새로 만들지 않는다.** 현�
 | 예배당 | `drawChapel` app.go:1718-1746 | `Portraits["npc_priest"]` 160×160 (`:1727-1731`), "예배당 사제/Chapel Priest" | town `A` / interior `K` → `ScreenChapel` |
 | 시장 | `drawMarket` app.go:1750-1805 | `Portraits["npc_merchant"]` 64×64 (`:1756-1759`) | town `M` → `ScreenMarket` |
 | 의뢰 게시판 | `drawBoard` app.go:1807-1845 | `Portraits["npc_guildmaster"]` 56×56 (`:1813-1816`) | town `B` → `ScreenBoard`; 퀘스트는 `quests.yaml` 도시당 2개 |
-| 이동/마차 | `drawTravel` app.go:2095-2115 | `Portraits["npc_coachman"]` 64×64 (`:2101-2104`) | `M` 키 → `ScreenTravel` |
 
 - 내부 맵: `tavernInteriorRows`(tilemap.go:5-17)와 `chapelInteriorRows`(tilemap.go:19-30)는 ASCII 고정 맵이며 `K`(카운터/제단) 타일이 시설 화면 트리거. 내부에도 NPC 엔티티(걷기/서기)는 없다(`renderTavernWalkableScene`/`renderChapelWalkableScene`은 prop/player만 방출; mapview.go:254, 413).
 - `npc_innkeeper`, `npc_merchant`, `npc_guildmaster`, `npc_coachman`, `npc_priest` + `tavern_interior` PNG가 `assets/sprites/portraits/`에 존재(`assets.go:160-166`, `qa_test.go:468-476`).
@@ -534,7 +533,7 @@ NpcSpec (YAML/코드)
    │    → PaperDollComposer cache (key includes spec digest+dir+frame+action+blink+rig)
    │    → drawExplore drawList{sp, targetH:72, flip, groundY} (Y-sort/SHADOW/야간틴트)
    │
-   ├─ [초상화: 대화 128×128 / 시장·게시판·마차 56~64px / 선술집·예배당 128~160px]
+   ├─ [초상화: 대화 128×128 / 시장·게시판 56~64px / 선술집·예배당 128~160px]
    │    NpcPortraitCache[digest+crop+scale] → RenderAvatarCPU(avatar, idlePose, 5) (320×400)
    │    → bust crop (머리+어깨) nearest scale → drawPortraitBox (화면 비율 유지)
    │    * Portrait.Mode=="static" 또는 PortraitID만 있으면 기존 정적 PNG 우선(레거시 호환)
@@ -560,7 +559,7 @@ NpcSpec (YAML/코드)
   - **캐시 키 수 계산 예시**: 1 NPC가 4방향 × idle 8프레임(호흡 2단계 × blink 2단계 × dir 등) + talk 4프레임 + walk 8프레임이면 약 36~60개. 8명이면 300~480개로 기존 512 상한에 근접한다. NPC idle을 2~4프레임으로 양자화하고 프리베이크를 쓰면 상한 내에서 안정적이다.
 - **초상화 통합**:
   - 대화: `drawDialogue`(app.go:1537-1585)에서 `npc.PortraitID` 정적 PNG가 있으면 우선 사용(레거시 4명 및 HD 대체용), 없으면 `NpcPortraitCache`의 생성 초상화를 사용한다. `Portrait.Mode: "rendered"`면 정적 PNG가 있어도 생성 초상화를 쓴다.
-  - 생성 초상화는 `RenderAvatarCPU(avatar, MotionPose{Frame:"idle", Action: MotionIdle, Facing: DirDown, ScaleY: 1}, 5)`(320×400)에서 머리~상반신 영역을 잘라 `128×128`(대화), `160×160`(예배당), `128×128`(선술집), `64×64`(시장/마차), `56×56`(게시판)에 맞춘다. `drawPortraitBox`(app.go:1656-1670)는 현재 이미지 비율을 박스에 맞춰 늘리므로, 정사각형이 아닌 원본은 비율 유지(letterbox/crop)하거나 정사각형으로 미리 crop한 이미지를 넘긴다.
+  - 생성 초상화는 `RenderAvatarCPU(avatar, MotionPose{Frame:"idle", Action: MotionIdle, Facing: DirDown, ScaleY: 1}, 5)`(320×400)에서 머리~상반신 영역을 잘라 `128×128`(대화), `160×160`(예배당), `128×128`(선술집), `64×64`(시장), `56×56`(게시판)에 맞춘다. `drawPortraitBox`(app.go:1656-1670)는 현재 이미지 비율을 박스에 맞춰 늘리므로, 정사각형이 아닌 원본은 비율 유지(letterbox/crop)하거나 정사각형으로 미리 crop한 이미지를 넘긴다.
   - 캐시 키: `digest + crop + scale + stateVariantDigest`; 초상화는 대화 열 때 1회만 생성하면 비용이 작다.
 - **프리베이크/아틀라스 옵션**:
   - 고정 스토리 NPC(도시별 4~8명, 총 16~32명 예상)를 빌드 타임에 4방향 × {idle, walk 8, talk, sit}로 베이크해 `internal/gfx/assets/sprites/npc/<id>/...png`로 임베드하는 안. **주의**: 현재 `assets.go:15`의 embed 패턴은 `assets/sprites/*/*.png`(한 단계)이므로 `assets/sprites/npc/<id>/*.png` 2단계 구조는 임베드되지 않는다. 1단계 파일명(`assets/sprites/npc/<id>_<dir>_<frame>.png`)으로 두거나 embed 패턴을 확장해야 한다. `qa_test.go`의 128×160/무검정/무반투명 검사에도 추가한다.
@@ -579,7 +578,7 @@ NpcSpec (YAML/코드)
 | 앉기 | `MotionSit` + `SitClip`(고정 phase) | body_pose.go:142-151, 221-227; `base_sit_*` 시트 |
 | 이름표 | 현재 `[E]` 말풍선 + 하단 프롬프트만 있음. NPC 머리 위 소형 이름표(옵션: 근접/대화 중만) 제안. 72px에서 가독성 위해 1~2단어 이름 또는 `Name.Get(lang)` 축약 | `LocalizedText.Get(lang)`, `drawText` |
 | 대화 UI | 현재 `drawDialogue`(초상화+이름·역할+페이지+줄바꿈) 재사용. 상태별 `DialogueSets`/퀘스트 마커는 훅으로 확장 | app.go:1537-1585 |
-| 상점/시설 UI | 기존 `ScreenTavern`/`ScreenMarket`/`ScreenChapel`/`ScreenBoard`/`ScreenTravel`을 유지하고 초상화·이름·인사말만 NPC 스펙에서 주입 | app.go:1672+, i18n locale |
+| 상점/시설 UI | 기존 `ScreenTavern`/`ScreenMarket`/`ScreenChapel`/`ScreenBoard`을 유지하고 초상화·이름·인사말만 NPC 스펙에서 주입 | app.go:1672+, i18n locale |
 | 퀘스트 마커 | P3: NPC 머리 위 `!`/`?` 표시, `QuestDef`에 giver/turn-in NPC 참조 [제안] | `quests.yaml`, `drawBoard` |
 
 - `npcMotion` 현재 동작: `ScreenExplore`에서 E/Enter로 상호작용하면 `MotionTalk` 트리거(app.go:577), `ScreenDialogue`에서 다음 줄마다 `MotionTalk`(app.go:604). NPC별 motion으로 바꾸면 대화 중인 NPC만 Talk하고 다른 NPC는 idle을 유지해야 한다.
@@ -590,7 +589,7 @@ NpcSpec (YAML/코드)
 **현재 구조와의 접점**
 - `Engine.ActiveNPCID`/`DialogueIdx`/`StartDialogue`/`AdvanceDialogue`(state.go:142-190)는 도시 NPC 1명만 다룬다. `CurrentNPC()`는 `ActiveNPCID`로 `NPCDef`를 찾는다.
 - `NearbyFacility()`/`Interact()`(tilemap.go:296-361)는 타일 rune `T/A/M/B/N/K/R`으로 시설을 식별한다.
-- `ScreenTavern`/`ScreenChapel`/`ScreenMarket`/`ScreenBoard`/`ScreenTravel`은 `drawTavern` 등에서 정적 초상화/고정 i18n 문구를 사용한다.
+- `ScreenTavern`/`ScreenChapel`/`ScreenMarket`/`ScreenBoard`은 `drawTavern` 등에서 정적 초상화/고정 i18n 문구를 사용한다.
 - 시설 로직: `game/tavern.go`(TavernMenu, EatItem, RestAtTavern, HearRumor, CityQuests, InteractQuest), `game/economy.go`(시장 가격), `game/world.go`(EnterTavern/EnterChapel/ReturnToTown), `game/inventory.go`(장비/아바타 동기화).
 
 **제안 연결 방식**
@@ -602,10 +601,8 @@ NpcSpec (YAML/코드)
    - `market`: `ScreenMarket`의 `npc_merchant` 자리(도시별 `market` 서비스 NPC). 시장 가격 로직(`RefreshMarket`, `BuyPrice` 등)은 그대로.
    - `chapel`: `ScreenChapel`의 `npc_priest` 자리. `ChapelPray`/`ChapelHeal` 로직은 그대로.
    - `quests`: `ScreenBoard`의 `npc_guildmaster` 자리. 퀘스트는 `quests.yaml`의 `city_id` + `CityQuests()`/`InteractQuest()` 그대로. P3에서 `QuestDef.GiverNPCID/TurnInNPCID`를 추가해 NPC 대화와 연결.
-   - `travel`: `ScreenTravel`의 `npc_coachman` 자리.
    - `dialogue`: town/world 대화. `Services`가 비어 있으면 기본 대화형(기존 npcs.yaml 4명과 호환).
    - `rumor`/`shop`: `HearRumor`/미래 상점 화면에 연결(훅만 예약).
-5. **초상화 일원화**: 시설 화면 `drawTavern`/`drawChapel`/`drawMarket`/`drawBoard`/`drawTravel`의 `a.assets.Portraits["npc_*"]` 직접 참조를 `a.npcPortrait(serviceKind, cityID, fallbackKey)` 같은 헬퍼로 감싼다. 정적 PNG가 있으면 폴백으로 유지하고, NPC 스펙이 있으면 생성 초상화/이름을 우선한다. 이렇게 하면 기존 HD 초상화를 한 장도 삭제하지 않고 점진적으로 교체 가능하다.
 6. **대화/상태 저장**: `Engine`의 `Day`, `DayMinutes`, `Time`, `Quests`를 이용해 스케줄/상태는 결정론적으로 계산한다. 세이브(`game/save.go`)에는 NPC 외형(큰 데이터)을 저장하지 않고 `seed/presetVersion`만 저장하거나 아예 계산하므로 세이브 호환성이 유지된다. 대화 진행 플래그/호감도/퀘스트만 저장한다.
 7. **이중언어**: 이름/역할/대사는 `LocalizedText` + `Get(lang)` 유지. 선술집 인사말 같은 하드코딩 i18n 문구는 NPC 대화가 있으면 대체하고, 없으면 기존 키를 폴백으로 둔다.
 

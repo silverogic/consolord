@@ -83,7 +83,7 @@
 
 - 탐험 입력(`app.go:464-579`): WASD/방향키는 `!a.playerMotion.IsMoving()`일 때 1타일 `engine.Move` → 성공 시 `Trigger(MotionWalk, dx, dy)`. `E/Enter`는 `NearbyFacility()` 확인 후 `T/A/<`는 도어 전환, `N`은 대화, 그 외 `engine.Interact()`. 키 입력은 `inpututil.IsKeyJustPressed` 기반.
 - 엔진(`internal/game`): `TileMap{Width,Height,Tiles,BaseTiles,PlayerX,PlayerY}`(`state.go`), `Engine{Zone,Screen,Map,...}`. `Move`(`tilemap.go:170-279`)은 고체 타일 검사(`180`) → 마을/구역 상호작용 → 좌표 갱신(`266`). `NearbyFacility` 반경 2타일(`310`). `Interact`(`347-375`).
-- 존 전환 퍼널: `EnterTavern/EnterChapel/EnterWilds/ReturnToTown`(`world.go:50-130`), `TravelTo`(`world.go` 하단), 전투 종료(`combat.go:206-219`), `LoadFromFile`(`save.go:50-90`)이 모두 `LoadCurrentMap()`(`tilemap.go:39-108`)을 호출한다 → **좌석 상태 초기화 훅은 `LoadCurrentMap()` 진입부 1곳으로 충분**.
+- 존 전환 퍼널: `EnterTavern/EnterChapel/EnterWilds/ReturnToTown`(`world.go:50-130`), 전투 종료(`combat.go:206-219`), `LoadFromFile`(`save.go:50-90`)이 모두 `LoadCurrentMap()`(`tilemap.go:39-108`)을 호출한다 → **좌석 상태 초기화 훅은 `LoadCurrentMap()` 진입부 1곳으로 충분**.
 - 저장: `SaveSnapshot`(`save.go:11-21`)은 Lang/Player/Day/Time/CityID/Zone/가격/호황/퀘스트만 저장. 플레이어 좌표·앉기 상태 저장 없음. 로드 시 `Screen=ScreenExplore` + `LoadCurrentMap()` → 시작점 `@`.
 - 명령어: `ExecuteCommand`(`command.go:11-174`)에 `tavern`, `travel`, `rest`, `save/load` 등. (선택: `sit`/`stand` 명령 추가 가능)
 
@@ -366,7 +366,7 @@ const (
 | 빈 좌석 근처에서 `E`/`Enter` (`NearbyFacility==0`일 때) | `Sit(seatID)` 성공 → facing을 좌석 facing으로 설정 → `Trigger(MotionSit,0,0)` → SFX `click`(또는 `sit` 사운드 추가) |
 | 앉은 상태에서 `E`/`Enter` | `StandUp()` → `Trigger(MotionStand,0,0)` |
 | 앉은 상태에서 이동키(WASD/방향) | 그 프레임 시작 시 `StandUp()` + `Trigger(MotionStand,0,0)` 후 **이동은 소비**(걷지 않음). 키를 계속 누르고 있으면 다음 프레임(`IsMoving()==false`)에 정상 이동 → `Trigger(MotionWalk)`가 Stand 클립을 덮어씀(탭: 스탠드 모션 보임 / 홀드: 즉시 걷기) |
-| 앉은 상태에서 `I`, `Tab`, `V`, `M`, `Esc`, `:` | 허용(앉은 상태 유지 — Engine 상태라 인벤토리 닫고 돌아와도 그대로). 단 `H`(wilds), `M`→도시 이동, 도어 전환, `travel`/`tavern`/`town` 명령은 존 전환 → `LoadCurrentMap`에서 자동 기립 |
+| 앉은 상태에서 `I`, `Tab`, `V`, `Esc`, `:` | 허용(앉은 상태 유지 — Engine 상태라 인벤토리 닫고 돌아와도 그대로). 단 `H`(wilds), 도어 전환, `tavern`/`town` 명령은 존 전환 → `LoadCurrentMap`에서 자동 기립 |
 | 앉은 상태에서 공격/전투 진입 | 불가(존·화면 자체가 다름). 앉은 중 `Move`/`Interact`/`StepThroughExit` 잠금 |
 | 다른 좌석·점유 좌석에 시도 | 실패(점유 중이면 `prompt.seat_occupied` 선택 표시), 아무 일도 없음 |
 | 앉기 중 `V`(무기 표시) 등 외형 변경 | `sit` 프레임 캐시 키(spec)가 달라지므로 자동 반영 |
@@ -428,7 +428,7 @@ func (e *Engine) ClearSitting()
 
 ### 4.3 존 전환·전투·명령 **[제안]**
 
-- 존/화면 전환은 전부 `LoadCurrentMap` 경유(`world.go:50-130`, `TravelTo`, `combat.go:206-219`, `save.go:88`) → 자동 기립.
+- 존/화면 전환은 전부 `LoadCurrentMap` 경유(`world.go:50-130`, `combat.go:206-219`, `save.go:88`) → 자동 기립.
 - `StartCombat` 직전에도 `ClearSitting()`(안전 이중화).
 - 명령어(선택, P2): `sit`/`앉기`(근처 빈 좌석에 앉기), `stand`/`일어서기` — `command.go:11` 표에 추가. `sit` 중 `travel`/`tavern`/`town`은 `LoadCurrentMap`에서 기립.
 - App 쪽 `a.playerMotion`이 Idle/Walk로 강제 전환되는 기존 호출들(`app.go:230,367,521,560,569,684,1549`)은 모두 "이동/전환/상호작용" 직후이므로 앉아 있지 않는 시점이다. 단 `doorFX` 전환 시작(`1549`)·세이브 로드(`367-369`) 시에는 확실히 `StandUp` 후 `Trigger(MotionIdle)`를 보장하도록 App에서 `a.engine.IsSitting()`일 때만 `StandUp()` 호출.

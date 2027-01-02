@@ -84,10 +84,14 @@ func TestEconomyBuySellAndMapTravel(t *testing.T) {
 		t.Fatalf("expected 2 wheat, got %d", eng.Player.Inventory["wheat"])
 	}
 
-	// Direct travel commands should no longer teleport or open a travel menu
-	eng.ExecuteCommand("travel eisenberg")
-	if eng.CityID != "alderbury" || eng.Screen != ScreenExplore {
-		t.Fatalf("expected direct travel command to be removed, got city=%s screen=%s", eng.CityID, eng.Screen)
+	for _, cmd := range []string{"travel", "go", "이동", "travel eisenberg", "go eisenberg", "이동 eisenberg"} {
+		eng.ExecuteCommand(cmd)
+		if got := eng.Logs[len(eng.Logs)-1]; got != eng.I18n.T("msg.unknown_cmd", cmd) {
+			t.Fatalf("%q should be unknown, got %q", cmd, got)
+		}
+		if eng.CityID != "alderbury" || eng.Zone != ZoneTown || eng.Screen != ScreenExplore {
+			t.Fatalf("%q changed location or screen: %s/%s/%s", cmd, eng.CityID, eng.Zone, eng.Screen)
+		}
 	}
 
 	// Walk through town gate to wilds, then through north road exit to eisenberg
