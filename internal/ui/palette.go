@@ -3,7 +3,7 @@ package ui
 import "image/color"
 
 // OutlineRole identifies the rendering domain that determines which canonical outline ink to use.
-// All outline inks obey the Zero Pure Black (#000000) rule to preserve warm 16-bit pixel-art cohesion.
+// These shared inks obey the Zero Pure Black (#000000) rule to preserve warm 16-bit pixel-art cohesion.
 type OutlineRole int
 
 const (
@@ -70,7 +70,7 @@ func Luminance(c color.RGBA) float64 {
 	return 0.2126*float64(c.R) + 0.7152*float64(c.G) + 0.0722*float64(c.B)
 }
 
-// IsPureBlack reports whether a visible color violates the Zero Pure Black (#000000) policy.
+// IsPureBlack detects visible black. The 03 base body uses a separate black silhouette.
 func IsPureBlack(c color.RGBA) bool {
 	return c.A > 0 && c.R == 0 && c.G == 0 && c.B == 0
 }
@@ -275,11 +275,11 @@ func SkinToneRamp(name string) ToneRamp {
 func SkinColorScale(skin string) (color.RGBA, bool) {
 	switch skin {
 	case "light":
-		return color.RGBA{0xFF, 0xFA, 0xF5, 0xFF}, true
+		return RGB(0xFFFAF5), true
 	case "tan":
-		return color.RGBA{0xE8, 0xD2, 0xBE, 0xFF}, true
+		return RGB(0xE8D2BE), true
 	case "bronze":
-		return color.RGBA{0xCE, 0xB0, 0x98, 0xFF}, true
+		return RGB(0xCEB098), true
 	default:
 		return color.RGBA{}, false
 	}
@@ -289,13 +289,13 @@ func SkinColorScale(skin string) (color.RGBA, bool) {
 func HairColorScale(hair string) (color.RGBA, bool) {
 	switch hair {
 	case "black":
-		return color.RGBA{0x78, 0x76, 0x82, 0xFF}, true
+		return RGB(0x787682), true
 	case "blonde":
-		return color.RGBA{0xFF, 0xEA, 0xA8, 0xFF}, true
+		return RGB(0xFFEAA8), true
 	case "silver":
-		return color.RGBA{0xEB, 0xEE, 0xF2, 0xFF}, true
+		return RGB(0xEBEEF2), true
 	case "auburn":
-		return color.RGBA{0xEB, 0xA8, 0x92, 0xFF}, true
+		return RGB(0xEBA892), true
 	default:
 		return color.RGBA{}, false
 	}
