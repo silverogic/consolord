@@ -84,9 +84,11 @@ func (e *Engine) CombatSkill() bool {
 	}
 	e.Player.Stamina -= skill.StaminaCost
 	e.Combat.Defending = false
-	e.Combat.TempDefBuff = skill.DefBoost
+	effectMult := e.SkillEffectMultiplier()
+	defBoost := int(math.Round(float64(skill.DefBoost) * effectMult))
+	e.Combat.TempDefBuff = defBoost
 
-	raw := int(math.Round(float64(e.PlayerATK()) * skill.Multiplier))
+	raw := int(math.Round(float64(e.PlayerATK()) * skill.Multiplier * effectMult))
 	def := mon.DEF
 	if skill.IgnoreDef {
 		def = 0
@@ -95,10 +97,13 @@ func (e *Engine) CombatSkill() bool {
 	e.Combat.EnemyHP = max(0, e.Combat.EnemyHP-dmg)
 
 	extra := ""
-	if skill.DefBoost > 0 {
+	if defBoost > 0 {
 		extra = e.I18n.Pick("(DEF 상승)", "(DEF UP)")
 	}
 	e.Log(e.I18n.T("msg.skill_hit", skill.Name.Get(e.I18n.Lang()), mon.Name.Get(e.I18n.Lang()), dmg, extra))
+	if effectMult < 1.0-1e-9 {
+		e.Log(e.I18n.T("msg.misfit_skill", skill.Name.Get(e.I18n.Lang()), int(math.Round(effectMult*100))))
+	}
 
 	if e.Combat.EnemyHP <= 0 {
 		e.handleCombatVictory(mon)

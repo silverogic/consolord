@@ -6,6 +6,42 @@ import (
 	"github.com/silverogic/consolord/internal/data"
 )
 
+// Tunable skill-effect penalty constants. A weapon/armor fit of 1.0 keeps full
+// effect; lower fit scales the effect linearly down to the listed floor at
+// fit 0.0 (effect = floor + (1-floor)*fit).
+const (
+	SkillWeaponFitFloor = 0.5
+)
+
+func clampFit01(v float64) float64 {
+	if v < 0 {
+		return 0
+	}
+	if v > 1 {
+		return 1
+	}
+	return v
+}
+
+// SkillEffectMultiplierForFit converts a weapon fit ratio (0..1) into the
+// multiplier applied to non-magic skill damage and DefBoost.
+func SkillEffectMultiplierForFit(fit float64) float64 {
+	f := clampFit01(fit)
+	return SkillWeaponFitFloor + (1-SkillWeaponFitFloor)*f
+}
+
+// EquippedWeaponFit returns the class fit of the currently equipped weapon
+// (1.0 for bare hands or non-weapon items).
+func (e *Engine) EquippedWeaponFit() float64 {
+	return e.WeaponFitMultiplier(e.Player.WeaponID)
+}
+
+// SkillEffectMultiplier returns the current equipment-based multiplier for
+// skill damage and DefBoost.
+func (e *Engine) SkillEffectMultiplier() float64 {
+	return SkillEffectMultiplierForFit(e.EquippedWeaponFit())
+}
+
 // WeaponFitMultiplier returns the fraction of itemID's ATK the player's class
 // can use effectively. Non-weapons and weapons without a wclass always return 1.
 func (e *Engine) WeaponFitMultiplier(itemID string) float64 {

@@ -1,6 +1,7 @@
 package game
 
 import (
+	"math"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -211,6 +212,85 @@ func TestCombatActionResultStatus(t *testing.T) {
 	eng.StartCombat("slime", 5, 5, false)
 	if !eng.CombatAttack() {
 		t.Fatalf("normal attack in active combat must report true")
+	}
+}
+
+func TestMisfitWeaponReducesSkillDamageAndDefBoost(t *testing.T) {
+	cases := []struct {
+		name     string
+		weapon   string
+		wantFit  float64
+		wantMult float64
+		wantDef  int
+	}{
+		{"sword_perfect", "iron_sword", 1.0, 1.0, 5},
+		{"bow_misfit", "oak_bow", 0.4, 0.7, 4},
+		{"dagger_misfit", "iron_dagger", 0.7, 0.85, 4},
+	}
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	mon := cat.MonsterByID["sea_serpent"]
+	for _, tc := range cases {
+		eng := newTestEngine(t, "knight")
+		eng.Player.WeaponID = tc.weapon
+		if got := eng.EquippedWeaponFit(); got != tc.wantFit {
+			t.Fatalf("%s: EquippedWeaponFit = %v, want %v", tc.name, got, tc.wantFit)
+		}
+		if got := eng.SkillEffectMultiplier(); math.Abs(got-tc.wantMult) > 1e-9 {
+			t.Fatalf("%s: SkillEffectMultiplier = %v, want %v", tc.name, got, tc.wantMult)
+		}
+		eng.StartCombat("sea_serpent", 5, 5, false)
+		hpBefore := eng.Combat.EnemyHP
+		atk := eng.PlayerATK()
+		skill := eng.CurrentClass().Skill
+		raw := int(math.Round(float64(atk) * skill.Multiplier * tc.wantMult))
+		wantDmg := max(2, raw-mon.DEF)
+		if ok := eng.CombatSkill(); !ok {
+			t.Fatalf("%s: expected skill to execute", tc.name)
+		}
+		if eng.Combat == nil {
+			t.Fatalf("%s: expected combat to continue", tc.name)
+		}
+		if gotDmg := hpBefore - eng.Combat.EnemyHP; gotDmg != wantDmg {
+			t.Fatalf("%s: skill damage = %d, want %d (atk=%d)", tc.name, gotDmg, wantDmg, atk)
+		}
+		if eng.Combat.TempDefBuff != tc.wantDef {
+			t.Fatalf("%s: TempDefBuff = %d, want %d", tc.name, eng.Combat.TempDefBuff, tc.wantDef)
+		}
+		hasLog := false
+		for _, l := range eng.Logs {
+			if strings.Contains(l, "스킬 효과") {
+				hasLog = true
+			}
+		}
+		if tc.wantMult < 1.0 && !hasLog {
+			t.Fatalf("%s: expected misfit skill penalty log, logs=%v", tc.name, eng.Logs)
+		}
+		if tc.wantMult == 1.0 && hasLog {
+			t.Fatalf("%s: unexpected misfit skill penalty log, logs=%v", tc.name, eng.Logs)
+		}
+	}
+}
+
+func TestSkillEffectMultiplierFormula(t *testing.T) {
+	cases := []struct {
+		fit  float64
+		want float64
+	}{
+		{1.0, 1.0},
+		{0.7, 0.85},
+		{0.5, 0.75},
+		{0.4, 0.7},
+		{0.0, 0.5},
+		{-1.0, 0.5},
+		{2.0, 1.0},
+	}
+	for _, tc := range cases {
+		if got := SkillEffectMultiplierForFit(tc.fit); math.Abs(got-tc.want) > 1e-9 {
+			t.Fatalf("SkillEffectMultiplierForFit(%v) = %v, want %v", tc.fit, got, tc.want)
+		}
 	}
 }
 
