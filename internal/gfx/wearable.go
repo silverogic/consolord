@@ -299,8 +299,16 @@ func FittingOffsetsFor(spec CharacterSpec, dir FacingDir) WearableFittingOffsets
 
 	// Weapon grip X aligns to side-profile palm in DirRight/DirLeft, front/back palm in DirDown/DirUp.
 	handX := s.HandX
-	if dir == DirRight || dir == DirLeft {
+	side := dir == DirRight || dir == DirLeft
+	if side {
 		handX = spec.CanvasWidth/2 + 4 // 68px: side-profile palm X on 2.7-head base body
+	}
+	// Headgear PNGs are authored as 3/4-view wraps for the front/back cranium. In pure
+	// side profile the same wrap reads as an oversized front-facing disc, so compress
+	// horizontally around the crown pivot (cx) to seat on the narrower profile skull.
+	capSX, hoodSX, helmSX := 1.14, 1.18, 1.12
+	if side {
+		capSX, hoodSX, helmSX = 0.70, 0.80, 0.76
 	}
 	return WearableFittingOffsets{
 		// Hair wraps over crown & temples (width 46px -> ~57px) so zero bald outline peeks out
@@ -309,15 +317,15 @@ func FittingOffsetsFor(spec CharacterSpec, dir FacingDir) WearableFittingOffsets
 		HeadScaleY: 1.20 * headSc,
 		// Caps seat brim cleanly at BrowLineY (strictly above eyes) while wrapping cranium width
 		CapY:      (s.BrowLineY - src.BrowLineY) - 4,
-		CapScaleX: 1.14 * headSc,
+		CapScaleX: capSX * headSc,
 		CapScaleY: 1.10 * headSc,
 		// Hoods frame face window while completely enclosing the 2.7-head cranium
 		HoodY:      (s.TopY - src.TopY) + 8,
-		HoodScaleX: 1.18 * headSc,
+		HoodScaleX: hoodSX * headSc,
 		HoodScaleY: 1.12 * headSc,
 		// Full helms enclose the entire head cleanly down to the collar
 		HelmY:      (s.TopY - src.TopY) + 2,
-		HelmScaleX: 1.12 * headSc,
+		HelmScaleX: helmSX * headSc,
 		HelmScaleY: 1.06 * headSc,
 		// Face accessories (beards, spectacles, expressions) align to BrowLineY
 		FaceY: s.BrowLineY - src.BrowLineY,
