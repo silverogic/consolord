@@ -49,6 +49,7 @@ type doorTransition struct {
 	DoorTileY int
 	HasDoor   bool
 	GlowCol   color.RGBA
+	Style     DoorStyle
 	Action    func()
 }
 
@@ -115,6 +116,7 @@ type App struct {
 	worldImg       *ebiten.Image
 	terrain        *ebiten.Image
 	terrainMap     *game.TileMap
+	bldShadows     map[*ebiten.Image]*ebiten.Image
 	worldW         int
 	worldH         int
 	lastCacheKey   worldCacheKey
@@ -147,6 +149,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		creating:     true,
 		nameBuf:      "William",
 		hdLoaded:     hd,
+		bldShadows:   make(map[*ebiten.Image]*ebiten.Image),
 	}
 }
 
@@ -535,16 +538,16 @@ func (a *App) updateGame() error {
 			near := a.engine.NearbyFacility()
 			if near == 'T' && a.engine.Zone == game.ZoneTown {
 				dx, dy, ok := a.findNearestTile('T')
-				a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+				a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, DoorStyleTavern, a.engine.EnterTavern)
 				return nil
 			}
 			if near == 'A' && a.engine.Zone == game.ZoneTown {
 				dx, dy, ok := a.findNearestTile('A')
-				a.startDoorTransition(dx, dy, ok, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+				a.startDoorTransition(dx, dy, ok, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, DoorStyleChapel, a.engine.EnterChapel)
 				return nil
 			}
 			if near == '<' && (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) {
-				a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+				a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, DoorStyleArch, a.engine.ReturnToTown)
 				return nil
 			}
 			if near == 'N' {
@@ -1253,10 +1256,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY & sprite anchorX
 		if d.isBuilding {
-			aoW := actualW * 0.94
-			aoLeft := float32(d.footX) - actualW*float32(ax) + (actualW-aoW)/2
-			vector.DrawFilledRect(vp, aoLeft+4, float32(d.groundY)-5, aoW, 11, color.RGBA{0x09, 0x07, 0x06, 0x48}, false)
-			vector.DrawFilledRect(vp, aoLeft, float32(d.groundY)-3, aoW, 6, color.RGBA{0x09, 0x07, 0x06, 0x86}, false)
+			// Contour-hugging baked ground shadow: follows the building's bottom silhouette
+			// (foundations, doorsteps, wings) so sprites sit planted on the ground line.
+			if sim := a.buildingShadowImage(d.sp); sim != nil {
+				sop2 := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
+				sop2.GeoM.Translate(-(sw*ax + BuildingShadowPadX), -sh)
+				sop2.GeoM.Scale(sx, sy)
+				sop2.GeoM.Translate(math.Round(d.footX), math.Round(d.groundY-d.bob))
+				vp.DrawImage(sim, sop2)
+			}
 		} else {
 			shW := max(float32(18), actualW*0.64)
 			vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
@@ -1336,24 +1344,24 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		var fadeAlpha uint8
 		if elapsed < half {
 			p := elapsed / half
-			// Draw a crisp 18x24px swinging oak door anchored directly on the actual building doorway
+			// Draw a crisp HD arched doorway with perspective-swinging oak leaf(s) anchored
+			// directly on the actual building doorway tile
 			if a.doorFX.HasDoor {
 				doorWorldX := float64(a.doorFX.DoorTileX*ui.TileSize + 4)
 				doorWorldY := float64(a.doorFX.DoorTileY*ui.TileSize + 7)
 				dx := float32(innerX) + float32((doorWorldX-camX)*scale)
 				dy := float32(innerY) + float32((doorWorldY-camY)*scale)
-				const dw, dh float32 = 18, 24
-				// Dark doorway recess + subtle warm interior light strictly inside the doorframe
-				vector.DrawFilledRect(vp, dx-dw/2, dy-dh, dw, dh, color.RGBA{0x12, 0x0E, 0x0C, 235}, false)
-				gc := a.doorFX.GlowCol
-				gc.A = uint8(55 + p*125)
-				vector.DrawFilledRect(vp, dx-dw/2+2, dy-dh+2, dw-4, dh-2, gc, false)
-				// Left-hinged oak door leaf swinging smoothly inward (width 100% -> 18%)
-				leafW := max(float32(3), dw*float32(1.0-p*0.82))
-				vector.DrawFilledRect(vp, dx-dw/2, dy-dh, leafW, dh, color.RGBA{0x58, 0x36, 0x20, 245}, false)
-				vector.StrokeRect(vp, dx-dw/2, dy-dh, leafW, dh, 1, color.RGBA{0x23, 0x1B, 0x17, 255}, false)
-				// Tiny brass doorknob near swinging edge
-				vector.DrawFilledRect(vp, dx-dw/2+max(float32(1), leafW-3), dy-dh/2, 2, 2, colGold, false)
+				style := a.doorFX.Style
+				if style == "" {
+					style = DoorStyleArch
+				}
+				dimg := defaultWallDoorCache.doorFrame(style, p, a.doorFX.GlowCol)
+				dw := float64(dimg.Bounds().Dx())
+				dh := float64(dimg.Bounds().Dy())
+				dop := &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest}
+				// Bottom-center of the doorway rests on the doorstep tile's bottom edge
+				dop.GeoM.Translate(float64(dx)-dw/2, float64(dy)+4-dh)
+				vp.DrawImage(dimg, dop)
 			}
 			// Gentle fade-out starting smoothly in the second half of Phase 1
 			if p > 0.35 {
@@ -1441,7 +1449,7 @@ func (a *App) findNearestTile(sym rune) (int, int, bool) {
 	return bx, by, ok
 }
 
-func (a *App) startDoorTransition(doorX, doorY int, hasDoor bool, glow color.RGBA, action func()) {
+func (a *App) startDoorTransition(doorX, doorY int, hasDoor bool, glow color.RGBA, style DoorStyle, action func()) {
 	a.doorFX = doorTransition{
 		Active:    true,
 		Timer:     22,
@@ -1451,6 +1459,7 @@ func (a *App) startDoorTransition(doorX, doorY int, hasDoor bool, glow color.RGB
 		DoorTileY: doorY,
 		HasDoor:   hasDoor,
 		GlowCol:   glow,
+		Style:     style,
 		Action:    action,
 	}
 	a.playerMotion.Trigger(MotionIdle, 0, 0)
@@ -1467,15 +1476,15 @@ func (a *App) tryDoorStep(nx, ny int) bool {
 	ch := a.engine.Map.Tiles[ny][nx]
 	if a.engine.Zone == game.ZoneTown {
 		if ch == 'T' {
-			a.startDoorTransition(nx, ny, true, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, a.engine.EnterTavern)
+			a.startDoorTransition(nx, ny, true, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, DoorStyleTavern, a.engine.EnterTavern)
 			return true
 		}
 		if ch == 'A' {
-			a.startDoorTransition(nx, ny, true, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, a.engine.EnterChapel)
+			a.startDoorTransition(nx, ny, true, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, DoorStyleChapel, a.engine.EnterChapel)
 			return true
 		}
 	} else if (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) && ch == '<' {
-		a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, a.engine.ReturnToTown)
+		a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, DoorStyleArch, a.engine.ReturnToTown)
 		return true
 	}
 	return false
@@ -1525,6 +1534,25 @@ func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
 		nw := a.measureWidth(nextLabel, 14)
 		a.drawText(screen, nextLabel, bx+bw-24-int(nw), by+boxH-28, 14, colGreen)
 	}
+}
+
+// buildingShadowImage returns (lazily baking and caching) the contour-hugging
+// ground-contact shadow for a building/prop-front sprite.
+func (a *App) buildingShadowImage(sp *ebiten.Image) *ebiten.Image {
+	if sp == nil {
+		return nil
+	}
+	if im, ok := a.bldShadows[sp]; ok {
+		return im
+	}
+	b := sp.Bounds()
+	pix := make([]byte, 4*b.Dx()*b.Dy())
+	sp.ReadPixels(pix)
+	src := image.NewRGBA(image.Rect(0, 0, b.Dx(), b.Dy()))
+	copy(src.Pix, pix)
+	im := ebiten.NewImageFromImage(BakeBuildingShadowRGBA(src))
+	a.bldShadows[sp] = im
+	return im
 }
 
 func hdBuildingHeight(id string) float64 {

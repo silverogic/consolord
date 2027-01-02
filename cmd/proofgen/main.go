@@ -1,0 +1,218 @@
+// Command proofgen renders offline proof images for the HD wall autotiler,
+// gatehouses, doorway swing frames, and building grounding shadows into proof/.
+// Run from the repository root: go run ./cmd/proofgen
+package main
+
+import (
+	"fmt"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"math"
+	"os"
+	"path/filepath"
+
+	"github.com/silverogic/consolord/internal/game"
+	"github.com/silverogic/consolord/internal/gfx"
+)
+
+func loadPNG(path string) *image.RGBA {
+	f, err := os.Open(path)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	im, _, err := image.Decode(f)
+	if err != nil {
+		panic(err)
+	}
+	out := image.NewRGBA(im.Bounds())
+	draw.Draw(out, im.Bounds(), im, image.Point{}, draw.Src)
+	return out
+}
+
+func savePNG(path string, im *image.RGBA) {
+	f, err := os.Create(path)
+	if err != nil {
+		panic(err)
+	}
+	defer f.Close()
+	if err := png.Encode(f, im); err != nil {
+		panic(err)
+	}
+	fmt.Println("wrote", path)
+}
+
+// scaleNN nearest-neighbor scales src to w x h.
+func scaleNN(src *image.RGBA, w, h int) *image.RGBA {
+	out := image.NewRGBA(image.Rect(0, 0, w, h))
+	sb := src.Bounds()
+	for y := 0; y < h; y++ {
+		sy := sb.Min.Y + y*sb.Dy()/h
+		for x := 0; x < w; x++ {
+			sx := sb.Min.X + x*sb.Dx()/w
+			out.Set(x, y, src.At(sx, sy))
+		}
+	}
+	return out
+}
+
+func blit(dst *image.RGBA, src *image.RGBA, x, y int) {
+	draw.Draw(dst, image.Rect(x, y, x+src.Bounds().Dx(), y+src.Bounds().Dy()), src, src.Bounds().Min, draw.Over)
+}
+
+// hdBuildingHeight mirrors gfx's internal per-building display heights.
+func hdBuildingHeight(id string) float64 {
+	switch id {
+	case "market":
+		return 112
+	case "cottage":
+		return 156
+	case "chapel":
+		return 204
+	case "watchtower":
+		return 204
+	default: // tavern, smithy, dock_warehouse
+		return 188
+	}
+}
+
+func main() {
+	outDir := "proof"
+	if len(os.Args) > 1 {
+		outDir = os.Args[1]
+	}
+	if err := os.MkdirAll(outDir, 0o755); err != nil {
+		panic(err)
+	}
+
+	grass := loadPNG("internal/gfx/assets/tiles/grass.png")
+	cobble := loadPNG("internal/gfx/assets/tiles/cobble.png")
+
+	// --- 1. Wall autotiler + gatehouses -------------------------------------
+	rows := []string{
+		"#######1########",
+		"#..............#",
+		"#..#...........#",
+		"#..#...........#",
+		"#..#...........#",
+		"#..#...........>",
+		"#..#########...#",
+		"#..............#",
+		"################",
+	}
+	th, tw := len(rows), len(rows[0])
+	tm := &game.TileMap{Width: tw, Height: th, Tiles: make([][]rune, th), BaseTiles: make([][]rune, th)}
+	for y, r := range rows {
+		tm.Tiles[y] = []rune(r)
+		tm.BaseTiles[y] = []rune(r)
+	}
+	wallScene := image.NewRGBA(image.Rect(0, 0, tw*32, th*32))
+	draw.Draw(wallScene, wallScene.Bounds(), image.NewUniform(color.RGBA{0x2E, 0x46, 0x22, 0xFF}), image.Point{}, draw.Src)
+	for y := 0; y < th; y++ {
+		for x := 0; x < tw; x++ {
+			ch := tm.Tiles[y][x]
+			var tile *image.RGBA
+			switch {
+			case ch == '#':
+				tile = gfx.RenderHDWallRGBA(gfx.WallConnMask(tm, x, y), (x+y)%4)
+			case ch == '>':
+				tile = gfx.RenderHDGateTileRGBA(false)
+			case ch == '1':
+				tile = gfx.RenderHDGateTileRGBA(true)
+			case (x+y)%3 == 0:
+				tile = cobble
+			default:
+				tile = grass
+			}
+			blit(wallScene, tile, x*32, y*32)
+		}
+	}
+	// Zoomed 2x crop of the NW interior corner + T junction for seam inspection.
+	zoom := scaleNN(wallScene, tw*64, th*64)
+	savePNG(filepath.Join(outDir, "walls_gates.png"), wallScene)
+	savePNG(filepath.Join(outDir, "walls_gates_zoom.png"), zoom)
+
+	// --- 2. Doorway swing frames --------------------------------------------
+	styles := []gfx.DoorStyle{gfx.DoorStyleTavern, gfx.DoorStyleChapel, gfx.DoorStyleArch}
+	progs := []float64{0, 0.34, 0.67, 1.0}
+	dw, dh, gap := gfx.HDDoorW, gfx.HDDoorH, 26
+	canvasW := len(styles)*(dw+gap) + gap
+	canvasH := len(progs)*(dh+gap) + gap + 8
+	doors := image.NewRGBA(image.Rect(0, 0, canvasW, canvasH))
+	draw.Draw(doors, doors.Bounds(), image.NewUniform(color.RGBA{0x24, 0x1E, 0x18, 0xFF}), image.Point{}, draw.Src)
+	glows := map[gfx.DoorStyle]color.RGBA{
+		gfx.DoorStyleTavern: {0xF5, 0xB8, 0x52, 0xFF},
+		gfx.DoorStyleChapel: {0x9C, 0xD8, 0xF5, 0xFF},
+		gfx.DoorStyleArch:   {0xE8, 0xDC, 0xC0, 0xFF},
+	}
+	wallTile := gfx.RenderHDWallRGBA(gfx.WallConnN|gfx.WallConnS, 0)
+	for r, p := range progs {
+		for c, st := range styles {
+			d := gfx.RenderHDDoorRGBA(st, p, glows[st])
+			x := gap + c*(dw+gap)
+			y := gap + r*(dh+gap)
+			// Stone wall backdrop strip behind each door
+			for wy := 0; wy < dh+8; wy++ {
+				for wx := 0; wx < dw; wx++ {
+					doors.Set(x+wx, y-6+wy, wallTile.RGBAAt(wx%32, (wy+6)%32))
+				}
+			}
+			blit(doors, d, x, y)
+		}
+	}
+	savePNG(filepath.Join(outDir, "doors.png"), doors)
+
+	// --- 3. Building grounding shadows ---------------------------------------
+	ids := []string{"tavern", "chapel", "cottage", "market", "smithy", "watchtower", "dock_warehouse"}
+	const groundY = 240
+	var sprites []*image.RGBA
+	var scales []float64
+	maxW := 0
+	for _, id := range ids {
+		sp := loadPNG(filepath.Join("internal/gfx/assets/sprites/buildings", id+".png"))
+		sc := hdBuildingHeight(id) / float64(sp.Bounds().Dy())
+		sprites = append(sprites, sp)
+		scales = append(scales, sc)
+		w := int(math.Ceil(float64(sp.Bounds().Dx()) * sc))
+		if w > maxW {
+			maxW = w
+		}
+	}
+	cellW := maxW + 60
+	bld := image.NewRGBA(image.Rect(0, 0, cellW*len(ids)+40, 330))
+	draw.Draw(bld, bld.Bounds(), image.NewUniform(color.RGBA{0x3A, 0x52, 0x2A, 0xFF}), image.Point{}, draw.Src)
+	// cobble ground strip
+	for y := groundY - 26; y < groundY+90; y++ {
+		for x := 0; x < bld.Bounds().Dx(); x++ {
+			bld.Set(x, y, cobble.At(x%256, y%256))
+		}
+	}
+	for i, id := range ids {
+		sp := sprites[i]
+		sc := scales[i]
+		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
+		cx := float64(40 + i*cellW + cellW/2)
+		anchorX := 0.5
+		if id == "tavern" {
+			anchorX = 0.325
+		}
+		// footX = cx + (0.5-anchorX)*scaledW so doorway anchor lands like the game
+		scaledW := sw * sc
+		footX := cx + (0.5-anchorX)*scaledW
+
+		shadow := gfx.BakeBuildingShadowRGBA(sp)
+		shW := int(math.Ceil(float64(shadow.Bounds().Dx()) * sc))
+		shH := int(math.Ceil(float64(shadow.Bounds().Dy()) * sc))
+		shadowScaled := scaleNN(shadow, shW, shH)
+		// shadow image px (i,j) == sprite px (i-padX, j); sprite top-left at footX-sw*ax*sc
+		left := int(math.Round(footX - sw*anchorX*sc - float64(gfx.BuildingShadowPadX)*sc))
+		top := int(math.Round(float64(groundY) - sh*sc))
+		blit(bld, shadowScaled, left, top)
+
+		sprScaled := scaleNN(sp, int(math.Ceil(sw*sc)), int(math.Ceil(sh*sc)))
+		blit(bld, sprScaled, int(math.Round(footX-sw*anchorX*sc)), int(math.Round(float64(groundY)-sh*sc)))
+	}
+	savePNG(filepath.Join(outDir, "buildings_grounding.png"), bld)
+}

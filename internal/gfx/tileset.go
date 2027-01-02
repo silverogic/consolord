@@ -198,6 +198,18 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 				}
 			}
 
+			// Crisp HD autotiled medieval stone wall: unified 8px ashlar courses with
+			// dressed corner quoins so vertical runs and corners join without hard cuts.
+			if base == '#' && key == "wall" {
+				wt := defaultWallDoorCache.wallTile(WallConnMask(tm, tx, ty), tileHash(tx, ty)%4)
+				op := &ebiten.DrawImageOptions{}
+				op.Filter = ebiten.FilterNearest
+				op.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
+				op.ColorScale.Scale(cr, cg, cb, 1.0)
+				dst.DrawImage(wt, op)
+				continue
+			}
+
 			tileImg := tiles[key]
 			if tileImg == nil {
 				tileImg = tiles["grass"]
@@ -224,15 +236,16 @@ func RenderHDTilemapGPU(dst *ebiten.Image, e *game.Engine, tiles map[string]*ebi
 				vector.StrokeRect(dst, px+2, py+HDTilePx-8, HDTilePx-4, 7, 1, color.RGBA{0x23, 0x1B, 0x17, 0xFF}, false)
 			}
 
-			// Draw crisp medieval stone archway pillars + warm lantern glow on interconnected road gates
+			// Draw HD stone gatehouse archway with recessed passage and folded oak gate leaves
+			// on interconnected road gates ('>'/'<' pierce vertical walls, '1'/'2' horizontal ones).
 			if ch == '>' || ch == '<' || ch == '1' || ch == '2' {
-				px, py := float32(tx*HDTilePx), float32(ty*HDTilePx)
-				vector.DrawFilledRect(dst, px+2, py+2, 7, HDTilePx-4, color.RGBA{0x74, 0x6A, 0x5E, 0xFF}, false)
-				vector.DrawFilledRect(dst, px+HDTilePx-9, py+2, 7, HDTilePx-4, color.RGBA{0x74, 0x6A, 0x5E, 0xFF}, false)
-				vector.DrawFilledRect(dst, px+1, py+1, HDTilePx-2, 6, color.RGBA{0x8E, 0x82, 0x72, 0xFF}, false)
-				vector.StrokeRect(dst, px+1, py+1, HDTilePx-2, 6, 1, color.RGBA{0x23, 0x1B, 0x17, 0xFF}, false)
-				// Golden road-gate crest emblem
-				vector.DrawFilledRect(dst, px+HDTilePx/2-3, py+2, 6, 4, colGold, false)
+				horiz := WallConnMask(tm, tx, ty)&(WallConnE|WallConnW) != 0
+				gt := defaultWallDoorCache.gateTile(horiz)
+				op := &ebiten.DrawImageOptions{}
+				op.Filter = ebiten.FilterNearest
+				op.GeoM.Translate(float64(tx*HDTilePx), float64(ty*HDTilePx))
+				op.ColorScale.Scale(cr, cg, cb, 1.0)
+				dst.DrawImage(gt, op)
 			}
 		}
 	}
