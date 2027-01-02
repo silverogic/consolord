@@ -593,8 +593,9 @@ func (a *App) updateGame() error {
 			}
 		}
 		if !sitting && (inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter)) {
-			near := a.engine.NearbyFacility()
-			if near != 0 {
+			inter := a.engine.ResolveExploreInteraction()
+			near := inter.Facility
+			if inter.Kind == game.InteractionFacility && near != 0 {
 				if near == 'T' && a.engine.Zone == game.ZoneTown {
 					dx, dy, ok := a.findNearestTile('T')
 					a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, DoorStyleTavern, a.engine.EnterTavern)
@@ -617,6 +618,14 @@ func (a *App) updateGame() error {
 				}
 				a.playerMotion.Trigger(MotionIdle, 0, 0)
 				a.sound.PlaySFX("click")
+			} else if inter.Kind == game.InteractionNPC {
+				if a.engine.StartDialogueWithNPC(inter.NPC.ID) {
+					if m := a.npcSys().motion(inter.NPC); m != nil {
+						m.Trigger(MotionTalk, 0, 0)
+					}
+					a.playerMotion.Trigger(MotionIdle, 0, 0)
+					a.sound.PlaySFX("click")
+				}
 			} else if seat, ok := a.engine.NearbySeat(facingDirName(a.playerMotion.Facing())); ok {
 				if a.engine.Sit(seat.ID) {
 					a.sitSeat = seat
@@ -653,9 +662,7 @@ func (a *App) updateGame() error {
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
-			a.engine.ActiveNPCID = ""
-			a.engine.DialogueIdx = 0
-			a.engine.Screen = game.ScreenExplore
+			a.engine.CloseDialogue()
 			a.sound.PlaySFX("click")
 		}
 
@@ -1213,6 +1220,20 @@ func footBaseline(p MotionPose) float64 {
 	return 0
 }
 
+// seatedPlayerBob returns the explore bob offset for the player draw entry.
+// Chairs/standing keep the standard -4 (sprite box bottom 4px below groundY);
+// pew seats cancel it so the seated box bottom lands on the bench baseline and
+// the tucked feet stay hidden behind the pew back plinth while the (FootY,
+// layer) sort still slots the player between the back (-1) and front (+1)
+// layers.
+func seatedPlayerBob(pPose MotionPose, scale float64, seatedAtSeat bool, seat game.Seat) float64 {
+	bob := pPose.Bob*scale - footBaseline(pPose) - 4
+	if seatedAtSeat && seat.Kind == game.SeatPew {
+		bob += 4
+	}
+	return bob
+}
+
 // drawSortLess orders the explore draw list by (groundY, layer): world depth
 // first, then prop layer (-1 chair back, 0 actor, +1 chair front) at equal depth.
 func drawSortLess(groundYA float64, layerA int, groundYB float64, layerB int) bool {
@@ -1223,8 +1244,6 @@ func drawSortLess(groundYA float64, layerA int, groundYB float64, layerB int) bo
 }
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
-	lang := a.i18n.Lang()
-	city := e.CurrentCity()
 
 	const scale = 4.0                                      // one screen pixel per HD terrain pixel
 	const ratio = float64(HDTilePx) / float64(ui.TileSize) // 4.0
@@ -1381,6 +1400,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				pFootX = float64(innerX) + seat.SitFootX - camX*ratio
 				pGroundY = float64(innerY) + seat.SitFootY - camY*ratio
 			}
+			// Standing/walking players draw their box bottom 4px below groundY
+			// (bob = -4). Pew seats sit on the bench baseline instead so tucked
+			// feet stay hidden behind the pew back plinth while the layer tie
+			// (back -1 < player 0 < front +1) still holds at FootY.
+			playerBob := seatedPlayerBob(pPose, scale, seatedAtSeat, seat)
 			drawList = append(drawList, drawEnt{
 				sp:      pSp,
 				targetH: 72,
@@ -1389,7 +1413,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				flip:    pPose.FacingLeft,
 				footX:   pFootX,
 				groundY: pGroundY,
-				bob:     pPose.Bob*scale - footBaseline(pPose) - 4,
+				bob:     playerBob,
 				nightFx: false,
 			})
 		}
@@ -1772,7 +1796,24 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		a.drawRegionBanner(vp, a.bannerText, alpha, innerX, innerY, innerW)
 	}
 
-	near := e.NearbyFacility()
+	msg, col := a.explorePromptMessage(e, facingDirName(a.playerMotion.Facing()))
+	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
+}
+
+// explorePromptMessage returns the bottom-panel prompt line and color for the
+// current explore state. Priority matches [E]/[Enter]: seated > exit > nearest
+// roster NPC in talk range (wins over facility/counter tiles, including across
+// a solid counter one tile wide) > facility/door > nearby seat > zone walk
+// hint. For NPCs it renders the localized
+// "[E] 대화 — <name> (<role>)" / "[E] Talk — <name> (<role>)" prompt.
+func (a *App) explorePromptMessage(e *game.Engine, facing string) (string, color.RGBA) {
+	lang := a.i18n.Lang()
+	city := e.CurrentCity()
+	inter := e.ResolveExploreInteraction()
+	near := rune(0)
+	if inter.Kind == game.InteractionFacility {
+		near = inter.Facility
+	}
 	msg := city.Desc.Get(lang)
 	col := colMuted
 	if e.IsSitting() {
@@ -1780,55 +1821,53 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	} else if ex, ok := e.NearbyExit(); ok {
 		msg = "⚑ " + ex.Label.Get(lang)
 		col = colGold
-	} else if near == 'T' {
-		if e.Zone == game.ZoneChapel {
-			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
-		} else {
-			msg, col = a.i18n.T("prompt.near_tavern"), colGreen
+	} else if near != 0 {
+		switch near {
+		case 'T':
+			if e.Zone == game.ZoneChapel {
+				msg, col = a.i18n.T("prompt.near_bishop"), colGreen
+			} else {
+				msg, col = a.i18n.T("prompt.near_tavern"), colGreen
+			}
+		case 'A':
+			msg, col = a.i18n.T("prompt.near_chapel"), colGreen
+		case 'M':
+			msg, col = a.i18n.T("prompt.near_market"), colGreen
+		case 'B':
+			if e.Zone == game.ZoneChapel {
+				msg, col = a.i18n.T("prompt.near_bishop"), colGreen
+			} else {
+				msg, col = a.i18n.T("prompt.near_board"), colGreen
+			}
+		case 'N':
+			if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
+				msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
+			}
+		case 'K':
+			if e.Zone == game.ZoneChapel {
+				msg, col = a.i18n.T("prompt.near_bishop"), colGreen
+			} else {
+				msg, col = a.i18n.T("prompt.near_counter"), colGreen
+			}
+		case 'R':
+			msg, col = a.i18n.T("prompt.near_bed"), colGreen
+		case '>':
+			msg, col = a.i18n.T("prompt.near_gate"), colGreen
+		case '<':
+			msg, col = a.i18n.T("prompt.near_exit"), colGreen
 		}
-	} else if near == 'A' {
-		msg, col = a.i18n.T("prompt.near_chapel"), colGreen
-	} else if near == 'M' {
-		msg, col = a.i18n.T("prompt.near_market"), colGreen
-	} else if near == 'B' {
-		if e.Zone == game.ZoneChapel {
-			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
-		} else {
-			msg, col = a.i18n.T("prompt.near_board"), colGreen
-		}
-	} else if near == 'N' {
-		if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
-			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
-		}
-	} else if near == 0 {
-		if npc, ok := e.NearbyNPC(); ok {
-			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
-		}
-	} else if near == 'K' {
-		if e.Zone == game.ZoneChapel {
-			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
-		} else {
-			msg, col = a.i18n.T("prompt.near_counter"), colGreen
-		}
-	} else if near == 'R' {
-		msg, col = a.i18n.T("prompt.near_bed"), colGreen
-	} else if near == '>' {
-		msg, col = a.i18n.T("prompt.near_gate"), colGreen
-	} else if near == '<' {
-		msg, col = a.i18n.T("prompt.near_exit"), colGreen
-	} else {
-		// Priority: exit > facilities/NPC > nearby seat > zone walk hint.
-		if _, ok := e.NearbySeat(facingDirName(a.playerMotion.Facing())); ok {
-			msg, col = a.i18n.T("prompt.near_seat"), colGreen
-		} else if e.Zone == game.ZoneWilds {
-			msg = a.i18n.T("prompt.wilds_walk")
-		} else if e.Zone == game.ZoneTavern {
-			msg = a.i18n.T("prompt.tavern_walk")
-		} else if e.Zone == game.ZoneChapel {
-			msg = a.i18n.T("prompt.chapel_walk")
-		}
+	} else if inter.Kind == game.InteractionNPC {
+		msg, col = a.i18n.T("prompt.talk_npc", inter.NPC.Name.Get(lang), inter.NPC.Role.Get(lang)), colGold
+	} else if _, ok := e.NearbySeat(facing); ok {
+		msg, col = a.i18n.T("prompt.near_seat"), colGreen
+	} else if e.Zone == game.ZoneWilds {
+		msg = a.i18n.T("prompt.wilds_walk")
+	} else if e.Zone == game.ZoneTavern {
+		msg = a.i18n.T("prompt.tavern_walk")
+	} else if e.Zone == game.ZoneChapel {
+		msg = a.i18n.T("prompt.chapel_walk")
 	}
-	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
+	return msg, col
 }
 
 func facingDirName(d FacingDir) string {

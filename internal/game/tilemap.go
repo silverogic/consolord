@@ -9,9 +9,9 @@ import "github.com/silverogic/consolord/internal/data"
 // walls, and ' ' marks the exterior void outside the building footprint.
 var tavernInteriorRows = []string{
 	"############################       ",
-	"#..F......KKKKK............#       ",
-	"#.f......................f.#       ",
-	"#..Oh.................h....|-------",
+	"#..F.......................#       ",
+	"#.f......K..K............f.#       ",
+	"#..Oh....KKKK.........h....|-------",
 	"#..hth...CCCCCCCCC...hth...|..R...#",
 	"#...h....CCCChCCCC....h....|..R...#",
 	"#........CCChthCCC................#",
@@ -27,8 +27,18 @@ var tavernInteriorRows = []string{
 // chapelInteriorRows is the 29x19 chapel: a stepped apse (rows 0..3), a
 // raised dais with a single pulpit and bishop marker (D/T/B, rows 4..5),
 // steps (S, row 6), a prayer approach tile (K, row 7), a crimson centre
-// runner (C, x=13..15), three rows of symmetrical pews (p) and a 3-wide
-// exit (<) centred on the x=14 axis.
+// runner (C, x=13..15), two symmetrical rows of 3-tile pew blocks (p, rows
+// 9 and 12) separated by 2-tile cross aisles and 2 blank walkable rows, and
+// a 3-wide exit (<) centred on the x=14 axis.
+//
+// Pew layout (rows 9 and 12, mirror-symmetric about x=14):
+//
+//	interior x=1..27:  side aisle 2 | pew 3 | aisle 2 | pew 3 | aisle 2 | CCC | ...
+//	                   blocks at x=3..5, 8..10 (left) and 18..20, 23..25 (right)
+//
+// Rows 0..8 (apse/dais/steps/K/front aisle), rows 13..18 (rear aisles,
+// fonts at 15, candelabras at 16, spawn at 17, exit at 18) keep the P1
+// anchors untouched.
 var chapelInteriorRows = []string{
 	"#############################",
 	"###########.......###########",
@@ -39,11 +49,11 @@ var chapelInteriorRows = []string{
 	"#.........L.SSSSS.L.........#",
 	"#............CKC............#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
+	"#..ppp..ppp..CCC..ppp..ppp..#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
+	"#..ppp..ppp..CCC..ppp..ppp..#",
+	"#............CCC............#",
 	"#............CCC............#",
 	"#.........f..CCC..f.........#",
 	"#....L.......CCC.......L....#",
@@ -150,6 +160,13 @@ func isSolidTile(ch rune) bool {
 // shared collision behavior from isSolidTile / Move interactions.
 func isSolidTileInZone(ch rune, zone ZoneType) bool {
 	if isSolidTile(ch) {
+		return true
+	}
+	// Tavern 'K' tiles are the solid ㄷ-shaped bar counter wrapping the keeper;
+	// the player interacts across the counter from the south (NearbyFacility /
+	// NearbyNPC both use a 2-tile box). Chapel 'K' stays the walkable approach
+	// tile in front of the dais.
+	if zone == ZoneTavern && ch == 'K' {
 		return true
 	}
 	return zone == ZoneChapel && (ch == 'B' || ch == 'T')
@@ -384,12 +401,23 @@ func (e *Engine) NearbyFacility() rune {
 	return 0
 }
 
-// Interact triggers the nearby facility when the player presses [E] or [Enter].
+// Interact triggers the priority-resolved explore interaction when the player
+// presses [E] or [Enter]: a nearby roster NPC (within 2 tiles, even across a
+// solid counter tile) takes priority over facility triggers; otherwise the
+// adjacent/wider facility or door action fires.
 func (e *Engine) Interact() {
 	if e.Screen != ScreenExplore || e.IsSitting() {
 		return
 	}
-	switch e.NearbyFacility() {
+	inter := e.ResolveExploreInteraction()
+	if inter.Kind == InteractionNPC {
+		e.StartDialogueWithNPC(inter.NPC.ID)
+		return
+	}
+	if inter.Kind != InteractionFacility {
+		return
+	}
+	switch inter.Facility {
 	case 'T':
 		if e.Zone == ZoneChapel {
 			e.Screen = ScreenChapel
@@ -420,12 +448,6 @@ func (e *Engine) Interact() {
 		}
 	case 'R':
 		e.RestAtTavern()
-	default:
-		// P2-2: interact with the nearest multi-NPC roster actor when no
-		// facility tile is in reach. Legacy N-tile dialogue still wins via case 'N'.
-		if npc, ok := e.NearbyNPC(); ok {
-			e.StartDialogueWithNPC(npc.ID)
-		}
 	}
 }
 

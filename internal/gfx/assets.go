@@ -149,10 +149,13 @@ var hdPropIDs = []string{
 	"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
 	"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "bench", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board", "anvil",
 	"tavern_hearth", "tavern_bar", "tavern_table", "tavern_table_plain", "tavern_bed",
+	"tavern_counter_h", "tavern_counter_corner_left", "tavern_counter_corner_right",
+	"tavern_counter_arm_left", "tavern_counter_arm_right",
+	"beer_keg", "beer_mug", "beer_mugs",
 	"tavern_chair_down_back", "tavern_chair_down_front",
 	"tavern_chair_up_back", "tavern_chair_up_front",
 	"tavern_chair_side_back", "tavern_chair_side_front",
-	"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
+	"chapel_altar", "chapel_pew", "chapel_pew_up_back", "chapel_pew_up_front", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 }
 
 func loadOptionalPNG(path string) *ebiten.Image {

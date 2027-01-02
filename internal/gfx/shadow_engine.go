@@ -220,12 +220,12 @@ func mixRGB(p []byte, target float64, t float64) {
 // bevelSkipProp lists light-emitting, tiny, or interior props that keep their authored shading.
 func bevelSkipProp(id string) bool {
 	switch id {
-	case "campfire", "candles", "lantern", "flowers", "mushrooms", "reeds", "shells":
+	case "campfire", "candles", "lantern", "flowers", "mushrooms", "reeds", "shells",
+		"beer_keg", "beer_mug", "beer_mugs":
 		return true
 	}
 	return len(id) > 7 && (id[:7] == "tavern_" || id[:7] == "chapel_")
 }
-
 
 // ---------------------------------------------------------------------------
 // Time-of-day projected ground shadows.
@@ -333,7 +333,6 @@ func opaqueBottom(sp *ebiten.Image) int {
 	opaqueBottomCache[sp] = bottom
 	return bottom
 }
-
 
 // drawGroundShadow is the shared rasterizer. When contact is true it also
 // draws the small outline-following drop that acts as the sprite's contact

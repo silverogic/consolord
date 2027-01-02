@@ -96,6 +96,7 @@ func main() {
 	diagwall := flag.Bool("diagwall", false, "render D1 diagonal wall proof sheets into the output dir and exit")
 	mapvariety := flag.Bool("mapvariety", false, "render full-map variety proof sheets (current maps) into the output dir and exit")
 	npcp2 := flag.Bool("npcp2", false, "render NPC P2 multi-NPC town/interior/schedule/facility proofs into outDir and exit")
+	tavernbar := flag.Bool("tavernbar", false, "render the tavern-bar rework proofs (before/after, U counter, kegs/mugs, bald day/night, dialogue) into outDir and exit")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -155,6 +156,12 @@ func main() {
 	}
 	if *npcp2 {
 		if err := renderNpcP2Proofs(outDir); err != nil {
+			panic(err)
+		}
+		return
+	}
+	if *tavernbar {
+		if err := renderTavernBarProofs(outDir); err != nil {
 			panic(err)
 		}
 		return

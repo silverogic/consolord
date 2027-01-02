@@ -66,7 +66,7 @@ type interiorBeam struct {
 // floor/wall image. FootX/FootY are HD world pixels (32 px per tile) and
 // FootY doubles as the Y-sort baseline shared with the player.
 type InteriorProp struct {
-	ID      string // asset key in Assets.Props (e.g. tavern_bar)
+	ID      string // asset key in Assets.Props (e.g. tavern_counter_h)
 	TileX   int
 	TileY   int
 	FootX   float64
@@ -131,6 +131,59 @@ func verticalRuns(tm *game.TileMap, ch rune) []tileSpan {
 	return out
 }
 
+// Modular tavern ㄷ-counter target heights (HD px). Counter pieces are
+// authored 1:1 at 32x44 so each covers one tile width seamlessly; the beer
+// overlays use tall transparent-padded canvases anchored on the counter front
+// baseline (TargetH 64 for the keg, 48 for mugs).
+const (
+	CounterTargetHPx  = 44
+	BeerKegTargetHPx  = 64
+	BeerMugTargetHPx  = 48
+	BeerMugsTargetHPx = 48
+)
+
+func tavernCounterKAt(tm *game.TileMap, x, y int) bool {
+	if tm == nil || y < 0 || y >= tm.Height || y >= len(tm.Tiles) || x < 0 || x >= len(tm.Tiles[y]) {
+		return false
+	}
+	return tm.Tiles[y][x] == 'K'
+}
+
+// classifyTavernCounterTile picks the modular sprite for a K counter tile
+// from its 4-neighbourhood (and lower diagonals for the side arms).
+func classifyTavernCounterTile(tm *game.TileMap, x, y int) string {
+	left := tavernCounterKAt(tm, x-1, y)
+	right := tavernCounterKAt(tm, x+1, y)
+	up := tavernCounterKAt(tm, x, y-1)
+	down := tavernCounterKAt(tm, x, y+1)
+	switch {
+	case !up && down:
+		// Top/north end of a vertical side arm. The arm connected toward the
+		// front run's left end is the left arm (front run lies below-right).
+		if tavernCounterKAt(tm, x+1, y+1) || !tavernCounterKAt(tm, x-1, y+1) {
+			return "tavern_counter_arm_left"
+		}
+		return "tavern_counter_arm_right"
+	case up && down && !left && !right:
+		if tavernCounterKAt(tm, x+1, y+1) {
+			return "tavern_counter_arm_left"
+		}
+		return "tavern_counter_arm_right"
+	case up && right && !left:
+		return "tavern_counter_corner_left"
+	case up && left && !right:
+		return "tavern_counter_corner_right"
+	case left && right:
+		return "tavern_counter_h"
+	case right && !left:
+		return "tavern_counter_corner_left"
+	case left && !right:
+		return "tavern_counter_corner_right"
+	default:
+		return "tavern_counter_h"
+	}
+}
+
 // InteriorProps returns the deterministic furniture layout for an enterable
 // interior. The baked background only carries non-occluding floor/wall art and
 // contact shadows; these sprites are drawn through the explore Y-sorted draw
@@ -143,12 +196,67 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 	var props []InteriorProp
 	switch zone {
 	case game.ZoneTavern:
-		for _, run := range horizontalRuns(tm, 'K') {
-			cx := float64((run.x0+run.x1+1)*HDTilePx) / 2
-			props = append(props, InteriorProp{
-				ID: "tavern_bar", TileX: run.x0 + (run.x1-run.x0)/2, TileY: run.y0,
-				FootX: cx, FootY: float64(run.y0*HDTilePx + 30), TargetH: 92, AnchorX: 0.5,
-			})
+		// ㄷ-shaped bar counter: each solid K tile is emitted as a modular
+		// counter piece. The horizontal front run (south, no K below) uses
+		// corner pieces at its ends and straight segments between; the side
+		// arms (K with K below) use vertical countertop slabs. The counter
+		// wraps the keeper NPC and blocks the player from the south, while
+		// the north side stays open.
+		frontX0, frontX1, frontY, hasFront := 0, 0, 0, false
+		for y := 0; y < tm.Height; y++ {
+			if y >= len(tm.Tiles) {
+				break
+			}
+			for x := 0; x < len(tm.Tiles[y]); x++ {
+				if tm.Tiles[y][x] != 'K' {
+					continue
+				}
+				id := classifyTavernCounterTile(tm, x, y)
+				cx := float64(x*HDTilePx + HDTilePx/2)
+				baseY := float64(y*HDTilePx + 30)
+				props = append(props, InteriorProp{
+					ID: id, TileX: x, TileY: y, FootX: cx, FootY: baseY,
+					TargetH: CounterTargetHPx, AnchorX: 0.5,
+				})
+				if !tavernCounterKAt(tm, x, y+1) {
+					if !hasFront {
+						frontX0, frontX1, frontY, hasFront = x, x, y, true
+					} else {
+						if x < frontX0 {
+							frontX0 = x
+						}
+						if x > frontX1 {
+							frontX1 = x
+						}
+					}
+				}
+			}
+		}
+		// Keg and mugs sit on the front countertop surface. They share the
+		// front run baseline (same FootY) with Layer +1 so the Y-sort draws
+		// them above the counter segments (and in front of the keeper's lower
+		// body) while their tall transparent-padded canvases rest the visible
+		// art on the counter surface. Positions are deterministic offsets from
+		// the run's left edge.
+		if hasFront && frontX1 >= frontX0 {
+			runW := (frontX1 - frontX0 + 1) * HDTilePx
+			baseX := float64(frontX0 * HDTilePx)
+			footY := float64(frontY*HDTilePx + 30)
+			place := func(id string, dx int, targetH float64) {
+				if dx < 0 || dx > runW {
+					return
+				}
+				props = append(props, InteriorProp{
+					ID: id, TileX: frontX0 + dx/HDTilePx, TileY: frontY,
+					FootX: baseX + float64(dx), FootY: footY,
+					TargetH: targetH, AnchorX: 0.5, Layer: 1,
+				})
+			}
+			place("beer_keg", 16, BeerKegTargetHPx)
+			place("beer_mug", 37, BeerMugTargetHPx)
+			place("beer_mugs", 58, BeerMugsTargetHPx)
+			place("beer_mug", 84, BeerMugTargetHPx)
+			place("beer_mug", 105, BeerMugTargetHPx)
 		}
 		for _, run := range verticalRuns(tm, 'R') {
 			props = append(props, InteriorProp{
@@ -192,7 +300,7 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 				case 'T':
 					props = append(props, InteriorProp{ID: "chapel_pulpit", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 84, AnchorX: 0.5})
 				case 'p':
-					props = append(props, InteriorProp{ID: "chapel_pew", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 56, AnchorX: 0.5})
+					// Handled below as one multi-slot bench per contiguous 'p' run.
 				case 'L':
 					props = append(props, InteriorProp{ID: "chapel_candelabra", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 72, AnchorX: 0.5})
 				case 'f':
@@ -200,6 +308,29 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 					props = append(props, InteriorProp{ID: "chapel_font", TileX: x, TileY: y, FootX: cx, FootY: float64(y*HDTilePx + 24), TargetH: 60, AnchorX: 0.5})
 				}
 			}
+		}
+		// Chapel pews: each contiguous run of 'p' tiles (3 tiles wide, matching
+		// the 128x75 bench art's 3-tile footprint at TargetH 56) is one bench
+		// rendered as a back-view layer pair facing up toward the altar. The
+		// back layer (seat/far armrests, layer -1) sits behind the seated
+		// character while the front layer (backrest rear panel/legs, layer +1)
+		// occludes their lower body at the shared FootX/FootY baseline.
+		for _, run := range horizontalRuns(tm, 'p') {
+			cx := float64((run.x0+run.x1+1)*HDTilePx) / 2
+			baseY := float64(run.y0*HDTilePx + 30)
+			midTile := run.x0 + (run.x1-run.x0)/2
+			base := InteriorProp{
+				TileX: midTile, TileY: run.y0,
+				FootX: cx, FootY: baseY,
+				TargetH: 56, AnchorX: 0.5,
+			}
+			back := base
+			back.ID = "chapel_pew_up_back"
+			back.Layer = -1
+			front := base
+			front.ID = "chapel_pew_up_front"
+			front.Layer = 1
+			props = append(props, back, front)
 		}
 	}
 	// Chairs are single-source-of-truth game.Seat entries derived from 'h'
@@ -306,6 +437,7 @@ func RenderHDInteriorFurnishedRGBA(tm *game.TileMap, zone game.ZoneType) *image.
 		footX   float64
 		footY   float64
 		anchorX float64
+		layer   int
 	}
 	props := InteriorProps(tm, zone)
 	layers := make([]furnishedLayer, 0, len(props)+1)
@@ -325,7 +457,7 @@ func RenderHDInteriorFurnishedRGBA(tm *game.TileMap, zone game.ZoneType) *image.
 		if ax <= 0 {
 			ax = 0.5
 		}
-		layers = append(layers, furnishedLayer{sp: scaled, footX: p.FootX, footY: p.FootY, anchorX: ax})
+		layers = append(layers, furnishedLayer{sp: scaled, footX: p.FootX, footY: p.FootY, anchorX: ax, layer: p.Layer})
 	}
 	if zone == game.ZoneChapel {
 		if place, ok := ChapelBishopAt(tm); ok {
@@ -339,7 +471,12 @@ func RenderHDInteriorFurnishedRGBA(tm *game.TileMap, zone game.ZoneType) *image.
 			}
 		}
 	}
-	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
+	sort.SliceStable(layers, func(i, j int) bool {
+		if layers[i].footY != layers[j].footY {
+			return layers[i].footY < layers[j].footY
+		}
+		return layers[i].layer < layers[j].layer
+	})
 	for _, l := range layers {
 		x0 := int(math.Round(l.footX - float64(l.sp.Bounds().Dx())*l.anchorX))
 		y0 := int(math.Round(l.footY - float64(l.sp.Bounds().Dy())))
@@ -511,7 +648,7 @@ func drawTavernVoid(img *image.RGBA, ox, oy int) {
 
 // drawTavernNorthWall paints the half-timbered north wall: warm plaster field,
 // exposed oak top plate / posts, stone wainscot, oak baseboard, warm leaded
-// tavern windows and a back-bar shelf cabinet behind the K counter run.
+// tavern windows and a clean bottle shelf cabinet above the counter columns.
 func drawTavernNorthWall(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
 	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colIntPlaster)
 	// Aged plaster patches (sparse, low-contrast).
@@ -573,8 +710,7 @@ func drawTavernNorthWall(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) 
 		}
 	}
 
-	// Back-bar shelves / bottles / tankards on the wall behind the K run
-	// (plus one flanking wall tile on each side so the cabinet reads broadly).
+	// Clean bottle shelves on the wall directly above the counter columns.
 	if isTavernBackBarColumn(tm, ty, tx) {
 		drawTavernBackBar(img, ox, oy, tx)
 	}
@@ -585,21 +721,20 @@ func drawTavernNorthWall(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) 
 }
 
 func isTavernBackBarColumn(tm *game.TileMap, ty, tx int) bool {
-	if tm == nil || ty+1 >= tm.Height || ty+1 >= len(tm.Tiles) || tx < 0 || tx >= len(tm.Tiles[ty+1]) {
+	if tm == nil {
 		return false
 	}
-	row := tm.Tiles[ty+1]
-	if row[tx] == 'K' {
-		return true
-	}
-	if row[tx] != '.' {
-		return false
-	}
-	if tx > 0 && row[tx-1] == 'K' {
-		return true
-	}
-	if tx+1 < len(row) && row[tx+1] == 'K' {
-		return true
+	// Draw the clean wall cabinet only directly above the counter's own
+	// columns (the ㄷ counter sits a row or two south of the wall, never
+	// against it), never above flanking floor tiles.
+	for dy := 1; dy <= 3; dy++ {
+		y := ty + dy
+		if y >= tm.Height || y >= len(tm.Tiles) {
+			break
+		}
+		if tx >= 0 && tx < len(tm.Tiles[y]) && tm.Tiles[y][tx] == 'K' {
+			return true
+		}
 	}
 	return false
 }
@@ -659,37 +794,26 @@ func drawTavernBackBar(img *image.RGBA, ox, oy, tx int) {
 		fillRectRGBA(img, ox, sy, HDTilePx, 1, colOakLight)
 		fillRectRGBA(img, ox, sy+1, HDTilePx, 1, colIntInk)
 	}
-	bottles := []color.RGBA{colIntBottleGr, colIntGoldDark, colIntCrimson, colIntBlue, colIntPewter}
+	// Clean tidy bottle shelves on the wall behind the counter columns. The
+	// old pewter tankards with foam heads were removed with the baked bar
+	// beer: the only beer imagery now lives on the new counter (beer_keg /
+	// beer_mug / beer_mugs overlay props).
+	bottles := []color.RGBA{colIntBottleGr, colIntGoldDark, colIntBlue, colIntPewter, colIntBottleGr}
 	for row, shelfY := range []int{oy + 10, oy + 17} {
 		baseY := shelfY - 1
-		x := ox + 2
+		x := ox + 3
 		i := 0
-		for x < ox+29 {
-			kind := tileHash(tx*19+i*7+row*31, 53+row*11) % 4
+		for x < ox+28 {
 			col := bottles[tileHash(tx*5+i, row*13+7)%len(bottles)]
-			if kind == 0 || kind == 1 {
-				// Bottle: 3px body, 1px neck, bright left highlight.
-				h := 4 + tileHash(tx+i, row+3)%2
-				fillRectRGBA(img, x+1, baseY-h, 1, 2, colIntInk)
-				fillRectRGBA(img, x, baseY-h+2, 3, h-2, colIntInk)
-				fillRectRGBA(img, x, baseY-h+3, 3, h-4, col)
-				setPx(img, x, baseY-h+3, blendToward(col, colIntCandle, 0.45))
-				x += 5
-			} else if kind == 2 {
-				// Pewter tankard with handle and foam head.
-				fillRectRGBA(img, x, baseY-4, 4, 5, colIntInk)
-				fillRectRGBA(img, x, baseY-4, 3, 4, colIntPewter)
-				fillRectRGBA(img, x, baseY-4, 3, 1, colIntCandle)
-				setPx(img, x, baseY-3, colIntWoodHi)
-				fillRectRGBA(img, x+3, baseY-3, 1, 2, colIntPewter)
-				x += 6
-			} else {
-				// Small coloured jar / stacked cups.
-				fillRectRGBA(img, x, baseY-3, 3, 4, colIntInk)
-				fillRectRGBA(img, x, baseY-3, 2, 3, col)
-				setPx(img, x, baseY-3, blendToward(col, colIntCandle, 0.5))
-				x += 5
-			}
+			h := 5 + tileHash(tx*7+i*3+row*11, 23)%3
+			// Slender glass bottle: 3px body, 1px neck, cork, left highlight.
+			fillRectRGBA(img, x+1, baseY-h-1, 1, 2, colIntInk)
+			fillRectRGBA(img, x+1, baseY-h, 1, 1, colIntWoodHi)
+			fillRectRGBA(img, x, baseY-h+1, 3, h-1, colIntInk)
+			fillRectRGBA(img, x, baseY-h+2, 3, h-3, col)
+			setPx(img, x, baseY-h+3, blendToward(col, colIntCandle, 0.45))
+			setPx(img, x+1, baseY-h+4, blendToward(col, colIntInk, 0.35))
+			x += 5 + tileHash(tx+i*7, row*5+3)%2
 			i++
 		}
 	}
@@ -1063,6 +1187,9 @@ func interiorSceneLighting(tm *game.TileMap, zone game.ZoneType, props []Interio
 				)
 			case "tavern_bar":
 				glows = append(glows, interiorGlow{x: int(p.FootX), y: int(p.FootY - p.TargetH*0.56), col: warm, radius: 128, str: 0.34, minY: 8})
+			case "beer_keg":
+				// Warm tavern lantern spill over the new bar counter.
+				glows = append(glows, interiorGlow{x: int(p.FootX), y: int(p.FootY - p.TargetH*0.72), col: warm, radius: 120, str: 0.30, minY: 8})
 			case "tavern_table_plain", "tavern_table":
 				glows = append(glows, interiorGlow{x: int(p.FootX), y: int(p.FootY - p.TargetH*0.70), col: warm, radius: 62, str: 0.26, minY: 32})
 			}
@@ -1308,11 +1435,24 @@ func interiorPropShadowFootprint(id string) (rx, ry, cyOff, strength float64) {
 	if strings.HasPrefix(id, "tavern_chair_") {
 		return 10, 4, -1, 0.36
 	}
+	if strings.HasPrefix(id, "chapel_pew") {
+		return 42, 8, -2, 0.40
+	}
 	switch id {
 	case "tavern_hearth":
 		return 34, 9, -2, 0.42
 	case "tavern_bar":
 		return 56, 10, -3, 0.44
+	case "tavern_counter_h", "tavern_counter_corner_left", "tavern_counter_corner_right":
+		return 16, 4, -2, 0.32
+	case "tavern_counter_arm_left", "tavern_counter_arm_right":
+		return 12, 5, -2, 0.30
+	case "beer_keg":
+		return 11, 4, -1, 0.26
+	case "beer_mug":
+		return 5, 3, -1, 0.22
+	case "beer_mugs":
+		return 10, 3, -1, 0.22
 	case "tavern_table_plain":
 		return 32, 8, -2, 0.42
 	case "tavern_table":

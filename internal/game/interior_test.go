@@ -67,7 +67,7 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	if tm.Width != 35 || tm.Height != 14 {
 		t.Fatalf("tavern interior size = %dx%d, want 35x14", tm.Width, tm.Height)
 	}
-	wantTavern := map[rune]int{'F': 1, 'K': 5, 'R': 2, 't': 5, 'h': 20, 'O': 4, 'f': 5, 'C': 40, '#': 75, '|': 6, '-': 14}
+	wantTavern := map[rune]int{'F': 1, 'K': 6, 'R': 2, 't': 5, 'h': 20, 'O': 4, 'f': 5, 'C': 40, '#': 75, '|': 6, '-': 14}
 	for ch, want := range wantTavern {
 		if got := countTile(tm, ch); got != want {
 			t.Fatalf("tavern tile %q count = %d, want %d", ch, got, want)
@@ -106,18 +106,30 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	}
 	assertAllWalkableReachable(t, "tavern", tm, ZoneTavern)
 
-	// K -> ScreenTavern (position stays on the approach tile).
+	// K -> ScreenTavern: tavern K tiles are now solid counter tiles, so the
+	// facility opens via [E]/Interact from within the 2-tile radius (position
+	// stays on the approach tile). The counter itself cannot be walked onto.
 	eng.Screen = ScreenExplore
-	eng.Map.PlayerX, eng.Map.PlayerY = 10, 2
+	eng.Map.PlayerX, eng.Map.PlayerY = 13, 4
 	if got := eng.NearbyFacility(); got != 'K' {
-		t.Fatalf("tavern facility near (10,2) = %q, want K", got)
+		t.Fatalf("tavern facility near (13,4) = %q, want K", got)
 	}
-	eng.Move(0, -1)
+	if !isSolidTileInZone('K', ZoneTavern) {
+		t.Fatal("tavern K counter tile should be solid in ZoneTavern")
+	}
+	eng.Interact()
 	if eng.Screen != ScreenTavern {
-		t.Fatalf("stepping onto tavern K should open ScreenTavern, got %s", eng.Screen)
+		t.Fatalf("interacting with tavern K should open ScreenTavern, got %s", eng.Screen)
 	}
-	if eng.Map.PlayerX != 10 || eng.Map.PlayerY != 2 {
+	if eng.Map.PlayerX != 13 || eng.Map.PlayerY != 4 {
 		t.Fatalf("tavern K interaction should keep player on approach tile, got (%d,%d)", eng.Map.PlayerX, eng.Map.PlayerY)
+	}
+	// South approach at (10,4): walking north into the counter is blocked.
+	eng.Screen = ScreenExplore
+	eng.Map.PlayerX, eng.Map.PlayerY = 10, 4
+	eng.Move(0, -1)
+	if eng.Map.PlayerX != 10 || eng.Map.PlayerY != 4 {
+		t.Fatalf("player walked through the tavern counter to (%d,%d)", eng.Map.PlayerX, eng.Map.PlayerY)
 	}
 
 	// R -> rest at the inn (day advances, no tile change).
@@ -152,7 +164,7 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	}
 	wantChapel := map[rune]int{
 		'D': 12, 'B': 1, 'T': 1, 'S': 5, 'K': 1,
-		'p': 18, 'L': 4, 'f': 2, 'C': 31, '#': 137, '<': 3,
+		'p': 24, 'L': 4, 'f': 2, 'C': 31, '#': 137, '<': 3,
 	}
 	for ch, want := range wantChapel {
 		if got := countTile(ctm, ch); got != want {
@@ -213,7 +225,7 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 		{14, 6, 0, -1, "pulpit T"},
 		{10, 4, 1, 0, "dais D"},
 		{14, 3, 0, 1, "bishop B"},
-		{6, 9, 1, 0, "pew p"},
+		{7, 9, 1, 0, "pew p"},
 		{9, 6, 1, 0, "candelabra L"},
 	} {
 		eng2.Map.PlayerX, eng2.Map.PlayerY = tc.fromX, tc.fromY
