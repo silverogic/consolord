@@ -1310,12 +1310,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 
 		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY & sprite anchorX
-		if d.isBuilding {
-			aoW := actualW * 0.94
-			aoLeft := float32(d.footX) - actualW*float32(ax) + (actualW-aoW)/2
-			vector.DrawFilledRect(vp, aoLeft+4, float32(d.groundY)-5, aoW, 11, color.RGBA{0x09, 0x07, 0x06, 0x48}, false)
-			vector.DrawFilledRect(vp, aoLeft, float32(d.groundY)-3, aoW, 6, color.RGBA{0x09, 0x07, 0x06, 0x86}, false)
-		} else {
+		if !d.isBuilding {
 			shW := max(float32(18), actualW*0.64)
 			vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
 			vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, max(float32(4), shW-6), 8, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)

@@ -267,8 +267,8 @@ func ProjectShadow(l ShadowLight, height, lift float64) ShadowProj {
 	// Ground plane foreshortening: depth (screen Y) is compressed versus width.
 	const foreshorten = 0.5
 	p := ShadowProj{
-		ScaleY:  math.Min(0.85, length*math.Abs(sinA)*foreshorten+0.12),
-		Shear:   length * cosA * 0.9,
+		ScaleY:  math.Min(0.24, 0.06+length*math.Abs(sinA)*0.12),
+		Shear:   length * cosA * 0.3,
 		OffsetX: lift * length * cosA,
 		OffsetY: lift * length * sinA * foreshorten,
 	}
@@ -278,36 +278,85 @@ func ProjectShadow(l ShadowLight, height, lift float64) ShadowProj {
 	return p
 }
 
-// DrawGroundShadow draws a sprite's projected shadow onto dst. The sprite is
-// flipped across the ground plane, skewed by the light direction, softened by
-// a height-scaled penumbra, and faded with distance.
+var opaqueBottomCache = map[*ebiten.Image]int{}
+
+// opaqueBottom returns the row index just below the lowest non-transparent
+// pixel, so transparent padding under a sprite never becomes a ground line.
+func opaqueBottom(sp *ebiten.Image) int {
+	if v, ok := opaqueBottomCache[sp]; ok {
+		return v
+	}
+	b := sp.Bounds()
+	w, h := b.Dx(), b.Dy()
+	pix := make([]byte, 4*w*h)
+	sp.ReadPixels(pix)
+	bottom := h
+	for y := h - 1; y >= 0; y-- {
+		found := false
+		for x := 0; x < w; x++ {
+			if pix[(y*w+x)*4+3] >= 32 {
+				found = true
+				break
+			}
+		}
+		if found {
+			bottom = y + 1
+			break
+		}
+	}
+	opaqueBottomCache[sp] = bottom
+	return bottom
+}
+
+// DrawGroundShadow draws a short shadow for depth: the silhouette is flipped
+// across the ground plane from its lowest opaque pixel, skewed by the light,
+// softened by a height-scaled penumbra, plus an outline-following drop of the
+// silhouette itself so the shading comes from the contour, not a flat line.
 func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX float64, flip bool, p ShadowProj) {
 	if p.Alpha <= 0.01 {
 		return
 	}
 	b := sp.Bounds()
 	sw, sh := float64(b.Dx()), float64(b.Dy())
+	bottom := opaqueBottom(sp)
+	trimmed := sp
+	if bottom < b.Dy() {
+		trimmed = sp.SubImage(image.Rect(b.Min.X, b.Min.Y, b.Max.X, b.Min.Y+bottom)).(*ebiten.Image)
+	}
+	th := float64(bottom)
+	fx := sx
+	if flip {
+		fx = -sx
+	}
+
+	// Outline drop: the silhouette shifted slightly along the light direction.
+	{
+		op := newPixelDrawOptions()
+		op.GeoM.Translate(-sw*anchorX, -sh)
+		op.GeoM.Scale(fx, sy)
+		dx := math.Max(-3, math.Min(3, p.Shear*4))
+		op.GeoM.Translate(footX+dx, groundY+math.Max(1, p.ScaleY*4))
+		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
+		op.ColorScale.ScaleAlpha(float32(p.Alpha * 0.45))
+		dst.DrawImage(sp, op)
+	}
+
 	taps := [][3]float64{{0, 0, 1}}
 	if p.Blur > 0.9 {
-		k := p.Blur
+		k := math.Min(p.Blur, 3)
 		taps = [][3]float64{{0, 0, 0.5}, {-k, 0, 0.25}, {k, 0, 0.25}, {0, k * 0.6, 0.2}}
 	}
 	for _, t := range taps {
 		op := newPixelDrawOptions()
-		op.GeoM.Translate(-sw*anchorX, -sh)
-		fx := sx
-		if flip {
-			fx = -sx
-		}
+		op.GeoM.Translate(-sw*anchorX, -th)
 		op.GeoM.Scale(fx, -sy*p.ScaleY)
 		op.GeoM.Skew(math.Atan(p.Shear), 0)
 		op.GeoM.Translate(footX+p.OffsetX+t[0], groundY+p.OffsetY+t[1])
 		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
 		op.ColorScale.ScaleAlpha(float32(p.Alpha * t[2]))
-		dst.DrawImage(sp, op)
+		dst.DrawImage(trimmed, op)
 	}
 }
-
 // noGroundShadow reports flat or light-emitting props that cast no projected shadow.
 func noGroundShadow(id string) bool {
 	switch id {
