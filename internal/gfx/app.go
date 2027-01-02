@@ -569,7 +569,7 @@ func (a *App) updateGame() error {
 				dx := a.engine.Map.PlayerX - prevX
 				dy := a.engine.Map.PlayerY - prevY
 				if dx != 0 || dy != 0 {
-					movement := playerMoveState(a.engine.Player.ClassID, a.engine.Zone, ebiten.IsKeyPressed(ebiten.KeyF))
+					movement := playerMoveState(a.engine.Zone, ebiten.IsKeyPressed(ebiten.KeyF))
 					a.playerMotion.Trigger(movement, float64(dx), float64(dy))
 					onStone := a.engine.Zone == game.ZoneTown || a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel
 					if a.engine.Map != nil && a.engine.Map.PlayerY < len(a.engine.Map.Tiles) && a.engine.Map.PlayerX < len(a.engine.Map.Tiles[a.engine.Map.PlayerY]) {
@@ -1168,7 +1168,7 @@ func (a *App) drawGame(screen *ebiten.Image) {
 				"[Tab] Slots/Bag  [Up/Down] Select  [1-4 / Left/Right] Tab  [Q/E] Rotate  [Enter] Equip/Use  [U] Unequip  [I/Esc] Close")
 		} else if e.Screen == game.ScreenExplore {
 			runHint := ""
-			if playerCanRun(e.Player.ClassID, e.Zone) {
+			if playerCanRun(e.Zone) {
 				runHint = a.i18n.Pick("[F] 달리기   ", "[F] Run   ")
 			}
 			hintText = a.i18n.Pick("[WASD/방향키] 이동 (성문으로 다른 마을 연결)   [E] 대화/입장   [I] 장비/가방   ",
