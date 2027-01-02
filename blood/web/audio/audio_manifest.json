@@ -1,0 +1,117 @@
+{
+  "sample_rate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "source": "internal/gfx/sound.go synthesis recipes (Node port)",
+  "bgm_bytes": 3856498,
+  "sfx_bytes": 123568,
+  "tracks": [
+    {
+      "file": "bgm_town.wav",
+      "seconds": 13.44,
+      "bytes": 592748
+    },
+    {
+      "file": "bgm_eisenberg.wav",
+      "seconds": 8.32,
+      "bytes": 366956
+    },
+    {
+      "file": "bgm_bruges.wav",
+      "seconds": 9.6,
+      "bytes": 423404
+    },
+    {
+      "file": "bgm_winchester.wav",
+      "seconds": 8,
+      "bytes": 352844
+    },
+    {
+      "file": "bgm_tavern.wav",
+      "seconds": 8.16,
+      "bytes": 359900
+    },
+    {
+      "file": "bgm_chapel.wav",
+      "seconds": 12.8,
+      "bytes": 564524
+    },
+    {
+      "file": "bgm_wilds.wav",
+      "seconds": 10.88,
+      "bytes": 479852
+    },
+    {
+      "file": "bgm_combat.wav",
+      "seconds": 5.44,
+      "bytes": 239948
+    },
+    {
+      "file": "bgm_select.wav",
+      "seconds": 10.8,
+      "bytes": 476322
+    }
+  ],
+  "sfx": [
+    {
+      "file": "sfx_step_stone_l.wav",
+      "seconds": 0.115,
+      "bytes": 5116
+    },
+    {
+      "file": "sfx_step_stone_r.wav",
+      "seconds": 0.115,
+      "bytes": 5116
+    },
+    {
+      "file": "sfx_step_grass_l.wav",
+      "seconds": 0.115,
+      "bytes": 5116
+    },
+    {
+      "file": "sfx_step_grass_r.wav",
+      "seconds": 0.115,
+      "bytes": 5116
+    },
+    {
+      "file": "sfx_click.wav",
+      "seconds": 0.07,
+      "bytes": 3130
+    },
+    {
+      "file": "sfx_coin.wav",
+      "seconds": 0.28,
+      "bytes": 12392
+    },
+    {
+      "file": "sfx_eat.wav",
+      "seconds": 0.36,
+      "bytes": 15920
+    },
+    {
+      "file": "sfx_attack.wav",
+      "seconds": 0.14,
+      "bytes": 6218
+    },
+    {
+      "file": "sfx_skill.wav",
+      "seconds": 0.32,
+      "bytes": 14156
+    },
+    {
+      "file": "sfx_hit.wav",
+      "seconds": 0.16,
+      "bytes": 7100
+    },
+    {
+      "file": "sfx_victory.wav",
+      "seconds": 0.68,
+      "bytes": 30032
+    },
+    {
+      "file": "sfx_door.wav",
+      "seconds": 0.32,
+      "bytes": 14156
+    }
+  ]
+}

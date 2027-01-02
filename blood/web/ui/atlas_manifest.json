@@ -1,0 +1,17 @@
+{
+  "requested_codepoints": 703,
+  "rendered_glyph_slots": 703,
+  "sizes": [
+    16,
+    22,
+    30
+  ],
+  "atlas_width": 1024,
+  "sources": [
+    "internal/i18n/locales/ko.yaml",
+    "internal/i18n/locales/en.yaml",
+    "internal/data/*.yaml",
+    "docs/BLOOD_PORT_SPECS/golden/catalog_export.json",
+    "internal/gfx/assets/font.otf"
+  ]
+}

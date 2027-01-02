@@ -1,0 +1,356 @@
+// Tests for the wave-1 UI framework, font metrics, audio command state,
+// input bit mapping and screen/state transitions.
+namespace consolord.ui_tests
+
+fn press_key(mut s: consolord.ui_screens.UiState, key: u64) -> u32 {
+    let fb = Vec.filled<u8>(consolord.ui.SCREEN_BYTES, 0u8)
+    let lo = (key & 0xffff_ffffu64).to_u32()
+    let hi = (key >> 32u64).to_u32()
+    s.advance(lo, hi, lo, hi, 16u32)
+}
+
+fn spell(s: str, cp: u32) -> str {
+    let b = std.text.Builder.from_str(s)
+    let _ = b.push_scalar(cp)
+    b.finish()
+}
+
+test "glyph atlas covers every ko/en locale and catalog string" {
+    let cat = consolord.data.load_catalog()?
+    let ko = consolord.i18n.load_bundle("ko")?
+    let en = consolord.i18n.load_bundle("en")?
+    let te = consolord.ui.TextEngine.new()
+    assert te.faces.len() == 3
+    assert te.line_height(16) == 20
+    assert te.line_height(22) == 27
+    assert te.line_height(30) == 36
+    // space, '?', ASCII and Hangul all have atlas entries
+    assert te.has_glyph(32u32)
+    assert te.has_glyph(63u32)
+    assert te.has_glyph(65u32)
+    assert te.has_glyph(44032u32)
+    assert te.has_glyph(0x2014u32) // em dash used in titles
+    assert te.missing_count("Hello, world!") == 0
+    assert te.missing_count("모험가의 이름을 입력하고 직업을 선택하세요") == 0
+
+    let missing: i64 = 0
+    for e in ko.ko { missing += te.missing_count(e.val) }
+    for e in ko.en { missing += te.missing_count(e.val) }
+    for c in cat.classes {
+        missing += te.missing_count(c.name.ko) + te.missing_count(c.name.en)
+        missing += te.missing_count(c.desc.ko) + te.missing_count(c.desc.en)
+        missing += te.missing_count(c.skill.name.ko) + te.missing_count(c.skill.name.en)
+        missing += te.missing_count(c.skill.desc.ko) + te.missing_count(c.skill.desc.en)
+    }
+    for it in cat.items {
+        missing += te.missing_count(it.name.ko) + te.missing_count(it.name.en)
+        missing += te.missing_count(it.desc.ko) + te.missing_count(it.desc.en)
+    }
+    for c in cat.cities {
+        missing += te.missing_count(c.name.ko) + te.missing_count(c.name.en)
+        missing += te.missing_count(c.tavern_name.ko) + te.missing_count(c.tavern_name.en)
+        missing += te.missing_count(c.wilds_name.ko) + te.missing_count(c.wilds_name.en)
+        missing += te.missing_count(c.desc.ko) + te.missing_count(c.desc.en)
+    }
+    for m in cat.monsters {
+        missing += te.missing_count(m.name.ko) + te.missing_count(m.name.en)
+    }
+    for q in cat.quests {
+        missing += te.missing_count(q.title.ko) + te.missing_count(q.title.en)
+        missing += te.missing_count(q.desc.ko) + te.missing_count(q.desc.en)
+    }
+    assert missing == 0
+
+    // Fallback: a codepoint outside the atlas counts as missing (draws '?').
+    let emoji = spell("x", 0x1F600u32)
+    assert te.missing_count(emoji) == 1
+    assert te.has_glyph(63u32)
+}
+
+test "text measurement supports Korean, spacing and scale buckets" {
+    let te = consolord.ui.TextEngine.new()
+    let ko_w = te.width("기사", 16)
+    let en_w = te.width("Knight", 16)
+    assert ko_w > 20
+    assert en_w > 30
+    assert te.width("기사", 22) > ko_w
+    assert te.width("기사", 30) > te.width("기사", 22)
+    // space advances the pen
+    assert te.width("가 나", 16) > te.width("가나", 16)
+    assert te.width("a b", 16) > te.width("ab", 16)
+    // same text, same bucket -> same width (16/18 share the 16px face)
+    assert te.width("기사", 16) == te.width("기사", 18)
+    // wrap height grows with lines
+    let long = "가나다라마바사아자차카타파하가나다라마바사아자차카타파하"
+    let h = consolord.ui.text_wrap_height(te, long, 100, 16, 20)
+    assert h >= 60
+}
+
+test "audio state mirrors PlayBGM / PlaySFX / mute command queue" {
+    let a = consolord.audio.AudioState.new()
+    assert a.current == -1
+    a.play_bgm(consolord.audio.TRACK_TOWN)
+    assert a.current == 0
+    assert a.pending() == 1
+    let cmd = a.pop()
+    assert consolord.audio.unpack_kind(cmd) == consolord.audio.CMD_BGM
+    assert consolord.audio.unpack_id(cmd) == 0
+    assert a.pop() == -1
+    // same track is ignored (Go PlayBGM early-return)
+    a.play_bgm(consolord.audio.TRACK_TOWN)
+    assert a.pending() == 0
+    a.play_bgm(consolord.audio.TRACK_COMBAT)
+    assert a.current == 7
+    let cmd2 = a.pop()
+    assert consolord.audio.unpack_id(cmd2) == 7
+
+    a.play_sfx(consolord.audio.SFX_COIN)
+    let scmd = a.pop()
+    assert consolord.audio.unpack_kind(scmd) == consolord.audio.CMD_SFX
+    assert consolord.audio.unpack_id(scmd) == 5
+    assert a.sfx_events == 1
+
+    assert a.toggle_mute() == true
+    let mcmd = a.pop()
+    assert consolord.audio.unpack_kind(mcmd) == consolord.audio.CMD_MUTE
+    assert consolord.audio.unpack_id(mcmd) == 1
+    // muted: SFX suppressed, BGM switch still remembered (queued for host)
+    a.play_sfx(consolord.audio.SFX_ATTACK)
+    assert a.pending() == 0
+    a.play_bgm(consolord.audio.TRACK_CHAPEL)
+    assert a.current == 5
+    assert a.pending() == 1
+    assert a.toggle_mute() == false
+
+    // names/tables contain all 9 tracks and 12 SFX
+    assert consolord.audio.TRACK_COUNT == 9
+    assert consolord.audio.SFX_COUNT == 12
+    assert consolord.audio.track_name(consolord.audio.TRACK_WINCHESTER) == "winchester"
+    assert consolord.audio.sfx_name(consolord.audio.SFX_DOOR) == "door"
+    assert consolord.audio.track_id("eisenberg") == 1
+    assert consolord.audio.sfx_id("victory") == 10
+    assert consolord.audio.city_track("bruges") == consolord.audio.TRACK_BRUGES
+    assert consolord.audio.city_track("alderbury") == consolord.audio.TRACK_TOWN
+}
+
+test "input frame bit layout maps arrows/WASD, digits and high-word keys" {
+    let f_up = consolord.input.InputFrame.new(1u32, 0u32, 1u32, 0u32)
+    assert f_up.down(consolord.input.K_UP)
+    assert f_up.pressed(consolord.input.K_UP)
+    assert f_up.up_edge()
+    assert !f_up.down_edge()
+    let f_d = consolord.input.InputFrame.new(8u32, 0u32, 8u32, 0u32)
+    assert f_d.right_edge()
+    assert f_d.pressed(consolord.input.K_RIGHT)
+    let f_num = consolord.input.InputFrame.new(0u32, 0u32, 1u32 << 17u32, 0u32)
+    assert f_num.digit() == 1
+    assert f_num.pressed(consolord.input.K_D1)
+    let f_num5 = consolord.input.InputFrame.new(0u32, 0u32, 1u32 << 21u32, 0u32)
+    assert f_num5.digit() == 5
+    let f_q = consolord.input.InputFrame.new(0u32, 1u32, 0u32, 1u32)
+    assert f_q.pressed(consolord.input.K_Q)
+    assert !f_q.pressed(consolord.input.K_UP)
+    let f_enter = consolord.input.InputFrame.new(1u32 << 9u32, 0u32, 1u32 << 9u32, 0u32)
+    assert f_enter.confirm_edge()
+}
+
+test "creation: class selection, name text input and start transition" {
+    let s = consolord.ui_screens.new_state("en")?
+    let fb = Vec.filled<u8>(consolord.ui.SCREEN_BYTES, 0u8)
+    assert s.screen == consolord.ui_screens.SC_CREATION
+    assert s.player_class == "knight"
+    assert s.bundle.lang() == "en"
+    assert s.log.len() == 1
+
+    // Digit4 selects the 4th class (archer: base, knight, merchant, archer, mage)
+    let _ = press_key(mut s, consolord.input.K_D4)
+    assert s.class_idx == 3
+    assert s.class_def().id == "archer"
+    // name edit: N, type 'A' + Korean '볼', backspace removes last scalar, type 'B', Enter exits
+    let _ = press_key(mut s, consolord.input.K_N)
+    assert s.name_edit
+    assert s.text_input(65u32)
+    assert s.text_input(0xBCFCu32) // 볼
+    assert s.name_buf.contains("A")
+    let _ = press_key(mut s, consolord.input.K_BACKSPACE)
+    assert !s.name_buf.contains("볼")
+    assert s.text_input(66u32)
+    assert s.name_buf.contains("AB")
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert !s.name_edit
+    // Enter starts the game with the selected class and name
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.player_class == "archer"
+    assert s.player_name.contains("AB")
+    assert s.audio.current == consolord.audio.TRACK_TOWN
+    // F2 toggles language and queues a click SFX
+    let _ = press_key(mut s, consolord.input.K_F2)
+    assert s.bundle.lang() == "ko"
+    // F8 mute command
+    let _ = press_key(mut s, consolord.input.K_F8)
+    assert s.audio.muted
+    let _ = press_key(mut s, consolord.input.K_F8)
+    assert !s.audio.muted
+    // T in explore opens tavern and syncs BGM to tavern track
+    let _ = press_key(mut s, consolord.input.K_T)
+    assert s.screen == consolord.ui_screens.SC_TAVERN
+    assert s.audio.current == consolord.audio.TRACK_TAVERN
+}
+
+test "explore, inventory, market, tavern, chapel, board, combat, pause state flows" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER) // start with knight
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    let x0 = s.map_x
+    let _ = press_key(mut s, consolord.input.K_D)
+    // toggle wilds with G and back (map swap + BGM switch)
+    let _ = press_key(mut s, consolord.input.K_G)
+    assert s.zone == "wilds"
+    assert s.audio.current == consolord.audio.TRACK_WILDS
+    let _ = press_key(mut s, consolord.input.K_G)
+    assert s.zone == "town"
+    assert s.audio.current == consolord.audio.TRACK_TOWN
+    let _ = x0
+
+    // Inventory: open, switch tab, rotate preview, equip/use
+    let _ = press_key(mut s, consolord.input.K_I)
+    assert s.screen == consolord.ui_screens.SC_INVENTORY
+    let _ = press_key(mut s, consolord.input.K_D3)
+    assert s.inv_tab == 2 // food/potion tab
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.hunger >= 100 || s.hp >= 0
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.preview_dir == 1
+    let _ = press_key(mut s, consolord.input.K_TAB)
+    assert s.inv_focus_equip
+    assert s.equipped_id("head") == "iron_helm_gear"
+    let _ = press_key(mut s, consolord.input.K_U)
+    assert s.equipped_id("head") == ""
+    assert s.inv_qty("iron_helm_gear") == 1
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+
+    // Market: buy and sell
+    let _ = press_key(mut s, consolord.input.K_M)
+    assert s.screen == consolord.ui_screens.SC_MARKET
+    assert s.audio.current == consolord.audio.TRACK_TOWN
+    let gold0 = s.gold
+    let first_id = s.market_items()[0].clone()
+    let qty0 = s.inv_qty(first_id.clone())
+    let _ = press_key(mut s, consolord.input.K_B)
+    assert s.gold < gold0
+    assert s.inv_qty(first_id.clone()) == qty0 + 1
+    let gold1 = s.gold
+    let _ = press_key(mut s, consolord.input.K_X)
+    assert s.gold > gold1
+    assert s.inv_qty(first_id.clone()) == qty0
+    let _ = press_key(mut s, consolord.input.K_ESC)
+
+    // Tavern: eat food, rest, leave
+    let _ = press_key(mut s, consolord.input.K_T)
+    assert s.screen == consolord.ui_screens.SC_TAVERN
+    let gold2 = s.gold
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.gold <= gold2
+    let day0 = s.day
+    s.gold = 100
+    let _ = press_key(mut s, consolord.input.K_R)
+    assert s.day == day0 + 1
+    assert s.hp == s.max_hp && s.stm == s.max_stm
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+
+    // Chapel: pray advances 15 min; heal costs 15G and restores
+    let _ = press_key(mut s, consolord.input.K_C)
+    assert s.screen == consolord.ui_screens.SC_CHAPEL
+    let m0 = s.day_minutes
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.day_minutes == m0 + 15
+    s.gold = 30
+    s.hp = 10
+    let _ = press_key(mut s, consolord.input.K_D2)
+    assert s.gold == 15
+    assert s.hp == s.max_hp
+    let _ = press_key(mut s, consolord.input.K_ESC)
+
+    // Board: accept then complete first city quest
+    let _ = press_key(mut s, consolord.input.K_B)
+    assert s.screen == consolord.ui_screens.SC_BOARD
+    let qs = s.city_quest_indices()
+    assert qs.len() > 0
+    let qi = qs[0]
+    let gold3 = s.gold
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.quests_accepted[qi]
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.quests_done[qi]
+    assert s.gold > gold3
+    let _ = press_key(mut s, consolord.input.K_ESC)
+
+    // Combat: enter, attack reduces enemy HP, flee returns to explore
+    let _ = press_key(mut s, consolord.input.K_F)
+    assert s.screen == consolord.ui_screens.SC_COMBAT
+    assert s.audio.current == consolord.audio.TRACK_COMBAT
+    let ehp0 = s.combat.enemy_hp
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.combat.enemy_hp < ehp0
+    assert s.combat.log.len() >= 3
+    let _ = press_key(mut s, consolord.input.K_D5)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+
+    // Pause: save sets has_save, language toggle, resume
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_PAUSE
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.has_save
+    let _ = press_key(mut s, consolord.input.K_D3)
+    assert s.bundle.lang() == "ko"
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+}
+
+test "ui primitives and glyph-atlas blit write expected pixels" {
+    // Top-strip buffer (y<=79): primitives still bounds-check against the
+    // 1280x720 virtual canvas, but the VM byte budget stays tiny.
+    let fb = Vec.filled<u8>(412_000u64, 0u8)
+    consolord.ui.fill_rect(mut fb, 0, 0, 1280, 16, consolord.ui.c_bg())
+    assert fb[0] == 0x16u8 && fb[1] == 0x13u8 && fb[2] == 0x11u8 && fb[3] == 255u8
+    consolord.ui.fill_rect(mut fb, 10, 20, 40, 30, consolord.ui.c_gold())
+    let idx = (20u64 * 1280u64 + 10u64) * 4u64
+    assert fb[idx] == 0xEBu8 && fb[idx + 1u64] == 0xBEu8 && fb[idx + 2u64] == 0x5Eu8 && fb[idx + 3u64] == 255u8
+    // alpha blend over background
+    consolord.ui.put_px(mut fb, 10, 5, consolord.ui.rgba(255, 255, 255, 128))
+    let bi = (5u64 * 1280u64 + 10u64) * 4u64
+    assert fb[bi] > 0x70u8 && fb[bi] < 0x90u8
+    consolord.ui.panel(mut fb, 200, 4, 300, 64, consolord.ui.c_panel(), true)
+    consolord.ui.bar(mut fb, 220, 30, 200, 18, 0.5, consolord.ui.c_red())
+    let pi = (36u64 * 1280u64 + 230u64) * 4u64
+    assert fb[pi] == consolord.ui.c_red().r
+    // out-of-bounds writes are ignored
+    consolord.ui.put_px(mut fb, -5, 0, consolord.ui.c_gold())
+    consolord.ui.put_px(mut fb, 1280, 719, consolord.ui.c_gold())
+    // minimal synthetic 4x4 glyph: exercises TextEngine lookup + alpha blit
+    let gs: Vec<consolord.ui_atlas.Glyph> = Vec.new()
+    gs.push(consolord.ui_atlas.Glyph { cp: 65u32, x: 0, y: 0, w: 4, h: 4, xoff: 0, yoff: 0, adv: 4 * 64 })
+    let faces: Vec<consolord.ui.FontFace> = Vec.new()
+    faces.push(consolord.ui.FontFace {
+        size: 16, line_h: 20, ascent: 13, glyphs: gs,
+        tex: Vec.filled<u8>(4u64 * 4u64 * 4u64, 255u8), tex_w: 4, tex_h: 4, loaded: true,
+    })
+    let te = consolord.ui.TextEngine { faces }
+    let tw = consolord.ui.text(te, mut fb, "AA", 30, 40, 16, consolord.ui.c_cream())
+    assert tw == 8
+    let ti = (40u64 * 1280u64 + 34u64) * 4u64
+    assert fb[ti] == consolord.ui.c_cream().r && fb[ti + 3u64] == 255u8
+    // zero-alpha texel does not overwrite background
+    let prev = fb[ti]
+    te.faces[0].tex = Vec.filled<u8>(4u64 * 4u64 * 4u64, 0u8)
+    let _ = consolord.ui.text(te, mut fb, "A", 30, 40, 16, consolord.ui.c_gold())
+    assert fb[ti] == prev
+    // transparent blit of a 2x2 synthetic image leaves the pixel alone
+    let img = consolord.ui.Image { w: 2, h: 2, pixels: Vec.filled<u8>(16u64, 0u8) }
+    let before = fb[(60u64 * 1280u64 + 20u64) * 4u64 + 3u64]
+    consolord.ui.blit(mut fb, img, 20, 60, 2, 2, 255u8)
+    assert fb[(60u64 * 1280u64 + 20u64) * 4u64 + 3u64] == before
+}

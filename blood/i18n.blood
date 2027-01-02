@@ -32,8 +32,8 @@ fn parse_locale(raw: str) -> Vec<MsgEntry> fails { std.Malformed } {
 pub fn load_bundle(lang: str) -> Bundle fails { std.Malformed } {
     Bundle {
         lang: if lang == "ko" { "ko".clone() } else { "en".clone() },
-        ko: parse_locale(consolord.embedded.locale_ko_yaml())?,
-        en: parse_locale(consolord.embedded.locale_en_yaml())?,
+        ko: parse_locale(consolord.i18n_catalog.locale_ko_yaml())?,
+        en: parse_locale(consolord.i18n_catalog.locale_en_yaml())?,
     }
 }
 
