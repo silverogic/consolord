@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Consolord · Blood UI/Text/Audio Demo</title>
+<title>Consolord · Blood Full Port (Wave 2 Integration)</title>
 <style>
   :root { color-scheme: dark; --bg:#0f0d0c; --panel:#191614; --line:#332b25; --ink:#eadfce; --dim:#a79a88; --gold:#e6b455; --green:#7fd18b; }
   * { box-sizing: border-box; }
@@ -36,8 +36,8 @@
 <body>
 <main>
   <header>
-    <h1>Consolord <span>Blood UI · Korean text · Audio · Input</span></h1>
-    <p class="lead">1280×720 RGBA software UI rendered inside Blood WASM · offline Korean glyph atlas + Latin · pre-baked 22050 Hz WAV BGM/SFX via WebAudio · keyboard input forwarded to Blood.</p>
+    <h1>Consolord <span>Blood Full Port · Playable Integration</span></h1>
+    <p class="lead">Real engine state + HD scene renderer + UI/audio/input running inside a single Blood WASM module · 1280×720 RGBA · offline Korean glyph atlas · pre-baked WAV BGM/SFX via WebAudio.</p>
   </header>
   <div class="controls">
     <span id="screenButtons"></span>
@@ -51,8 +51,8 @@
   <div class="hint">
     <kbd>W A S D</kbd>/<kbd>↑↓←→</kbd> move/select · <kbd>E</kbd>/<kbd>Enter</kbd> interact/confirm · <kbd>Esc</kbd> menu/back ·
     <kbd>1-6</kbd> choices/menu · <kbd>Tab</kbd> inventory focus · <kbd>Q</kbd>/<kbd>E</kbd> rotate preview ·
-    <kbd>F2</kbd> KO/EN · <kbd>F8</kbd> mute · <kbd>I</kbd> inventory · <kbd>M</kbd> market · <kbd>T</kbd> tavern · <kbd>C</kbd> chapel · <kbd>B</kbd> quest board · <kbd>F</kbd> fight · <kbd>G</kbd> town/wilds · <kbd>N</kbd> name (creation) · <kbd>T</kbd> BGM cycle (creation)
-    <br>Query params: <code>?screen=creation|explore|combat|inventory|tavern|market|chapel|board|pause</code> · <code>?lang=ko|en</code> · <code>?embed=1</code>
+    <kbd>F2</kbd> KO/EN · <kbd>F8</kbd> mute · <kbd>F5</kbd>/<kbd>F9</kbd> save/load · <kbd>I</kbd> inventory · <kbd>M</kbd> market · <kbd>T</kbd> tavern · <kbd>C</kbd> chapel · <kbd>B</kbd> quest board · <kbd>F</kbd> fight · <kbd>G</kbd> town/wilds · <kbd>N</kbd> name (creation) · <kbd>T</kbd> BGM cycle (creation)
+    <br>Query params: <code>?screen=creation|explore|dialogue|combat|inventory|tavern|market|chapel|board|pause</code> · <code>?lang=ko|en</code> · <code>?embed=1</code>
   </div>
   <div class="grid">
     <div class="card">

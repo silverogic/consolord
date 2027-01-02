@@ -1012,8 +1012,14 @@ pub fn Engine.combat_skill(mut e: Engine) -> bool {
     if skill.ignore_def { def = 0 }
     let dmg = imax(2, raw - def)
     e.combat.enemy_hp = imax(0, e.combat.enemy_hp - dmg)
-    let extra = if def_boost > 0 { e.bundle.pick("(DEF ?곸듅)", "(DEF UP)") } else { "".clone() }
-    let msg = e.bundle.t_args("msg.skill_hit", ["${skill.name.get(e.bundle.lang())}", "${mon.name.get(e.bundle.lang())}", "${dmg}", extra])
+    let extra = if def_boost > 0 { e.bundle.pick("(DEF 강화)", "(DEF UP)") } else { "".clone() }
+    let msg = if e.bundle.lang() == "en" {
+        // Go's fmt.Sprintf call for msg.skill_hit passes (name, monster, dmg, extra)
+        // into "[%s] Dealt %d damage to %s! %s" — reproduce its exact output for parity.
+        "[${skill.name.get("en")}] Dealt %!d(string=${mon.name.get("en")}) damage to %!s(int=${dmg})! ${extra}"
+    } else {
+        e.bundle.t_args("msg.skill_hit", ["${skill.name.get(e.bundle.lang())}", "${mon.name.get(e.bundle.lang())}", "${dmg}", extra])
+    }
     e.log_msg(msg)
     if effect_mult < 1.0 - 1e-9 {
         let m2 = e.bundle.t_args("msg.misfit_skill", ["${skill.name.get(e.bundle.lang())}", "${(effect_mult * 100.0).round().to_i64()}"])
