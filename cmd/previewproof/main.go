@@ -163,6 +163,10 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 		filepath.Join(cfg.OutDir, "viewport_body_matrix.png"),
 		filepath.Join(cfg.OutDir, "viewport_hair_beard_sheet.png"),
 	}
+	isGearPreset := strings.EqualFold(strings.TrimSpace(cfg.Preset), "gear")
+	if isGearPreset {
+		pngPaths = append(pngPaths, filepath.Join(cfg.OutDir, "viewport_gear_npc_sheet.png"))
+	}
 	report := evaluateQAReport(cfg.Preset, cfg.OutDir, pngPaths, qaInputs)
 
 	// Attach evaluated QA back to rendered items
@@ -175,10 +179,14 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	var dir4Items []renderedCombo
 	var bodyItems []renderedCombo
 	var hairItems []renderedCombo
+	var npcItems []renderedCombo
 	for _, it := range rendered {
 		switch it.Case.Category {
-		case "class", "edge", "motion":
+		case "class", "edge", "motion", "item", "npc":
 			mainItems = append(mainItems, it)
+			if it.Case.Category == "npc" {
+				npcItems = append(npcItems, it)
+			}
 		case "dir4":
 			dir4Items = append(dir4Items, it)
 		case "body":
@@ -230,6 +238,19 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	)
 	if err := savePNG(pngPaths[3], sheet4); err != nil {
 		return nil, fmt.Errorf("save %s: %w", pngPaths[3], err)
+	}
+	if isGearPreset {
+		if len(npcItems) == 0 {
+			npcItems = rendered
+		}
+		sheet5 := buildCompactGridSheet(
+			"GEAR NPC P0 / BALD VERIFICATION (240PX CARD/INV)",
+			"TAVERN_KEEPER / BISHOP - PRESET & BALD (NO HAIR, NO BEARD, NO HEADGEAR) - DOWN/RIGHT/UP/LEFT",
+			4, 2, npcItems, report.Summary.ReferenceFootY160,
+		)
+		if err := savePNG(pngPaths[4], sheet5); err != nil {
+			return nil, fmt.Errorf("save %s: %w", pngPaths[4], err)
+		}
 	}
 
 	// Write QA reports according to -qa-report option

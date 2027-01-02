@@ -40,6 +40,19 @@ func buildGearCases() []PreviewCase {
 		}
 	}
 
+	// Playable classes (default class loadouts).
+	for _, cls := range []string{"knight", "archer", "merchant", "mage"} {
+		av := gfx.DefaultClassAvatar(cls, "warm", "calm", "", "brown")
+		av.BodyType = "balanced"
+		cases = append(cases, PreviewCase{
+			ID:       "gear_class_" + cls + "_down",
+			Label:    strings.ToUpper("GEAR CLASS " + cls),
+			Category: "class",
+			Spec:     av,
+			Pose:     idleDown,
+		})
+	}
+
 	// One front view per bound outfit (main 3-stage comparison sheet).
 	for _, b := range outfits {
 		cases = append(cases, PreviewCase{
@@ -64,7 +77,7 @@ func buildGearCases() []PreviewCase {
 		}
 	}
 
-	// 4-body-type fit matrix on the knight plate set.
+	// 4-body-type fit matrix on representative outfits.
 	for _, body := range []string{"balanced", "compact", "broad", "tall"} {
 		cases = append(cases, PreviewCase{
 			ID:       "gear_body_" + body + "_knight_plate",
@@ -74,9 +87,67 @@ func buildGearCases() []PreviewCase {
 			Pose:     idleDown,
 		})
 	}
+	for _, outfit := range []string{"tavern_overalls", "bishop_robe"} {
+		for _, body := range []string{"balanced", "compact", "broad", "tall"} {
+			cases = append(cases, PreviewCase{
+				ID:       "gear_body_" + body + "_" + outfit,
+				Label:    strings.ToUpper("GEAR " + body + " " + outfit),
+				Category: "body",
+				Spec:     gearAvatar(outfit, body),
+				Pose:     idleDown,
+			})
+		}
+	}
+
+	// Item-driven gear cases (back/cape aliases, boots, weapons).
+	itemCases := []struct {
+		id     string
+		label  string
+		mutate func(*data.AvatarSpec)
+	}{
+		{"gear_item_plate_knight_cape", "PLATE + KNIGHT CAPE", func(a *data.AvatarSpec) { a.Back = "knight_cape" }},
+		{"gear_item_archer_traveler_pack", "ARCHER + TRAVELER PACK", func(a *data.AvatarSpec) { a.Back = "traveler_pack" }},
+		{"gear_item_merchant_pack", "MERCHANT + MERCHANT PACK", func(a *data.AvatarSpec) { a.Back = "merchant_pack" }},
+		{"gear_item_crimson_cloak", "COAT + CRIMSON CLOAK", func(a *data.AvatarSpec) { a.Back = "crimson_cloak" }},
+		{"gear_item_boots_leather", "ARCHER + COMMONER BOOTS", func(a *data.AvatarSpec) { a.Boots = "commoner_boots" }},
+		{"gear_item_boots_steel", "KNIGHT + STEEL BOOTS", func(a *data.AvatarSpec) { a.Boots = "knight_boots" }},
+		{"gear_item_weapon_sword", "KNIGHT + SWORD", func(a *data.AvatarSpec) { a.Weapon = "knight_sword" }},
+		{"gear_item_weapon_staff", "MAGE + STAFF", func(a *data.AvatarSpec) { a.Weapon = "mage_staff" }},
+	}
+	itemOutfits := []string{"knight_plate", "archer_tunic", "merchant_coat", "merchant_coat", "archer_tunic", "knight_plate", "knight_plate", "mage_robe"}
+	for i, ic := range itemCases {
+		av := gearAvatar(itemOutfits[i], "balanced")
+		ic.mutate(&av)
+		cases = append(cases, PreviewCase{
+			ID:       ic.id,
+			Label:    strings.ToUpper("GEAR " + ic.label),
+			Category: "item",
+			Spec:     av,
+			Pose:     idleDown,
+		})
+	}
+
+	// Motion coverage with gear (walk stride + attack).
+	cases = append(cases,
+		PreviewCase{
+			ID:       "gear_motion_knight_stride0",
+			Label:    "GEAR KNIGHT STRIDE0",
+			Category: "motion",
+			Spec:     gearAvatar("knight_plate", "balanced"),
+			Pose:     gfx.MotionPose{Frame: "stride0", ScaleY: 1, Facing: gfx.DirRight},
+		},
+		PreviewCase{
+			ID:       "gear_motion_archer_attack",
+			Label:    "GEAR ARCHER ATTACK",
+			Category: "motion",
+			Spec:     gearAvatar("archer_tunic", "balanced"),
+			Pose:     gfx.MotionPose{Frame: "attack", ScaleY: 1, Facing: gfx.DirRight},
+		},
+	)
 
 	// NPC P0 presets + bald no-hair/no-headgear verification cuts.
 	specs := data.P0ExampleNpcSpecs()
+	allDirs := []gfx.FacingDir{gfx.DirDown, gfx.DirRight, gfx.DirUp, gfx.DirLeft}
 	for i, npc := range specs {
 		resolved, err := data.ResolveNpcSpec(npc)
 		if err != nil {
@@ -107,6 +178,24 @@ func buildGearCases() []PreviewCase {
 			Spec:     bald,
 			Pose:     idleDown,
 		})
+		// Full 4-direction NPC P0 and bald verification sheet cases.
+		for _, dir := range allDirs {
+			pose := gfx.MotionPose{Frame: "idle", ScaleY: 1, Facing: dir, FacingLeft: dir == gfx.DirLeft}
+			cases = append(cases, PreviewCase{
+				ID:       "gear_" + name + "_turn_" + dirName(dir),
+				Label:    strings.ToUpper("GEAR " + name + " " + dirName(dir)),
+				Category: "npc",
+				Spec:     av,
+				Pose:     pose,
+			})
+			cases = append(cases, PreviewCase{
+				ID:       "gear_" + name + "_bald_turn_" + dirName(dir),
+				Label:    strings.ToUpper("GEAR " + name + " BALD " + dirName(dir)),
+				Category: "npc",
+				Spec:     bald,
+				Pose:     pose,
+			})
+		}
 	}
 
 	return cases

@@ -229,6 +229,27 @@ func buildGearContactSheets(recipes []data.GearRecipe, opts GearPipelineOptions,
 	}
 	sheets["sheets/gear_npc_p0_bald.png"] = buildGearGridSheet(npcCells, 256, 320, 8, 12)
 
+	// 5) P1 material / fold / weave detail sheet (2x zoomed single layers).
+	materialIDs := []string{
+		"knight_plate", "knight_plate_bottom", "archer_tunic", "mage_robe",
+		"crimson_cloak", "pack", "bishop_robe", "guard_uniform",
+	}
+	var matCells [][]*image.NRGBA
+	for _, id := range materialIDs {
+		var row []*image.NRGBA
+		for _, dirName := range []string{"down", "right", "up"} {
+			if l := layers[id+"|"+refBody+"|"+dirName]; l != nil && l.Image != nil {
+				row = append(row, gearSheetScale2(l.Image))
+			}
+		}
+		if len(row) > 0 {
+			matCells = append(matCells, row)
+		}
+	}
+	if len(matCells) > 0 {
+		sheets["sheets/gear_materials.png"] = buildGearGridSheet(matCells, 256, 320, 8, 12)
+	}
+
 	return sheets, nil
 }
 

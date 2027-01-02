@@ -22,7 +22,7 @@ func TestGearPresetCasesAndQAPass(t *testing.T) {
 		seenID[c.ID] = true
 		seenCat[c.Category] = true
 	}
-	for _, cat := range []string{"class", "dir4", "body", "edge"} {
+	for _, cat := range []string{"class", "dir4", "body", "edge", "item", "motion", "npc"} {
 		if !seenCat[cat] {
 			t.Errorf("gear preset missing category %q", cat)
 		}
@@ -45,8 +45,8 @@ func TestGearPresetCasesAndQAPass(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunPreviewProof(gear): %v", err)
 	}
-	if len(res.PNGPaths) != 4 {
-		t.Errorf("gear PNG sheets = %d, want 4", len(res.PNGPaths))
+	if len(res.PNGPaths) != 5 {
+		t.Errorf("gear PNG sheets = %d, want 5 (incl. NPC P0 sheet)", len(res.PNGPaths))
 	}
 	if res.Report.Summary.TotalCombinations < 31 {
 		t.Errorf("gear QA combinations = %d, want >=31", res.Report.Summary.TotalCombinations)

@@ -69,6 +69,12 @@ outfits:
     shoes: bishop_boots
     wearable: robe
 
+  - id: guard_uniform
+    slot: full_body
+    gloves: archer_gloves
+    shoes: commoner_boots
+    wearable: tunic
+
 # Legacy avatar_part / PNG layer IDs mapped to procedural recipe IDs.
 back_aliases:
   knight_cape: crimson_cloak

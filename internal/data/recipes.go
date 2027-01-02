@@ -139,7 +139,7 @@ var validMaterialKinds = map[string]bool{
 }
 
 var validPatternKinds = map[string]bool{
-	"": true, "none": true, "stripe": true, "trim_bands": true, "embroidery": true,
+	"": true, "none": true, "stripe": true, "checker": true, "trim_bands": true, "embroidery": true,
 	"rivets": true, "chainmail": true, "lacing": true, "bib": true, "straps": true, "stole": true,
 }
 
