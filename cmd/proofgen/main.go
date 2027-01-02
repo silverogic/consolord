@@ -82,6 +82,7 @@ func hdBuildingHeight(id string) float64 {
 
 func main() {
 	shadow := flag.Bool("shadow", false, "also render the time-of-day shadow sheet (opens a brief Ebiten preview window)")
+	bench := flag.Bool("bench", false, "render only the Alderbury town bench proof sheets into the output dir (e.g. -bench proof/town-bench)")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -90,6 +91,12 @@ func main() {
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		panic(err)
+	}
+	if *bench {
+		if err := renderAlderburyBenchProof(outDir); err != nil {
+			panic(err)
+		}
+		return
 	}
 	if *shadow {
 		assets, err := gfx.LoadAssets()

@@ -98,12 +98,15 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 	var ops []drawOp
 	var entities []WorldEntity
 
-	emitOrDraw := func(kind, id string, tx, ty, px, py int, fallback func()) {
+	emitOrDrawAt := func(kind, id string, tx, ty, px, py, anchorDx int, fallback func()) {
 		if hdLoaded != nil && hdLoaded[kind+":"+id] {
-			entities = append(entities, WorldEntity{Kind: kind, ID: id, TileX: tx, TileY: ty, ScreenX: px + 4, ScreenY: py + 7})
+			entities = append(entities, WorldEntity{Kind: kind, ID: id, TileX: tx, TileY: ty, ScreenX: px + 4 + anchorDx, ScreenY: py + 7})
 			return
 		}
 		ops = append(ops, drawOp{sortY: py + 7, fn: fallback})
+	}
+	emitOrDraw := func(kind, id string, tx, ty, px, py int, fallback func()) {
+		emitOrDrawAt(kind, id, tx, ty, px, py, 0, fallback)
 	}
 
 	drawDoorstep := func(px, py int) {
@@ -203,6 +206,21 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 				emitOrDraw("prop", "haystack", tx, ty, px, py, func() { DrawHaystack(fb, ax, ay) })
 			case 'P':
 				emitOrDraw("prop", "banner", tx, ty, px, py, func() { DrawBanner(fb, ax, ay, e.CityID, animFrame) })
+			case 'b':
+				// A two-tile wooden bench is authored as an adjacent "bb" pair: the
+				// left 'b' emits one prop entity centred between both solid tiles,
+				// and the right 'b' is skipped so the bench is never drawn twice.
+				if tx > 0 && row[tx-1] == 'b' {
+					continue
+				}
+				dx := 0
+				benchX := ax
+				if tx+1 < len(row) && row[tx+1] == 'b' {
+					dx = 4 // half an 8px tile: centre across the 2-tile footprint
+				} else {
+					benchX -= 4 // lone marker: centre the 16px fallback on its tile
+				}
+				emitOrDrawAt("prop", "bench", tx, ty, px, py, dx, func() { DrawBench(fb, benchX, ay) })
 			case 'I':
 				emitOrDraw("prop", "fence", tx, ty, px, py, func() { DrawFence(fb, ax, ay, ctx, cty, tm) })
 			case 'r':
