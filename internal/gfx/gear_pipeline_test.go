@@ -85,8 +85,8 @@ func TestGearPipelineQA(t *testing.T) {
 		}
 	})
 	issues = checkGearLayerQA(rec, black, measureGearImage(black))
-	if !hasCode(issues, "outline_violation") {
-		t.Errorf("pure black issues = %+v, want outline_violation", issues)
+	if !hasCode(issues, "pure_black_or_alpha") {
+		t.Errorf("pure black issues = %+v, want pure_black_or_alpha", issues)
 	}
 	if !hasCode(issues, "palette_violation") {
 		t.Errorf("pure black issues = %+v, want palette_violation", issues)
@@ -97,8 +97,8 @@ func TestGearPipelineQA(t *testing.T) {
 		im.SetNRGBA(64, 80, color.NRGBA{100, 120, 140, 128})
 	})
 	issues = checkGearLayerQA(rec, semi, measureGearImage(semi))
-	if !hasCode(issues, "outline_violation") {
-		t.Errorf("semi-alpha issues = %+v, want outline_violation", issues)
+	if !hasCode(issues, "pure_black_or_alpha") {
+		t.Errorf("semi-alpha issues = %+v, want pure_black_or_alpha", issues)
 	}
 
 	// Off-palette opaque color -> palette violation.
@@ -120,7 +120,7 @@ func TestGearPipelineQA(t *testing.T) {
 	if err != nil {
 		t.Fatalf("BuildGearPipeline: %v", err)
 	}
-	wantLayers := len(book.Recipes) * len(AllBodyTypes) * 3
+	wantLayers := len(book.ExpandedRecipes) * len(AllBodyTypes) * 3
 	if len(res.Layers) != wantLayers {
 		t.Errorf("layers = %d, want %d", len(res.Layers), wantLayers)
 	}
@@ -149,8 +149,13 @@ func TestGearCatalogIncludesBaselineSections(t *testing.T) {
 	}
 	md := string(res.CatalogMD)
 	for _, want := range []string{
-		"# Consolord Gear Asset Catalog (P1 Layered)",
+		"# Consolord Gear Asset Catalog (P2 Variants)",
 		"## QA Summary",
+		"## QA Checklist",
+		"## Variants",
+		"`guard_uniform_winchester`",
+		"`knight_plate_gold`",
+		"`tavern_overalls_worn`",
 		"## Layers — Recipe / Tone / Direction / Fit Baseline",
 		"## Body-Type Fit Metrics",
 		"## Gear Palette Tokens",
@@ -162,6 +167,7 @@ func TestGearCatalogIncludesBaselineSections(t *testing.T) {
 		"`miller_tunic_bottom`",
 		"`smith_apron_bottom`",
 		"TestGearBindingsComplete",
+		"TestGearVariantBudget",
 	} {
 		if !bytes.Contains([]byte(md), []byte(want)) {
 			t.Errorf("catalog.md missing %q", want)

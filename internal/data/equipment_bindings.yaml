@@ -78,8 +78,8 @@ outfits:
 # Legacy avatar_part / PNG layer IDs mapped to procedural recipe IDs.
 back_aliases:
   knight_cape: crimson_cloak
-  traveler_pack: pack
-  merchant_pack: pack
+  traveler_pack: pack_traveler
+  merchant_pack: pack_merchant
 
 # Legacy weapon avatar_part IDs that have no dedicated PNG yet.
 # Kept as explicit alias data so the renderer can normalize lookups in one place.

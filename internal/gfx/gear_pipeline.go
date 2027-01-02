@@ -18,19 +18,84 @@ import (
 	"github.com/silverogic/consolord/internal/ui"
 )
 
-// GearPipelineOptions selects the body types and directions to render.
-// Empty slices mean the default full matrix (all 4 body types, right/down/up).
+// GearPipelineOptions selects the body types, directions and variants to render.
+// Empty slices mean the default full matrix (all 4 body types, right/down/up,
+// every canonical recipe plus every explicitly declared variant).
 type GearPipelineOptions struct {
 	BodyTypes []string
 	Dirs      []string
+	Variants  []string // all (default), canonical/base/none, or comma list of variant recipe IDs
 }
 
-// DefaultGearPipelineOptions returns the canonical P0 render matrix.
+// DefaultGearPipelineOptions returns the canonical P2 render matrix.
 func DefaultGearPipelineOptions() GearPipelineOptions {
 	return GearPipelineOptions{
 		BodyTypes: append([]string(nil), AllBodyTypes...),
 		Dirs:      []string{"right", "down", "up"},
+		Variants:  []string{"all"},
 	}
+}
+
+func parseGearVariantSelection(spec []string, expanded []data.GearRecipe) ([]data.GearRecipe, error) {
+	canonicalOnly := false
+	want := map[string]bool{}
+	for _, raw := range spec {
+		for _, tok := range strings.Split(raw, ",") {
+			t := strings.ToLower(strings.TrimSpace(tok))
+			if t == "" {
+				continue
+			}
+			switch t {
+			case "all":
+				// default: keep everything
+			case "canonical", "base", "none":
+				canonicalOnly = true
+			default:
+				want[t] = true
+			}
+		}
+	}
+	if canonicalOnly && len(want) > 0 {
+		return nil, fmt.Errorf("variants: cannot combine canonical with explicit variant IDs")
+	}
+	out := make([]data.GearRecipe, 0, len(expanded))
+	if canonicalOnly {
+		for _, r := range expanded {
+			if r.BaseID == "" {
+				out = append(out, r)
+			}
+		}
+		return out, nil
+	}
+	if len(want) == 0 {
+		return append(out, expanded...), nil
+	}
+	matched := map[string]bool{}
+	for _, r := range expanded {
+		match := false
+		if want[strings.ToLower(r.ID)] {
+			match = true
+		}
+		if r.VariantID != "" && want[strings.ToLower(r.VariantID)] {
+			match = true
+		}
+		if match {
+			out = append(out, r)
+			matched[strings.ToLower(r.ID)] = true
+			if r.VariantID != "" {
+				matched[strings.ToLower(r.VariantID)] = true
+			}
+		}
+	}
+	for tok := range want {
+		if !matched[tok] {
+			return nil, fmt.Errorf("unknown variant %q", tok)
+		}
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("variant selection matched no recipes")
+	}
+	return out, nil
 }
 
 func parseGearBodyTypes(spec []string) ([]string, error) {
@@ -296,6 +361,9 @@ type GearBodyMetric struct {
 
 type GearRecipeCatalogEntry struct {
 	ID             string                `json:"id"`
+	BaseID         string                `json:"base_id,omitempty"`
+	VariantID      string                `json:"variant_id,omitempty"`
+	VariantTags    []string              `json:"variant_tags,omitempty"`
 	Slot           string                `json:"slot"`
 	Version        int                   `json:"version"`
 	Silhouette     GearSilhouetteCatalog `json:"silhouette"`
@@ -331,22 +399,47 @@ type GearMeasurementCatalog struct {
 
 // GearCatalog is the deterministic catalog.json document.
 type GearCatalog struct {
-	SchemaVersion int                      `json:"schema_version"`
-	Tool          string                   `json:"tool"`
-	Measurement   GearMeasurementCatalog   `json:"measurement"`
-	RecipeCount   int                      `json:"recipe_count"`
-	TokenCount    int                      `json:"token_count"`
-	Tokens        []GearTokenCatalogEntry  `json:"tokens"`
-	Recipes       []GearRecipeCatalogEntry `json:"recipes"`
-	QA            GearQASummary            `json:"qa"`
-	Sheets        []string                 `json:"sheets"`
-	Tests         []string                 `json:"tests"`
+	SchemaVersion   int                      `json:"schema_version"`
+	Tool            string                   `json:"tool"`
+	Measurement     GearMeasurementCatalog   `json:"measurement"`
+	BaseRecipeCount int                      `json:"base_recipe_count"`
+	VariantCount    int                      `json:"variant_count"`
+	RecipeCount     int                      `json:"recipe_count"` // base + variants (rendered recipe instances)
+	TokenCount      int                      `json:"token_count"`
+	Tokens          []GearTokenCatalogEntry  `json:"tokens"`
+	Recipes         []GearRecipeCatalogEntry `json:"recipes"`
+	Variants        []GearRecipeCatalogEntry `json:"variants,omitempty"`
+	QAChecklist     []string                 `json:"qa_checklist"`
+	QA              GearQASummary            `json:"qa"`
+	IconCount       int                      `json:"icon_count"`
+	Icons           []GearIconCatalogEntry   `json:"icons,omitempty"`
+	Sheets          []string                 `json:"sheets"`
+	Tests           []string                 `json:"tests"`
+}
+
+// GearQAChecklist documents the automated QA gates (existing + P2 additions).
+func GearQAChecklist() []string {
+	return []string{
+		"resolution_mismatch",
+		"coverage_empty",
+		"coverage_low",
+		"pure_black_or_alpha",
+		"palette_violation",
+		"fringe_detected",
+		"material_missing",
+		"direction_too_similar",
+		"socket_misaligned",
+		"body_fit_gap",
+		"orphan_pixels",
+		"determinism_mismatch",
+	}
 }
 
 // GearPipelineResult contains the full deterministic pipeline output.
 type GearPipelineResult struct {
 	Options     GearPipelineOptions
 	Layers      []GearLayerOutput
+	Icons       map[string]*image.NRGBA
 	Sheets      map[string]*image.NRGBA
 	Catalog     GearCatalog
 	CatalogJSON []byte
@@ -516,7 +609,7 @@ func checkGearLayerQA(recipe data.GearRecipe, im *image.NRGBA, m GearLayerMetric
 		add("resolution_mismatch", "fail", fmt.Sprintf("got %dx%d, want 128x160", m.Width, m.Height))
 	}
 	if outlineBad > 0 || alphaBad > 0 {
-		add("outline_violation", "fail", fmt.Sprintf("pure/near-black pixels=%d, semi-alpha pixels=%d (must use opaque warm palette ink)", outlineBad, alphaBad))
+		add("pure_black_or_alpha", "fail", fmt.Sprintf("pure/near-black pixels=%d, semi-alpha pixels=%d (must use opaque warm palette ink)", outlineBad, alphaBad))
 	}
 	if paletteBad > 0 {
 		add("palette_violation", "fail", fmt.Sprintf("%d pixels outside recipe token ramps/ink", paletteBad))
@@ -548,7 +641,107 @@ func checkGearLayerQA(recipe data.GearRecipe, im *image.NRGBA, m GearLayerMetric
 			add("material_missing", "fail", fmt.Sprintf("material %s tones=%d/%d specular=%v (want >=%d tones and specular for metals)", matKind, rampHits, 4, specHit, minHits))
 		}
 	}
+	if n := countTinyGearComponents(im, 6); n > 0 {
+		add("orphan_pixels", "fail", fmt.Sprintf("%d detached component(s) <=6 pixels remain", n))
+	}
 	return issues
+}
+
+// countTinyGearComponents counts detached opaque components at or below maxPixels.
+// dropOrphans clears <=6px islands during render, so QA verifies that contract.
+func countTinyGearComponents(im *image.NRGBA, maxPixels int) int {
+	b := im.Bounds()
+	w, h := b.Dx(), b.Dy()
+	if w == 0 || h == 0 {
+		return 0
+	}
+	seen := make([]bool, w*h)
+	stack := make([]int, 0, 64)
+	count := 0
+	for y := 0; y < h; y++ {
+		for x := 0; x < w; x++ {
+			idx := y*w + x
+			if seen[idx] || im.NRGBAAt(b.Min.X+x, b.Min.Y+y).A == 0 {
+				continue
+			}
+			seen[idx] = true
+			stack = append(stack[:0], idx)
+			size := 0
+			for len(stack) > 0 {
+				n := stack[len(stack)-1]
+				stack = stack[:len(stack)-1]
+				size++
+				cx, cy := n%w, n/w
+				for _, d := range [4][2]int{{1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
+					nx, ny := cx+d[0], cy+d[1]
+					if nx < 0 || ny < 0 || nx >= w || ny >= h {
+						continue
+					}
+					j := ny*w + nx
+					if seen[j] || im.NRGBAAt(b.Min.X+nx, b.Min.Y+ny).A == 0 {
+						continue
+					}
+					seen[j] = true
+					stack = append(stack, j)
+				}
+			}
+			if size <= maxPixels {
+				count++
+			}
+		}
+	}
+	return count
+}
+
+// checkGearLayerAnchorsQA verifies socket anchors and body-fit coverage for a
+// single rendered layer against its body-type spec.
+func checkGearLayerAnchorsQA(recipe data.GearRecipe, spec CharacterSpec, m GearLayerMetric) []GearQAIssue {
+	var issues []GearQAIssue
+	add := func(code, msg string) {
+		issues = append(issues, GearQAIssue{
+			Code: code, Severity: "fail", Recipe: recipe.ID, Slot: recipe.Slot, Message: msg,
+		})
+	}
+	switch EquipmentSlot(recipe.Slot) {
+	case SlotShoes:
+		if absI(m.FootY-spec.Sockets.FootY) > 1 {
+			add("socket_misaligned", fmt.Sprintf("shoe sole y=%d drifts from Sockets.FootY=%d (±1)", m.FootY, spec.Sockets.FootY))
+		}
+	case SlotCape:
+		if recipe.ID != "pack" && !strings.HasPrefix(recipe.ID, "pack_") {
+			if absI(m.BBoxMinY-spec.Sockets.CapeNeckY) > 6 {
+				add("socket_misaligned", fmt.Sprintf("cape collar y=%d drifts from Sockets.CapeNeckY=%d (±6)", m.BBoxMinY, spec.Sockets.CapeNeckY))
+			}
+		}
+	}
+	switch EquipmentSlot(recipe.Slot) {
+	case SlotTop, SlotFullBody:
+		if m.BBoxMaxY < spec.Sockets.HipY-8 {
+			add("body_fit_gap", fmt.Sprintf("hem y=%d stops above hip socket y=%d", m.BBoxMaxY, spec.Sockets.HipY))
+		}
+		if m.BBoxMinY > spec.Sockets.NeckY+12 {
+			add("body_fit_gap", fmt.Sprintf("collar y=%d starts below neck socket y=%d", m.BBoxMinY, spec.Sockets.NeckY))
+		}
+	case SlotBottom:
+		if m.BBoxMinY > spec.Sockets.HipY+8 {
+			add("body_fit_gap", fmt.Sprintf("waist y=%d starts below hip socket y=%d", m.BBoxMinY, spec.Sockets.HipY))
+		}
+		if m.BBoxMaxY < spec.Sockets.HipY+12 {
+			add("body_fit_gap", fmt.Sprintf("bottom hem y=%d ends above hip+12 (hip=%d)", m.BBoxMaxY, spec.Sockets.HipY))
+		}
+	case SlotGloves:
+		if m.BBoxMaxY < spec.Sockets.HandY-8 || m.BBoxMinY > spec.Sockets.HandY+8 {
+			add("body_fit_gap", fmt.Sprintf("glove bbox y=%d..%d misses hand socket y=%d", m.BBoxMinY, m.BBoxMaxY, spec.Sockets.HandY))
+		}
+	}
+	return issues
+}
+
+func absI(v int) int {
+	if v < 0 {
+		return -v
+	}
+	return v
 }
 
 func pixelDiffPct(a, b *image.NRGBA) float64 {
@@ -590,9 +783,19 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	opts = GearPipelineOptions{BodyTypes: bodyTypes, Dirs: dirNames}
+	selected, err := parseGearVariantSelection(opts.Variants, book.ExpandedRecipes)
+	if err != nil {
+		return nil, err
+	}
+	variantSpec := append([]string(nil), opts.Variants...)
+	if len(variantSpec) == 0 {
+		variantSpec = []string{"all"}
+	}
+	opts = GearPipelineOptions{BodyTypes: bodyTypes, Dirs: dirNames, Variants: variantSpec}
 
-	recipes := append([]data.GearRecipe(nil), book.Recipes...)
+	baseRecipes := append([]data.GearRecipe(nil), book.Recipes...)
+	sort.SliceStable(baseRecipes, func(i, j int) bool { return baseRecipes[i].ID < baseRecipes[j].ID })
+	recipes := append([]data.GearRecipe(nil), selected...)
 	sort.SliceStable(recipes, func(i, j int) bool { return recipes[i].ID < recipes[j].ID })
 
 	res := &GearPipelineResult{
@@ -613,6 +816,9 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 				warmGearLayer(im)
 				metric := measureGearImage(im)
 				issues := checkGearLayerQA(recipe, im, metric)
+				for _, aissue := range checkGearLayerAnchorsQA(recipe, spec, metric) {
+					issues = append(issues, aissue)
+				}
 				for i := range issues {
 					issues[i].BodyType = body
 					issues[i].Direction = dirName
@@ -698,13 +904,24 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 	res.QA = qa
 
 	// Contact sheets are built from the already-rendered deterministic layers.
-	sheets, err := buildGearContactSheets(recipes, res.Options, layerByKey)
+	sheets, err := buildGearContactSheets(baseRecipes, recipes, res.Options, layerByKey)
 	if err != nil {
 		return nil, err
+	}
+	// P2-5 inventory icon prototype: bbox-cropped gear layers + embedded parts.
+	icons, iconEntries, err := buildGearIcons()
+	if err != nil {
+		return nil, err
+	}
+	res.Icons = icons
+	if len(icons) > 0 {
+		sheets["sheets/gear_icons.png"] = buildGearIconSheet(icons)
 	}
 	res.Sheets = sheets
 
 	catalog := buildGearCatalog(recipes, res.Options, layerByKey, res.QA, sheets)
+	catalog.Icons = iconEntries
+	catalog.IconCount = len(iconEntries)
 	res.Catalog = catalog
 	catalogJSON, err := json.MarshalIndent(catalog, "", "  ")
 	if err != nil {
@@ -717,6 +934,13 @@ func BuildGearPipeline(opts GearPipelineOptions) (*GearPipelineResult, error) {
 	files := map[string][]byte{}
 	for _, l := range res.Layers {
 		files[l.RelPath] = l.PNG
+	}
+	for rel, im := range res.Icons {
+		raw, err := encodeNRGBA(im)
+		if err != nil {
+			return nil, err
+		}
+		files[rel] = raw
 	}
 	for name, im := range res.Sheets {
 		raw, err := encodeNRGBA(im)
@@ -773,8 +997,16 @@ func trimCatalog(t data.TrimSpec) GearTrimCatalog {
 }
 
 func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layers map[string]*GearLayerOutput, qa GearQASummary, sheets map[string]*image.NRGBA) GearCatalog {
+	baseCount, variantCount := 0, 0
+	for _, r := range recipes {
+		if r.BaseID == "" {
+			baseCount++
+		} else {
+			variantCount++
+		}
+	}
 	cat := GearCatalog{
-		SchemaVersion: 2,
+		SchemaVersion: 3,
 		Tool:          "cmd/generate-gear",
 		Measurement: GearMeasurementCatalog{
 			Canvas: "128x160", Motion: "idle",
@@ -782,8 +1014,11 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 			Directions: append([]string(nil), opts.Dirs...),
 			Spec:       "GetSpecForBodyType + solveBodyForSpec",
 		},
-		RecipeCount: len(recipes),
-		QA:          qa,
+		BaseRecipeCount: baseCount,
+		VariantCount:    variantCount,
+		RecipeCount:     len(recipes),
+		QAChecklist:     GearQAChecklist(),
+		QA:              qa,
 	}
 	cat.Tests = []string{
 		"TestEquipmentRecipesYAMLAndSixBodySlots",
@@ -792,6 +1027,9 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 		"TestEquippedCapeNotDropped",
 		"TestGearRecipesV2TokensAndBackCompat",
 		"TestParseGearRecipesLegacyAndValidation",
+		"TestGearVariantResolution",
+		"TestGearVariantBudget",
+		"TestGearVariantsQA",
 		"TestGearRecipeTokensResolveToPaletteRamps",
 		"TestGearMaterialTokensValid",
 		"TestGearMatrixDeterministic",
@@ -805,6 +1043,9 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 		"TestGearSocketAnchors",
 		"TestGearProceduralPaletteAndFringe",
 		"TestGearSilhouetteReadability72px",
+		"TestGearLegacyPNGMigrationPolicy",
+		"TestGearItemIconsPrototype",
+		"TestGearPipelineEmitsIconsAndSheet",
 	}
 
 	for _, name := range ui.GearTokenNames() {
@@ -829,7 +1070,9 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 
 	for _, r := range recipes {
 		entry := GearRecipeCatalogEntry{
-			ID: r.ID, Slot: r.Slot, Version: r.Version,
+			ID: r.ID, BaseID: r.BaseID, VariantID: r.VariantID,
+			VariantTags: append([]string(nil), r.VariantTags...),
+			Slot:        r.Slot, Version: r.Version,
 			Silhouette: GearSilhouetteCatalog{
 				Thickness: r.Thickness, Collar: r.Collar, Sleeve: r.Sleeve, Hem: r.Hem,
 				Belt: r.Belt, Pauldrons: r.Pauldrons, Bib: r.Bib, Straps: r.Straps, Stole: r.Stole,
@@ -876,6 +1119,9 @@ func buildGearCatalog(recipes []data.GearRecipe, opts GearPipelineOptions, layer
 			}
 		}
 		cat.Recipes = append(cat.Recipes, entry)
+		if entry.VariantID != "" {
+			cat.Variants = append(cat.Variants, entry)
+		}
 	}
 
 	sheetNames := make([]string, 0, len(sheets))
@@ -896,13 +1142,14 @@ func markdownBool(v bool) string {
 
 func buildGearCatalogMarkdown(cat GearCatalog) string {
 	var sb strings.Builder
-	sb.WriteString("# Consolord Gear Asset Catalog (P1 Layered)\n\n")
-	sb.WriteString("- **Generated by**: `go run ./cmd/generate-gear -out proof/gear-p1 -bodytypes all -dirs all`\n")
-	sb.WriteString("- **Deterministic manifest**: setup uses `testdata/gear_manifest.sha256` (`-update-golden` to refresh)\n")
+	sb.WriteString("# Consolord Gear Asset Catalog (P2 Variants)\n\n")
+	sb.WriteString("- **Generated by**: `go run ./cmd/generate-gear -all -out proof/gear-p2 -bodytypes all -dirs all`\n")
+	sb.WriteString("- **Deterministic manifest**: `testdata/gear_manifest.sha256` (`-update-golden` to refresh intentionally)\n")
 	sb.WriteString(fmt.Sprintf("- **Canvas / motion**: %s, `%s`, `%s`\n", cat.Measurement.Canvas, cat.Measurement.Motion, cat.Measurement.Spec))
 	sb.WriteString(fmt.Sprintf("- **Body types**: %s\n", strings.Join(cat.Measurement.BodyTypes, ", ")))
 	sb.WriteString(fmt.Sprintf("- **Directions**: %s\n", strings.Join(cat.Measurement.Directions, ", ")))
-	sb.WriteString(fmt.Sprintf("- **Recipes**: %d / **Tokens**: %d / **Rendered layers**: %d\n\n", cat.RecipeCount, cat.TokenCount, cat.QA.Layers))
+	sb.WriteString(fmt.Sprintf("- **Base recipes**: %d / **Variants**: %d / **Recipe instances**: %d / **Tokens**: %d / **Rendered layers**: %d\n\n",
+		cat.BaseRecipeCount, cat.VariantCount, cat.RecipeCount, cat.TokenCount, cat.QA.Layers))
 
 	sb.WriteString("## QA Summary\n\n")
 	sb.WriteString("| Metric | Value |\n|---|---|\n")
@@ -918,6 +1165,61 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 		for _, is := range cat.QA.Issues {
 			sb.WriteString(fmt.Sprintf("| `%s` | %s | `%s` | %s | %s | %s |\n",
 				is.Code, is.Severity, is.Recipe, is.BodyType, is.Direction, is.Message))
+		}
+		sb.WriteString("\n")
+	}
+
+	sb.WriteString("## QA Checklist\n\n")
+	sb.WriteString("Code | Status\n|---|---|\n")
+	for _, code := range cat.QAChecklist {
+		count := 0
+		if cat.QA.IssueCodeCount != nil {
+			count = cat.QA.IssueCodeCount[code]
+		}
+		status := "PASS (0 issues)"
+		if count > 0 {
+			status = fmt.Sprintf("ISSUES (%d)", count)
+		}
+		if code == "determinism_mismatch" {
+			status = "PASS (verified by `-check` double-render and TestGearMatrixDeterministic)"
+		}
+		sb.WriteString(fmt.Sprintf("| `%s` | %s |\n", code, status))
+	}
+	sb.WriteString("\n")
+
+	sb.WriteString("## Variants\n\n")
+	sb.WriteString("Variants are explicit YAML declarations only (`<base>_<variant>` deterministic ID rule, <=12/recipe, <=300 total recipe instances). Each variant shares the base recipe QA bar (palette/fringe/material/socket/fit/direction).\n\n")
+	if len(cat.Variants) == 0 {
+		sb.WriteString("_No variants rendered in this selection._\n\n")
+	} else {
+		sb.WriteString("| Full ID | Base | Variant | Slot | Tags | Primary / Trim / Accent token | Wear / Emblem | QA Notes |\n|---|---|---|---|---|---|---|---|\n")
+		for _, v := range cat.Variants {
+			tokens := v.PrimaryToken
+			if v.TrimToken != "" {
+				tokens += " / " + v.TrimToken
+			}
+			if v.AccentToken != "" {
+				tokens += " / " + v.AccentToken
+			}
+			wear := orDash(v.Wear.Kind)
+			if v.Wear.Amount > 0 {
+				wear += fmt.Sprintf("(%.2f)", v.Wear.Amount)
+			}
+			emblem := orDash(v.Emblem)
+			notes := "pass"
+			if cat.QA.IssueCodeCount != nil {
+				var bad []string
+				for _, is := range cat.QA.Issues {
+					if is.Recipe == v.ID && is.Severity == "fail" {
+						bad = append(bad, is.Code)
+					}
+				}
+				if len(bad) > 0 {
+					notes = "fail: " + strings.Join(bad, ", ")
+				}
+			}
+			sb.WriteString(fmt.Sprintf("| `%s` | `%s` | `%s` | %s | %s | %s | %s / %s | %s |\n",
+				v.ID, v.BaseID, v.VariantID, v.Slot, orDash(strings.Join(v.VariantTags, ",")), tokens, wear, emblem, notes))
 		}
 		sb.WriteString("\n")
 	}
@@ -986,6 +1288,23 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	}
 	sb.WriteString("\n")
 
+	sb.WriteString("## Item Icons (P2-5 Prototype)\n\n")
+	sb.WriteString("Inventory icons are generated at runtime (`gfx.RenderItemIcon`, 32x32) from each item's gear layer bbox crop or embedded head/weapon PNG. Items without a resolvable visual (consumables, accessories, missing mapping such as `chainmail`) return `ok=false` so the inventory keeps its text-tag fallback.\n\n")
+	if len(cat.Icons) == 0 {
+		sb.WriteString("_No icons generated._\n\n")
+	} else {
+		sb.WriteString("| Item | Type | Avatar Part | Recipe / Source | Icon | Opaque |\n|---|---|---|---|---|---|\n")
+		for _, ic := range cat.Icons {
+			recipe := orDash(ic.RecipeID)
+			if ic.Source == "embedded_png" {
+				recipe = "embedded_png:" + ic.AvatarPart
+			}
+			sb.WriteString(fmt.Sprintf("| `%s` | %s | `%s` | %s | `%s` | %d |\n",
+				ic.ItemID, ic.Type, ic.AvatarPart, recipe, ic.RelPath, ic.OpaquePixels))
+		}
+		sb.WriteString("\n")
+	}
+
 	sb.WriteString("## Gear Palette Tokens\n\n")
 	sb.WriteString("All recipe colors resolve from `internal/ui/material.go` + `internal/data/gear_tokens.go`; token initial ramps equal the legacy raw hex values so P0 migration is visually neutral.\n\n")
 	sb.WriteString("| Token | Kind | Outline | Shadow | Mid | Highlight | Specular |\n|---|---|---|---|---|---|---|\n")
@@ -1011,10 +1330,11 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("| `internal/gfx/gear_material.go` | material ramp resolution (deep/specular), weave/grain/chain/sheen/glint textures, wear |\n")
 	sb.WriteString("| `internal/gfx/gear_trim.go` | collar/cuffs/hem/belt/buckle/rivets/buttons/bib/straps/lacing/stole/pockets + patterns/emblems |\n")
 	sb.WriteString("| `internal/gfx/preview_cpu.go` + `paperdoll.go` + `wearable.go` | hybrid composition, legacy back preservation, binding resolution |\n")
-	sb.WriteString("| `internal/gfx/gear_pipeline.go` | deterministic matrix render, QA, contact sheets, catalog.json/md, sha256 manifest |\n")
-	sb.WriteString("| `cmd/generate-gear/main.go` | CLI (`-check`, `-out`, `-bodytypes`, `-dirs`, `-update-golden`) |\n")
-	sb.WriteString("| `cmd/verify-assets/main.go` | calls `gfx.VerifyGearPipeline()` (QA + golden) |\n")
-	sb.WriteString("| `cmd/previewproof/gear_cases.go` | `-preset gear` case composition |\n\n")
+	sb.WriteString("| `internal/gfx/gear_pipeline.go` | deterministic matrix render, variant expansion/selection, full QA, contact sheets, catalog.json/md, sha256 manifest |\n")
+	sb.WriteString("| `cmd/generate-gear/main.go` | CLI (`-all`, `-check`, `-out`, `-bodytypes`, `-dirs`, `-variants`, `-update-golden`) |\n")
+	sb.WriteString("| `cmd/verify-assets/main.go` | calls `gfx.VerifyGearPipeline()` (QA + golden + asset policy) |\n")
+	sb.WriteString("| `cmd/previewproof/gear_cases.go` | `-preset gear` case composition (incl. variants + bald cases) |\n")
+	sb.WriteString("| `internal/gfx/gear_icons.go` | P2-5 item icon prototype (`RenderGearIcon`/`RenderItemIcon` bbox-crop runtime icons) |\n\n")
 
 	sb.WriteString("## Automated Tests\n\n")
 	for _, name := range cat.Tests {
@@ -1028,13 +1348,15 @@ func buildGearCatalogMarkdown(cat GearCatalog) string {
 	sb.WriteString("- `sheets/gear_bald_verify.png` — bald (no hair, no headgear, no beard) character wearing every bound outfit in down/right/up/left order.\n")
 	sb.WriteString("- `sheets/gear_npc_p0_bald.png` — P0 NPC presets (tavern keeper, bishop) in preset + balanced body, bald/no-headgear verification cuts.\n")
 	sb.WriteString("- `sheets/gear_materials.png` — 2x zoomed material/fold/weave detail rows for representative recipes in down/right/up.\n")
+	sb.WriteString("- `sheets/gear_variants.png` — every explicit variant group rendered as a bald (no hair/headgear/beard) character, base then variants, 2x zoom.\n")
+	sb.WriteString("- `sheets/gear_icons.png` — P2-5 item icon prototype grid (64px cells = 32x32 icons at 2x); first cell is a bald character reference.\n")
 	sb.WriteString("\n")
 
 	sb.WriteString("## Golden / Verification Commands\n\n")
 	sb.WriteString("```powershell\n")
 	sb.WriteString("go run ./cmd/generate-gear -check\n")
-	sb.WriteString("go run ./cmd/generate-gear -out proof/gear-p1 -bodytypes all -dirs all -update-golden\n")
-	sb.WriteString("go run ./cmd/previewproof -out proof/gear-p1/previewproof -preset gear -fail-on-anomaly\n")
+	sb.WriteString("go run ./cmd/generate-gear -all -out proof/gear-p2 -bodytypes all -dirs all -update-golden\n")
+	sb.WriteString("go run ./cmd/previewproof -out proof/gear-p2/previewproof -preset gear -fail-on-anomaly\n")
 	sb.WriteString("go run ./cmd/verify-assets\n")
 	sb.WriteString("go test -count=1 ./...\n")
 	sb.WriteString("```\n")
@@ -1072,6 +1394,20 @@ func WriteGearPipeline(outDir string, res *GearPipelineResult) error {
 	}
 	for _, l := range res.Layers {
 		if err := write(l.RelPath, l.PNG); err != nil {
+			return err
+		}
+	}
+	iconNames := make([]string, 0, len(res.Icons))
+	for name := range res.Icons {
+		iconNames = append(iconNames, name)
+	}
+	sort.Strings(iconNames)
+	for _, name := range iconNames {
+		raw, err := encodeNRGBA(res.Icons[name])
+		if err != nil {
+			return err
+		}
+		if err := write(name, raw); err != nil {
 			return err
 		}
 	}
@@ -1177,6 +1513,9 @@ func VerifyGearPipeline() error {
 
 // VerifyGearPipelineWithGolden runs the full QA matrix and compares against goldenPath.
 func VerifyGearPipelineWithGolden(goldenPath string) error {
+	if err := VerifyGearAssetPolicy(); err != nil {
+		return fmt.Errorf("gear asset policy: %w", err)
+	}
 	res, err := BuildGearPipeline(DefaultGearPipelineOptions())
 	if err != nil {
 		return err

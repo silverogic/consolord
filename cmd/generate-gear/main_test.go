@@ -70,7 +70,16 @@ func TestGenerateGearDeterministicTwoRuns(t *testing.T) {
 			t.Errorf("non-deterministic output %s (%d vs %d bytes)", rel, len(b1), len(b2))
 		}
 	}
-	for _, want := range []string{"catalog.json", "catalog.md", "manifest.sha256", "sheets/gear_directions.png", "sheets/gear_bald_verify.png"} {
+	for _, want := range []string{
+		"catalog.json", "catalog.md", "manifest.sha256",
+		"sheets/gear_directions.png", "sheets/gear_bodytypes.png",
+		"sheets/gear_bald_verify.png", "sheets/gear_npc_p0_bald.png",
+		"sheets/gear_materials.png", "sheets/gear_variants.png", "sheets/gear_icons.png",
+		"icons/plate_armor.png", "icons/knight_cape_gear.png", "icons/iron_sword.png",
+		"balanced/top/knight_plate_gold_down.png",
+		"balanced/full_body/guard_uniform_winchester_down.png",
+		"balanced/cape/pack_traveler_up.png",
+	} {
 		if _, ok := f1[want]; !ok {
 			t.Errorf("missing expected output %s", want)
 		}
@@ -137,5 +146,48 @@ func TestGenerateGearCommittedGoldenCheck(t *testing.T) {
 	}
 	if !strings.Contains(outStr, "fail=0") {
 		t.Fatalf("check output should report fail=0: %s", outStr)
+	}
+	if !strings.Contains(outStr, "determinism=identical") {
+		t.Fatalf("check output should report determinism=identical: %s", outStr)
+	}
+	// Running -check twice must print identical output (stable catalog hash/report).
+	code2, outStr2, _ := runCLI(t, "-check", "-golden", golden)
+	if code2 != 0 || outStr2 != outStr {
+		t.Fatalf("second -check differs: code=%d out=%q vs %q", code2, outStr2, outStr)
+	}
+}
+
+func TestGenerateGearAllOneShot(t *testing.T) {
+	base := t.TempDir()
+	outDir := filepath.Join(base, "all")
+	code, outStr, errOut := runCLI(t, "-all", "-out", outDir)
+	if code != 0 {
+		t.Fatalf("-all exit=%d stderr=%s", code, errOut)
+	}
+	if !strings.Contains(outStr, "32 base recipes + 12 variants") {
+		t.Fatalf("-all output missing base/variant summary: %s", outStr)
+	}
+	files := collectFiles(t, outDir)
+	for _, want := range []string{
+		"catalog.json", "catalog.md", "manifest.sha256",
+		"sheets/gear_variants.png", "balanced/top/knight_plate_down.png",
+		"balanced/full_body/guard_uniform_winchester_down.png",
+	} {
+		if _, ok := files[want]; !ok {
+			t.Errorf("-all missing %s", want)
+		}
+	}
+	// -variants canonical renders only base recipes.
+	canonDir := filepath.Join(base, "canonical")
+	code, _, errOut = runCLI(t, "-out", canonDir, "-bodytypes", "balanced", "-dirs", "down", "-variants", "canonical")
+	if code != 0 {
+		t.Fatalf("canonical run exit=%d stderr=%s", code, errOut)
+	}
+	canon := collectFiles(t, canonDir)
+	if _, ok := canon["balanced/top/knight_plate_gold_down.png"]; ok {
+		t.Error("canonical selection leaked variant layer")
+	}
+	if _, ok := canon["balanced/top/knight_plate_down.png"]; !ok {
+		t.Error("canonical selection missing base layer")
 	}
 }

@@ -23,7 +23,9 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	outDir := fs.String("out", "proof/gear", "output directory for PNGs, contact sheets, catalog and manifest")
 	bodyTypes := fs.String("bodytypes", "all", "body types: all or comma list balanced,compact,broad,tall")
 	dirs := fs.String("dirs", "all", "directions: all (right,down,up) or comma list right,down,up,left")
-	check := fs.Bool("check", false, "do not write files; run QA and compare manifest against golden (exit 2 on mismatch/failure)")
+	variants := fs.String("variants", "all", "variants: all, canonical/base/none, or comma list of variant recipe IDs")
+	all := fs.Bool("all", false, "full pipeline one-shot: all body types, all directions, all variants (ignores partial bodytype/dir/variant filters)")
+	check := fs.Bool("check", false, "do not write files; run QA, determinism re-render and compare manifest against golden (exit 2 on mismatch/failure)")
 	updateGolden := fs.Bool("update-golden", false, "write the current manifest to the golden path (explicit intentional update)")
 	golden := fs.String("golden", "testdata/gear_manifest.sha256", "golden manifest path used by -check/-update-golden")
 	if err := fs.Parse(args); err != nil {
@@ -32,10 +34,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		}
 		return 1
 	}
+	if *all {
+		*bodyTypes, *dirs, *variants = "all", "all", "all"
+	}
 
 	opts := gfx.GearPipelineOptions{
 		BodyTypes: []string{*bodyTypes},
 		Dirs:      []string{*dirs},
+		Variants:  []string{*variants},
 	}
 	res, err := gfx.BuildGearPipeline(opts)
 	if err != nil {
@@ -67,12 +73,22 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 
 	if *check {
+		// determinism_mismatch gate: rebuild and require byte-identical manifest.
+		res2, err := gfx.BuildGearPipeline(opts)
+		if err != nil {
+			fmt.Fprintf(stderr, "generate-gear: determinism rebuild failed: %v\n", err)
+			return 1
+		}
+		if res2.Manifest != res.Manifest {
+			fmt.Fprintf(stderr, "generate-gear: determinism_mismatch: second render produced a different manifest\n")
+			return 2
+		}
 		if err := gfx.CompareGearManifest(res.Manifest, *golden); err != nil {
 			fmt.Fprintf(stderr, "generate-gear: check failed: %v\n", err)
 			return 2
 		}
-		fmt.Fprintf(stdout, "generate-gear: check OK — layers=%d QA pass=%d warn=%d fail=%d golden=%s\n",
-			res.QA.Layers, res.QA.PassedLayers, res.QA.WarnLayers, res.QA.Failures, *golden)
+		fmt.Fprintf(stdout, "generate-gear: check OK — layers=%d recipes=%d QA pass=%d warn=%d fail=%d determinism=identical golden=%s\n",
+			res.QA.Layers, res.Catalog.RecipeCount, res.QA.PassedLayers, res.QA.WarnLayers, res.QA.Failures, *golden)
 		return 0
 	}
 
@@ -80,8 +96,8 @@ func Run(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "generate-gear: write output: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "generate-gear: wrote %d layer PNGs, %d contact sheets, catalog.json/md and manifest.sha256 to %s\n",
-		len(res.Layers), len(res.Sheets), *outDir)
+	fmt.Fprintf(stdout, "generate-gear: wrote %d layer PNGs (%d base recipes + %d variants), %d contact sheets, catalog.json/md and manifest.sha256 to %s\n",
+		len(res.Layers), res.Catalog.BaseRecipeCount, res.Catalog.VariantCount, len(res.Sheets), *outDir)
 	fmt.Fprintf(stdout, "QA: layers=%d pass=%d warn=%d fail=%d\n",
 		res.QA.Layers, res.QA.PassedLayers, res.QA.WarnLayers, res.QA.Failures)
 	return 0

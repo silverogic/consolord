@@ -78,7 +78,13 @@ func main() {
 	}
 	fmt.Println("   bald validation avatar renders non-empty 128x160 sprite")
 
-	fmt.Println("\n4. Verifying gear pipeline (recipe load/render/QA + golden manifest)...")
+	fmt.Println("\n4. Verifying gear asset policy (legacy PNG migration, bindings, variant budget)...")
+	if err := gfx.VerifyGearAssetPolicy(); err != nil {
+		log.Fatalf("Gear asset policy verification failed: %v", err)
+	}
+	fmt.Println("   paperdoll PNG policy + bindings + variant budget verified")
+
+	fmt.Println("\n5. Verifying gear pipeline (recipe load/render/QA + golden manifest)...")
 	if err := gfx.VerifyGearPipeline(); err != nil {
 		log.Fatalf("Gear pipeline verification failed: %v", err)
 	}
