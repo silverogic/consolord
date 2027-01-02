@@ -130,6 +130,90 @@ func TestClassFitPenaltyOnWeaponATK(t *testing.T) {
 	}
 }
 
+func TestMagicSkillBlockedForAllNonStaffWeapons(t *testing.T) {
+	nonStaff := []string{"", "iron_dagger", "iron_sword", "knight_blade", "oak_bow", "hunter_bow"}
+	for _, wid := range nonStaff {
+		eng := newTestEngine(t, "mage")
+		eng.Player.WeaponID = wid
+		eng.StartCombat("slime", 5, 5, false)
+		stmBefore := eng.Player.Stamina
+		hpBefore := eng.Combat.EnemyHP
+		if ok := eng.CombatSkill(); ok {
+			t.Fatalf("weapon %q: blocked magic skill must report false", wid)
+		}
+		if eng.Player.Stamina != stmBefore {
+			t.Fatalf("weapon %q: blocked magic skill must not consume stamina, got %d want %d", wid, eng.Player.Stamina, stmBefore)
+		}
+		if eng.Combat == nil || eng.Combat.EnemyHP != hpBefore {
+			t.Fatalf("weapon %q: blocked magic skill must not damage enemy", wid)
+		}
+		if eng.Combat.TempDefBuff != 0 {
+			t.Fatalf("weapon %q: blocked magic skill must not apply def boost", wid)
+		}
+	}
+	for _, wid := range []string{"apprentice_staff", "arcane_staff"} {
+		eng := newTestEngine(t, "mage")
+		eng.Player.WeaponID = wid
+		eng.StartCombat("slime", 5, 5, false)
+		stmBefore := eng.Player.Stamina
+		hpBefore := eng.Combat.EnemyHP
+		if ok := eng.CombatSkill(); !ok {
+			t.Fatalf("magic staff %q: expected magic skill to execute", wid)
+		}
+		if eng.Player.Stamina >= stmBefore {
+			t.Fatalf("magic staff %q: expected stamina cost", wid)
+		}
+		if eng.Combat != nil && eng.Combat.EnemyHP >= hpBefore {
+			t.Fatalf("magic staff %q: expected fireball damage", wid)
+		}
+	}
+}
+
+func TestAttackFXKindSelection(t *testing.T) {
+	cases := []struct {
+		class  string
+		weapon string
+		want   string
+	}{
+		{"mage", "apprentice_staff", "fireball"},
+		{"mage", "arcane_staff", "fireball"},
+		{"mage", "iron_sword", "sword"},
+		{"mage", "iron_dagger", "dagger"},
+		{"mage", "oak_bow", "arrow"},
+		{"mage", "", "slash"},
+		{"archer", "oak_bow", "arrow"},
+		{"archer", "iron_sword", "sword"},
+		{"archer", "iron_dagger", "dagger"},
+		{"archer", "", "slash"},
+		{"knight", "iron_sword", "sword"},
+		{"knight", "iron_dagger", "dagger"},
+		{"knight", "oak_bow", "arrow"},
+		{"knight", "apprentice_staff", "fireball"},
+		{"knight", "", "slash"},
+		{"merchant", "iron_dagger", "dagger"},
+		{"merchant", "iron_sword", "sword"},
+		{"merchant", "", "slash"},
+	}
+	for _, tc := range cases {
+		eng := newTestEngine(t, tc.class)
+		eng.Player.WeaponID = tc.weapon
+		if got := eng.AttackFXKind(); got != tc.want {
+			t.Fatalf("%s + %q: AttackFXKind() = %q, want %q", tc.class, tc.weapon, got, tc.want)
+		}
+	}
+}
+
+func TestCombatActionResultStatus(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	if eng.CombatAttack() || eng.CombatSkill() {
+		t.Fatalf("combat actions without an active combat must report false")
+	}
+	eng.StartCombat("slime", 5, 5, false)
+	if !eng.CombatAttack() {
+		t.Fatalf("normal attack in active combat must report true")
+	}
+}
+
 func TestWeaponFitSurvivesSaveLoad(t *testing.T) {
 	eng := newTestEngine(t, "archer")
 	eng.AddItem("iron_sword", 1)

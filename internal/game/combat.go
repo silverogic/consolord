@@ -32,10 +32,12 @@ func (e *Engine) CurrentMonster() (data.MonsterDef, bool) {
 	return m, ok
 }
 
-func (e *Engine) CombatAttack() {
+// CombatAttack performs a normal attack. It reports false when no combat action
+// occurred so callers can skip attack motion/sound/FX.
+func (e *Engine) CombatAttack() bool {
 	mon, ok := e.CurrentMonster()
 	if !ok {
-		return
+		return false
 	}
 	e.Combat.Defending = false
 	e.Combat.TempDefBuff = 0
@@ -57,24 +59,28 @@ func (e *Engine) CombatAttack() {
 
 	if e.Combat.EnemyHP <= 0 {
 		e.handleCombatVictory(mon)
-		return
+		return true
 	}
 	e.enemyTurn(mon)
+	return true
 }
 
-func (e *Engine) CombatSkill() {
+// CombatSkill performs the class skill. It reports false when the skill was
+// blocked (no magic weapon for a magic skill, or not enough stamina) so callers
+// skip attack motion/sound/FX and only show the log message.
+func (e *Engine) CombatSkill() bool {
 	mon, ok := e.CurrentMonster()
 	if !ok {
-		return
+		return false
 	}
 	skill := e.CurrentClass().Skill
 	if skill.Magic && !e.EquippedWeaponMagicCapable() {
 		e.Log(e.I18n.T("msg.no_magic_weapon"))
-		return
+		return false
 	}
 	if e.Player.Stamina < skill.StaminaCost {
 		e.Log(e.I18n.T("msg.not_enough_stm", skill.StaminaCost))
-		return
+		return false
 	}
 	e.Player.Stamina -= skill.StaminaCost
 	e.Combat.Defending = false
@@ -96,9 +102,10 @@ func (e *Engine) CombatSkill() {
 
 	if e.Combat.EnemyHP <= 0 {
 		e.handleCombatVictory(mon)
-		return
+		return true
 	}
 	e.enemyTurn(mon)
+	return true
 }
 
 func (e *Engine) CombatDefend() {

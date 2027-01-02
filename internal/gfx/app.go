@@ -35,7 +35,7 @@ var (
 type combatFX struct {
 	Timer   int
 	MaxTime int
-	Kind    string // "sword", "arrow", "dagger", "fireball", "heal"
+	Kind    string // "sword", "slash", "arrow", "dagger", "fireball", "shield", "heal"
 	IsSkill bool
 	DmgText string
 }
@@ -748,26 +748,30 @@ func (a *App) updateGame() error {
 			prevEnemyHP = a.engine.Combat.EnemyHP
 		}
 		if inpututil.IsKeyJustPressed(ebiten.Key1) {
-			a.engine.CombatAttack()
-			a.playerMotion.Trigger(MotionAttack, 1, 0)
-			dmg := prevEnemyHP
-			if a.engine.Combat != nil {
-				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+			if a.engine.CombatAttack() {
+				a.playerMotion.Trigger(MotionAttack, 1, 0)
+				dmg := prevEnemyHP
+				if a.engine.Combat != nil {
+					dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+				}
+				a.enemyFlash = 14
+				a.fx = combatFX{Timer: 20, MaxTime: 20, Kind: a.engine.AttackFXKind(), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
+				a.sound.PlaySFX("attack")
 			}
-			a.enemyFlash = 14
-			a.fx = combatFX{Timer: 20, MaxTime: 20, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: false, DmgText: fmt.Sprintf("-%d", dmg)}
-			a.sound.PlaySFX("attack")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key2) {
-			a.engine.CombatSkill()
-			a.playerMotion.Trigger(MotionAttack, 1, 0)
-			dmg := prevEnemyHP
-			if a.engine.Combat != nil {
-				dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+			// Blocked skills (no magic weapon / low stamina) only append a log
+			// message: no attack motion, sound, or slash/fire FX.
+			if a.engine.CombatSkill() {
+				a.playerMotion.Trigger(MotionAttack, 1, 0)
+				dmg := prevEnemyHP
+				if a.engine.Combat != nil {
+					dmg = max(1, prevEnemyHP-a.engine.Combat.EnemyHP)
+				}
+				a.enemyFlash = 16
+				a.playerGlow = 16
+				a.fx = combatFX{Timer: 22, MaxTime: 22, Kind: a.engine.AttackFXKind(), IsSkill: true, DmgText: fmt.Sprintf("-%d!", dmg)}
+				a.sound.PlaySFX("skill")
 			}
-			a.enemyFlash = 16
-			a.playerGlow = 16
-			a.fx = combatFX{Timer: 22, MaxTime: 22, Kind: weaponFXKind(a.engine.Player.ClassID), IsSkill: true, DmgText: fmt.Sprintf("-%d!", dmg)}
-			a.sound.PlaySFX("skill")
 		} else if inpututil.IsKeyJustPressed(ebiten.Key3) {
 			a.engine.CombatDefend()
 			a.playerGlow = 14
@@ -2382,7 +2386,7 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	if a.fx.Timer > 0 && a.fx.MaxTime > 0 {
 		prog := 1.0 - float64(a.fx.Timer)/float64(a.fx.MaxTime)
 		switch a.fx.Kind {
-		case "sword", "dagger":
+		case "sword", "dagger", "slash":
 			lungeX = meleeDisplacement(prog) * 1.52
 			if a.fx.Kind == "dagger" {
 				lungeX *= 1.15
@@ -2465,19 +2469,6 @@ func (a *App) drawCombat(screen *ebiten.Image, x, y, w, h int) {
 	}
 }
 
-func weaponFXKind(classID string) string {
-	switch classID {
-	case "archer":
-		return "arrow"
-	case "mage":
-		return "fireball"
-	case "merchant":
-		return "dagger"
-	default:
-		return "sword"
-	}
-}
-
 func (a *App) drawCombatWeaponFX(screen *ebiten.Image, hx, hy, ex, ey float32) {
 	prog := float32(1.0 - float64(a.fx.Timer)/float64(a.fx.MaxTime))
 	alpha := uint8(255)
@@ -2485,14 +2476,14 @@ func (a *App) drawCombatWeaponFX(screen *ebiten.Image, hx, hy, ex, ey float32) {
 		alpha = uint8(float32(255) * (1.0 - (prog-0.7)/0.3))
 	}
 
-	if a.fx.Kind == "sword" || a.fx.Kind == "dagger" {
+	if a.fx.Kind == "sword" || a.fx.Kind == "dagger" || a.fx.Kind == "slash" {
 		if prog < .5 {
 			return
 		}
 		prog = min(1, (prog-.5)*2+.15)
 	}
 	switch a.fx.Kind {
-	case "sword":
+	case "sword", "slash":
 		// Sweeping medieval greatsword slash arc across enemy
 		p := min(float32(1.0), prog*1.5)
 		x0, y0 := ex-76, ey-76

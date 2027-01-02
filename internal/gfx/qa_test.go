@@ -364,16 +364,23 @@ func TestAudioSynthesisIntegrity(t *testing.T) {
 	}
 }
 
-func TestWeaponFXKindForAllClasses(t *testing.T) {
-	want := map[string]string{
-		"knight":   "sword",
-		"archer":   "arrow",
-		"merchant": "dagger",
-		"mage":     "fireball",
+func TestWeaponFXKindFollowsEquippedWeapon(t *testing.T) {
+	cases := []struct {
+		name   string
+		wclass string
+		magic  bool
+		want   string
+	}{
+		{"knight_sword", "sword", false, "sword"},
+		{"merchant_dagger", "dagger", false, "dagger"},
+		{"archer_bow", "bow", false, "arrow"},
+		{"mage_staff", "staff", true, "fireball"},
+		{"non_magic_staff", "staff", false, "slash"},
+		{"bare_hands", "", false, "slash"},
 	}
-	for cid, w := range want {
-		if got := weaponFXKind(cid); got != w {
-			t.Fatalf("weaponFXKind(%q) = %q, want %q", cid, got, w)
+	for _, tc := range cases {
+		if got := game.AttackFXKindFor(tc.wclass, tc.magic); got != tc.want {
+			t.Fatalf("%s: AttackFXKindFor(%q, %v) = %q, want %q", tc.name, tc.wclass, tc.magic, got, tc.want)
 		}
 	}
 }

@@ -23,6 +23,37 @@ func (e *Engine) EquippedWeaponMagicCapable() bool {
 	return ok && it.Magic
 }
 
+// AttackFXKindFor selects the combat visual effect for a weapon class and its
+// magic capability. Magic FX ("fireball") only fires for magic-capable staffs;
+// every other weapon (and bare hands) uses a physical effect.
+func AttackFXKindFor(wclass string, magic bool) string {
+	if magic && wclass == "staff" {
+		return "fireball"
+	}
+	switch wclass {
+	case "sword":
+		return "sword"
+	case "dagger":
+		return "dagger"
+	case "bow":
+		return "arrow"
+	default:
+		// Bare hands and non-magic staves use a generic physical slash.
+		return "slash"
+	}
+}
+
+// AttackFXKind returns the attack FX kind derived from the currently equipped
+// weapon, so a mage holding a sword/dagger/bow or bare hands never emits magic
+// fire FX.
+func (e *Engine) AttackFXKind() string {
+	it, ok := e.Cat.ItemByID[e.Player.WeaponID]
+	if !ok || it.Type != data.ItemWeapon {
+		return AttackFXKindFor("", false)
+	}
+	return AttackFXKindFor(it.WClass, it.Magic)
+}
+
 // logWeaponFit warns when a just-equipped weapon is a poor fit for the class.
 func (e *Engine) logWeaponFit(it data.ItemDef) {
 	if it.Type != data.ItemWeapon || it.WClass == "" {
