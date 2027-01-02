@@ -139,10 +139,10 @@ func (s styling) preview(tick int) MotionPose {
 		m.Timer = walkDuration - tick%walkDuration
 		m.steps = tick / walkDuration
 	}
-	if s.action == 2 && tick%48 < 20 {
+	if s.action == 2 && tick%48 < AttackDurationTicks {
 		m.State = MotionAttack
-		m.MaxTime = 20
-		m.Timer = 20 - tick%48
+		m.MaxTime = AttackDurationTicks
+		m.Timer = AttackDurationTicks - tick%48
 	}
 	return m.Pose(tick)
 }

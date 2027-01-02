@@ -264,19 +264,48 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 		}
 	}
 
+	// Weapon layer: attacks grip the solved fist and rotate through the
+	// four-key swing arc; every other action keeps the static socket blit.
+	weaponGripSrc := image.Pt(LegacyWearableSockets.HandX, LegacyWearableSockets.HandY)
+	drawWeapon := func(withGrip bool) {
+		if weaponImg == nil {
+			return
+		}
+		if pose.Action == MotionAttack && weaponIsSwing(spec.Weapon) {
+			at := float64(pose.Phase) / 1000
+			gx, gy := attackWeaponGrip(at, charSpec, dir)
+			rot := attackBladeAngle(at, dir)
+			wScale := AttackWeaponScaleAt(at, dir)
+			blitWeaponLayer(out, weaponImg, weaponGripSrc, image.Pt(gx, gy), rot, wScale, color.RGBA{}, false)
+			if withGrip {
+				if g := parts.weapons[grip]; g != nil {
+					blitWeaponLayer(out, g, weaponGripSrc, image.Pt(gx, gy), rot, wScale, skinTint, hasSkin && grip == "grip")
+				}
+			}
+			return
+		}
+		wx, wy := weapDX+fit.WeaponX, weapDY+fit.WeaponY
+		blit(weaponImg, image.Rectangle{}, wx, wy, color.RGBA{}, false)
+		if withGrip {
+			blit(parts.weapons[grip], image.Rectangle{}, wx, wy, skinTint, hasSkin && grip == "grip")
+		}
+	}
+
 	// Hybrid Option B path: when YAML recipes exist for the 6 body-hugging slots
 	// (top/bottom/full_body/gloves/shoes/cape), render them directly on the body_pose
 	// skeleton and attach the silhouette-distinct PNGs (hat/weapon/shield) via sockets.
 	recipes := resolveEquippedRecipes(spec)
 	if len(recipes) > 0 {
-		if dir == DirUp {
-			blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
+		// Back-view attacks are drawn on top after the body (the swing must
+		// stay readable over the cape); static back weapons stay behind.
+		if dir == DirUp && pose.Action != MotionAttack {
+			drawWeapon(false)
 		}
 		equippedBody := RenderEquippedBodyCPU(spec, pose, charSpec, headWear.HideHeadBase)
 		blit(equippedBody, image.Rectangle{}, 0, 0, color.RGBA{}, false)
 	} else {
-		if dir == DirUp {
-			blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
+		if dir == DirUp && pose.Action != MotionAttack {
+			drawWeapon(false)
 		}
 		if headWear.HideHeadBase {
 			blit(bodyImg, image.Rect(0, sockets.NeckY, cw, ch), 0, 0, skinTint, hasSkin)
@@ -357,10 +386,11 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 		blitScaled(headImg, image.Rectangle{}, headAnchorDX, headAnchorDY+fit.HeadY, fit.HeadScaleX, fit.HeadScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
 	}
 
-	// 6. Silhouette-distinct Weapon: Palm -> Weapon -> Fingers (grip)
-	if dir != DirUp && weaponImg != nil {
-		blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
-		blit(parts.weapons[grip], image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, skinTint, hasSkin && grip == "grip")
+	// 6. Silhouette-distinct Weapon: Palm -> Weapon -> Fingers (grip).
+	// Attack poses rotate/grip-track the weapon through the WP-7 key arc;
+	// back-view attacks are also drawn here, on top of cape/body.
+	if dir != DirUp || pose.Action == MotionAttack {
+		drawWeapon(true)
 	}
 
 	return out

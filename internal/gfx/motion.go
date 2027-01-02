@@ -160,17 +160,21 @@ func (WalkClip) Evaluate(progress float64, stepIndex int) RigPose {
 type AttackClip struct{}
 
 func (AttackClip) Name() string  { return "attack" }
-func (AttackClip) Duration() int { return 20 }
+func (AttackClip) Duration() int { return AttackDurationTicks }
 func (AttackClip) Loop() bool    { return false }
 func (AttackClip) Evaluate(progress float64, _ int) RigPose {
-	arc := meleeDisplacement(progress) / 150
+	p := clamp01(progress)
+	// The lunge arc stays locked to meleeDisplacement (combat FX + impact
+	// timing tests); the weapon angle follows the WP-7 four-key curve.
+	arc := meleeDisplacement(p) / 150
+	blade := attackBladeAngle(p, DirRight)
 	return RigPose{
 		Head:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
 		Face:     PartOffset{DX: arc * 1.5, DY: -arc * 0.5},
 		Torso:    PartOffset{DX: arc * 2.0},
 		LeftArm:  PartOffset{DX: -arc * 1.5, DY: -arc * 1.0},
 		RightArm: PartOffset{DX: arc * 4.5, DY: -arc * 3.5},
-		Weapon:   PartOffset{DX: arc * 4.5, DY: -arc * 3.5, Angle: arc * 0.6},
+		Weapon:   PartOffset{DX: arc * 4.5, DY: -arc * 3.5, Angle: blade},
 		LeftLeg:  PartOffset{DX: -arc * 1.2},
 		RightLeg: PartOffset{DX: arc * 2.0},
 		Back:     PartOffset{DX: -arc * 2.5},
