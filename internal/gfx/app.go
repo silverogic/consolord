@@ -1138,7 +1138,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		case "player":
 			continue
 		case "building":
-			sp := a.assets.Buildings[ent.ID]
+			sp := a.buildingSprite(e.CityID, ent.ID)
 			if ent.ID == "market" && ent.TileX >= 29 {
 				sp = a.assets.Props["stall"]
 			}
@@ -1324,6 +1324,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		vp.DrawImage(d.sp, sop)
 		if d.isBuilding && (e.Time == game.TimeNight || e.Time == game.TimeEvening) {
 			lightWindows(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), a.tick)
+		}
+		if d.isBuilding {
+			a.buildingStateFX(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), e)
 		}
 		if d.id == "campfire" {
 			for i := 0; i < 5; i++ {
@@ -1608,6 +1611,75 @@ func hdBuildingAnchorX(id string) float64 {
 		return m.DoorAnchorX
 	}
 	return 0.5
+}
+
+// buildingSprite picks the city facade variant (<city>_<id>.png, P4) when
+// present and falls back to the base sprite. Variant sprites share the base
+// dimensions and anchors, so height/anchor/shadow logic is unaffected.
+func (a *App) buildingSprite(city, id string) *ebiten.Image {
+	if a.assets == nil {
+		return nil
+	}
+	if city != "" {
+		if im := a.assets.Buildings[city+"_"+id]; im != nil {
+			return im
+		}
+	}
+	return a.assets.Buildings[id]
+}
+
+// buildingStateFX draws the per-building ambient state effects anchored to
+// the metadata table (P5): chimney smoke puffs, the smithy forge fire glow
+// and the tavern hanging-sign night lamp. x/y is the sprite's bottom-left
+// ground point; w/h are its displayed size. Everything is drawn after the
+// facade but before later draw-list entries, so characters in front still
+// overlap the effects — nothing occludes the player.
+func (a *App) buildingStateFX(vp *ebiten.Image, id string, x, y, w, h float32, e *game.Engine) {
+	m, ok := BuildingMetaFor(id)
+	if !ok {
+		return
+	}
+	night := e.Time == game.TimeNight || e.Time == game.TimeEvening
+	pt := func(p WindowPoint) (float32, float32) {
+		return x + w*float32(p.U), y - h + h*float32(p.V)
+	}
+
+	// Chimney smoke: three soft puffs cycling upward from each emitter.
+	// Kept small, slow and semi-transparent so it reads as haze, not occlusion.
+	for _, s := range m.SmokePoints {
+		sx, sy := pt(s)
+		for i := 0; i < 3; i++ {
+			age := (a.tick/5 + i*11) % 33
+			px := sx + float32(math.Sin(float64(age)*0.45+float64(i)*2.1))*5 + float32(age)*0.35
+			py := sy - 4 - float32(age)*1.15
+			r := 2.5 + float32(age)*0.22
+			alpha := uint8(max(0, 96-age*3))
+			vector.DrawFilledCircle(vp, px, py, r, color.RGBA{150, 138, 124, alpha}, false)
+		}
+	}
+
+	// Smithy forge fire: warm flickering glow inside the forge mouth,
+	// stronger after dark but visible by day.
+	if m.ForgeGlow != nil {
+		fx, fy := pt(*m.ForgeGlow)
+		flick := float32(math.Sin(float64(a.tick)*0.31)) + float32(math.Sin(float64(a.tick)*0.83+1.7))*0.5
+		base := 64
+		if night {
+			base = 120
+		}
+		fa := base + int(flick*14)
+		fa = max(0, min(255, fa))
+		vector.DrawFilledCircle(vp, fx, fy, 13+flick*2, color.RGBA{255, 130, 46, uint8(fa)}, false)
+		vector.DrawFilledCircle(vp, fx, fy, 7+flick, color.RGBA{255, 196, 92, uint8(min(255, fa+50))}, false)
+	}
+
+	// Tavern hanging sign: small warm lamp glow at the sign board at night.
+	if m.SignGlow != nil && night {
+		sx, sy := pt(*m.SignGlow)
+		pulse := float32(math.Sin(float64(a.tick)*0.12)) * 6
+		vector.DrawFilledCircle(vp, sx, sy, 9+pulse*0.4, color.RGBA{255, 186, 92, 46}, false)
+		vector.DrawFilledCircle(vp, sx, sy, 4.5+pulse*0.2, color.RGBA{255, 220, 140, 70}, false)
+	}
 }
 
 func hdPropHeight(id string) float64 {

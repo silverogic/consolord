@@ -321,12 +321,26 @@ func meleeDisplacement(p float64) float64 {
 func lightWindows(dst *ebiten.Image, id string, x, y, w, h float32, tick int) {
 	// Window glow anchors live in the building metadata table so sprite
 	// swaps only require updating building_meta.go, not this function.
-	pts := []WindowPoint{{0.5, 0.36}}
+	// x,y is the sprite's bottom-left ground point; WindowPoint.V is measured
+	// from the TOP of the sprite, so the pane centre sits at y-h+h*V.
+	pts := []WindowPoint{{0.5, 0.36, 0, 0}}
 	if m, ok := BuildingMetaFor(id); ok && len(m.WindowPoints) > 0 {
 		pts = m.WindowPoints
 	}
 	for _, pt := range pts {
-		drawGlow(dst, x+w*float32(pt.U), y-h*float32(pt.V), tick, true)
+		cx := x + w*float32(pt.U)
+		cy := y - h + h*float32(pt.V)
+		// Warm lit pane behind the glow so the window reads "occupied" at
+		// night, sized to the painted window via the meta W/H fractions.
+		pw, ph := w*float32(pt.W), h*float32(pt.H)
+		if pw <= 0 {
+			pw = w * 0.07
+		}
+		if ph <= 0 {
+			ph = h * 0.09
+		}
+		vector.DrawFilledRect(dst, cx-pw/2, cy-ph/2, pw, ph, color.RGBA{0xF2, 0xB4, 0x5C, 190}, false)
+		drawGlow(dst, cx, cy, tick, true)
 	}
 }
 

@@ -154,6 +154,11 @@ func (c *bldCanvas) archFrame(sp archSpec, timber bool, grow int) {
 // door FX plus its architectural surround, a dark interior void, and a stone
 // doorstep.
 func (c *bldCanvas) archDoorway(sp archSpec, timber bool) {
+	// Winchester's gothic theme sharpens every doorway arch to a pointed
+	// profile; the opening centre (and thus the door anchor) is unchanged.
+	if bldPointedArches {
+		sp.pointed = true
+	}
 	c.archFrame(sp, timber, 6)
 
 	// Dark recessed interior void (kept above the harsh-black QA threshold).
@@ -183,11 +188,15 @@ func (c *bldCanvas) archDoorway(sp archSpec, timber bool) {
 
 // stoneWall fills a rectangular wall band with coursed limestone ashlar:
 // mortar joints, per-block tone variation, a lit cap course on top and a
-// shaded course on the bottom.
+// shaded course on the bottom. When bldBrickCourses is set (Bruges theme)
+// the coursing switches to smaller brick courses instead of ashlar blocks.
 func (c *bldCanvas) stoneWall(x0, y0, x1, y1 int, seed int) {
 	c.seed = seed
 	c.rect(x0, y0, x1-x0, y1-y0, colWallMortar)
-	const bw, bh = 20, 9
+	bw, bh := 20, 9
+	if bldBrickCourses {
+		bw, bh = 14, 7
+	}
 	for by := y0; by < y1; by += bh {
 		off := 0
 		if ((by-y0)/bh)%2 == 1 {
@@ -1009,4 +1018,136 @@ func BuildingDoorAnchor(id string) (ux, uy float64, ok bool) {
 	w, h := buildingArtSize(id)
 	cx, cy := sp.center()
 	return cx / float64(w), cy / float64(h), true
+}
+
+// ---------------------------------------------------------------------------
+// P4: regional/city facade variants (docs/HOUSE_ASSET_PLAN.md §P4).
+//
+// The four towns share the same seven building sprites, differentiated by a
+// palette + coursing theme applied while rendering:
+//
+//	alderbury  — base limestone/oak/thatch (the committed PNGs)
+//	bruges     — Flemish brick: terracotta masonry courses, grey wood shingles
+//	eisenberg  — Harz mining town: soot-dark timber walls, dark slate roofs
+//	winchester — gothic capital: pale cool limestone, slate roofs, pointed arches
+//
+// Variants only recolour/retexture — never move walls, openings or anchors —
+// so DoorAnchorX/Y, WindowPoints, footprints, shadows and door FX stay valid.
+// The theme swaps the shared wall/oak/roof palette vars for the duration of
+// one render and restores them afterwards; rendering only happens offline
+// (proofgen) or in tests, never on the game thread.
+// ---------------------------------------------------------------------------
+
+// bldBrickCourses switches stoneWall from ashlar blocks to brick courses.
+var bldBrickCourses bool
+
+// bldPointedArches forces every doorway arch to the gothic pointed profile.
+var bldPointedArches bool
+
+// bldPaletteSnapshot captures every palette var the building renderer can
+// touch so a city theme can be applied and fully reverted.
+type bldPaletteSnapshot struct {
+	wallInk, wallMortar, wallDeep, wallShadow, wallMid, wallMidWarm, wallLight, wallHi, wallCap color.RGBA
+	oakInk, oakDark, oakShadow, oakMid, oakLight, oakHi                color.RGBA
+	ironDark, ironMid, ironHi, brass                                  color.RGBA
+	deep, glass, lit                                                  color.RGBA
+	leafDark, leafMid, leafHi                                         color.RGBA
+	rose, roseDark, roseHi                                            color.RGBA
+	thatch, thatchDk                                                  color.RGBA
+	brick, pointed                                                    bool
+}
+
+func snapBldPalette() bldPaletteSnapshot {
+	return bldPaletteSnapshot{
+		wallInk: colWallInk, wallMortar: colWallMortar, wallDeep: colWallDeep,
+		wallShadow: colWallShadow, wallMid: colWallMid, wallMidWarm: colWallMidWarm,
+		wallLight: colWallLight, wallHi: colWallHi, wallCap: colWallCap,
+		oakInk: colOakInk, oakDark: colOakDark, oakShadow: colOakShadow,
+		oakMid: colOakMid, oakLight: colOakLight, oakHi: colOakHi,
+		ironDark: colIronDark, ironMid: colIronMid, ironHi: colIronHi, brass: colBrass,
+		deep: colBldDeep, glass: colBldGlass, lit: colBldLit,
+		leafDark: colLeafDark, leafMid: colLeafMid, leafHi: colLeafHi,
+		rose: colRose, roseDark: colRoseDark, roseHi: colRoseHi,
+		thatch: colThatch, thatchDk: colThatchDk,
+		brick: bldBrickCourses, pointed: bldPointedArches,
+	}
+}
+
+func (s bldPaletteSnapshot) restore() {
+	colWallInk, colWallMortar, colWallDeep, colWallShadow, colWallMid, colWallMidWarm = s.wallInk, s.wallMortar, s.wallDeep, s.wallShadow, s.wallMid, s.wallMidWarm
+	colWallLight, colWallHi, colWallCap = s.wallLight, s.wallHi, s.wallCap
+	colOakInk, colOakDark, colOakShadow, colOakMid, colOakLight, colOakHi = s.oakInk, s.oakDark, s.oakShadow, s.oakMid, s.oakLight, s.oakHi
+	colIronDark, colIronMid, colIronHi, colBrass = s.ironDark, s.ironMid, s.ironHi, s.brass
+	colBldDeep, colBldGlass, colBldLit = s.deep, s.glass, s.lit
+	colLeafDark, colLeafMid, colLeafHi = s.leafDark, s.leafMid, s.leafHi
+	colRose, colRoseDark, colRoseHi = s.rose, s.roseDark, s.roseHi
+	colThatch, colThatchDk = s.thatch, s.thatchDk
+	bldBrickCourses, bldPointedArches = s.brick, s.pointed
+}
+
+// applyBldCityTheme rewrites the shared palette vars for a city facade
+// variant. Unknown/empty city IDs leave the base palette untouched.
+func applyBldCityTheme(city string) {
+	bldBrickCourses, bldPointedArches = false, false
+	switch city {
+	case "bruges":
+		// Flemish brick + weathered wood shingles.
+		colWallMortar = color.RGBA{0x7A, 0x66, 0x52, 0xFF}
+		colWallDeep = color.RGBA{0x5E, 0x40, 0x30, 0xFF}
+		colWallShadow = color.RGBA{0x76, 0x54, 0x3E, 0xFF}
+		colWallMid = color.RGBA{0x90, 0x58, 0x40, 0xFF}
+		colWallMidWarm = color.RGBA{0x9C, 0x60, 0x44, 0xFF}
+		colWallLight = color.RGBA{0xB2, 0x74, 0x54, 0xFF}
+		colWallHi = color.RGBA{0xC8, 0x90, 0x68, 0xFF}
+		colWallCap = color.RGBA{0xD4, 0xA6, 0x7C, 0xFF}
+		colThatch = color.RGBA{0x4E, 0x46, 0x3C, 0xFF}
+		colThatchDk = color.RGBA{0x3A, 0x34, 0x2C, 0xFF}
+		bldBrickCourses = true
+	case "eisenberg":
+		// Soot-dark Harz timber + blue-grey slate.
+		colWallMortar = color.RGBA{0x38, 0x2E, 0x24, 0xFF}
+		colWallDeep = color.RGBA{0x48, 0x3A, 0x2C, 0xFF}
+		colWallShadow = color.RGBA{0x5C, 0x48, 0x36, 0xFF}
+		colWallMid = color.RGBA{0x72, 0x58, 0x40, 0xFF}
+		colWallMidWarm = color.RGBA{0x7E, 0x60, 0x42, 0xFF}
+		colWallLight = color.RGBA{0x90, 0x70, 0x4E, 0xFF}
+		colWallHi = color.RGBA{0xA6, 0x84, 0x5C, 0xFF}
+		colWallCap = color.RGBA{0xB6, 0x92, 0x66, 0xFF}
+		colThatch = color.RGBA{0x3E, 0x44, 0x4E, 0xFF}
+		colThatchDk = color.RGBA{0x2C, 0x31, 0x3A, 0xFF}
+	case "winchester":
+		// Pale cool gothic limestone + dark slate + pointed arches.
+		colWallMortar = color.RGBA{0x52, 0x4C, 0x42, 0xFF}
+		colWallDeep = color.RGBA{0x5A, 0x56, 0x4E, 0xFF}
+		colWallShadow = color.RGBA{0x70, 0x6A, 0x60, 0xFF}
+		colWallMid = color.RGBA{0x88, 0x82, 0x74, 0xFF}
+		colWallMidWarm = color.RGBA{0x90, 0x88, 0x7A, 0xFF}
+		colWallLight = color.RGBA{0xA4, 0x9C, 0x8C, 0xFF}
+		colWallHi = color.RGBA{0xBA, 0xB2, 0xA0, 0xFF}
+		colWallCap = color.RGBA{0xC8, 0xC0, 0xAE, 0xFF}
+		colThatch = color.RGBA{0x40, 0x44, 0x50, 0xFF}
+		colThatchDk = color.RGBA{0x2E, 0x32, 0x3C, 0xFF}
+		bldPointedArches = true
+	}
+}
+
+// BuildingVariantCities lists the cities that get their own facade variant
+// PNGs (<city>_<id>.png). Alderbury uses the base sprites.
+func BuildingVariantCities() []string {
+	return []string{"bruges", "eisenberg", "winchester"}
+}
+
+// RenderBuildingArtFor returns the procedural HD sprite for a building ID in
+// a given city's facade variant. Unknown cities and alderbury return the
+// base art. The rendered image always has the same dimensions as the base
+// sprite, so anchors, window points, footprints and shadows are unchanged.
+func RenderBuildingArtFor(id, city string) *image.RGBA {
+	switch city {
+	case "bruges", "eisenberg", "winchester":
+		snap := snapBldPalette()
+		defer snap.restore()
+		applyBldCityTheme(city)
+		return RenderBuildingArt(id)
+	}
+	return RenderBuildingArt(id)
 }
