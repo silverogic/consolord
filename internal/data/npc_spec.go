@@ -198,10 +198,7 @@ var NpcPresets = []NpcPreset{
 // being implemented in later P0 sub-steps. Validation accepts them only while
 // declared here; each P0-2/P0-3 commit removes its IDs once the real recipe or
 // sprite exists.
-var npcPresetGapAssets = map[string]string{
-	"bishop_robe":  "P0-3 white bishop robe recipe",
-	"bishop_mitre": "P0-3 white bishop mitre headgear PNG",
-}
+var npcPresetGapAssets = map[string]string{}
 
 // NpcCityModifiers is an optional fixed city -> override table applied after
 // seed variation and before explicit YAML overrides. Lookup-only (no map iteration).

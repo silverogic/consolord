@@ -335,7 +335,7 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 			}
 
 			// Center tabard / robe front vertical panel
-			if !side && dir == DirDown && hasAccent && !hasBibLayout && t > 0.14 && absPixel(s) <= 2 {
+			if !side && dir == DirDown && hasAccent && !hasBibLayout && !r.Stole && t > 0.14 && absPixel(s) <= 2 {
 				col = accent[2]
 				if lit > 0.20 {
 					col = accent[3]
@@ -394,6 +394,47 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 					}
 					if !side && dir == DirDown && t > 0.38 && t < 0.43 && au > 0.16 && au < 0.36 {
 						col = prim[1] // bib pocket seam
+					}
+				}
+			}
+
+			// Clerical stole: two vertical gold bands down the front/back (one on the side profile),
+			// with a small cross motif at chest height.
+			if r.Stole && t > 0.07 && t < 0.93 {
+				if side {
+					if u >= 0.28 && u <= 0.62 {
+						col = trim[2]
+						if lit > 0.22 {
+							col = trim[3]
+						} else if lit < -0.18 {
+							col = trim[1]
+						}
+						if math.Abs(u-0.28) < 0.05 || math.Abs(u-0.62) < 0.05 {
+							col = trim[1]
+						}
+					}
+				} else if dir == DirDown || dir == DirUp {
+					for _, c := range []float64{-0.34, 0.34} {
+						if math.Abs(u-c) <= 0.12 {
+							col = trim[2]
+							if lit > 0.22 {
+								col = trim[3]
+							} else if lit < -0.18 {
+								col = trim[1]
+							}
+							if math.Abs(math.Abs(u-c)-0.12) < 0.045 {
+								col = trim[1] // stole edge trim
+							}
+							if dir == DirDown {
+								// small gold cross on both stole bands
+								if math.Abs(u-c) < 0.035 && t > 0.24 && t < 0.36 {
+									col = trim[3]
+								}
+								if math.Abs(t-0.29) < 0.025 && math.Abs(u-c) <= 0.085 {
+									col = trim[3]
+								}
+							}
+						}
 					}
 				}
 			}
@@ -526,6 +567,9 @@ func resolveEquippedRecipes(avatar data.AvatarSpec) map[EquipmentSlot]data.GearR
 	case "mage_robe", "scholar_robe":
 		lookup(SlotGloves, "mage_gloves")
 		lookup(SlotShoes, "mage_boots")
+	case "bishop_robe":
+		lookup(SlotGloves, "bishop_gloves")
+		lookup(SlotShoes, "bishop_boots")
 	case "tavern_overalls":
 		lookup(SlotShoes, "commoner_boots")
 	}

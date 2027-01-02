@@ -225,3 +225,28 @@ recipes:
     thickness: 1.0
     primary_ramp: [0x3A251B, 0x5E3D28, 0x8C5C3C]
     trim_ramp: [0x2A1912, 0x452A1C, 0x6B4630]
+
+  # --- P0 NPC: Bishop white/ivory alb robe + gold stole ---
+  - id: bishop_robe
+    slot: full_body
+    thickness: 1.25
+    collar: high
+    sleeve: full
+    hem: robe
+    belt: true
+    pauldrons: false
+    stole: true
+    primary_ramp: [0xB7B1A4, 0xE6E1D6, 0xFAF7F0]   # white/ivory alb
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]      # gold stole/collar/hem
+
+  - id: bishop_boots
+    slot: shoes
+    thickness: 1.0
+    primary_ramp: [0x8F877A, 0xC7BFB0, 0xEDE6D8]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  - id: bishop_gloves
+    slot: gloves
+    thickness: 0.8
+    primary_ramp: [0xB7B1A4, 0xE6E1D6, 0xFAF7F0]
+    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]

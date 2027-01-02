@@ -347,7 +347,7 @@ func TestHatClippingRemovesCrownAndKeepsFringe(t *testing.T) {
 }
 
 func TestHatClippingCompositeNeverPokesAboveBrim(t *testing.T) {
-	caps := []string{"wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap"}
+	caps := []string{"wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap", "bishop_mitre"}
 	styles := []string{"short_spiky", "short", "long_wavy", "curly_messy", "slicked_back", "parted", "ponytail"}
 	for _, hat := range caps {
 		for _, style := range styles {

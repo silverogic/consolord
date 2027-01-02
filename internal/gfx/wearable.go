@@ -78,7 +78,7 @@ func (l EquipmentLoadout) Get(slot EquipmentSlot) string {
 // Robes and long coats (including Mage default "mage_robe") use SlotFullBody.
 func LookupOutfitSlot(outfitID string) EquipmentSlot {
 	switch outfitID {
-	case "mage_robe", "scholar_robe", "captain_coat":
+	case "mage_robe", "scholar_robe", "captain_coat", "bishop_robe":
 		return SlotFullBody
 	case "tavern_overalls":
 		return SlotTop
@@ -360,7 +360,7 @@ func LookupHeadWearable(id string) WearableDef {
 		return WearableDef{ID: id, Mode: WearModeFullHelm, HideHair: true, HideHeadBase: true}
 	case "ranger_hood":
 		return WearableDef{ID: id, Mode: WearModeHood, HideHair: true, HideHeadBase: false}
-	case "wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap":
+	case "wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap", "bishop_mitre":
 		return WearableDef{ID: id, Mode: WearModeCap, ClipHairAbove: LegacyWearableSockets.BrowLineY, OffsetY: -3}
 	default:
 		return WearableDef{ID: id, Mode: WearModeHair}
@@ -370,7 +370,7 @@ func LookupHeadWearable(id string) WearableDef {
 // LookupOutfitWearable returns the wearing specification for any outfit/armor part ID.
 func LookupOutfitWearable(id string) WearableDef {
 	switch id {
-	case "mage_robe", "scholar_robe", "captain_coat":
+	case "mage_robe", "scholar_robe", "captain_coat", "bishop_robe":
 		return WearableDef{ID: id, Mode: WearModeRobe, HideUnderwear: true}
 	case "":
 		return WearableDef{ID: id, Mode: WearModeTunic, HideUnderwear: false}

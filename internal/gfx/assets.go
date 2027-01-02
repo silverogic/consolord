@@ -151,7 +151,7 @@ func LoadAssets() (*Assets, error) {
 		"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
 		"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
-		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
+		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 	} {
 		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/props/%s.png", id), bevelSkipProp(id)); im != nil {
 			a.Props[id] = im

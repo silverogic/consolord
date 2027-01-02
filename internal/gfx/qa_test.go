@@ -461,7 +461,7 @@ func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
 	for _, id := range []string{
 		"tree", "fountain", "well", "cart", "crates", "haystack", "chest", "campfire", "boulder", "ruin_pillar", "quest_board",
 		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
-		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font",
+		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 	} {
 		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
 	}
@@ -567,7 +567,7 @@ func TestAllPaperDollPNGPartsEmbedded(t *testing.T) {
 	expected := map[string][]string{
 		"body":   {"base_idle", "base_walk1", "base_walk_mid", "base_walk2", "base_idle_down", "base_walk1_down", "base_walk_mid_down", "base_walk2_down", "base_attack"},
 		"face":   {"calm", "determined", "cheerful", "white_beard", "brown_beard", "spectacles", "mustache"},
-		"head":   {"short_cut", "short_brown", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap"},
+		"head":   {"short_cut", "short_brown", "long_wave", "ponytail", "straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap", "bishop_mitre"},
 		"outfit": {"knight_plate", "archer_tunic", "merchant_coat", "mage_robe", "miller_tunic", "smith_apron", "captain_coat", "scholar_robe"},
 		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "grip"},
 	}
@@ -733,6 +733,8 @@ func TestWearableEngineRulesAnd4DirFacing(t *testing.T) {
 		"assets/sprites/paperdoll/outfit/knight_plate_up.png",
 		"assets/sprites/paperdoll/head/iron_helm_up.png",
 		"assets/sprites/paperdoll/head/wizard_hat_up.png",
+		"assets/sprites/paperdoll/head/bishop_mitre.png",
+		"assets/sprites/paperdoll/head/bishop_mitre_up.png",
 		"assets/sprites/paperdoll/back/knight_cape.png",
 		"assets/sprites/paperdoll/back/knight_cape_up.png",
 		"assets/sprites/paperdoll/back/traveler_pack_up.png",

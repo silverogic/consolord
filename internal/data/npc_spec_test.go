@@ -268,9 +268,17 @@ func TestPresetTableEntriesAreValid(t *testing.T) {
 			t.Errorf("preset %s produced invalid avatar: %v", preset.Name, err)
 		}
 	}
-	for _, id := range NpcPresetGapAssets() {
-		if npcPresetGapAssets[id] == "" {
-			t.Errorf("gap asset %q has no declaration reason", id)
+	if gaps := NpcPresetGapAssets(); len(gaps) != 0 {
+		t.Errorf("all P0 preset assets should exist now, remaining declared gaps: %v", gaps)
+	}
+	// Verify the P0 preset outfits/gear recipes really exist in the recipe book.
+	book, err := LoadGearRecipes()
+	if err != nil {
+		t.Fatalf("LoadGearRecipes: %v", err)
+	}
+	for _, id := range []string{"tavern_overalls", "tavern_overalls_bottom", "commoner_boots", "bishop_robe", "bishop_boots", "bishop_gloves"} {
+		if _, ok := book.ByID[id]; !ok {
+			t.Errorf("missing P0 gear recipe %q", id)
 		}
 	}
 }

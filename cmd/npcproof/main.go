@@ -20,9 +20,10 @@ import (
 var dirs = []gfx.FacingDir{gfx.DirDown, gfx.DirRight, gfx.DirUp, gfx.DirLeft}
 
 type sheetRow struct {
-	label string
-	body  string
-	bald  bool
+	label   string
+	body    string
+	bald    bool
+	noBeard bool
 }
 
 func main() {
@@ -54,6 +55,7 @@ func main() {
 			{label: "balanced", body: "balanced"},
 			{label: presetBody + "_bald", body: presetBody, bald: true},
 			{label: "balanced_bald", body: "balanced", bald: true},
+			{label: "balanced_bald_clean", body: "balanced", bald: true, noBeard: true},
 		}
 		for _, sz := range []struct {
 			suffix string
@@ -94,8 +96,9 @@ func composeSheet(base data.AvatarSpec, rows []sheetRow, cellW, cellH int) (*ima
 				av.HairStyle = "bald"
 				av.Headgear = "none"
 				av.Head = "bald"
-				if av.Beard == "" {
+				if av.Beard == "" || row.noBeard {
 					av.Beard = "none"
+					av.BeardColor = ""
 				}
 			}
 			pose := gfx.MotionPose{Action: gfx.MotionIdle, Frame: "idle", Facing: dir, ScaleY: 1}

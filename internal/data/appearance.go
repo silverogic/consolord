@@ -49,7 +49,7 @@ func (s AvatarSpec) Appearance() AvatarSpec {
 	}
 	if s.Headgear == "" {
 		switch s.Head {
-		case "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "straw_hat", "scholar_cap":
+		case "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "straw_hat", "scholar_cap", "bishop_mitre":
 			s.Headgear = s.Head
 		default:
 			s.Headgear = "none"

@@ -524,6 +524,18 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					fb.FillRect(ax+2, ay+2, 4, 3, ColWaterLight)
 				})
 			}
+			// P0 pulpit prop centered in front of the altar (11,2), facing the nave.
+			if tx == 11 && ty == 2 {
+				emitChapelProp("chapel_pulpit", tx, ty, px, py, func() {
+					fb.DrawContactShadow(ax+4, ay+7, 8, 2)
+					fb.FillRect(ax-1, ay-3, 18, 12, ColInk)
+					fb.FillRect(ax, ay-2, 16, 10, ColWoodMid)
+					fb.FillRect(ax+1, ay-1, 14, 3, ColGoldDark)
+					fb.FillRect(ax+2, ay-1, 12, 2, ColCrimson)
+					fb.FillRect(ax+4, ay+3, 2, 4, ColGoldBright)
+					fb.FillRect(ax+2, ay+4, 6, 2, ColGoldBright)
+				})
+			}
 		}
 	}
 
