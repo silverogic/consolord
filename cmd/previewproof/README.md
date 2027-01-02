@@ -29,19 +29,25 @@ go run ./cmd/previewproof -out proof/viewport-preview -preset full
 # QA fail 조합 발견 시 비정상 종료 코드(2) 반환 (CI 게이트용)
 go run ./cmd/previewproof -out proof/viewport-preview -fail-on-anomaly
 
-# 장비 P1 프리셋: 6슬롯 레시피·클래스·4방향·4체형·아이템·P0 NPC(선술집 주인/주교) + bald 검증
-go run ./cmd/previewproof -out proof/gear-p1/previewproof -preset gear -fail-on-anomaly
+# 장비 P2 프리셋: 6슬롯 레시피·변형(도시/등급/마모/문양)·클래스·4방향·4체형·아이템·P0 NPC + bald 검증
+go run ./cmd/previewproof -out proof/gear-p2/previewproof -preset gear -fail-on-anomaly
 ```
 
-## `-preset gear` 구성 (P1)
+## `-preset gear` 구성 (P2)
 
 - `class`: 플레이어 4직업(기사/궁수/상인/마법사) + 바인딩된 모든 의상 레시피 착용 정면
-- `dir4`: 모든 의상의 down/right/up/left 4방향
-- `body`: balanced/compact/broad/tall 4체형 × 대표 의상(knight_plate, tavern_overalls, bishop_robe)
-- `item`: 장비 아이템 연동(망토/가방 별칭, 신발, 무기)
+- `dir4`: 모든 의상의 down/right/up/left 4방향 + bald 기사 4방향 검증 케이스
+- `body`: balanced/compact/broad/tall 4체형 × 대표 의상(knight_plate, tavern_overalls, bishop_robe) + bald 4체형 검증 케이스
+- `item`: 장비 아이템 연동(망토/가방 별칭, 신발, 무기) + 명시 변형(`guard_uniform_<city>`, `knight_plate_gold/worn/heraldic`, `tavern_overalls_worn`, `pack_<variant>`)
 - `motion`: 걷기(stride0)/공격 자세의 장비 착용
 - `edge`/`npc`: P0 NPC(tavern_keeper, bishop) 프리셋 + bald(머리카락·수염·머리장식 없음) down/right/up/left 검증
 - 추가 산출물: `viewport_gear_npc_sheet.png` (NPC P0 프리셋 & bald 240px 시트)
+
+## 240/400px 스케일 정책 (P2)
+
+- 72px/160px 기준 원본은 `128×160` (`scale=2`, 논리 64×80 셀) 이며, 탐험 HUD는 정수/반정수 스케일 정책(`render_policy.go`)을 따른다.
+- 240/320/400 프리뷰 단계는 단일 `320×400` 상세 소스(`RenderAvatarCPU scale=5`)에서 nearest로 표시 박스에 맞춘다. 이 2.5× 상세 소스는 P2에서 유지하며(게임 런타임 경로 불변), 진짜 1px 디테일 캔버스(옵션 B `DetailScale`)는 P3 범위로 남긴다.
+- 72px↔400px 정규화 bbox/발 기준선 이탈은 `viewport_scale_inconsistency`로 경고 집계하며, `-preset gear -fail-on-anomaly` 게이트에서 fail 0을 유지한다.
 
 ## 생성 산출물
 

@@ -42,18 +42,18 @@ func main() {
 		if bt == "all" {
 			for _, b := range gfx.AllBodyTypes {
 				sub := filepath.Join(*generateGearDir, b)
-				n, err := gfx.BakeAllGearAssets(sub, b)
+				n, err := gfx.BakeGearMatrix(sub, b)
 				if err != nil {
-					log.Fatalf("BakeAllGearAssets(%s) failed: %v", b, err)
+					log.Fatalf("BakeGearMatrix(%s) failed: %v", b, err)
 				}
-				log.Printf("Baked %d %dx%d %s gear PNGs in %s\n", n, 128, 160, b, sub)
+				log.Printf("Baked %d %dx%d %s gear PNGs (BakeGearMatrix) in %s\n", n, 128, 160, b, sub)
 			}
 		} else {
-			n, err := gfx.BakeAllGearAssets(*generateGearDir, bt)
+			n, err := gfx.BakeGearMatrix(*generateGearDir, bt)
 			if err != nil {
-				log.Fatalf("BakeAllGearAssets(%s) failed: %v", bt, err)
+				log.Fatalf("BakeGearMatrix(%s) failed: %v", bt, err)
 			}
-			log.Printf("Baked %d %dx%d %s gear PNGs in %s\n", n, 128, 160, bt, *generateGearDir)
+			log.Printf("Baked %d %dx%d %s gear PNGs (BakeGearMatrix) in %s\n", n, 128, 160, bt, *generateGearDir)
 		}
 	}
 	if !handled {

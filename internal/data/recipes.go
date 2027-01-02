@@ -67,8 +67,8 @@ type TrimSpec struct {
 // Variants are opt-in only: there is no implicit cartesian product of axes.
 type GearVariant struct {
 	ID         string            `yaml:"id"`
-	Overrides  map[string]string `yaml:"tokens,omitempty"`  // primary_token / trim_token / accent_token / pattern_token
-	Wear       string            `yaml:"wear,omitempty"`    // wear.kind override
+	Overrides  map[string]string `yaml:"tokens,omitempty"` // primary_token / trim_token / accent_token / pattern_token
+	Wear       string            `yaml:"wear,omitempty"`   // wear.kind override
 	WearAmount float64           `yaml:"wear_amount,omitempty"`
 	Emblem     string            `yaml:"emblem,omitempty"` // emblem override
 	Tags       []string          `yaml:"tags,omitempty"`

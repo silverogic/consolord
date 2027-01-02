@@ -399,20 +399,20 @@ type GearMeasurementCatalog struct {
 
 // GearCatalog is the deterministic catalog.json document.
 type GearCatalog struct {
-	SchemaVersion      int                      `json:"schema_version"`
-	Tool               string                   `json:"tool"`
-	Measurement        GearMeasurementCatalog   `json:"measurement"`
-	BaseRecipeCount    int                      `json:"base_recipe_count"`
-	VariantCount       int                      `json:"variant_count"`
-	RecipeCount        int                      `json:"recipe_count"` // base + variants (rendered recipe instances)
-	TokenCount         int                      `json:"token_count"`
-	Tokens             []GearTokenCatalogEntry  `json:"tokens"`
-	Recipes            []GearRecipeCatalogEntry `json:"recipes"`
-	Variants           []GearRecipeCatalogEntry `json:"variants,omitempty"`
-	QAChecklist        []string                 `json:"qa_checklist"`
-	QA                 GearQASummary            `json:"qa"`
-	Sheets             []string                 `json:"sheets"`
-	Tests              []string                 `json:"tests"`
+	SchemaVersion   int                      `json:"schema_version"`
+	Tool            string                   `json:"tool"`
+	Measurement     GearMeasurementCatalog   `json:"measurement"`
+	BaseRecipeCount int                      `json:"base_recipe_count"`
+	VariantCount    int                      `json:"variant_count"`
+	RecipeCount     int                      `json:"recipe_count"` // base + variants (rendered recipe instances)
+	TokenCount      int                      `json:"token_count"`
+	Tokens          []GearTokenCatalogEntry  `json:"tokens"`
+	Recipes         []GearRecipeCatalogEntry `json:"recipes"`
+	Variants        []GearRecipeCatalogEntry `json:"variants,omitempty"`
+	QAChecklist     []string                 `json:"qa_checklist"`
+	QA              GearQASummary            `json:"qa"`
+	Sheets          []string                 `json:"sheets"`
+	Tests           []string                 `json:"tests"`
 }
 
 // GearQAChecklist documents the automated QA gates (existing + P2 additions).

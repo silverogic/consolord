@@ -1,9 +1,8 @@
-﻿package gfx
+package gfx
 
 import (
 	"fmt"
 	"image"
-	"image/png"
 	"os"
 	"path/filepath"
 
@@ -288,48 +287,50 @@ func RenderEquippedBodyCPU(avatar data.AvatarSpec, pose MotionPose, charSpec Cha
 	return c.NRGBA
 }
 
-// BakeAllGearAssets bakes all YAML gear recipes into 128x160 PNGs under outDir/<slot>/<id><dir>.png.
-func BakeAllGearAssets(outDir, bodyType string) (int, error) {
-	book, err := data.LoadGearRecipes()
+// BakeGearMatrix delegates build-time layer baking to the P2 pipeline so
+// exported PNGs (including explicit variants) share the same render + QA path
+// as `cmd/generate-gear`. Output layout: outDir/<slot>/<id><dir>.png.
+func BakeGearMatrix(outDir, bodyType string) (int, error) {
+	bt := bodyType
+	if bt == "" {
+		bt = "balanced"
+	}
+	res, err := BuildGearPipeline(GearPipelineOptions{
+		BodyTypes: []string{bt},
+		Dirs:      []string{"right", "down", "up"},
+		Variants:  []string{"all"},
+	})
 	if err != nil {
 		return 0, err
 	}
-	spec := GetSpecForBodyType(bodyType)
-	dirs := []struct {
-		suffix string
-		dir    FacingDir
-	}{
-		{"", DirRight},
-		{"_down", DirDown},
-		{"_up", DirUp},
+	if res.QA.Failures > 0 {
+		return 0, fmt.Errorf("gear matrix QA failed: failures=%d (first: %+v)", res.QA.Failures, res.QA.Issues[0])
 	}
-
 	count := 0
-	for _, r := range book.Recipes {
-		slotDir := filepath.Join(outDir, r.Slot)
+	for _, l := range res.Layers {
+		slotDir := filepath.Join(outDir, l.Slot)
 		if err := os.MkdirAll(slotDir, 0755); err != nil {
 			return count, err
 		}
-		for _, d := range dirs {
-			im := RenderGearLayerCPU(r, MotionPose{Action: MotionIdle, Facing: d.dir, ScaleY: 1}, spec)
-			// Warm pure-black outline to ColInk (#231B17) for embedded PNG compliance
-			for i := 0; i < len(im.Pix); i += 4 {
-				if im.Pix[i+3] == 255 && im.Pix[i] < 26 && im.Pix[i+1] < 26 && im.Pix[i+2] < 26 {
-					im.Pix[i], im.Pix[i+1], im.Pix[i+2] = ui.ColInk.R, ui.ColInk.G, ui.ColInk.B
-				}
-			}
-			p := filepath.Join(slotDir, fmt.Sprintf("%s%s.png", r.ID, d.suffix))
-			f, err := os.Create(p)
-			if err != nil {
-				return count, err
-			}
-			if err := png.Encode(f, im); err != nil {
-				f.Close()
-				return count, err
-			}
-			f.Close()
-			count++
+		p := filepath.Join(slotDir, filepath.Base(filepath.FromSlash(l.RelPath)))
+		f, err := os.Create(p)
+		if err != nil {
+			return count, err
 		}
+		if _, err := f.Write(l.PNG); err != nil {
+			f.Close()
+			return count, err
+		}
+		if err := f.Close(); err != nil {
+			return count, err
+		}
+		count++
 	}
 	return count, nil
+}
+
+// BakeAllGearAssets is retained for backward compatibility (cmd/generate-assets
+// -generate-gear); it now delegates to BakeGearMatrix.
+func BakeAllGearAssets(outDir, bodyType string) (int, error) {
+	return BakeGearMatrix(outDir, bodyType)
 }
