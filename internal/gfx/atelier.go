@@ -232,6 +232,10 @@ func strideNumber(frame string) int {
 	return -1
 }
 func (c portrait) legs(k lookKey, b build, side bool) {
+	if isSitFrame(k.frame) {
+		c.sitLegs(k, b, side)
+		return
+	}
 	phase := strideNumber(k.frame)
 	for i := 0; i < 2; i++ {
 		sign := 2*i - 1
@@ -303,12 +307,21 @@ func (a *atelier) paint(k lookKey) *image.NRGBA {
 	if side {
 		b.shoulders -= 3
 	}
+	sit := isSitFrame(k.frame)
+	if sit {
+		b = sitAdjustBuild(b)
+	}
 	torso := k.offsets[1]
 	tx := 32 + torso.X
 	w := b.shoulders
 	arm := k.offsets[3]
 	hand := image.Pt(32+w/2-3, b.hand).Add(arm)
 	left := image.Pt(32-w/2+3, b.hand).Add(k.offsets[2])
+	if sit {
+		lh, rh := sitHandTargets(k, b)
+		left = lh.Add(k.offsets[2])
+		hand = rh.Add(arm)
+	}
 	if s.Weapon == "archer_bow" && k.frame == "attack" {
 		left = image.Pt(hand.X-10-int(math.Round(float64(k.angle)/5)), hand.Y)
 	}
@@ -364,7 +377,11 @@ func (a *atelier) paint(k lookKey) *image.NRGBA {
 			c.line(x, b.neck+7, p.X, p.Y, 3, outline)
 			c.line(x, b.neck+7, p.X, p.Y, 2, skin[2])
 		}
-		c.stamp("pants"+view(k), 32, b.waist-5, w*2/3, 10, nil)
+		pantsH := 10
+		if sit {
+			pantsH = 6
+		}
+		c.stamp("pants"+view(k), 32, b.waist-5, w*2/3, pantsH, nil)
 		c.stamp("shirt"+view(k), tx, b.neck-2+torso.Y, w, b.waist-b.neck+1-torso.Y, nil)
 	} else {
 		for _, p := range []image.Point{left, hand} {
