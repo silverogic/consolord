@@ -88,13 +88,15 @@ func (a archSpec) center() (float64, float64) {
 	return float64(a.cx), float64(a.topY+a.botY) / 2
 }
 
-// archDoorway paints a recessed arched door opening sized for the 40x48 HD
-// door FX plus its architectural surround (stone voussoirs or heavy oak
-// jambs), a dark interior void, and a stone doorstep.
-func (c *bldCanvas) archDoorway(sp archSpec, timber bool) {
-	// Surround ring = outer arch grown by `grow`, minus the opening itself.
-	grow := 6
-	outer := archSpec{cx: sp.cx, topY: sp.topY - grow/2, botY: sp.botY + grow/2, ow: sp.ow + grow, archH: sp.archH + grow/2, pointed: sp.pointed}
+// grown returns the arch spec expanded by grow pixels for surround rings.
+func (a archSpec) grown(grow int) archSpec {
+	return archSpec{cx: a.cx, topY: a.topY - grow/2, botY: a.botY + grow/2, ow: a.ow + grow, archH: a.archH + grow/2, pointed: a.pointed}
+}
+
+// archFrame paints the architectural surround ring around an arched opening
+// (dressed stone voussoirs or heavy oak jambs) with a warm ink outline.
+func (c *bldCanvas) archFrame(sp archSpec, timber bool, grow int) {
+	outer := sp.grown(grow)
 	inRing := func(x, y int) bool { return outer.inside(x, y) && !sp.inside(x, y) }
 
 	// Fill the surround.
@@ -146,6 +148,13 @@ func (c *bldCanvas) archDoorway(sp archSpec, timber bool) {
 			}
 		}
 	}
+}
+
+// archDoorway paints a recessed arched door opening sized for the 40x48 HD
+// door FX plus its architectural surround, a dark interior void, and a stone
+// doorstep.
+func (c *bldCanvas) archDoorway(sp archSpec, timber bool) {
+	c.archFrame(sp, timber, 6)
 
 	// Dark recessed interior void (kept above the harsh-black QA threshold).
 	for y := sp.topY; y <= sp.botY; y++ {
@@ -554,6 +563,378 @@ func renderTavernArt() *image.RGBA {
 	return c.img
 }
 
+// ---------------------------------------------------------------------------
+// P2 helpers: round windows, rose window, arrow slits, awning, crane, flag,
+// anvil and forge glow.
+// ---------------------------------------------------------------------------
+
+// disc fills a solid circle.
+func (c *bldCanvas) disc(cx, cy, r int, col color.RGBA) {
+	for y := cy - r; y <= cy+r; y++ {
+		for x := cx - r; x <= cx+r; x++ {
+			if (x-cx)*(x-cx)+(y-cy)*(y-cy) <= r*r {
+				c.px(x, y, col)
+			}
+		}
+	}
+}
+
+// pointedWindow paints a tall lancet window with a pointed arch head.
+func (c *bldCanvas) pointedWindow(cx, topY, botY, ow int, timber, lit bool) {
+	sp := archSpec{cx: cx, topY: topY, botY: botY, ow: ow, archH: 12, pointed: true}
+	c.archFrame(sp, timber, 4)
+	glass := colBldGlass
+	if lit {
+		glass = colBldLit
+	}
+	for y := sp.topY; y <= sp.botY; y++ {
+		for x := sp.cx - sp.ow; x <= sp.cx+sp.ow; x++ {
+			if sp.inside(x, y) {
+				c.px(x, y, glass)
+			}
+		}
+	}
+	// Central mullion below the arch spring.
+	for y := sp.topY + sp.archH; y <= sp.botY; y++ {
+		c.px(sp.cx, y, colOakDark)
+		c.px(sp.cx-1, y, colOakDark)
+	}
+	// Sill.
+	c.rect(sp.cx-ow-2, sp.botY+1, ow*2+4, 2, colWallCap)
+	c.rect(sp.cx-ow-2, sp.botY+3, ow*2+4, 1, colWallShadow)
+}
+
+// roseWindow paints a circular stained-glass rose window: cap-stone ring,
+// dark glazing, radial oak tracery and a brass hub.
+func (c *bldCanvas) roseWindow(cx, cy, r int) {
+	c.disc(cx, cy, r+2, colWallInk)
+	c.disc(cx, cy, r+1, colWallCap)
+	c.disc(cx, cy, r, colBldGlass)
+	// Tracery spokes.
+	for i := 0; i < 8; i++ {
+		ang := float64(i) * math.Pi / 4
+		for d := 2; d < r-1; d++ {
+			x := cx + int(math.Round(math.Cos(ang)*float64(d)))
+			y := cy + int(math.Round(math.Sin(ang)*float64(d)))
+			c.px(x, y, colOakDark)
+		}
+	}
+	// Outer ring glazing segments.
+	for i := 0; i < 12; i++ {
+		ang := float64(i)*math.Pi/6 + math.Pi/12
+		for d := r - 4; d < r; d++ {
+			x := cx + int(math.Round(math.Cos(ang)*float64(d)))
+			y := cy + int(math.Round(math.Sin(ang)*float64(d)))
+			if c.hash(x, y)%2 == 0 {
+				c.px(x, y, colBldLit)
+			}
+		}
+	}
+	c.disc(cx, cy, 2, colBrass)
+	c.px(cx, cy, colOakInk)
+}
+
+// arrowSlit paints a narrow stone-framed arrow slit (watchtower shaft).
+func (c *bldCanvas) arrowSlit(cx, topY, botY int) {
+	c.rect(cx-3, topY-3, 7, botY-topY+7, colWallInk)
+	c.rect(cx-2, topY-2, 5, botY-topY+5, colWallMid)
+	c.rect(cx-1, topY, 3, botY-topY, colBldDeep)
+	c.rect(cx-3, botY+4, 7, 2, colWallCap)
+}
+
+// awning paints a striped shop awning with a scalloped lower edge.
+func (c *bldCanvas) awning(x0, x1, y, h int) {
+	for x := x0; x < x1; x++ {
+		stripe := (x - x0) / 10 % 2
+		col := colWallMidWarm
+		if stripe == 1 {
+			col = colOakLight
+		}
+		// Scalloped bottom: drop 3px at stripe centres.
+		drop := 0
+		if (x-x0)%10 < 3 {
+			drop = 3
+		}
+		c.rect(x, y, 1, h-drop, col)
+		c.rect(x, y+h-drop, 1, drop, colOakDark) // scallop shadow
+		c.px(x, y, colWallInk)                    // top attachment shadow line
+	}
+}
+
+// craneJib paints a simple dockside crane silhouette behind a building:
+// mast, angled jib, brace, rope and hook. Drawn before walls so the mast
+// disappears behind the roofline.
+func (c *bldCanvas) craneJib(cx, mastTop, mastBot, jibY int) {
+	// Mast.
+	c.rect(cx-3, mastTop, 7, mastBot-mastTop, colOakInk)
+	c.rect(cx-2, mastTop, 5, mastBot-mastTop, colOakDark)
+	c.rect(cx-2, mastTop, 1, mastBot-mastTop, colOakLight)
+	// Jib arm reaching left over the warehouse.
+	c.rect(cx-70, jibY, 74, 6, colOakInk)
+	c.rect(cx-69, jibY+1, 72, 4, colOakDark)
+	c.rect(cx-69, jibY+1, 72, 1, colOakLight)
+	// Diagonal brace from mast top to jib tip.
+	for i := 0; i < 26; i++ {
+		x := cx - 4 - i*2
+		y := jibY - i/3
+		if x < cx-70 {
+			break
+		}
+		c.px(x, y, colOakDark)
+		c.px(x, y+1, colOakDark)
+	}
+	// Rope + hook at jib tip.
+	c.rect(cx-69, jibY+6, 1, 26, colOakInk)
+	c.rect(cx-71, jibY+32, 5, 6, colIronDark)
+	c.px(cx-69, jibY+38, colIronHi)
+}
+
+// flagPole paints a flag on a pole (watchtower crown).
+func (c *bldCanvas) flagPole(cx, topY, botY int) {
+	c.rect(cx-1, topY, 3, botY-topY, colIronDark)
+	c.px(cx, topY-1, colBrass)
+	// Pennant flying right.
+	for i := 0; i < 14; i++ {
+		h := 7 - i/3
+		for j := 0; j < h; j++ {
+			col := colRose
+			if j == h-1 {
+				col = colRoseDark
+			}
+			c.px(cx+2+i, topY+1+j, col)
+		}
+	}
+}
+
+// anvil paints a small anvil silhouette (smithy foreground detail).
+func (c *bldCanvas) anvil(cx, baseY int) {
+	c.rect(cx-8, baseY-3, 16, 3, colIronDark)
+	c.rect(cx-5, baseY-9, 10, 6, colIronMid)
+	c.rect(cx-8, baseY-12, 16, 3, colIronDark)
+	c.rect(cx-8, baseY-12, 16, 1, colIronHi)
+	c.rect(cx-2, baseY-9, 4, 6, colIronDark) // waist
+}
+
+// forgeInterior repaints an arch doorway's void as a glowing forge mouth:
+// hot gradient with ember pixels (smithy).
+func (c *bldCanvas) forgeInterior(sp archSpec) {
+	for y := sp.topY; y <= sp.botY; y++ {
+		for x := sp.cx - sp.ow; x <= sp.cx+sp.ow; x++ {
+			if !sp.inside(x, y) {
+				continue
+			}
+			t := float64(y-sp.topY) / float64(max(1, sp.botY-sp.topY))
+			var col color.RGBA
+			switch {
+			case t < 0.25:
+				col = color.RGBA{0x4A, 0x26, 0x18, 0xFF}
+			case t < 0.6:
+				col = color.RGBA{0x8A, 0x46, 0x22, 0xFF}
+			default:
+				col = color.RGBA{0xE0, 0x86, 0x36, 0xFF}
+			}
+			if c.hash(x, y)%7 == 0 {
+				col = colBrass
+			} else if c.hash(x+3, y)%11 == 0 {
+				col = color.RGBA{0xF5, 0xC4, 0x6A, 0xFF}
+			}
+			c.px(x, y, col)
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
+// P2 buildings.
+// ---------------------------------------------------------------------------
+
+// Chapel: symmetric stone chapel, 256x240, pointed portal + rose window.
+var chapelDoorSpec = archSpec{cx: 128, topY: 176, botY: 210, ow: 20, archH: 14, pointed: true}
+
+func renderChapelArt() *image.RGBA {
+	const W, H = 256, 240
+	c := newBldCanvas(W, H, 37)
+
+	// Steep gable roof.
+	c.gableRoof(128, 22, 100, 122, false)
+
+	// Foundation first (doorstep draws on top).
+	c.foundation(16, 240, 210, 239)
+
+	// Masonry walls + corner buttresses.
+	c.stoneWall(24, 100, 232, 210, 5)
+	for _, bx := range []int{28, 216} {
+		c.stoneWall(bx, 114, bx+12, 210, bx)
+		c.rect(bx-1, 110, 14, 4, colWallCap)
+		c.rect(bx-1, 110, 14, 1, colWallInk)
+	}
+	c.quoins(24, 100, 208, 110)
+
+	// Rose window + flanking lancets on the upper wall.
+	c.roseWindow(128, 128, 15)
+	c.pointedWindow(66, 150, 192, 9, false, false)
+	c.pointedWindow(190, 150, 192, 9, false, false)
+
+	// Pointed portal doorway (DoorStyleChapel double doors).
+	c.archDoorway(chapelDoorSpec, false)
+
+	// Stone gable cross.
+	c.rect(126, 24, 4, 16, colBrass)
+	c.rect(120, 28, 16, 4, colBrass)
+	c.rect(126, 24, 1, 16, colOakInk)
+
+	// Corner pinnacle blocks on the eaves.
+	for _, px := range []int{22, 232} {
+		c.rect(px, 96, 8, 10, colWallMid)
+		c.rect(px+1, 94, 6, 3, colWallCap)
+		c.px(px+3, 92, colBrass)
+	}
+
+	return c.img
+}
+
+// Smithy: forge-fronted workshop, 272x216, glowing forge mouth + anvil.
+var smithyDoorSpec = archSpec{cx: 136, topY: 138, botY: 188, ow: 34, archH: 16}
+
+func renderSmithyArt() *image.RGBA {
+	const W, H = 272, 216
+	c := newBldCanvas(W, H, 41)
+
+	c.gableRoof(136, 20, 92, 126, true)
+	c.foundation(16, 256, 188, 215)
+
+	// Half-timbered walls.
+	c.plasterWall(22, 96, 250, 188)
+	c.oakBeamH(22, 250, 96, 5)
+	c.oakBeamH(22, 250, 140, 4)
+	for _, px := range []int{30, 76, 122, 168, 214, 244} {
+		c.oakBeamV(px, 96, 188, 5)
+	}
+	c.quoins(22, 96, 228, 92)
+	c.eaveBeam(18, 254, 90, 6)
+
+	// Small windows on the upper floor.
+	c.window(52, 106, 20, 18, false, false)
+	c.window(196, 106, 20, 18, false, false)
+
+	// Wide forge mouth + glowing interior + anvil.
+	c.archDoorway(smithyDoorSpec, true)
+	c.forgeInterior(smithyDoorSpec)
+	c.anvil(196, 190)
+
+	// Big forge chimney with smoke slot.
+	c.chimney(52, 30, 100, 24)
+
+	return c.img
+}
+
+// Market hall: long low arcaded hall, 288x150, awning + hanging sign.
+var marketDoorSpec = archSpec{cx: 144, topY: 102, botY: 126, ow: 24, archH: 10}
+
+func renderMarketArt() *image.RGBA {
+	const W, H = 288, 150
+	c := newBldCanvas(W, H, 53)
+
+	// Shallow gable roof.
+	c.gableRoof(144, 54, 82, 140, false)
+	c.foundation(14, 274, 126, 149)
+
+	// Stone-ish hall walls (lighter coursing reads as a market hall).
+	c.stoneWall(18, 82, 270, 126, 77)
+	c.quoins(18, 82, 252, 44)
+	c.oakBeamH(18, 270, 82, 4)
+
+	// Small upper windows flanking the centre.
+	c.window(52, 84, 18, 16, false, false)
+	c.window(218, 84, 18, 16, false, false)
+	c.window(136, 86, 16, 10, false, false)
+
+	// Central doorway.
+	c.archDoorway(marketDoorSpec, true)
+
+	// Twin shop awnings flanking the doorway (stall canopies).
+	c.awning(34, 110, 102, 14)
+	c.awning(178, 254, 102, 14)
+
+	return c.img
+}
+
+// Dock warehouse: wide masonry cargo hall, 320x200, double cargo doors + crane.
+var dockDoorSpec = archSpec{cx: 160, topY: 126, botY: 172, ow: 46, archH: 14}
+
+func renderDockWarehouseArt() *image.RGBA {
+	const W, H = 320, 200
+	c := newBldCanvas(W, H, 67)
+
+	// Low-pitch gable roof.
+	c.gableRoof(160, 62, 96, 148, false)
+	c.foundation(12, 308, 172, 199)
+
+	// Heavy masonry walls.
+	c.stoneWall(16, 100, 304, 172, 91)
+	c.quoins(16, 100, 288, 72)
+	c.oakBeamH(16, 304, 100, 4)
+	c.eaveBeam(14, 306, 94, 5)
+
+	// Small high windows.
+	c.window(48, 112, 18, 16, false, false)
+	c.window(254, 112, 18, 16, false, false)
+
+	// Big cargo doorway + stacked crates beside it.
+	c.archDoorway(dockDoorSpec, false)
+	c.rect(236, 156, 16, 14, colOakDark)
+	c.rect(236, 156, 16, 2, colOakInk)
+	c.rect(240, 150, 14, 8, colOakMid)
+	c.rect(240, 150, 14, 2, colOakInk)
+	c.rect(254, 162, 12, 8, colOakShadow)
+	c.rect(254, 162, 12, 2, colOakInk)
+
+	// Dockside crane in the foreground (right side).
+	c.craneJib(292, 36, 196, 58)
+
+	return c.img
+}
+
+// Watchtower: stone shaft + timber crown, 150x240, flag + arrow slits.
+var watchtowerDoorSpec = archSpec{cx: 75, topY: 186, botY: 222, ow: 13, archH: 10}
+
+func renderWatchtowerArt() *image.RGBA {
+	const W, H = 150, 240
+	c := newBldCanvas(W, H, 71)
+
+	// Crown: steep pyramid roof + flag.
+	c.gableRoof(75, 34, 66, 52, true)
+	c.flagPole(75, 12, 34)
+
+	// Foundation first (doorstep draws on top).
+	c.foundation(36, 114, 226, 239)
+
+	// Timber crown cabin with railing.
+	c.plasterWall(36, 66, 114, 122)
+	c.oakBeamH(34, 116, 66, 5)
+	c.oakBeamH(34, 116, 118, 4)
+	for _, px := range []int{38, 72, 106} {
+		c.oakBeamV(px, 66, 122, 5)
+	}
+	c.window(62, 80, 16, 18, false, false)
+	c.window(88, 80, 16, 18, false, false)
+
+	// Stone shaft + arrow slits.
+	c.stoneWall(42, 122, 108, 226, 13)
+	c.quoins(42, 122, 66, 104)
+	// Railing along the shaft top (within the shaft face so nothing floats).
+	c.oakBeamH(44, 106, 124, 3)
+	for x := 46; x < 104; x += 8 {
+		c.rect(x, 120, 2, 6, colOakDark)
+	}
+	c.arrowSlit(75, 140, 158)
+	c.arrowSlit(75, 176, 196)
+
+	// Doorway at shaft base.
+	c.archDoorway(watchtowerDoorSpec, false)
+
+	return c.img
+}
+
 // RenderBuildingArt returns the procedural HD sprite for a building ID, or
 // nil when the ID has no procedural art (falls back to the embedded PNG).
 func RenderBuildingArt(id string) *image.RGBA {
@@ -562,13 +943,23 @@ func RenderBuildingArt(id string) *image.RGBA {
 		return renderCottageArt()
 	case "tavern":
 		return renderTavernArt()
+	case "chapel":
+		return renderChapelArt()
+	case "smithy":
+		return renderSmithyArt()
+	case "market":
+		return renderMarketArt()
+	case "dock_warehouse":
+		return renderDockWarehouseArt()
+	case "watchtower":
+		return renderWatchtowerArt()
 	}
 	return nil
 }
 
 // BuildingArtIDs lists the building IDs with procedural art.
 func BuildingArtIDs() []string {
-	return []string{"cottage", "tavern"}
+	return []string{"cottage", "tavern", "chapel", "smithy", "market", "dock_warehouse", "watchtower"}
 }
 
 // buildingArtSize returns the pixel dimensions of each procedural sprite.
@@ -578,6 +969,16 @@ func buildingArtSize(id string) (int, int) {
 		return 256, 176
 	case "tavern":
 		return 280, 208
+	case "chapel":
+		return 256, 240
+	case "smithy":
+		return 272, 216
+	case "market":
+		return 288, 150
+	case "dock_warehouse":
+		return 320, 200
+	case "watchtower":
+		return 150, 240
 	}
 	return 0, 0
 }
@@ -592,6 +993,16 @@ func BuildingDoorAnchor(id string) (ux, uy float64, ok bool) {
 		sp = cottageDoorSpec
 	case "tavern":
 		sp = tavernDoorSpec
+	case "chapel":
+		sp = chapelDoorSpec
+	case "smithy":
+		sp = smithyDoorSpec
+	case "market":
+		sp = marketDoorSpec
+	case "dock_warehouse":
+		sp = dockDoorSpec
+	case "watchtower":
+		sp = watchtowerDoorSpec
 	default:
 		return 0, 0, false
 	}

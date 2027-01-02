@@ -44,10 +44,10 @@ var buildingMetaTable = map[string]BuildingMeta{
 	},
 	"chapel": {
 		ID: "chapel",
-		// Pointed portal measured at x=[44..69] of 115px -> centre 0.491.
-		DoorAnchorX: 0.491, DoorAnchorY: 0.76, DoorStyle: DoorStyleChapel,
+		// P2 redraw (256x240): pointed portal centre x=128 -> 0.5, y=193 -> 0.804.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.804, DoorStyle: DoorStyleChapel,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.48, 0.53}},
+		WindowPoints: []WindowPoint{{0.5, 0.533}, {0.258, 0.713}, {0.742, 0.713}},
 	},
 	"cottage": {
 		ID: "cottage",
@@ -59,32 +59,32 @@ var buildingMetaTable = map[string]BuildingMeta{
 	},
 	"smithy": {
 		ID: "smithy",
-		// Forge door sits near centre; opening not cleanly separable from
-		// furnace glow, so centre anchor retained.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.77, DoorStyle: DoorStyleArch,
+		// P2 redraw (272x216): forge mouth centre x=136 -> 0.5, y=163 -> 0.755.
+		// Timber surround -> tavern-style oak door FX.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.755, DoorStyle: DoorStyleTavern,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.68, 0.27}},
+		WindowPoints: []WindowPoint{{0.228, 0.532}, {0.757, 0.532}},
 	},
 	"market": {
 		ID: "market",
-		// Market hall facade; opening merged with stall shading -> 0.5.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.71, DoorStyle: DoorStyleArch,
+		// P2 redraw (288x150): doorway centre x=144 -> 0.5, y=114 -> 0.76.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.76, DoorStyle: DoorStyleTavern,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.5, 0.32}},
+		WindowPoints: []WindowPoint{{0.212, 0.613}, {0.788, 0.613}, {0.5, 0.607}},
 	},
 	"dock_warehouse": {
 		ID: "dock_warehouse",
-		// Cargo-bay doors centred on the warehouse front.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.68, DoorStyle: DoorStyleArch,
+		// P2 redraw (320x200): cargo doors centre x=160 -> 0.5, y=149 -> 0.745.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.745, DoorStyle: DoorStyleArch,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.5, 0.36}},
+		WindowPoints: []WindowPoint{{0.178, 0.6}, {0.822, 0.6}},
 	},
 	"watchtower": {
 		ID: "watchtower",
-		// Ground-level doorway measured at x=[30..50] of 82px -> centre 0.488.
-		DoorAnchorX: 0.488, DoorAnchorY: 0.81, DoorStyle: DoorStyleArch,
+		// P2 redraw (150x240): shaft doorway centre x=75 -> 0.5, y=204 -> 0.85.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.85, DoorStyle: DoorStyleArch,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.5, 0.36}},
+		WindowPoints: []WindowPoint{{0.467, 0.371}, {0.64, 0.371}, {0.5, 0.62}, {0.5, 0.775}},
 	},
 }
 
