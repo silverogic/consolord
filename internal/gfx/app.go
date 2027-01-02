@@ -116,6 +116,8 @@ type App struct {
 	worldImg       *ebiten.Image
 	terrain        *ebiten.Image
 	terrainMap     *game.TileMap
+	interiorImg    *ebiten.Image
+	interiorMap    *game.TileMap
 	bldShadows     map[*ebiten.Image]*ebiten.Image
 	worldW         int
 	worldH         int
@@ -987,11 +989,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	innerW, innerH := w-20, h-46
 
 	// Cache the entire zone HD 32x32 tilemap offscreen on GPU independent of player position
+	animFrame := a.animFrame
+	if e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel {
+		animFrame = 0 // interiors are fully baked; no water/prop animation
+	}
 	cacheKey := worldCacheKey{
 		cityID:    e.CityID,
 		zone:      e.Zone,
 		tod:       e.Time,
-		animFrame: a.animFrame,
+		animFrame: animFrame,
 		monRev:    a.monRev,
 	}
 	useHDTiles := a.assets != nil && len(a.assets.Tiles) >= 12
@@ -1003,14 +1009,27 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != hdW || a.worldImg.Bounds().Dy() != hdH {
 				a.worldImg = ebiten.NewImage(hdW, hdH)
 			}
+			interior := e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel
 			if a.terrainMap != e.Map {
 				a.terrainMap = e.Map
-				a.terrain = a.assets.ground.bake(e.Map, e.Zone == game.ZoneWilds, e.CityID)
-				if e.Zone != game.ZoneWilds || e.CityID == "alderbury" || e.CityID == "bruges" {
-					dressGround(a.terrain, e.Map, a.assets.Props)
+				if !interior {
+					a.terrain = a.assets.ground.bake(e.Map, e.Zone == game.ZoneWilds, e.CityID)
+					if e.Zone != game.ZoneWilds || e.CityID == "alderbury" || e.CityID == "bruges" {
+						dressGround(a.terrain, e.Map, a.assets.Props)
+					}
 				}
 			}
-			RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame, a.terrain)
+			if interior {
+				// Interiors are fully baked once per map (floor/walls/rugs/glows)
+				if a.interiorMap != e.Map {
+					a.interiorMap = e.Map
+					a.interiorImg = ebiten.NewImageFromImage(RenderHDInteriorRGBA(e.Map, e.Zone))
+				}
+				a.worldImg.Clear()
+				a.worldImg.DrawImage(a.interiorImg, &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest})
+			} else {
+				RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame, a.terrain)
+			}
 		} else {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != a.worldW || a.worldImg.Bounds().Dy() != a.worldH {
 				a.worldImg = ebiten.NewImage(a.worldW, a.worldH)

@@ -30,6 +30,11 @@ var chapelInteriorRows = []string{
 	"#########<<<##########",
 }
 
+// TavernInteriorRows and ChapelInteriorRows expose the ASCII interior maps for
+// tooling/proof rendering (the maps themselves stay engine-private).
+func TavernInteriorRows() []string   { return tavernInteriorRows }
+func ChapelInteriorRows() []string   { return chapelInteriorRows }
+
 // LoadCurrentMap parses the active city's town, wilds, tavern, or chapel interior ASCII map into Engine.Map.
 func (e *Engine) LoadCurrentMap() {
 	city := e.CurrentCity()

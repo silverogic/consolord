@@ -215,4 +215,30 @@ func main() {
 		blit(bld, sprScaled, int(math.Round(footX-sw*anchorX*sc)), int(math.Round(float64(groundY)-sh*sc)))
 	}
 	savePNG(filepath.Join(outDir, "buildings_grounding.png"), bld)
+
+	// --- 4. HD building interiors -------------------------------------------
+	tavern := gfx.RenderHDInteriorRGBA(interiorMap(game.TavernInteriorRows()), game.ZoneTavern)
+	chapel := gfx.RenderHDInteriorRGBA(interiorMap(game.ChapelInteriorRows()), game.ZoneChapel)
+	savePNG(filepath.Join(outDir, "interiors_tavern.png"), tavern)
+	savePNG(filepath.Join(outDir, "interiors_chapel.png"), chapel)
+	// Side-by-side sheet
+	pad := 16
+	sheet := image.NewRGBA(image.Rect(0, 0, tavern.Bounds().Dx()+chapel.Bounds().Dx()+pad*3, tavern.Bounds().Dy()+pad*2))
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
+	blit(sheet, tavern, pad, pad)
+	blit(sheet, chapel, pad+tavern.Bounds().Dx()+pad, pad)
+	savePNG(filepath.Join(outDir, "interiors.png"), sheet)
+}
+
+// interiorMap parses ASCII interior rows into a TileMap for proof rendering.
+func interiorMap(rows []string) *game.TileMap {
+	th := len(rows)
+	tw := len([]rune(rows[0]))
+	tm := &game.TileMap{Width: tw, Height: th, Tiles: make([][]rune, th), BaseTiles: make([][]rune, th)}
+	for y, r := range rows {
+		runes := []rune(r)
+		tm.Tiles[y] = runes
+		tm.BaseTiles[y] = append([]rune(nil), runes...)
+	}
+	return tm
 }
