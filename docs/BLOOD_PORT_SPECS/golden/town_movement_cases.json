@@ -1,0 +1,785 @@
+{
+  "fixture": "town_movement_cases",
+  "version": 1,
+  "source": {
+    "repo": "consolord",
+    "commit": "7aa9c2221c501e99a3c9bade3cb07959a68a5096",
+    "generated_by": "docs/BLOOD_PORT_SPECS/golden/gen"
+  },
+  "map": {
+    "zone": "town",
+    "width": 60,
+    "height": 28,
+    "rows": [
+      "############################################################",
+      "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+      "#,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,/##\\,#",
+      "#,,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,/\"\"\"\"\\#",
+      "#,,,,^^^^^^^,,,,^^^,,,,,,^^^^^,,,,,^^^^^^,,,,^^^^^,,,#\"\"\"\"##",
+      "#,,,,^^^^^,,,,^^,,,y,,^^,,,,,,,^^,,,,,^,,,,^,,^^^,,,,#\"\"\"\"##",
+      "#,^,,^^^,,,^,,,.....,,,,,,,,,,,,,,.....,,,,,,,^^^,,,,.\"\"\"\"##",
+      "#,,,,^^,,^,,,,...O...........L...........,,,,,^^^,^,,#\"\"\"\"##",
+      "#,,,,^^,,,,,,,..T....L..M.....M..B....A..,,,,,^^^,,,,\\\"\"\"\"/#",
+      "#,,^,^^^,,,,,,.....O.....................,,,,^^^^,,,,,\\##/,#",
+      "#,,,,^^^,,,,,,P.....f........f....c...P,,,,,,^^^^,,^,,,,,,,#",
+      "#,,,,^^,,,....................................^^^....,,,,,,#",
+      "#,,,^^,,,,............@....N...............................\u003e",
+      "#,,,,^^,,,...\"\"\"\"f....f..U..f.bb...........V.........,,,,,,#",
+      "#,,,,^^,,,,,,\"\"\"\"\"...f.......f.........,,,,,,,,,,,,,,,,,,,,#",
+      "#,,,,^^^,,,L,\"\"\"\".....L.....L....f......L..,,,,,,,,,,,/##\\,#",
+      "#,,,,^^^,,,,,,,.....,~~~~=~~~~,,...........,,,,^^,,,,/\"\"\"\"\\#",
+      "#,,,,^^^^,,,,,,H....~~~~~=~~~~~,...F.......,,,^^^^,,,#\"\"\"\"##",
+      "#,,,,^^^^,,,,,,,,,,~~~~~~=~~~~~~......a..H.,,^^^^,,,,#\"\"\"\"##",
+      "#,^,,^^^^^,,^,,,,,,,~~~~~=~~~~~~,,,,,,,,,,^^,^^^^,,,,.\"\"\"\"##",
+      "#,,,,^^^^^^,,,^,,.f.............Wf.,,,,^^,,,^^^^^,^,,#\"\"\"\"##",
+      "#,,,,^^^^^^^,,,,^^,,,,,~~~~~,,,,,,,,^^^,,,^^^^^^^,,,,#\"\"\"\"##",
+      "#,,^,^^^^^^^^^^,,,,^^^^^^^^^^^^^^,,,,^^^^^^^^^^^^,,,,#\"\"\"\"##",
+      "#,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,\\\"\"\"\"/#",
+      "#,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,\\##/,#",
+      "#,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,,,,#",
+      "#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#",
+      "############################################################"
+    ],
+    "spawn": {
+      "x": 22,
+      "y": 12
+    }
+  },
+  "step_vocabulary": {
+    "dialogue_advance": "[E]/Space/[Enter] while Screen=dialogue: advance one line; last advance closes",
+    "esc": "[Esc]: close dialogue, or leave tavern/chapel/market/board screen back to explore",
+    "interact": "[E]/[Enter]: NPC within Chebyshev 2 wins, then adjacent facility (\u003c=1), then nearby facility (\u003c=2), else sit on nearest seat in 2-box",
+    "move": "move one tile: dir up|down|left|right (WASD/arrow keys); facing updates even when blocked",
+    "sit": "sit on seat_id (tavern:X,Y) if within Chebyshev 2 and free; empty seat_id = auto-pick NearbySeat by facing",
+    "stand": "stand up (StandUp); no-op when not seated"
+  },
+  "cases": [
+    {
+      "case_id": "town_spawn_walk_doors_npc",
+      "description": "Alderbury spawn (22,12): walk north/west around props, enter the tavern via 'T' (16,8), exit via '\u003c' back below the door, probe the tavern building-wall footprint, then reach 'N' (27,12) and start legacy NPC dialogue.",
+      "setup": {
+        "class_id": "knight",
+        "day_minutes": 540
+      },
+      "start": {
+        "x": 22,
+        "y": 12,
+        "facing": "up"
+      },
+      "steps": [
+        {
+          "type": "move",
+          "dir": "up"
+        },
+        {
+          "type": "move",
+          "dir": "up"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "up"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "up"
+        },
+        {
+          "type": "move",
+          "dir": "down"
+        },
+        {
+          "type": "move",
+          "dir": "down"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "up"
+        },
+        {
+          "type": "move",
+          "dir": "left"
+        },
+        {
+          "type": "move",
+          "dir": "down"
+        },
+        {
+          "type": "move",
+          "dir": "down"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "move",
+          "dir": "down"
+        },
+        {
+          "type": "move",
+          "dir": "right"
+        },
+        {
+          "type": "interact"
+        },
+        {
+          "type": "esc"
+        },
+        {
+          "type": "move",
+          "dir": "up"
+        }
+      ],
+      "expected": {
+        "final": {
+          "x": 24,
+          "y": 12,
+          "zone": "town",
+          "screen": "explore",
+          "sitting": false,
+          "facing": "up",
+          "day": 1,
+          "minutes": 540,
+          "gold": 60,
+          "hp": 120,
+          "stamina": 90,
+          "hunger": 97,
+          "moved": false,
+          "blocked": true,
+          "note": "blocked"
+        },
+        "steps": [
+          {
+            "x": 22,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 22,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 21,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 20,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 19,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 18,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 17,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 17,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 16,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 13,
+            "y": 11,
+            "zone": "tavern",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "trigger:zone:tavern"
+          },
+          {
+            "x": 13,
+            "y": 12,
+            "zone": "tavern",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "down",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 16,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "down",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "trigger:zone:town"
+          },
+          {
+            "x": 17,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 17,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          },
+          {
+            "x": 16,
+            "y": 9,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "left",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 16,
+            "y": 10,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "down",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 100,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 16,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "down",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "trigger:vitals"
+          },
+          {
+            "x": 17,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 18,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 19,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 20,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 21,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 22,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 23,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 23,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          },
+          {
+            "x": 23,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          },
+          {
+            "x": 23,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          },
+          {
+            "x": 23,
+            "y": 11,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          },
+          {
+            "x": 23,
+            "y": 12,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "down",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 24,
+            "y": 12,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": true,
+            "blocked": false,
+            "note": "moved"
+          },
+          {
+            "x": 24,
+            "y": 12,
+            "zone": "town",
+            "screen": "dialogue",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": false,
+            "note": "dialogue:merchant_alderbury"
+          },
+          {
+            "x": 24,
+            "y": 12,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "right",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": false,
+            "note": "dialogue_closed"
+          },
+          {
+            "x": 24,
+            "y": 12,
+            "zone": "town",
+            "screen": "explore",
+            "sitting": false,
+            "facing": "up",
+            "day": 1,
+            "minutes": 540,
+            "gold": 60,
+            "hp": 120,
+            "stamina": 90,
+            "hunger": 97,
+            "moved": false,
+            "blocked": true,
+            "note": "blocked"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -8,17 +8,21 @@ hand-computed.
 | File | Contents | Cases |
 |---|---|---|
 | `tavern_movement_cases.json` | Tavern interior ASCII map + movement/interaction step cases | 11 |
+| `town_movement_cases.json` | Alderbury town ASCII map + one town collision/transition sample | 1 |
 | `catalog_rules_cases.json` | Weapon/armor class-fit, ATK/DEF rounding, skill gating & misfit effect | 47 |
-| `gen/main.go` | Regenerator: drives `internal/game` and dumps the fixtures | — |
+| `catalog_export.json` | Go-loader JSON export of all static game data (no YAML needed) | — |
+| `gen/main.go` | Regenerator: drives `internal/game` and dumps the case fixtures | — |
+| `export/main.go` | Exporter: dumps `data.LoadCatalog`/gear bindings/recipes to JSON | — |
 | `verify/main.go` | `go run` verifier: compares Blood results JSON against a fixture | — |
 
 Regenerate after any engine/data change:
 
 ```sh
-go run ./docs/BLOOD_PORT_SPECS/golden/gen
+go run ./docs/BLOOD_PORT_SPECS/golden/gen     # all *_cases.json fixtures
+go run ./docs/BLOOD_PORT_SPECS/golden/export  # catalog_export.json
 ```
 
-The generator records `source.commit` (git HEAD) inside each fixture.
+The generators record `source.commit` (git HEAD) inside each fixture.
 
 ---
 
@@ -89,7 +93,7 @@ after `LoadCurrentMap`); `start.facing` is the initial 4-direction facing.
   "seat_id": "tavern:4,5",        // only when sitting
   "facing": "up",                 // down|up|left|right
   "day": 1, "minutes": 540,       // in-game clock (minutes since midnight)
-  "gold": 60, "hp": 120, "stamina": 90,
+  "gold": 60, "hp": 120, "stamina": 90, "hunger": 100,
   "moved": true,                  // player tile changed this step
   "blocked": false,               // move attempted with no effect (solid/NPC/OOB)
   "note": "moved"                 // see vocabulary below
@@ -142,6 +146,26 @@ priority `internal/game/npc_runtime.go:317-341`, seating
 `internal/game/seat.go`.
 
 ---
+
+## 1b. `town_movement_cases.json`
+
+Same envelope and per-step state schema as the tavern fixture, but
+`map.zone = "town"` and `map.rows` are the alderbury `town_map` verbatim from
+`internal/data/world.yaml` (60×28; `'@'` spawn at (22,12) → `map.spawn`).
+
+The single case `town_spawn_walk_doors_npc` covers town-only rules:
+
+- open `.`/`,` road walking and walkable `f` planters,
+- `T` door trigger → `EnterTavern` (`trigger:zone:tavern`, tavern spawn),
+- `<` exit → `ReturnToTown` placement one tile below the `T` door,
+- the **invisible 5×3 building-wall footprint** (`isBlockedByBuildingWall`,
+  `internal/game/tilemap.go:183-212`): `(17,8)` is `.` terrain yet blocked
+  because it sits inside tavern `T`'s footprint,
+- roster-NPC tile collision (merchant patrol blocks the road) and
+  `[E]` → `dialogue:merchant_alderbury`,
+- the town survival tick: every 14 `StepCounter` increments apply
+  `Hunger -= 3` (`tilemap.go:327-346`) — visible as `hunger: 100 → 97` and
+  `note: "trigger:vitals"` mid-case.
 
 ## 2. `catalog_rules_cases.json`
 
@@ -212,6 +236,24 @@ Fit tables: `internal/data/classes.yaml` per class (`weapon_fit`,
 
 Case counts: 35 fit/contrib sweeps (5 classes × weapons/armors incl. bare
 hands) + 12 skill executions = **47**.
+
+---
+
+## 2b. `catalog_export.json`
+
+One deterministic JSON document produced by `export/main.go` from the real Go
+loaders — the Blood side can parse actual game data without YAML:
+
+- `classes` — all `ClassDef` (stats, skill, `weapon_fit`/`armor_fit` tables + defaults)
+- `items` — all `ItemDef` (type, atk/def, `wclass`/`aclass`/`magic`, prices, carry)
+- `cities` — all `CityDef` incl. verbatim `town_map`/`wilds_map` rows, exits, specialties/demands/gear_stock/forage
+- `monsters`, `quests` — full defs incl. drops
+- `npcs` — legacy `npcs.yaml` single-N town NPCs; `npc_roster` — `npc_roster.yaml` roster (placement, schedule, services, dialogues/dialogue_sets)
+- `equipment_bindings` — `equipment_bindings.yaml` outfits + back/weapon aliases
+- `equipment_recipes` — `equipment_recipes.yaml` canonical recipes **and** resolved variants (`ExpandedRecipes`)
+
+Field names are the YAML keys (snake_case); maps have sorted keys; output is
+stable across runs. Regenerate with `go run ./docs/BLOOD_PORT_SPECS/golden/export`.
 
 ---
 
