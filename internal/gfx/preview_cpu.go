@@ -323,13 +323,15 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	if headWear.Mode == WearModeCap {
 		if spec.HairStyle != "bald" {
 			hairLayer := RenderHairLayerCPU(baseHairStyle, spec.HairColor, pose, charSpec, true)
-			blitScaled(hairLayer, image.Rectangle{}, headDX, headDY, 1, 1, 0, 0, color.RGBA{}, false, true)
+			// Hats cast no contact shadow: the hat-clipped fringe must not receive
+			// a dark band under the brim either.
+			blitScaled(hairLayer, image.Rectangle{}, headDX, headDY, 1, 1, 0, 0, color.RGBA{}, false, false)
 		}
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.CapY, fit.CapScaleX, fit.CapScaleY, cx, float64(LegacyWearableSockets.BrowLineY), color.RGBA{}, false, true)
+		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.CapY, fit.CapScaleX, fit.CapScaleY, cx, float64(LegacyWearableSockets.BrowLineY), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeFullHelm {
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HelmY, fit.HelmScaleX, fit.HelmScaleY, cx, float64(LegacyWearableSockets.NeckY/2), color.RGBA{}, false, true)
+		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HelmY, fit.HelmScaleX, fit.HelmScaleY, cx, float64(LegacyWearableSockets.NeckY/2), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeHood {
-		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, true)
+		blitScaled(headImg, image.Rectangle{}, headDX, headDY+fit.HoodY, fit.HoodScaleX, fit.HoodScaleY, cx, float64(LegacyWearableSockets.TopY), color.RGBA{}, false, false)
 	} else if headWear.Mode == WearModeHair {
 		style := headID
 		if style == "" {
