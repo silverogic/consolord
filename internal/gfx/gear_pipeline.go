@@ -1457,6 +1457,9 @@ func VerifyGearPipeline() error {
 
 // VerifyGearPipelineWithGolden runs the full QA matrix and compares against goldenPath.
 func VerifyGearPipelineWithGolden(goldenPath string) error {
+	if err := VerifyGearAssetPolicy(); err != nil {
+		return fmt.Errorf("gear asset policy: %w", err)
+	}
 	res, err := BuildGearPipeline(DefaultGearPipelineOptions())
 	if err != nil {
 		return err
