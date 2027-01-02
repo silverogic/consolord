@@ -316,15 +316,16 @@ func FittingOffsetsFor(spec CharacterSpec, dir FacingDir) WearableFittingOffsets
 		HeadScaleX: 1.24 * headSc,
 		HeadScaleY: 1.20 * headSc,
 		// Caps seat brim cleanly at BrowLineY (strictly above eyes) while wrapping cranium width
-		CapY:      (s.BrowLineY - src.BrowLineY) - 4,
+		CapY:      (s.BrowLineY - src.BrowLineY) - 3,
 		CapScaleX: capSX * headSc,
 		CapScaleY: 1.10 * headSc,
 		// Hoods frame face window while completely enclosing the 2.7-head cranium
 		HoodY:      (s.TopY - src.TopY) + 8,
 		HoodScaleX: hoodSX * headSc,
 		HoodScaleY: 1.12 * headSc,
-		// Full helms enclose the entire head cleanly down to the collar
-		HelmY:      (s.TopY - src.TopY) + 2,
+		// Full helms enclose the entire head cleanly down to the collar, with the T-visor
+		// slit centered on the eye band (y=55..64) instead of riding above it.
+		HelmY:      (s.TopY - src.TopY),
 		HelmScaleX: helmSX * headSc,
 		HelmScaleY: 1.06 * headSc,
 		// Face accessories (beards, spectacles, expressions) align to BrowLineY
