@@ -119,6 +119,7 @@ type State struct {
 	Gold      int    `json:"gold"`
 	HP        int    `json:"hp"`
 	Stamina   int    `json:"stamina"`
+	Hunger    int    `json:"hunger"`
 	Moved     bool   `json:"moved"`
 	Blocked   bool   `json:"blocked"`
 	Note      string `json:"note"`
@@ -192,10 +193,13 @@ type movementRunner struct {
 	facing string
 }
 
-func newMovementRunner(cat *data.Catalog, bundle *i18n.Bundle, def movementCaseDef) (*movementRunner, error) {
+func newMovementRunner(cat *data.Catalog, bundle *i18n.Bundle, zone game.ZoneType, cityID string, def movementCaseDef) (*movementRunner, error) {
 	e, err := game.NewEngine(cat, bundle, "Fixture", def.ClassID, 20240)
 	if err != nil {
 		return nil, err
+	}
+	if cityID != "" {
+		e.CityID = cityID
 	}
 	e.DayMinutes = def.DayMinutes
 	h := (def.DayMinutes / 60) % 24
@@ -209,10 +213,10 @@ func newMovementRunner(cat *data.Catalog, bundle *i18n.Bundle, def movementCaseD
 	default:
 		e.Time = game.TimeNight
 	}
-	e.Zone = game.ZoneTavern
+	e.Zone = zone
 	e.LoadCurrentMap()
 	if e.Map == nil {
-		return nil, fmt.Errorf("tavern map failed to load")
+		return nil, fmt.Errorf("%s map failed to load", zone)
 	}
 	e.Map.PlayerX = def.StartX
 	e.Map.PlayerY = def.StartY
@@ -234,6 +238,7 @@ func (r *movementRunner) snap(moved, blocked bool, note string) State {
 		Facing:  r.facing,
 		Day:     e.Day, Minutes: e.DayMinutes,
 		Gold: e.Player.Gold, HP: e.Player.HP, Stamina: e.Player.Stamina,
+		Hunger: e.Player.Hunger,
 		Moved: moved, Blocked: blocked, Note: note,
 	}
 }
@@ -242,7 +247,8 @@ func (r *movementRunner) snap(moved, blocked bool, note string) State {
 func vitalsChanged(prev State, cur *movementRunner) bool {
 	e := cur.e
 	return e.Day != prev.Day || e.DayMinutes != prev.Minutes ||
-		e.Player.Gold != prev.Gold || e.Player.HP != prev.HP || e.Player.Stamina != prev.Stamina
+		e.Player.Gold != prev.Gold || e.Player.HP != prev.HP ||
+		e.Player.Stamina != prev.Stamina || e.Player.Hunger != prev.Hunger
 }
 
 func (r *movementRunner) doMove(dir string) State {
@@ -623,13 +629,48 @@ func movementCases() []movementCaseDef {
 	}
 }
 
-func genTavern(outDir string, commit string) error {
-	cat, bundle, err := newCatalog()
-	if err != nil {
-		return err
+// townCases exercises the alderbury town map: open-road walking, the 'T'
+// tavern door trigger (EnterTavern), the invisible 5x3 building-wall
+// footprint block beside the door, the 'N' legacy-NPC dialogue, and the
+// 14-step hunger survival tick.
+func townCases() []movementCaseDef {
+	m := func(dir string) Step { return Step{Type: "move", Dir: dir} }
+	return []movementCaseDef{
+		{
+			ID: "town_spawn_walk_doors_npc", Desc: "Alderbury spawn (22,12): walk north/west around props, enter the tavern via 'T' (16,8), exit via '<' back below the door, probe the tavern building-wall footprint, then reach 'N' (27,12) and start legacy NPC dialogue.",
+			ClassID: "knight", DayMinutes: 9 * 60, StartX: 22, StartY: 12, Facing: "up",
+			Steps: []Step{
+				m("up"),    // (22,11)
+				m("up"),    // (22,10)
+				m("left"),  // (21,10)
+				m("left"),  // (20,10) 'f' planter is walkable
+				m("left"),  // (19,10)
+				m("left"),  // (18,10)
+				m("left"),  // (17,10)
+				m("up"),    // (17,9)
+				m("left"),  // (16,9) door front
+				m("up"),    // (16,8) 'T' -> EnterTavern (zone:tavern, spawn 13,11)
+				m("down"),  // (13,12)
+				m("down"),  // (13,13) '<' -> ReturnToTown below 'T' at (16,9)
+				m("right"), // (17,9)
+				m("up"),    // blocked: tavern building-wall footprint (17,8) is '.' but inside T's 5x3 box
+				m("left"),  // (16,9)
+				m("down"),  // (16,10)
+				m("down"),  // (16,11)
+				m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), m("right"), // ->(26,11)
+				m("down"),  // (26,12)? engine records; 'N' at (27,12)
+				m("right"), // ->(27,12) 'N' tile walkable
+				{Type: "interact"}, // 'N' facility -> StartDialogue legacy NPC
+				{Type: "esc"},      // dialogue_closed
+				m("up"),            // (27,11)
+			},
+		},
 	}
+}
+
+func genZoneFixture(outDir, name string, zone game.ZoneType, cityID string, defs []movementCaseDef, cat *data.Catalog, bundle *i18n.Bundle, commit string) error {
 	fx := tavernFixture{
-		Fixture: "tavern_movement_cases",
+		Fixture: name,
 		Version: 1,
 		Source: sourceInfo{
 			Repo: "consolord", Commit: commit,
@@ -644,22 +685,36 @@ func genTavern(outDir string, commit string) error {
 			"stand":            "stand up (StandUp); no-op when not seated",
 		},
 	}
-	// Verbatim interior rows straight from the engine.
+	// Verbatim map rows straight from the engine's data sources.
 	probe, err := game.NewEngine(cat, bundle, "Probe", "knight", 1)
 	if err != nil {
 		return err
 	}
-	probe.Zone = game.ZoneTavern
+	if cityID != "" {
+		probe.CityID = cityID
+	}
+	probe.Zone = zone
 	probe.LoadCurrentMap()
-	fx.Map.Zone = string(game.ZoneTavern)
+	fx.Map.Zone = string(zone)
 	fx.Map.Width = probe.Map.Width
 	fx.Map.Height = probe.Map.Height
-	fx.Map.Rows = append([]string(nil), game.TavernInteriorRows()...)
+	switch zone {
+	case game.ZoneTavern:
+		fx.Map.Rows = append([]string(nil), game.TavernInteriorRows()...)
+	case game.ZoneChapel:
+		fx.Map.Rows = append([]string(nil), game.ChapelInteriorRows()...)
+	default:
+		if zone == game.ZoneWilds {
+			fx.Map.Rows = append([]string(nil), probe.CurrentCity().WildsMap...)
+		} else {
+			fx.Map.Rows = append([]string(nil), probe.CurrentCity().TownMap...)
+		}
+	}
 	fx.Map.Spawn.X = probe.Map.PlayerX
 	fx.Map.Spawn.Y = probe.Map.PlayerY
 
-	for _, def := range movementCases() {
-		r, err := newMovementRunner(cat, bundle, def)
+	for _, def := range defs {
+		r, err := newMovementRunner(cat, bundle, zone, cityID, def)
 		if err != nil {
 			return err
 		}
@@ -669,7 +724,15 @@ func genTavern(outDir string, commit string) error {
 		}
 		fx.Cases = append(fx.Cases, cj)
 	}
-	return writeJSON(filepath.Join(outDir, "tavern_movement_cases.json"), fx)
+	return writeJSON(filepath.Join(outDir, name+".json"), fx)
+}
+
+func genTavern(outDir string, cat *data.Catalog, bundle *i18n.Bundle, commit string) error {
+	return genZoneFixture(outDir, "tavern_movement_cases", game.ZoneTavern, "", movementCases(), cat, bundle, commit)
+}
+
+func genTown(outDir string, cat *data.Catalog, bundle *i18n.Bundle, commit string) error {
+	return genZoneFixture(outDir, "town_movement_cases", game.ZoneTown, "alderbury", townCases(), cat, bundle, commit)
 }
 
 // ---------------------------------------------------------------------------
@@ -932,8 +995,17 @@ func main() {
 		dir = filepath.Dir(selfDir())
 	}
 	commit := gitCommit()
-	if err := genTavern(dir, commit); err != nil {
+	cat, bundle, err := newCatalog()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "catalog:", err)
+		os.Exit(1)
+	}
+	if err := genTavern(dir, cat, bundle, commit); err != nil {
 		fmt.Fprintln(os.Stderr, "tavern fixture:", err)
+		os.Exit(1)
+	}
+	if err := genTown(dir, cat, bundle, commit); err != nil {
+		fmt.Fprintln(os.Stderr, "town fixture:", err)
 		os.Exit(1)
 	}
 	if err := genCatalog(dir, commit); err != nil {
