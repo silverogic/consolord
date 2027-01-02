@@ -947,6 +947,12 @@ func renderWatchtowerArt() *image.RGBA {
 // RenderBuildingArt returns the procedural HD sprite for a building ID, or
 // nil when the ID has no procedural art (falls back to the embedded PNG).
 func RenderBuildingArt(id string) *image.RGBA {
+	if isProtoBuilding(id) {
+		im, _, ok := RenderProtoBuilding(id, "alderbury", 0)
+		if ok {
+			return im
+		}
+	}
 	switch id {
 	case "cottage":
 		return renderCottageArt()
@@ -996,6 +1002,13 @@ func buildingArtSize(id string) (int, int) {
 // doorway arch for a building ID, measured from the top-left of the sprite.
 // building_meta.go records these values as DoorAnchorX/DoorAnchorY.
 func BuildingDoorAnchor(id string) (ux, uy float64, ok bool) {
+	// R1 prototypes record their measured anchors in building_meta.go (the
+	// old 256x176/280x208/256x240 legacy canvases no longer apply to them).
+	if isProtoBuilding(id) {
+		if m, exists := BuildingMetaFor(id); exists {
+			return m.DoorAnchorX, m.DoorAnchorY, true
+		}
+	}
 	var sp archSpec
 	switch id {
 	case "cottage":
@@ -1142,6 +1155,12 @@ func BuildingVariantCities() []string {
 // base art. The rendered image always has the same dimensions as the base
 // sprite, so anchors, window points, footprints and shadows are unchanged.
 func RenderBuildingArtFor(id, city string) *image.RGBA {
+	if isProtoBuilding(id) {
+		im, _, ok := RenderProtoBuilding(id, city, 0)
+		if ok {
+			return im
+		}
+	}
 	switch city {
 	case "bruges", "eisenberg", "winchester":
 		snap := snapBldPalette()
@@ -1150,4 +1169,74 @@ func RenderBuildingArtFor(id, city string) *image.RGBA {
 		return RenderBuildingArt(id)
 	}
 	return RenderBuildingArt(id)
+}
+
+// BuildingVariantCount returns the number of curated R1 variants baked for a
+// building ID (2 for the cottage/tavern/chapel prototypes, 1 for legacy art).
+func BuildingVariantCount(id string) int {
+	return ProtoBuildingVariantCount(id)
+}
+
+// RenderBuildingArtVariant renders variant k (0 or 1) of a building for a
+// city. Legacy buildings only have variant 0 and ignore the city theme rules
+// of the prototype PaintCtx.
+func RenderBuildingArtVariant(id, city string, variant int) *image.RGBA {
+	if isProtoBuilding(id) {
+		im, _, ok := RenderProtoBuilding(id, city, variant)
+		if ok {
+			return im
+		}
+	}
+	return RenderBuildingArtFor(id, city)
+}
+
+// ProtoBuildingMeta returns the measured BuildingMeta for a prototype
+// variant (used to generate/verify the static metadata table).
+func ProtoBuildingMeta(id, city string, variant int) (BuildingMeta, bool) {
+	_, m, ok := RenderProtoBuilding(id, city, variant)
+	return m, ok
+}
+
+// BuildingAssetKey maps (city, building ID, variant) to the embed key /
+// filename stem under assets/sprites/buildings/:
+//
+//	v0: Alderbury -> "<id>"            (base PNG)
+//	    other cities -> "<city>_<id>"  (city facade PNG)
+//	v1+: "<city>_<id>_v<k>.png"        (curated prototype variant)
+func BuildingAssetKey(city, id string, variant int) string {
+	city = NormalizeProtoCity(city)
+	if variant <= 0 {
+		if city == "alderbury" {
+			return id
+		}
+		return city + "_" + id
+	}
+	return city + "_" + id + "_v" + itoa(variant)
+}
+
+// BuildingAssetKeysFor returns every asset key a building ID can use across
+// cities and variants (used by asset loading and QA).
+func BuildingAssetKeysFor(id string) []string {
+	var keys []string
+	for _, city := range ProtoBuildingCities() {
+		for v := 0; v < BuildingVariantCount(id); v++ {
+			keys = append(keys, BuildingAssetKey(city, id, v))
+		}
+	}
+	return keys
+}
+
+// BuildingVariantForTile deterministically picks one of the baked variants
+// for a building instance from its map tile, city and building ID so several
+// cottages/taverns/chapels in one town show different silhouettes.
+func BuildingVariantForTile(id, city string, tileX, tileY int) int {
+	n := BuildingVariantCount(id)
+	if n <= 1 {
+		return 0
+	}
+	h := tileHash(tileX*31+tileY*17+len(id)*11+cityIndex(city)*29, tileX*3+tileY*5+len(city)*7)
+	if h < 0 {
+		h = -h
+	}
+	return h % n
 }

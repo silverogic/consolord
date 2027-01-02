@@ -89,6 +89,10 @@ func main() {
 	citySheet := flag.Bool("bcities", false, "render <out>/buildings_cities.png (4 cities x 7 buildings facade sheet)")
 	nightSheet := flag.Bool("bnight", false, "render <out>/buildings_night.png (day vs night window/forge/smoke/sign FX proof)")
 	bench := flag.Bool("bench", false, "render only the Alderbury town bench proof sheets into the output dir (e.g. -bench proof/town-bench)")
+	batlas := flag.Bool("batlas", false, "rebake the building material/detail stamp atlas PNG into internal/gfx/assets/building_parts/atlas.png")
+	bquality := flag.Bool("bquality", false, "render R1 house-quality proof sheets + metrics into the output dir and exit (e.g. -bquality proof/house-quality-r1)")
+	beforeDir := flag.String("bbefore", "", "directory with pre-R1 building PNGs for r1_roof_before_after.png")
+	bmeta := flag.Bool("bmeta", false, "regenerate internal/gfx/building_proto_meta.go from measured prototype anchors and exit")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -97,6 +101,18 @@ func main() {
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		panic(err)
+	}
+	if *batlas {
+		raw, err := gfx.BuildBuildingStampAtlasPNG()
+		if err != nil {
+			panic(err)
+		}
+		p := "internal/gfx/assets/building_parts/atlas.png"
+		if err := os.WriteFile(p, raw, 0o644); err != nil {
+			panic(err)
+		}
+		fmt.Println("wrote", p, len(raw), "bytes")
+		savePNG(filepath.Join(outDir, "atlas_preview.png"), gfx.RenderBuildingStampAtlasPreview())
 	}
 	if *regen {
 		for _, id := range gfx.BuildingArtIDs() {
@@ -109,14 +125,19 @@ func main() {
 		}
 	}
 	if *variants {
-		for _, city := range gfx.BuildingVariantCities() {
+		for _, city := range gfx.ProtoBuildingCities() {
 			for _, id := range gfx.BuildingArtIDs() {
-				im := gfx.RenderBuildingArtFor(id, city)
-				if im == nil {
-					continue
+				for v := 0; v < gfx.BuildingVariantCount(id); v++ {
+					if v == 0 && city == "alderbury" {
+						continue // base PNG written by -buildings
+					}
+					im := gfx.RenderBuildingArtVariant(id, city, v)
+					if im == nil {
+						continue
+					}
+					p := filepath.Join("internal/gfx/assets/sprites/buildings", gfx.BuildingAssetKey(city, id, v)+".png")
+					savePNG(p, im)
 				}
-				p := filepath.Join("internal/gfx/assets/sprites/buildings", city+"_"+id+".png")
-				savePNG(p, im)
 			}
 		}
 	}
@@ -133,6 +154,14 @@ func main() {
 		if err := renderAlderburyBenchProof(outDir); err != nil {
 			panic(err)
 		}
+		return
+	}
+	if *bmeta {
+		generateProtoMetaGo("internal/gfx/building_proto_meta.go")
+		return
+	}
+	if *bquality {
+		renderQualityProofs(outDir, *beforeDir)
 		return
 	}
 	if *shadow {

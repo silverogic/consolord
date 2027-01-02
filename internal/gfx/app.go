@@ -1323,6 +1323,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		glow         bool
 		lantern      bool
 		isBuilding   bool
+		variant      int
 		nightFx      bool
 		interiorProp bool
 		layer        int
@@ -1380,9 +1381,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		case "player":
 			continue
 		case "building":
-			sp := a.buildingSprite(e.CityID, ent.ID)
+			variant := BuildingVariantForTile(ent.ID, e.CityID, ent.TileX, ent.TileY)
+			sp := a.buildingSprite(e.CityID, ent.ID, variant)
 			if ent.ID == "market" && ent.TileX >= 29 {
 				sp = a.assets.Props["stall"]
+				variant = 0
 			}
 			if sp == nil {
 				continue
@@ -1394,7 +1397,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				anchorX:    hdBuildingAnchorX(ent.ID),
 				footX:      float64(innerX) + (float64(ent.ScreenX)-camX)*scale,
 				groundY:    float64(innerY) + (float64(ent.ScreenY)-camY)*scale + 2,
-				isBuilding: true, id: ent.ID, tileX: ent.TileX, tileY: ent.TileY,
+				isBuilding: true, variant: variant, id: ent.ID, tileX: ent.TileX, tileY: ent.TileY,
 				nightFx: ent.ID != "smithy" && ent.ID != "tavern" && ent.ID != "chapel",
 			})
 		case "npc":
@@ -1648,11 +1651,15 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			drawDoorOverlay(d.footX, d.groundY+1, openP)
 			doorOverlayDrawn = true
 		}
+		bmeta := BuildingMeta{}
+		if d.isBuilding {
+			bmeta, _ = BuildingMetaForVariant(d.id, e.CityID, d.variant)
+		}
 		if d.isBuilding && (e.Time == game.TimeNight || e.Time == game.TimeEvening) {
-			lightWindows(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), a.tick)
+			lightWindowsMeta(vp, bmeta, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), a.tick)
 		}
 		if d.isBuilding {
-			a.buildingStateFX(vp, d.id, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), e)
+			a.buildingStateFXMeta(vp, bmeta, float32(d.footX)-actualW*float32(ax), float32(d.groundY), actualW, float32(d.targetH), e)
 		}
 		if d.id == "campfire" {
 			for i := 0; i < 5; i++ {
@@ -1994,12 +2001,18 @@ func hdBuildingAnchorX(id string) float64 {
 // buildingSprite picks the city facade variant (<city>_<id>.png, P4) when
 // present and falls back to the base sprite. Variant sprites share the base
 // dimensions and anchors, so height/anchor/shadow logic is unaffected.
-func (a *App) buildingSprite(city, id string) *ebiten.Image {
+func (a *App) buildingSprite(city, id string, variant int) *ebiten.Image {
 	if a.assets == nil {
 		return nil
 	}
-	if city != "" {
-		if im := a.assets.Buildings[city+"_"+id]; im != nil {
+	if variant < 0 || variant >= BuildingVariantCount(id) {
+		variant = 0
+	}
+	if im := a.assets.Buildings[BuildingAssetKey(city, id, variant)]; im != nil {
+		return im
+	}
+	if variant > 0 {
+		if im := a.assets.Buildings[BuildingAssetKey(city, id, 0)]; im != nil {
 			return im
 		}
 	}
@@ -2017,6 +2030,12 @@ func (a *App) buildingStateFX(vp *ebiten.Image, id string, x, y, w, h float32, e
 	if !ok {
 		return
 	}
+	a.buildingStateFXMeta(vp, m, x, y, w, h, e)
+}
+
+// buildingStateFXMeta draws chimney smoke, forge fire and tavern sign lamp
+// from the selected variant's metadata anchors.
+func (a *App) buildingStateFXMeta(vp *ebiten.Image, m BuildingMeta, x, y, w, h float32, e *game.Engine) {
 	night := e.Time == game.TimeNight || e.Time == game.TimeEvening
 	pt := func(p WindowPoint) (float32, float32) {
 		return x + w*float32(p.U), y - h + h*float32(p.V)

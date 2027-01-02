@@ -322,13 +322,22 @@ func meleeDisplacement(p float64) float64 {
 	}
 }
 func lightWindows(dst *ebiten.Image, id string, x, y, w, h float32, tick int) {
+	m, _ := BuildingMetaFor(id)
+	lightWindowsMeta(dst, m, id, x, y, w, h, tick)
+}
+
+// lightWindowsMeta draws the night window panes + glow for a resolved
+// variant metadata set (R1: city/variant aware).
+func lightWindowsMeta(dst *ebiten.Image, m BuildingMeta, id string, x, y, w, h float32, tick int) {
 	// Window glow anchors live in the building metadata table so sprite
 	// swaps only require updating building_meta.go, not this function.
 	// x,y is the sprite's bottom-left ground point; WindowPoint.V is measured
 	// from the TOP of the sprite, so the pane centre sits at y-h+h*V.
 	pts := []WindowPoint{{0.5, 0.36, 0, 0}}
-	if m, ok := BuildingMetaFor(id); ok && len(m.WindowPoints) > 0 {
+	if len(m.WindowPoints) > 0 {
 		pts = m.WindowPoints
+	} else if legacy, ok := BuildingMetaFor(id); ok && len(legacy.WindowPoints) > 0 {
+		pts = legacy.WindowPoints
 	}
 	for _, pt := range pts {
 		cx := x + w*float32(pt.U)

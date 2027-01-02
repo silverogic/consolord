@@ -87,16 +87,31 @@ func LoadAssets() (*Assets, error) {
 
 	// Optional HD Buildings, Props, and Portraits — automatically activated when PNGs are added
 	for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
-		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/buildings/%s.png", id), false); im != nil {
+		// R1 prototype sprites bake their own rim light + ink outline into the
+		// PNG, so they skip the load-time BevelSprite pass (base and city
+		// variants are therefore treated identically); legacy sprites keep it.
+		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/buildings/%s.png", id), isProtoBuilding(id)); im != nil {
 			a.Buildings[id] = im
 		}
 	}
-	// P4 regional facade variants: <city>_<id>.png overrides the base sprite
-	// for that city's town zone (same dimensions/anchors, recoloured theme).
-	for _, city := range BuildingVariantCities() {
+	// P4 regional facade variants + R1 curated variants:
+	//   <city>_<id>.png       (v0, non-Alderbury cities)
+	//   <city>_<id>_v1.png    (curated variant 1, all cities incl. alderbury)
+	for _, city := range append([]string{"alderbury"}, BuildingVariantCities()...) {
 		for _, id := range []string{"tavern", "cottage", "market", "smithy", "chapel", "dock_warehouse", "watchtower"} {
-			if im := loadOptionalPNG(fmt.Sprintf("assets/sprites/buildings/%s_%s.png", city, id)); im != nil {
-				a.Buildings[city+"_"+id] = im
+			for v := 0; v < BuildingVariantCount(id); v++ {
+				key := BuildingAssetKey(city, id, v)
+				if _, loaded := a.Buildings[key]; loaded {
+					continue
+				}
+				path := fmt.Sprintf("assets/sprites/buildings/%s.png", key)
+				if isProtoBuilding(id) {
+					if im := loadOptionalPNG(path); im != nil {
+						a.Buildings[key] = im
+					}
+				} else if im := loadOptionalPNG(path); im != nil {
+					a.Buildings[key] = im
+				}
 			}
 		}
 	}

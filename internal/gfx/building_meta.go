@@ -33,6 +33,58 @@ type BuildingMeta struct {
 	// night lamp glow (nil = none). W/H carry the glow pane size.
 	ForgeGlow *WindowPoint
 	SignGlow  *WindowPoint
+
+	// Variants (R1 extension, docs/HOUSE_QUALITY_PLAN.md §4.4/§4.10) lists
+	// per-variant anchors for the base Alderbury sprite set. Prototype
+	// buildings (cottage/tavern/chapel) carry 2 entries; legacy buildings
+	// leave this nil (single variant). City-specific variants are resolved
+	// through BuildingMetaForVariant(id, city, variant).
+	Variants []VariantMeta
+}
+
+// VariantMeta holds the per-variant anchors that differ between curated
+// prototype variants while canvas size, footprint and door anchor X stay
+// stable (door anchor X is fixed per building ID to preserve door FX/tiles).
+type VariantMeta struct {
+	DoorAnchorX  float64
+	DoorAnchorY  float64
+	WindowPoints []WindowPoint
+	SmokePoints  []WindowPoint
+	ForgeGlow    *WindowPoint
+	SignGlow     *WindowPoint
+}
+
+// protoMetaKey identifies a prototype sprite design by building, city and
+// variant index for the generated metadata table.
+type protoMetaKey struct {
+	id      string
+	city    string
+	variant int
+}
+
+// BuildingMetaForVariant resolves the metadata for a prototype variant
+// (cottage/tavern/chapel x city x variant). Legacy buildings return their
+// single BuildingMetaFor entry regardless of city/variant.
+func BuildingMetaForVariant(id, city string, variant int) (BuildingMeta, bool) {
+	if !isProtoBuilding(id) {
+		return BuildingMetaFor(id)
+	}
+	city = NormalizeProtoCity(city)
+	if variant < 0 || variant >= ProtoBuildingVariantCount(id) {
+		variant = 0
+	}
+	if m, ok := protoBuildingMetaTable[protoMetaKey{id: id, city: city, variant: variant}]; ok {
+		return m, true
+	}
+	return BuildingMetaFor(id)
+}
+
+// VariantCount returns the number of metadata variants available.
+func (m BuildingMeta) VariantCount() int {
+	if len(m.Variants) == 0 {
+		return 1
+	}
+	return len(m.Variants)
 }
 
 // WindowPoint is a normalized anchor inside a building sprite: U from the
@@ -44,47 +96,10 @@ type WindowPoint struct {
 	W, H float64
 }
 
+// buildingMetaTable holds the static metadata for legacy buildings and the
+// base (Alderbury v0) metadata for the R1 prototypes, which is populated from
+// the generated building_proto_meta.go table in init() below.
 var buildingMetaTable = map[string]BuildingMeta{
-	"tavern": {
-		ID: "tavern",
-		// P1 redraw (280x208): arched oak doorway centre painted at x=91 -> 91/280 = 0.325;
-		// opening centre y=165 -> 165/208 = 0.793.
-		DoorAnchorX: 0.325, DoorAnchorY: 0.793, DoorStyle: DoorStyleTavern,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.186, 0.409, 0.071, 0.087}, {0.636, 0.409, 0.071, 0.087},
-			{0.196, 0.591, 0.079, 0.106}, {0.625, 0.591, 0.079, 0.106},
-			{0.643, 0.813, 0.086, 0.106},
-		},
-		// Chimney stack crown (chimney(228,30,78,22)) and the hanging sign
-		// board centre (hangingSign(112,68,34,22) -> emblem ~x129,y81).
-		SmokePoints: []WindowPoint{{0.854, 0.125, 0, 0}},
-		SignGlow:    &WindowPoint{0.461, 0.389, 0.05, 0.07},
-	},
-	"chapel": {
-		ID: "chapel",
-		// P2 redraw (256x240): pointed portal centre x=128 -> 0.5, y=193 -> 0.804.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.804, DoorStyle: DoorStyleChapel,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.5, 0.533, 0.117, 0.125},  // rose window r15
-			{0.258, 0.713, 0.074, 0.192}, // west lancet
-			{0.742, 0.713, 0.074, 0.192}, // east lancet
-		},
-	},
-	"cottage": {
-		ID: "cottage",
-		// P1 redraw (256x176): arched stone doorway centre painted at x=128 -> 0.5;
-		// opening centre y=144 -> 144/176 = 0.818.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.818, DoorStyle: DoorStyleArch,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.258, 0.608, 0.078, 0.102}, {0.742, 0.608, 0.078, 0.102},
-			{0.238, 0.784, 0.086, 0.136}, {0.762, 0.784, 0.086, 0.136},
-		},
-		// Chimney stack crown (chimney(198,44,96,20)).
-		SmokePoints: []WindowPoint{{0.813, 0.227, 0, 0}},
-	},
 	"smithy": {
 		ID: "smithy",
 		// P2 redraw (272x216): forge mouth centre x=136 -> 0.5, y=163 -> 0.755.
