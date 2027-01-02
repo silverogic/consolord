@@ -61,8 +61,7 @@ func (s styling) undress(v data.AvatarSpec) data.AvatarSpec {
 	return v
 }
 func withoutHat(s data.AvatarSpec) data.AvatarSpec {
-	s.Headgear = "none"
-	s.Head = s.HairStyle
+	s.Head = ""
 	return s
 }
 func (a *App) editAppearance() bool {
