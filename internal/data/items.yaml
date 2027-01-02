@@ -275,7 +275,6 @@
   base_price: 95
   weight: 1
   def: 6
-  avatar_part: merchant_coat
 
 - id: plate_armor
   aliases: [판금갑옷]

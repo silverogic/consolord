@@ -37,3 +37,23 @@ func TestStyleEquipmentAndSave(t *testing.T) {
 		t.Fatal("armor remained visible")
 	}
 }
+
+func TestKnightStartingChainmailKeepsClassOutfit(t *testing.T) {
+	e := newTestEngine(t, "knight")
+	if e.Player.ArmorID != "chainmail" {
+		t.Fatalf("knight start armor = %q, want chainmail", e.Player.ArmorID)
+	}
+	e.Player.Avatar = data.AvatarSpec{
+		Outfit:   "knight_plate",
+		Weapon:   "knight_sword",
+		Head:     "iron_helm",
+		Headgear: "iron_helm",
+	}
+	e.SyncAvatarFromEquipment()
+	if e.Player.Avatar.Outfit != "knight_plate" {
+		t.Fatalf("equipment sync overwrote knight outfit with %q", e.Player.Avatar.Outfit)
+	}
+	if e.Player.Avatar.Weapon != "knight_sword" || e.Player.Avatar.Headgear != "iron_helm" {
+		t.Fatalf("equipment sync changed weapon/helm: %+v", e.Player.Avatar)
+	}
+}
