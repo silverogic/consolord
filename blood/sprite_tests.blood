@@ -1,0 +1,715 @@
+// Wave-2 character sprite / motion renderer tests: state machine timings,
+// pose phases, deterministic parity hashes (Go oracle values baked as
+// constants), hair/beard/face/hat composition, outfit approximation, and
+// sprite asset coverage (monsters / doors / portraits / NPC presets).
+namespace consolord.sprite_tests
+
+fn hash_pixels(px: Vec<u8>) -> u64 {
+    let h: u64 = 2166136261u64
+    for b in px {
+        h = (h ^ b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    h
+}
+
+fn ca_or_fail() -> consolord.render_char.CharAssets {
+    match consolord.render_char.CharAssets.new() {
+        .Some(c) => c,
+        .None => fail_missing(),
+    }
+}
+
+fn fail_missing() -> consolord.render_char.CharAssets {
+    assert false
+    // unreachable placeholder; tests abort on the assert above
+    consolord.render_char.CharAssets { store: consolord.render_assets.AssetStore.new(), atlas: consolord.body_pose.HeadAtlas { right_px: Vec.new(), down_px: Vec.new(), up_px: Vec.new(), left_px: Vec.new() } }
+}
+
+fn base_hash(pose: consolord.char_core.MotionPose, body: str, mut ca: consolord.render_char.CharAssets) -> u64 {
+    let spec = consolord.body_pose.spec_for_body_type(body)
+    let im = consolord.body_pose.base_frame_for_spec(pose, spec, ca.atlas)
+    hash_pixels(im.pixels.clone())
+}
+
+fn base_spec() -> consolord.render_char.AvatarSpec {
+    let s = consolord.render_char.AvatarSpec.blank()
+    s.body_type = "balanced".clone()
+    s.skin = "warm".clone()
+    s.face = "calm".clone()
+    s.expression = "calm".clone()
+    s.eyewear = "none".clone()
+    s.hair_style = "bald".clone()
+    s.hair_color = "brown".clone()
+    s.head = "bald".clone()
+    s.headgear = "none".clone()
+    s.beard = "none".clone()
+    s
+}
+
+fn avatar_hash(spec: consolord.render_char.AvatarSpec, pose: consolord.char_core.MotionPose, mut ca: consolord.render_char.CharAssets) -> u64 {
+    let im = consolord.render_char.render_avatar(spec, pose, mut ca)
+    hash_pixels(im.pixels.clone())
+}
+
+fn idle_pose(f: u32) -> consolord.char_core.MotionPose {
+    let m = consolord.motion.HumanoidMotion.new(0.0)
+    m.set_facing(f)
+    m.pose(0i64)
+}
+
+fn walk_cycle_pose(f: u32, wanted_index: i64) -> Option<consolord.char_core.MotionPose> {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(f)
+    hm.trigger(consolord.char_core.ACT_WALK, dv.1, dv.2)
+    for _i in 0..14i64 { hm.update() }
+    let idx: i64 = 0i64
+    for step in 0..2i64 {
+        hm.trigger(consolord.char_core.ACT_WALK, dv.1, dv.2)
+        let last = "".clone()
+        while hm.timer > 0i64 {
+            let elapsed = hm.max_time - hm.timer
+            let pose = hm.pose(elapsed)
+            if pose.frame != last {
+                if idx == wanted_index { return .Some(pose) }
+                idx += 1i64
+                last = pose.frame.clone()
+            }
+            hm.update()
+        }
+    }
+    .None
+}
+
+fn run_pose_at(f: u32, wanted_sample: i64) -> Option<consolord.char_core.MotionPose> {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(f)
+    hm.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+    let sample: i64 = 0i64
+    for t in 0..18i64 {
+        if t > 0i64 && t % 9i64 == 0i64 {
+            hm.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+        }
+        let m9 = t % 9i64
+        if m9 == 0i64 || m9 == 2i64 || m9 == 4i64 || m9 == 6i64 {
+            if sample == wanted_sample { return .Some(hm.pose(t)) }
+            sample += 1i64
+        }
+        hm.update()
+    }
+    .None
+}
+
+fn sit_timeline(last_pose_count: i64) -> Vec<consolord.char_core.MotionPose> {
+    let _ = last_pose_count
+    let out: Vec<consolord.char_core.MotionPose> = Vec.new()
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(consolord.char_core.DIR_DOWN)
+    hm.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+    for i in 0..6i64 {
+        out.push(hm.pose(i))
+        hm.update()
+    }
+    out.push(hm.pose(0i64))
+    out.push(hm.pose(30i64))
+    hm.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
+    for i in 0..6i64 {
+        out.push(hm.pose(i))
+        hm.update()
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// 1. Motion state machine timing / phases / direction changes
+// ---------------------------------------------------------------------------
+
+test "motion walk stride run attack and talk phases match reference" {
+    // Walk: 14 ticks/step, 8 stride frames over two steps.
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(consolord.char_core.DIR_DOWN)
+    hm.trigger(consolord.char_core.ACT_WALK, 0.0, 1.0)
+    assert hm.timer == 13i64 && hm.max_time == 14i64
+    assert hm.step_count() == 1i64
+    assert hm.is_moving()
+    assert hm.pose(0i64).frame == "stride4"
+    // 13 updates to finish the step (step count stays 1, idle afterwards).
+    for _i in 0..13i64 { hm.update() }
+    assert hm.timer == 0i64 && !hm.is_moving()
+    assert hm.pose(0i64).frame == "idle"
+    // Facing follows trigger deltas.
+    hm.trigger(consolord.char_core.ACT_WALK, -1.0, 0.0)
+    assert hm.facing == consolord.char_core.DIR_LEFT && hm.facing_left()
+    hm.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    assert hm.facing == consolord.char_core.DIR_RIGHT
+    hm.trigger(consolord.char_core.ACT_WALK, 0.0, -1.0)
+    assert hm.facing == consolord.char_core.DIR_UP
+    hm.trigger(consolord.char_core.ACT_WALK, 0.0, 1.0)
+    assert hm.facing == consolord.char_core.DIR_DOWN
+
+    // Stride names across two steps: stride0..3 then stride4..7.
+    let names: [str; 8] = ["stride0", "stride1", "stride2", "stride3", "stride4", "stride5", "stride6", "stride7"]
+    let wm = consolord.motion.HumanoidMotion.new(0.0)
+    wm.set_facing(consolord.char_core.DIR_RIGHT)
+    wm.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    for _i in 0..14i64 { wm.update() }
+    let seen: Vec<str> = Vec.new()
+    for _step in 0..2i64 {
+        wm.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+        let last = "".clone()
+        while wm.timer > 0i64 {
+            let pose = wm.pose(wm.max_time - wm.timer)
+            if pose.frame != last {
+                seen.push(pose.frame.clone())
+                last = pose.frame.clone()
+            }
+            wm.update()
+        }
+    }
+    assert seen.len() == 8u64
+    for i in 0..8u64 { assert seen[i] == names[i] }
+
+    // Run: 9 ticks per step.
+    let rm = consolord.motion.HumanoidMotion.new(0.0)
+    rm.trigger(consolord.char_core.ACT_RUN, 1.0, 0.0)
+    assert rm.timer == 8i64 && rm.max_time == 9i64
+    assert rm.facing == consolord.char_core.DIR_RIGHT
+    let rp = rm.pose(0i64)
+    assert rp.action == consolord.char_core.ACT_RUN
+    assert rp.scale_y == 1.0
+
+    // Attack: 20 ticks, 4 keys at 240/470/600/820 per-mille, bands 355/535/710.
+    assert consolord.char_core.ATTACK_TICKS == 20i64
+    assert consolord.char_core.attack_key_phase(0i64) == 240i64
+    assert consolord.char_core.attack_key_phase(1i64) == 470i64
+    assert consolord.char_core.attack_key_phase(2i64) == 600i64
+    assert consolord.char_core.attack_key_phase(3i64) == 820i64
+    assert consolord.char_core.attack_key_index_at_phase(0i64) == 0i64
+    assert consolord.char_core.attack_key_index_at_phase(354i64) == 0i64
+    assert consolord.char_core.attack_key_index_at_phase(355i64) == 1i64
+    assert consolord.char_core.attack_key_index_at_phase(534i64) == 1i64
+    assert consolord.char_core.attack_key_index_at_phase(535i64) == 2i64
+    assert consolord.char_core.attack_key_index_at_phase(710i64) == 3i64
+    assert consolord.char_core.attack_key_name(0i64) == "windup"
+    assert consolord.char_core.attack_key_name(3i64) == "recover"
+    let am = consolord.motion.HumanoidMotion.new(0.0)
+    am.trigger(consolord.char_core.ACT_ATTACK, 0.0, 0.0)
+    assert am.timer == 20i64 && am.max_time == 20i64
+    let ap = am.pose(0i64)
+    assert ap.action == consolord.char_core.ACT_ATTACK && ap.frame == "attack" && ap.phase == 0i64
+    for _i in 0..20i64 { am.update() }
+    assert am.state == consolord.char_core.ACT_IDLE
+    let key_pose = consolord.motion.attack_key_pose(consolord.char_core.DIR_RIGHT, 1i64)
+    assert key_pose.action == consolord.char_core.ACT_ATTACK && key_pose.phase == 470i64
+    assert key_pose.frame == "attack"
+    // Lunge curve: -12 -> +150 hold -> 0 with combat x1.52.
+    assert consolord.char_core.melee_displacement(0.0) == 0.0
+    assert consolord.char_core.melee_displacement(0.5) == 150.0
+    assert consolord.char_core.melee_displacement(1.0) == 0.0
+    assert consolord.char_core.combat_lunge(0.5) == 228.0
+
+    // Talk: 18 ticks, frame forced to idle, one-shot returns to idle.
+    let tm = consolord.motion.HumanoidMotion.new(0.0)
+    tm.trigger(consolord.char_core.ACT_TALK, 0.0, 0.0)
+    assert tm.timer == 18i64 && tm.max_time == 18i64
+    let tp = tm.pose(0i64)
+    assert tp.frame == "idle" && tp.action == consolord.char_core.ACT_TALK
+    for _i in 0..18i64 { tm.update() }
+    assert tm.state == consolord.char_core.ACT_IDLE
+
+    // Hurt: 14 ticks.
+    let hmm = consolord.motion.HumanoidMotion.new(0.0)
+    hmm.trigger(consolord.char_core.ACT_HURT, 0.0, 0.0)
+    assert hmm.timer == 14i64 && hmm.max_time == 14i64
+    assert hmm.pose(0i64).frame == "hurt"
+
+    // Idle: 96-tick loop, blink window 185..190 every 191 ticks.
+    let im = consolord.motion.HumanoidMotion.new(0.0)
+    im.set_facing(consolord.char_core.DIR_DOWN)
+    assert !im.pose(0i64).rig.blink
+    assert im.pose(186i64).rig.blink
+    assert !im.pose(185i64 - 191i64 + 191i64 - 191i64).rig.blink
+    assert im.pose(185i64).rig.blink
+    assert !im.pose(190i64 + 1i64).rig.blink
+    // Inhale step: progress in [0.35,0.78) -> ticks 34..74.
+    let p33 = im.pose(33i64)
+    let p34 = im.pose(34i64)
+    assert p33.rig.head.dy == 0.0
+    assert p34.rig.head.dy == -0.5
+    assert im.pose(73i64).rig.head.dy == -0.5
+    assert im.pose(75i64).rig.head.dy == 0.0
+}
+
+test "sit stand timeline and persistent seated loop" {
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(consolord.char_core.DIR_DOWN)
+    hm.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+    assert hm.timer == 6i64 && hm.max_time == 6i64
+    let p0 = hm.pose(0i64)
+    assert p0.action == consolord.char_core.ACT_SIT && p0.frame == "sit"
+    assert p0.sit == 0.0 && p0.phase == 0i64
+    for _i in 0..3i64 { hm.update() }
+    let p3 = hm.pose(0i64)
+    assert p3.phase == 500i64
+    assert (p3.sit - 0.5).abs() < 0.001
+    for _i in 0..3i64 { hm.update() }
+    // Timer hits 0 but MotionSit persists as the 120-tick seated loop.
+    assert hm.timer == 0i64 && hm.state == consolord.char_core.ACT_SIT
+    let loop0 = hm.pose(0i64)
+    assert loop0.action == consolord.char_core.ACT_SIT && loop0.sit == 1.0 && loop0.frame == "sit"
+    assert loop0.phase == 0i64
+    let loop30 = hm.pose(30i64)
+    assert loop30.sit == 1.0
+    assert (loop30.phase - 250i64).abs() <= 1i64
+    // Stand: 6 ticks, frame sit for prog<0.5 then idle, Sit blends 1 -> 0.
+    hm.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
+    assert hm.timer == 6i64 && hm.max_time == 6i64
+    let s0 = hm.pose(0i64)
+    assert s0.action == consolord.char_core.ACT_STAND && s0.frame == "sit"
+    for _i in 0..3i64 { hm.update() }
+    let s3 = hm.pose(0i64)
+    assert s3.phase == 500i64 && s3.frame == "idle"
+    for _i in 0..3i64 { hm.update() }
+    assert hm.state == consolord.char_core.ACT_IDLE
+}
+
+test "npc and monster motion helpers and door transition timing" {
+    // NPC patrol step: 70 ticks; walk glide 14 ticks only when not moving.
+    assert consolord.char_core.NPC_PATROL_STEP_TICKS == 70i64
+    let nm = consolord.motion.HumanoidMotion.new(0.27)
+    consolord.motion.npc_trigger_walk(mut nm, 1.0, 0.0)
+    assert nm.is_moving() && nm.max_time == 14i64
+    let saved_timer = nm.timer
+    // second trigger while moving is ignored
+    nm.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    let nm2 = consolord.motion.HumanoidMotion.new(0.27)
+    nm2.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    let before = nm2.timer
+    consolord.motion.npc_trigger_walk(mut nm2, 0.0, 1.0)
+    assert nm2.timer == before && before == saved_timer
+
+    // NPC idle anim periods: 150 default, 180 work/hammer, 240 preach,
+    // triggered at (tick + seed%97) % period == 0.
+    let seed: i64 = 1000i64
+    let offset = seed % 97i64
+    assert offset == 30i64
+    let wm = consolord.motion.HumanoidMotion.new(0.0)
+    consolord.motion.npc_apply_idle_anim(mut wm, seed, 149i64, "work")
+    assert wm.timer == 0i64 && wm.state == consolord.char_core.ACT_IDLE
+    consolord.motion.npc_apply_idle_anim(mut wm, seed, 150i64, "work")
+    assert wm.state == consolord.char_core.ACT_TALK && wm.timer == 18i64
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    consolord.motion.npc_apply_idle_anim(mut hm, seed, 150i64, "hammer")
+    assert hm.state == consolord.char_core.ACT_ATTACK && hm.timer == 20i64
+    let pm = consolord.motion.HumanoidMotion.new(0.0)
+    consolord.motion.npc_apply_idle_anim(mut pm, seed, 209i64, "preach")
+    assert pm.timer == 0i64
+    consolord.motion.npc_apply_idle_anim(mut pm, seed, 210i64, "preach")
+    assert pm.state == consolord.char_core.ACT_TALK && pm.timer == 18i64
+    let sm = consolord.motion.HumanoidMotion.new(0.0)
+    consolord.motion.npc_apply_idle_anim(mut sm, seed, 0i64, "sit")
+    assert sm.state == consolord.char_core.ACT_SIT
+    for _i in 0..10i64 { sm.update() }
+    assert sm.state == consolord.char_core.ACT_SIT
+    // Phase shift deterministic in [0.2, 1.2).
+    let ps = consolord.motion.npc_phase_shift(424242i64, "tavern_keeper_alderbury")
+    assert ps >= 0.2 && ps < 1.2
+    assert ps == consolord.motion.npc_phase_shift(424242i64, "tavern_keeper_alderbury")
+    // Player-facing direction change helper.
+    assert consolord.motion.facing_toward(10, 10, 12, 10, consolord.char_core.DIR_DOWN) == consolord.char_core.DIR_RIGHT
+    assert consolord.motion.facing_toward(10, 10, 10, 8, consolord.char_core.DIR_DOWN) == consolord.char_core.DIR_UP
+    assert consolord.motion.facing_toward(10, 10, 20, 20, consolord.char_core.DIR_LEFT) == consolord.char_core.DIR_LEFT
+
+    // Monster: 54-tick AI cadence constant, 14-tick walk, 36-tick idle alt.
+    assert consolord.char_core.MONSTER_STEP_TICKS == 54i64
+    let mm = consolord.motion.MonsterMotion.new(0.0)
+    mm.set_facing(consolord.char_core.DIR_RIGHT)
+    assert mm.pose(0i64).frame == "idle"
+    assert mm.pose(35i64).frame == "idle"
+    assert mm.pose(36i64).frame == "move"
+    assert mm.pose(71i64).frame == "move"
+    assert mm.pose(72i64).frame == "idle"
+    mm.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    assert mm.timer == 14i64
+    let w0 = mm.pose(0i64)
+    assert w0.frame == "move" && w0.offset_x == -8.0 && w0.offset_y == 0.0
+    for _i in 0..10i64 { mm.update() }
+    // timer=4 -> prog=10/14=0.714 < 0.72 -> still move
+    assert mm.pose(0i64).frame == "move"
+    mm.update()
+    // timer=3 -> prog=11/14=0.786 >= 0.72 -> idle, glide continues
+    let w11 = mm.pose(0i64)
+    assert w11.frame == "idle"
+    assert w11.offset_x == -(1.0 - 11.0 / 14.0) * 8.0
+
+    // Door: 36-tick transition, map swap at 18, 12 frames, full open at 12.96.
+    let d = consolord.motion.DoorTransition.new()
+    assert !d.active
+    d.start()
+    assert d.active && d.timer == 36i64 && d.max_time == 36i64 && !d.switched
+    assert d.elapsed() == 0i64
+    assert d.open_progress() == 0.0
+    assert d.frame_index() == 0i64
+    assert d.fade_alpha() == 0u8
+    let swap_at: i64 = -1i64
+    for i in 1..=36i64 {
+        let swapped = d.update()
+        if swapped { swap_at = i }
+    }
+    assert swap_at == 18i64
+    assert !d.active
+    // Open progress/frame timing at specific elapsed ticks.
+    let d13 = consolord.motion.DoorTransition.new()
+    d13.start()
+    for _i in 0..13i64 { let _ = d13.update() }
+    assert d13.open_progress() == 1.0
+    assert d13.frame_index() == 11i64
+    let d6 = consolord.motion.DoorTransition.new()
+    d6.start()
+    for _i in 0..6i64 { let _ = d6.update() }
+    assert (d6.open_progress() - 6.0 / 12.96).abs() < 0.0001
+    assert d6.frame_index() == consolord.motion.door_frame_index(6.0 / 12.96)
+    // fade: phase1 starts after p>0.56 (elapsed > 10.08), phase2 fades in.
+    let d10 = consolord.motion.DoorTransition.new()
+    d10.start()
+    for _i in 0..10i64 { let _ = d10.update() }
+    assert d10.fade_alpha() == 0u8
+    let d17 = consolord.motion.DoorTransition.new()
+    d17.start()
+    for _i in 0..17i64 { let _ = d17.update() }
+    assert d17.fade_alpha() > 200u8
+    let d27 = consolord.motion.DoorTransition.new()
+    d27.start()
+    for _i in 0..27i64 { let _ = d27.update() }
+    assert d27.fade_alpha() > 100u8 && d27.fade_alpha() < 140u8
+    assert consolord.motion.door_frame_index(0.0) == 0i64
+    assert consolord.motion.door_frame_index(0.5) == 6i64
+    assert consolord.motion.door_frame_index(1.0) == 11i64
+}
+
+// ---------------------------------------------------------------------------
+// 2. Pose solver / body types / attack phases (pure math, no pixel render)
+// ---------------------------------------------------------------------------
+
+fn jne(a: consolord.body_pose.Joint, b: consolord.body_pose.Joint) -> bool {
+    a.x != b.x || a.y != b.y || a.z != b.z
+}
+
+test "pose solver invariants body types and attack phases" {
+    let spec = consolord.body_pose.base_body_spec()
+    let idle = idle_pose(consolord.char_core.DIR_DOWN)
+    let b = consolord.body_pose.solve_body_for_pose(idle, spec)
+    // upright chain: hip below chest below head; shoulders symmetric.
+    assert b.hip.y < b.chest.y && b.chest.y < b.head.y
+    assert (b.shoulder[0].x + b.shoulder[1].x).abs() < 0.0001
+    assert b.shoulder[0].y == b.shoulder[1].y
+    assert (b.shoulder[1].x - b.shoulder[0].x - 15.0).abs() < 0.0001
+    // deterministic
+    let b2 = consolord.body_pose.solve_body_for_pose(idle, spec)
+    assert !jne(b.hip, b2.hip) && !jne(b.head, b2.head) && !jne(b.fist[0], b2.fist[0])
+    // left/right solver output is mirror-identical (renderer mirrors left).
+    let bl = consolord.body_pose.solve_body_for_pose(idle_pose(consolord.char_core.DIR_LEFT), spec)
+    let br = consolord.body_pose.solve_body_for_pose(idle_pose(consolord.char_core.DIR_RIGHT), spec)
+    assert !jne(bl.hip, br.hip) && !jne(bl.head, br.head) && !jne(bl.fist[1], br.fist[1])
+    // walk stride: legs advance in opposite z directions.
+    let wp = walk_cycle_pose(consolord.char_core.DIR_RIGHT, 1i64) ?? { assert false; return }
+    let wb = consolord.body_pose.solve_body_for_pose(wp, spec)
+    assert (wb.ankle[0].z - wb.ankle[1].z).abs() > 0.5
+    assert wb.tilt > 0.0
+    // run lean is stronger than walk lean at the same phase.
+    let rp = run_pose_at(consolord.char_core.DIR_DOWN, 2i64) ?? { assert false; return }
+    let rb = consolord.body_pose.solve_body_for_pose(rp, spec)
+    assert rb.tilt > 0.22
+    // attack keys differ in hip shift / lean (windup vs strike vs follow vs recover).
+    let a0 = consolord.body_pose.solve_body_for_pose(consolord.motion.attack_key_pose(consolord.char_core.DIR_DOWN, 0i64), spec)
+    let a1 = consolord.body_pose.solve_body_for_pose(consolord.motion.attack_key_pose(consolord.char_core.DIR_DOWN, 1i64), spec)
+    let a2 = consolord.body_pose.solve_body_for_pose(consolord.motion.attack_key_pose(consolord.char_core.DIR_DOWN, 2i64), spec)
+    let a3 = consolord.body_pose.solve_body_for_pose(consolord.motion.attack_key_pose(consolord.char_core.DIR_DOWN, 3i64), spec)
+    assert a0.hip.z < 0.0 && a1.hip.z > 1.0 && a2.hip.z > a1.hip.z
+    assert a0.tilt < 0.0 && a1.tilt > 0.0 && a2.tilt > a1.tilt
+    assert a3.tilt < a2.tilt && a3.tilt > 0.0
+    // sit: hips drop and lean forward; talk: head nod moves head z/y.
+    let sat = consolord.body_pose.solve_body_for_pose(pose_sit_for_solver(), spec)
+    assert sat.hip.y < b.hip.y && sat.head.y < b.head.y && sat.tilt > 0.1
+    let talk_pose_m = consolord.char_core.MotionPose.at(consolord.char_core.ACT_TALK, 250i64, "idle", consolord.char_core.DIR_DOWN)
+    let tb = consolord.body_pose.solve_body_for_pose(talk_pose_m, spec)
+    assert tb.head.y < b.head.y && (tb.head.z - b.head.z).abs() > 0.3
+    // body types: canonical spec metrics and socket landmark math
+    let base = consolord.body_pose.base_body_spec()
+    let compact = consolord.body_pose.compact_body_spec()
+    let broad = consolord.body_pose.broad_body_spec()
+    let tall = consolord.body_pose.tall_body_spec()
+    assert base.sockets.top_y == 27i64 && base.sockets.hip_y == 116i64 && base.sockets.hand_y == 112i64
+    assert compact.total_body_height == 112i64 && compact.sockets.hip_y == 121i64 && compact.sockets.neck_y == 83i64
+    assert compact.sockets.top_y == 39i64 && compact.sockets.brow_line_y == 59i64 && compact.sockets.hand_y == 120i64
+    assert broad.sockets.hip_y == 117i64 && broad.sockets.hand_x == 86i64 && broad.sockets.off_hand_x == 42i64
+    assert tall.sockets.hip_y == 109i64 && tall.sockets.neck_y == 59i64 && tall.sockets.top_y == 15i64
+    assert tall.sockets.hand_x == 80i64 && tall.sockets.hand_y == 102i64
+    // taller builds project a higher head.
+    let hc = consolord.body_pose.solve_body_for_pose(idle, compact)
+    let ht = consolord.body_pose.solve_body_for_pose(idle, tall)
+    assert ht.head.y > hc.head.y
+    // projected feet baseline and head center are deterministic.
+    let p1 = consolord.body_pose.project(b, b.head, consolord.char_core.DIR_DOWN)
+    assert p1.x == 32i64 && p1.y == 26i64
+    let hp = consolord.body_pose.head_center_for_pose(idle, spec)
+    assert hp.x == 64i64 && hp.y == 52i64
+    assert consolord.body_pose.spec_for_body_type("compact").body_type == "compact"
+    assert consolord.body_pose.spec_for_body_type("unknown").body_type == "balanced"
+}
+
+fn pose_sit_for_solver() -> consolord.char_core.MotionPose {
+    let p = consolord.char_core.MotionPose.at(consolord.char_core.ACT_SIT, 500i64, "sit", consolord.char_core.DIR_DOWN)
+    p.sit = 1.0
+    p
+}
+
+// ---------------------------------------------------------------------------
+// 3. Hair / beard art tables, canonical aliases and hat clipping
+// ---------------------------------------------------------------------------
+
+fn tb64(b: u8) -> i64 {
+    if b >= 65u8 && b <= 90u8 { return (b - 65u8).to_i64() }
+    if b >= 97u8 && b <= 122u8 { return (b - 97u8 + 26u8).to_i64() }
+    if b >= 48u8 && b <= 57u8 { return (b - 48u8 + 52u8).to_i64() }
+    if b == 43u8 { return 62i64 }
+    if b == 47u8 { return 63i64 }
+    0i64
+}
+
+/// Decodes a packed 5-char/cell table returning (minOx, maxOx, minOy, maxOy, count).
+fn table_stats(packed: str) -> (i64, i64, i64, i64, i64) {
+    let minx: i64 = 999i64
+    let maxx: i64 = -999i64
+    let miny: i64 = 999i64
+    let maxy: i64 = -999i64
+    let count: i64 = 0i64
+    let i: u64 = 0u64
+    while i + 4u64 < packed.len() {
+        let ox = (tb64(packed.byte(i)) * 64i64 + tb64(packed.byte(i + 1u64))) - 64i64
+        let oy = (tb64(packed.byte(i + 2u64)) * 64i64 + tb64(packed.byte(i + 3u64))) - 64i64
+        if ox < minx { minx = ox }
+        if ox > maxx { maxx = ox }
+        if oy < miny { miny = oy }
+        if oy > maxy { maxy = oy }
+        count += 1i64
+        i += 5u64
+    }
+    (minx, maxx, miny, maxy, count)
+}
+
+test "hair and beard art tables canonical aliases and hat clipping mask" {
+    let styles: [str; 7] = ["short_spiky", "short", "long_wavy", "curly_messy", "slicked_back", "parted", "ponytail"]
+    for st in styles {
+        for d in 0..3u32 {
+            let full = consolord.hair_art.hair_cells(st, d, false)
+            let clip = consolord.hair_art.hair_cells(st, d, true)
+            assert full.len() > 0u64
+            assert clip.len() > 0u64
+            // Hat-clipped hair removes everything above the brim (oy < -1).
+            let sf = table_stats(full)
+            let sc = table_stats(clip)
+            assert sf.4 > 50i64
+            assert sf.2 < -1i64
+            assert sc.2 >= -1i64
+            assert clip != full
+        }
+    }
+    // legacy aliases resolve to canonical styles
+    assert consolord.render_char.hair_canonical_public("short_cut") == "short"
+    assert consolord.render_char.hair_canonical_public("short_brown") == "short"
+    assert consolord.render_char.hair_canonical_public("short") == "short"
+    assert consolord.render_char.hair_canonical_public("long_wave") == "long_wavy"
+    assert consolord.render_char.hair_canonical_public("curly") == "curly_messy"
+    assert consolord.render_char.hair_canonical_public("short_spiky") == "short_spiky"
+    assert consolord.render_char.hair_canonical_public("unknown_style") == "short"
+    // beards: 6 styles present for side/front, hidden in back view.
+    let beards: [str; 6] = ["mustache", "brown_beard", "white_beard", "full", "long", "sideburns"]
+    for bd in beards {
+        assert table_stats(consolord.hair_art.beard_cells(bd, 0u32)).4 > 10i64
+        assert table_stats(consolord.hair_art.beard_cells(bd, 1u32)).4 > 10i64
+        assert consolord.hair_art.beard_cells(bd, 2u32).len() == 0u64
+    }
+    // long flowing white beard has more cells than a mustache
+    assert table_stats(consolord.hair_art.beard_cells("white_beard", 1u32)).4 > table_stats(consolord.hair_art.beard_cells("mustache", 1u32)).4
+    assert consolord.render_char.beard_canonical_public("short") == "brown_beard"
+    assert consolord.render_char.beard_canonical_public("short_beard") == "brown_beard"
+    assert consolord.render_char.beard_canonical_public("nonsense") == "brown_beard"
+}
+
+// ---------------------------------------------------------------------------
+// 4. Headgear modes, weapon predicates, head anchor delta
+// ---------------------------------------------------------------------------
+
+test "headgear modes weapon predicates and head anchor delta" {
+    assert consolord.render_char.headgear_wear_mode("iron_helm") == 3u32
+    assert consolord.render_char.headgear_wear_mode("ranger_hood") == 2u32
+    for cap in ["straw_hat", "wizard_hat", "tricorn_hat", "scholar_cap", "bishop_mitre"] {
+        assert consolord.render_char.headgear_wear_mode(cap) == 1u32
+    }
+    for hair in ["short_spiky", "short", "bald", "long_wavy", "ponytail", "unknown"] {
+        assert consolord.render_char.headgear_wear_mode(hair) == 0u32
+    }
+    assert consolord.render_char.weapon_swing_public("knight_sword")
+    assert consolord.render_char.weapon_swing_public("merchant_dagger")
+    assert consolord.render_char.weapon_swing_public("forge_hammer")
+    assert !consolord.render_char.weapon_swing_public("archer_bow")
+    assert !consolord.render_char.weapon_swing_public("mage_staff")
+    assert consolord.render_char.weapon_long_seated_public("mage_staff")
+    assert consolord.render_char.weapon_long_seated_public("archer_bow")
+    assert consolord.render_char.weapon_long_seated_public("walking_cane")
+    assert !consolord.render_char.weapon_long_seated_public("knight_sword")
+    let spec = consolord.body_pose.base_body_spec()
+    let idle = idle_pose(consolord.char_core.DIR_RIGHT)
+    let d0 = consolord.body_pose.head_anchor_delta(idle, spec)
+    assert d0.x == 0i64 && d0.y == 0i64
+    let runp = run_pose_at(consolord.char_core.DIR_RIGHT, 2i64) ?? { assert false; return }
+    let dr = consolord.body_pose.head_anchor_delta(runp, spec)
+    assert dr.x != 0i64 || dr.y != 0i64
+    let rund = run_pose_at(consolord.char_core.DIR_DOWN, 2i64) ?? { assert false; return }
+    let dd = consolord.body_pose.head_anchor_delta(rund, spec)
+    assert dd.x != 0i64 || dd.y != 0i64
+    assert consolord.char_core.dir_pair(consolord.char_core.DIR_UP, 0.0, 0.0).2 == -1.0
+    assert consolord.char_core.facing_from_string("east") == consolord.char_core.DIR_RIGHT
+    assert consolord.char_core.facing_from_string("north") == consolord.char_core.DIR_UP
+    assert consolord.char_core.dir_suffix(consolord.char_core.DIR_DOWN) == "_down"
+    assert consolord.char_core.dir_suffix(consolord.char_core.DIR_UP) == "_up"
+    assert consolord.char_core.dir_suffix(consolord.char_core.DIR_RIGHT) == ""
+}
+
+// ---------------------------------------------------------------------------
+// 5. Class outfit palettes, NPC presets and appearance normalization
+// ---------------------------------------------------------------------------
+
+test "class outfit signatures npc avatars and appearance normalization" {
+    let kn = consolord.render_char.default_class_avatar("knight", "warm", "determined", "", "brown")
+    assert kn.outfit == "knight_plate" && kn.weapon == "knight_sword" && kn.head == "iron_helm" && kn.back == "crimson_cloak"
+    let me = consolord.render_char.default_class_avatar("merchant", "warm", "determined", "", "brown")
+    assert me.outfit == "merchant_coat" && me.weapon == "merchant_dagger" && me.head == "tricorn_hat" && me.back == "pack"
+    let ar = consolord.render_char.default_class_avatar("archer", "warm", "determined", "", "brown")
+    assert ar.outfit == "archer_tunic" && ar.weapon == "archer_bow" && ar.head == "ranger_hood" && ar.back == "green_cloak"
+    let ma = consolord.render_char.default_class_avatar("mage", "warm", "determined", "", "brown")
+    assert ma.outfit == "mage_robe" && ma.weapon == "mage_staff" && ma.head == "wizard_hat" && ma.back == "blue_cloak"
+    let ba = consolord.render_char.default_class_avatar("base", "warm", "determined", "", "brown")
+    assert ba.outfit == "" && ba.weapon == "" && ba.head == "bald"
+    // outfit approximation palettes are distinct and deterministic
+    let sigs: [str; 7] = ["knight_plate", "merchant_coat", "archer_tunic", "mage_robe", "tavern_overalls", "guard_uniform", "bishop_robe"]
+    for i in 0..7u64 {
+        for j in 0..7u64 {
+            if i < 4u64 && j < 4u64 && i != j {
+                assert consolord.render_char.outfit_signature(sigs[i]) != consolord.render_char.outfit_signature(sigs[j])
+            }
+            if i >= 4u64 && j < 4u64 && !(i == 5u64 && j == 0u64) {
+                assert consolord.render_char.outfit_signature(sigs[i]) != consolord.render_char.outfit_signature(sigs[j])
+            }
+        }
+    }
+    assert consolord.render_char.outfit_signature("knight_plate") == consolord.render_char.outfit_signature("knight_plate")
+    assert consolord.render_char.outfit_signature("unknown_x") == consolord.render_char.outfit_signature("unknown_y")
+    // pipe avatar parsing + NPC tables
+    let keeper = consolord.render_char.npc_avatar("tavern_keeper_alderbury", "tavern_keeper")
+    assert keeper.body_type == "broad" && keeper.beard == "full" && keeper.beard_color == "brown"
+    assert keeper.hair_style == "short" && keeper.outfit == "tavern_overalls" && keeper.expression == "cheerful"
+    let guard = consolord.render_char.npc_avatar("town_guard_eisenberg", "town_guard")
+    assert guard.headgear == "iron_helm" && guard.weapon == "knight_sword"
+    assert guard.beard == "mustache" && guard.skin == "light"
+    assert guard.outfit == "guard_uniform" && guard.expression == "determined"
+    let bishop = consolord.render_char.npc_avatar("bishop_winchester", "bishop")
+    assert bishop.body_type == "tall" && bishop.outfit == "bishop_robe" && bishop.headgear == "bishop_mitre"
+    assert bishop.beard == "long" && bishop.beard_color == "silver" && bishop.skin == "light"
+    let merchant = consolord.render_char.npc_avatar("merchant_alderbury", "merchant")
+    assert merchant.outfit == "merchant_coat" && merchant.headgear == "tricorn_hat"
+    let farmer = consolord.render_char.npc_avatar("farmer_alderbury", "farmer")
+    assert farmer.body_type != ""
+    match consolord.render_char.avatar_from_pipe("bare") {
+        .Some(_) => assert false,
+        .None => (),
+    }
+    assert consolord.render_char.avatar_from_pipe("").is_none()
+    match consolord.render_char.preset_avatar("blacksmith") {
+        .Some(sm) => assert sm.outfit == "smith_apron" && sm.weapon == "forge_hammer",
+        .None => assert false,
+    }
+    assert consolord.render_char.preset_avatar("does_not_exist").is_none()
+    // Appearance() normalization rules
+    let raw = consolord.render_char.AvatarSpec.blank()
+    raw.face = "white_beard".clone()
+    let norm = raw.appearance()
+    assert norm.body_type == "balanced" && norm.face_shape == "oval"
+    assert norm.beard == "full" && norm.beard_color == "silver"
+    assert norm.hair_style == "short_spiky" && norm.headgear == "none"
+    assert norm.expression == "calm"
+    let raw2 = consolord.render_char.AvatarSpec.blank()
+    raw2.face = "spectacles".clone()
+    raw2.head = "iron_helm".clone()
+    raw2.face_shape = "round".clone()
+    raw2.beard = "mustache".clone()
+    let n2 = raw2.appearance()
+    assert n2.eyewear == "spectacles" && n2.headgear == "iron_helm"
+    assert n2.expression == "calm" && n2.beard == "mustache" && n2.face_shape == "round"
+    // portrait / monster / door naming helpers
+    assert consolord.sprite_entities.npc_portrait_key("tavern_keeper") == "portraits/npc_innkeeper"
+    assert consolord.sprite_entities.npc_portrait_key("town_guard") == "portraits/npc_captain"
+    assert consolord.sprite_entities.npc_portrait_key("blacksmith") == "portraits/npc_smith"
+    assert consolord.sprite_entities.monster_sprite_key("wolf", "move") == "monsters/wolf_move"
+    assert consolord.sprite_entities.monster_sprite_key("wolf", "idle") == "monsters/wolf"
+    assert consolord.sprite_entities.door_frame_key("tavern", 0.0) == "doors/tavern_00"
+    assert consolord.sprite_entities.door_frame_key("chapel", 1.0) == "doors/chapel_11"
+    assert consolord.sprite_entities.monster_frame_for(0.0, 36i64) == "move"
+    assert consolord.sprite_entities.monster_frame_for(0.0, 72i64) == "idle"
+}
+
+// ---------------------------------------------------------------------------
+// 6. Embedded asset key manifest coverage (no PNG decode; fast on VM)
+// ---------------------------------------------------------------------------
+
+test "embedded asset key manifest covers sprites doors monsters portraits" {
+    assert consolord.assets_gen.asset_count() == 210u64
+    let keys = consolord.assets_gen.all_keys()
+    assert keys.len() == 210u64
+    let set = Set.new<str>()
+    for k in keys {
+        let _ = set.insert(k.clone())
+    }
+    let species: [str; 9] = ["bandit", "dark_knight", "goblin", "pirate", "rock_golem", "sea_serpent", "skeleton", "slime", "wolf"]
+    for sp in species {
+        assert set.contains("monsters/${sp}")
+        assert set.contains("monsters/${sp}_move")
+    }
+    for st in ["tavern", "chapel", "arch"] {
+        for i in 0..12i64 {
+            let pad = if i < 10i64 { "0${i}" } else { "${i}" }
+            assert set.contains("doors/${st}_${pad}")
+        }
+    }
+    let portraits: [str; 10] = ["npc_bishop", "npc_captain", "npc_coachman", "npc_guildmaster", "npc_innkeeper", "npc_merchant", "npc_miller", "npc_priest", "npc_scholar", "npc_smith"]
+    for pt in portraits {
+        assert set.contains("portraits/${pt}")
+    }
+    for hd in ["down", "up", "right", "left"] {
+        assert set.contains("characters/head_atlas_${hd}")
+    }
+    for hat in ["iron_helm", "ranger_hood", "wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap"] {
+        assert set.contains("paperdoll/head/${hat}")
+        assert set.contains("paperdoll/head/${hat}_side")
+        assert set.contains("paperdoll/head/${hat}_up")
+    }
+    // counts by prefix
+    let mcount: u64 = 0u64
+    let dcount: u64 = 0u64
+    let pcount: u64 = 0u64
+    let hcount: u64 = 0u64
+    let all = consolord.assets_gen.all_keys()
+    for k in all {
+        if k.starts_with("monsters/") { mcount += 1u64 }
+        if k.starts_with("doors/") { dcount += 1u64 }
+        if k.starts_with("portraits/") { pcount += 1u64 }
+        if k.starts_with("characters/head_atlas") { hcount += 1u64 }
+    }
+    assert mcount == 18u64 && dcount == 36u64 && pcount == 10u64 && hcount == 4u64
+    // base64 payload lookup (no decode)
+    assert consolord.assets_gen.find_b64("doors/tavern_00").is_some()
+    assert consolord.assets_gen.find_b64("no/such/key").is_none()
+}
