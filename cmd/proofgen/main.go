@@ -393,14 +393,16 @@ func main() {
 	playerImg := loadPNG("internal/gfx/assets/sprites/classes/knight.png")
 	propSprites := map[string]*image.RGBA{}
 	player := func(tx, ty int) *proofPlayer { return &proofPlayer{tileX: tx, tileY: ty, sprite: playerImg} }
-	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 6))
+	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
+	tavernBedroom := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(30, 6))
 	chapelAltar := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(11, 2))
 	savePNG(filepath.Join(outDir, "composite_player_tavern.png"), tavernFront)
+	savePNG(filepath.Join(outDir, "composite_player_tavern_bedroom.png"), tavernBedroom)
 	savePNG(filepath.Join(outDir, "composite_player_chapel.png"), chapelAltar)
 
 	// Layering sheets: same room with the player behind vs in front of furniture.
-	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 4))
-	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(10, 6))
+	tavernBehind := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 5))
+	tavernInFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
 	savePNG(filepath.Join(outDir, "layering_tavern.png"), sideBySide(tavernBehind, tavernInFront, pad))
 
 	chapelBehind := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(5, 3))

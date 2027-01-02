@@ -285,10 +285,10 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					fb.FillRect(px, py+5, TileSize, 2, ColStoneMid) // stone wainscoting
 					fb.FillRect(px, py+7, TileSize, 1, ColInk)
 					fb.FillRect(px, py+8, TileSize, 2, ColShadow) // cast wall shadow on floor
-					if tx%3 == 0 {
+					if tx%3 == 0 && tx != 6 && tx != 18 && tx != 24 {
 						fb.FillRect(px, py, 2, TileSize, ColWoodDark) // vertical oak beam
 					}
-					if tx == 6 || tx == 15 {
+					if tx == 6 || tx == 18 || tx == 24 {
 						// Warm mullioned tavern window
 						fb.FillRect(px+1, py+1, 6, 4, ColInk)
 						fb.FillRect(px+2, py+2, 4, 2, ColGoldBright)
@@ -302,6 +302,31 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					fb.FillRect(px+1, py+2, TileSize-2, 4, ColWoodMid)
 					fb.FillRect(px, py+7, TileSize, 1, ColInk)
 				}
+			case '|':
+				// Interior partition wall: plaster above, oak wainscot below
+				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
+				fb.FillRect(px+1, py, TileSize-2, 5, ColPlaster)
+				fb.FillRect(px+1, py+5, TileSize-2, 2, ColWoodMid)
+				fb.FillRect(px, py+7, TileSize, 1, ColInk)
+			case '-':
+				// Side-room horizontal wall: plaster if it is the room's top wall, timber otherwise
+				if ty+1 < tm.Height && tx < len(tm.Tiles[ty+1]) && tm.Tiles[ty+1][tx] == ' ' {
+					fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
+					fb.FillRect(px, py, TileSize, 2, ColInk)
+					fb.FillRect(px+1, py+2, TileSize-2, 4, ColWoodMid)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+				} else {
+					fb.FillRect(px, py, TileSize, TileSize, ColPlaster)
+					fb.FillRect(px, py, TileSize, 1, ColWoodDark)
+					fb.FillRect(px, py+5, TileSize, 2, ColStoneMid)
+					fb.FillRect(px, py+7, TileSize, 1, ColInk)
+					if tx%3 == 0 {
+						fb.FillRect(px, py, 2, TileSize, ColWoodDark)
+					}
+				}
+			case ' ':
+				// Dark exterior void outside the attached side room
+				fb.FillRect(px, py, TileSize, TileSize, ColInk)
 			case '<':
 				// South wooden exit threshold mat
 				fb.FillRect(px, py, TileSize, TileSize, ColWoodDark)
@@ -345,7 +370,7 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					fb.SetEmissivePixel(ax+3, ay+4-fl, ColGoldBright)
 				})
 			case 'K':
-				if tx == 10 {
+				if tx == 12 {
 					fb.AddLight(float64(px+4), float64(py+4), 46.0, 0.92)
 					emitTavernProp("tavern_bar", tx, ty, px, py, func() {
 						fb.FillRect(ax, ay+1, TileSize, 7, ColInk)
@@ -360,7 +385,7 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 					}})
 				}
 			case 'R':
-				if ty == 2 {
+				if ty == 5 {
 					emitTavernProp("tavern_bed", tx, ty, px, py, func() {
 						fb.FillRect(ax, ay, TileSize, TileSize, ColInk)
 						fb.FillRect(ax+1, ay+1, TileSize-2, TileSize-2, ColCrimson)

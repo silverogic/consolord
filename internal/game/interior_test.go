@@ -64,10 +64,10 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	eng := newTestEngine(t, "knight")
 	eng.EnterTavern()
 	tm := eng.Map
-	if tm.Width != 22 || tm.Height != 11 {
-		t.Fatalf("tavern interior size = %dx%d, want 22x11", tm.Width, tm.Height)
+	if tm.Width != 35 || tm.Height != 14 {
+		t.Fatalf("tavern interior size = %dx%d, want 35x14", tm.Width, tm.Height)
 	}
-	wantTavern := map[rune]int{'F': 1, 'K': 5, 'R': 2, 't': 3, 'O': 2, 'f': 2, 'C': 25, '#': 59}
+	wantTavern := map[rune]int{'F': 1, 'K': 5, 'R': 2, 't': 5, 'O': 4, 'f': 5, 'C': 44, '#': 75, '|': 6, '-': 14}
 	for ch, want := range wantTavern {
 		if got := countTile(tm, ch); got != want {
 			t.Fatalf("tavern tile %q count = %d, want %d", ch, got, want)
@@ -78,42 +78,66 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 			t.Fatalf("tavern marker %q should remain solid", ch)
 		}
 	}
-	for _, ch := range []rune{'K', 'R', 'C', 'f', '<', '.'} {
-		if isSolidTile(ch) {
-			t.Fatalf("tavern marker %q should remain walkable", ch)
+	for _, ch := range []rune{'K', 'R', 'C', 'f', '<', '.', '|', '-', ' '} {
+		if ch == 'K' || ch == 'R' || ch == 'C' || ch == 'f' || ch == '<' || ch == '.' {
+			if isSolidTile(ch) {
+				t.Fatalf("tavern marker %q should remain walkable", ch)
+			}
+		} else if !isSolidTile(ch) {
+			t.Fatalf("tavern wall/void marker %q should be solid", ch)
+		}
+	}
+	// Player spawn is inside the main hall and the side bedroom is reachable
+	// through the partition doorway at (27,6).
+	if tm.Tiles[11][13] != '.' || tm.PlayerX != 13 || tm.PlayerY != 11 {
+		t.Fatalf("tavern spawn = (%d,%d) tile %q, want (13,11) '.'", tm.PlayerX, tm.PlayerY, tm.Tiles[tm.PlayerY][tm.PlayerX])
+	}
+	if tm.Tiles[6][27] != '.' {
+		t.Fatalf("tavern side-room doorway at (27,6) = %q, want '.'", tm.Tiles[6][27])
+	}
+	if tm.Tiles[5][30] != 'R' || tm.Tiles[4][30] != 'R' {
+		t.Fatalf("tavern bed tiles missing in side room at (30,4..5)")
+	}
+	seen := reachableWalkableTiles(tm)
+	for _, pt := range [][2]int{{27, 6}, {28, 6}, {30, 6}, {30, 5}, {30, 4}, {32, 8}, {13, 12}} {
+		if !seen[pt[1]][pt[0]] {
+			t.Fatalf("tavern tile (%d,%d) is not reachable from spawn", pt[0], pt[1])
 		}
 	}
 	assertAllWalkableReachable(t, "tavern", tm)
 
 	// K -> ScreenTavern (position stays on the approach tile).
 	eng.Screen = ScreenExplore
-	eng.Map.PlayerX, eng.Map.PlayerY = 8, 2
+	eng.Map.PlayerX, eng.Map.PlayerY = 10, 2
 	if got := eng.NearbyFacility(); got != 'K' {
-		t.Fatalf("tavern facility near (8,2) = %q, want K", got)
+		t.Fatalf("tavern facility near (10,2) = %q, want K", got)
 	}
 	eng.Move(0, -1)
 	if eng.Screen != ScreenTavern {
 		t.Fatalf("stepping onto tavern K should open ScreenTavern, got %s", eng.Screen)
 	}
-	if eng.Map.PlayerX != 8 || eng.Map.PlayerY != 2 {
+	if eng.Map.PlayerX != 10 || eng.Map.PlayerY != 2 {
 		t.Fatalf("tavern K interaction should keep player on approach tile, got (%d,%d)", eng.Map.PlayerX, eng.Map.PlayerY)
 	}
 
 	// R -> rest at the inn (day advances, no tile change).
 	eng.Screen = ScreenExplore
 	eng.Player.Gold = 100
-	eng.Map.PlayerX, eng.Map.PlayerY = 18, 3
+	eng.Map.PlayerX, eng.Map.PlayerY = 30, 6
+	if got := eng.NearbyFacility(); got != 'R' {
+		t.Fatalf("tavern facility near side-room bed (30,6) = %q, want R", got)
+	}
 	dayBefore, goldBefore := eng.Day, eng.Player.Gold
 	eng.Move(0, -1)
 	if eng.Day != dayBefore+1 || eng.Player.Gold >= goldBefore {
 		t.Fatalf("stepping onto tavern R should rest (day %d->%d, gold %d->%d)", dayBefore, eng.Day, goldBefore, eng.Player.Gold)
 	}
-	if eng.Map.PlayerX != 18 || eng.Map.PlayerY != 3 {
+	if eng.Map.PlayerX != 30 || eng.Map.PlayerY != 6 {
 		t.Fatalf("tavern R interaction should keep player on approach tile, got (%d,%d)", eng.Map.PlayerX, eng.Map.PlayerY)
 	}
 
 	// < -> back to town.
-	eng.Map.PlayerX, eng.Map.PlayerY = 10, 9
+	eng.Map.PlayerX, eng.Map.PlayerY = 13, 12
 	eng.Move(0, 1)
 	if eng.Zone != ZoneTown {
 		t.Fatalf("stepping onto tavern exit should return to town, got %s", eng.Zone)

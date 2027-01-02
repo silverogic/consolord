@@ -366,6 +366,10 @@ func drawTavernTile(img *image.RGBA, tm *game.TileMap, tx, ty int, ch rune, ox, 
 		} else {
 			drawTavernSideWall(img, tx, ty, ox, oy)
 		}
+	case '|', '-':
+		drawTavernInteriorWall(img, tm, tx, ty, ch, ox, oy)
+	case ' ':
+		drawTavernVoid(img, ox, oy)
 	case '<':
 		drawTavernExit(img, tm, tx, ty, ox, oy)
 	case 'C':
@@ -373,6 +377,82 @@ func drawTavernTile(img *image.RGBA, tm *game.TileMap, tx, ty int, ch rune, ox, 
 	default:
 		drawTavernFloor(img, tm, tx, ty, ox, oy)
 	}
+}
+
+// drawTavernInteriorWall renders the internal walls that separate the side
+// bedroom from the main hall: '|' is a vertical half-timbered partition with
+// plaster above an oak wainscot, while '-' is a horizontal wall whose finish
+// follows its orientation (north-style plaster wall on the room's top edge,
+// dark wainscot on the bottom edge) without exterior windows or back-bar.
+func drawTavernInteriorWall(img *image.RGBA, tm *game.TileMap, tx, ty int, ch rune, ox, oy int) {
+	if ch == '-' {
+		below := ty+1 < tm.Height && tx < len(tm.Tiles[ty+1]) && tm.Tiles[ty+1][tx] == ' '
+		if below {
+			drawTavernSideWall(img, tx, ty, ox, oy)
+		} else {
+			drawTavernNorthWall(img, tm, tx, ty, ox, oy)
+		}
+		return
+	}
+	// Vertical partition wall: oak frame + plaster field + wainscot.
+	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colIntInk)
+	fillRectRGBA(img, ox+2, oy, HDTilePx-4, HDTilePx, colIntPlaster)
+	plasterShade := blendToward(colIntPlaster, colIntPlasterSh, 0.4)
+	for i := 0; i < 3; i++ {
+		mx := ox + 5 + tileHash(tx*7+i, 17+i*5)%20
+		my := oy + 6 + tileHash(tx*3+i*11, 9+i)%11
+		mw := 2 + tileHash(tx+i*5, i*3+1)%3
+		fillRectRGBA(img, mx, my, mw, 1, plasterShade)
+	}
+	// Shadow under the top beam and above the rail.
+	fillRectRGBA(img, ox+2, oy+4, HDTilePx-4, 1, blendToward(colIntPlaster, colIntPlasterSh, 0.55))
+	fillRectRGBA(img, ox+2, oy+17, HDTilePx-4, 1, blendToward(colIntPlaster, colIntPlasterSh, 0.5))
+	// Timber top plate.
+	fillRectRGBA(img, ox, oy, HDTilePx, 4, colOakDark)
+	fillRectRGBA(img, ox, oy, HDTilePx, 1, colIntInk)
+	fillRectRGBA(img, ox, oy+1, HDTilePx, 1, colOakLight)
+	fillRectRGBA(img, ox, oy+3, HDTilePx, 1, colIntInk)
+	// Mid rail separating plaster from the lower wainscot.
+	fillRectRGBA(img, ox, oy+18, HDTilePx, 2, colOakDark)
+	fillRectRGBA(img, ox, oy+18, HDTilePx, 1, colIntInk)
+	fillRectRGBA(img, ox, oy+19, HDTilePx, 1, colOakShadow)
+	// Lower oak wainscot planks with bevels and grain.
+	for p := 0; p < 4; p++ {
+		px := ox + 2 + p*7
+		if px+6 > ox+HDTilePx-2 {
+			break
+		}
+		base := colIntWoodMid
+		switch tileHash(tx*7+p, ty*11+5) % 4 {
+		case 0:
+			base = blendToward(colIntWoodMid, colIntWoodLight, 0.26)
+		case 1:
+			base = blendToward(colIntWoodMid, colIntWoodDark, 0.24)
+		}
+		fillRectRGBA(img, px, oy+20, 5, 9, base)
+		fillRectRGBA(img, px, oy+20, 5, 1, blendToward(base, colIntWoodHi, 0.4))
+		fillRectRGBA(img, px, oy+20, 1, 9, blendToward(base, colIntWoodHi, 0.25))
+		fillRectRGBA(img, px+4, oy+20, 1, 9, colIntWoodDark)
+	}
+	// Oak baseboard.
+	fillRectRGBA(img, ox, oy+29, HDTilePx, 3, colOakDark)
+	fillRectRGBA(img, ox, oy+29, HDTilePx, 1, colIntInk)
+	fillRectRGBA(img, ox, oy+30, HDTilePx, 1, colOakMid)
+	fillRectRGBA(img, ox, oy+31, HDTilePx, 1, colIntInk)
+	// Vertical edge posts framing the partition tile.
+	fillRectRGBA(img, ox, oy+4, 2, HDTilePx-4, colOakDark)
+	fillRectRGBA(img, ox+HDTilePx-2, oy+4, 2, HDTilePx-4, colOakDark)
+	setPx(img, ox+1, oy+5, colOakLight)
+	setPx(img, ox+HDTilePx-2, oy+5, colOakShadow)
+	if ty == 3 || ty == 7 {
+		drawWallSconce(img, ox+16, oy+14)
+	}
+}
+
+// drawTavernVoid paints the dark exterior space outside the attached side
+// room so the interior image reads as a larger hall with a smaller wing.
+func drawTavernVoid(img *image.RGBA, ox, oy int) {
+	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colIntWarmDark)
 }
 
 // drawTavernNorthWall paints the half-timbered north wall: warm plaster field,
@@ -428,8 +508,8 @@ func drawTavernNorthWall(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) 
 	fillRectRGBA(img, ox, oy+30, HDTilePx, 1, colOakMid)
 	fillRectRGBA(img, ox, oy+31, HDTilePx, 1, colIntInk)
 
-	// Vertical oak timber posts every third tile.
-	if tx%3 == 0 && tx != 6 && tx != 15 {
+	// Vertical oak timber posts every third tile (windows replace a post bay).
+	if tx%3 == 0 && !isTavernWindow(tx) && !isTavernBackBarColumn(tm, ty, tx) {
 		fillRectRGBA(img, ox, oy+4, 7, HDTilePx-4, colOakDark)
 		fillRectRGBA(img, ox+1, oy+4, 2, HDTilePx-4, colOakLight)
 		fillRectRGBA(img, ox+5, oy+4, 2, HDTilePx-4, colIntInk)
@@ -618,10 +698,10 @@ func drawWallSconce(img *image.RGBA, cx, cy int) {
 // knots, butt joints, wall-base ambient occlusion and a calm overall value so
 // the room reads as a finished wood floor instead of pixel noise.
 func drawTavernFloor(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
-	wallAbove := ty > 0 && ty-1 < len(tm.Tiles) && tx < len(tm.Tiles[ty-1]) && tm.Tiles[ty-1][tx] == '#'
-	wallLeft := tx > 0 && ty < len(tm.Tiles) && tx-1 < len(tm.Tiles[ty]) && tm.Tiles[ty][tx-1] == '#'
-	wallRight := ty < len(tm.Tiles) && tx+1 < len(tm.Tiles[ty]) && tm.Tiles[ty][tx+1] == '#'
-	wallBelow := ty+1 < tm.Height && ty+1 < len(tm.Tiles) && tx < len(tm.Tiles[ty+1]) && tm.Tiles[ty+1][tx] == '#'
+	wallAbove := ty > 0 && ty-1 < len(tm.Tiles) && tx < len(tm.Tiles[ty-1]) && isTavernWallTile(tm.Tiles[ty-1][tx])
+	wallLeft := tx > 0 && ty < len(tm.Tiles) && tx-1 < len(tm.Tiles[ty]) && isTavernWallTile(tm.Tiles[ty][tx-1])
+	wallRight := ty < len(tm.Tiles) && tx+1 < len(tm.Tiles[ty]) && isTavernWallTile(tm.Tiles[ty][tx+1])
+	wallBelow := ty+1 < tm.Height && ty+1 < len(tm.Tiles) && tx < len(tm.Tiles[ty+1]) && isTavernWallTile(tm.Tiles[ty+1][tx])
 	for py := 0; py < HDTilePx; py++ {
 		for px := 0; px < HDTilePx; px++ {
 			wx := ox + px
@@ -914,7 +994,9 @@ func drawChapelTile(img *image.RGBA, tm *game.TileMap, tx, ty int, ch rune, ox, 
 	}
 }
 
-func isTavernWindow(tx int) bool { return tx == 6 || tx == 15 }
+func isTavernWallTile(ch rune) bool { return ch == '#' || ch == '|' || ch == '-' }
+
+func isTavernWindow(tx int) bool { return tx == 6 || tx == 18 || tx == 24 }
 func isChapelWindow(tx int) bool { return tx == 4 || tx == 11 || tx == 18 }
 
 // drawChapelNorthWall paints coursed ashlar (same limestone ramp as the HD
@@ -1392,8 +1474,12 @@ func interiorSceneLighting(tm *game.TileMap, zone game.ZoneType, props []Interio
 			}
 		}
 		for _, ty := range []int{3, 7} {
-			for _, tx := range []int{0, tm.Width - 1} {
-				if ty > 0 && ty < tm.Height && tx >= 0 && tx < len(tm.Tiles[ty]) && tm.Tiles[ty][tx] == '#' {
+			if ty <= 0 || ty >= tm.Height || ty >= len(tm.Tiles) {
+				continue
+			}
+			for tx := 0; tx < len(tm.Tiles[ty]); tx++ {
+				ch := tm.Tiles[ty][tx]
+				if ch == '#' || ch == '|' {
 					glows = append(glows, interiorGlow{
 						x: tx*HDTilePx + 16, y: ty*HDTilePx + 8,
 						col: colIntCandle, radius: 84, str: 0.30,
