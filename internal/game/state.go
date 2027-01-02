@@ -18,8 +18,7 @@ const (
 	ScreenChapel  ScreenMode = "chapel"
 	ScreenMarket  ScreenMode = "market"
 	ScreenBoard   ScreenMode = "board"
-	ScreenCombat   ScreenMode = "combat"
-	ScreenTravel    ScreenMode = "travel"
+	ScreenCombat    ScreenMode = "combat"
 	ScreenDialogue  ScreenMode = "dialogue"
 	ScreenInventory ScreenMode = "inventory"
 )

@@ -122,16 +122,6 @@ func (e *Engine) ExecuteCommand(raw string) {
 		}
 		e.EquipItem(it.ID)
 
-	case "travel", "go", "이동":
-		if e.Screen == ScreenCombat {
-			return
-		}
-		if len(args) == 0 {
-			e.Screen = ScreenTravel
-			return
-		}
-		e.TravelTo(strings.Join(args, " "))
-
 	case "attack", "공격":
 		if e.Screen == ScreenCombat {
 			e.CombatAttack()

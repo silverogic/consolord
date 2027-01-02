@@ -97,11 +97,6 @@ type ItemDef struct {
 	AvatarPart string        `yaml:"avatar_part"` // maps equipped item to Paper-Doll visual layer ID
 }
 
-type RouteDef struct {
-	To    string `yaml:"to"`
-	Turns int    `yaml:"turns"`
-}
-
 type ExitDef struct {
 	Tile      string        `yaml:"tile"`       // map rune: ">", "<", "1", "2"
 	ToCity    string        `yaml:"to_city"`    // target city ID
@@ -121,7 +116,6 @@ type CityDef struct {
 	GearStock   []string      `yaml:"gear_stock"`
 	Monsters    []string      `yaml:"monsters"`
 	ForageItems []string      `yaml:"forage_items"`
-	Routes      []RouteDef    `yaml:"routes"`
 	TownExits   []ExitDef     `yaml:"town_exits"`
 	WildsExits  []ExitDef     `yaml:"wilds_exits"`
 	TownMap     []string      `yaml:"town_map"`
