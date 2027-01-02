@@ -813,6 +813,51 @@ var heads = sync.OnceValue(func() map[FacingDir]*image.NRGBA {
 	return out
 })
 
+// Eye shape in head-atlas pixels: a 5px-wide, 10px-tall rectangle.
+// Each corner is cut by one pixel so the eyes read as softly rounded
+// rectangles without changing their size, spacing, or dot-eye style.
+const (
+	eyeHalfWidth = 2
+	eyeTop       = 3
+	eyeBottom    = 12
+	eyeBlinkTop  = 10
+)
+
+func eyeOffset(dir FacingDir, x int) (int, bool) {
+	switch dir {
+	case DirDown:
+		h := absPixel(x) - 10
+		if absPixel(h) <= eyeHalfWidth {
+			return h, true
+		}
+	case DirLeft, DirRight:
+		h := x - 16
+		if absPixel(h) <= eyeHalfWidth {
+			return h, true
+		}
+	}
+	return 0, false
+}
+
+func isEyePixel(dir FacingDir, x, y int, blink bool) bool {
+	h, ok := eyeOffset(dir, x)
+	if !ok {
+		return false
+	}
+	top := eyeTop
+	if blink {
+		top = eyeBlinkTop
+	}
+	if y < top || y > eyeBottom {
+		return false
+	}
+	// Remove one pixel at each of the four corners of the visible eye rect.
+	if absPixel(h) == eyeHalfWidth && (y == top || y == eyeBottom) {
+		return false
+	}
+	return true
+}
+
 func drawHead(dst *image.NRGBA, center image.Point, dir FacingDir, b bodyPose, blink bool) {
 	angle := 0.
 	if dir == DirRight || dir == DirLeft {
@@ -848,8 +893,7 @@ func drawHead(dst *image.NRGBA, center image.Point, dir FacingDir, b bodyPose, b
 			if col.A == 0 {
 				continue
 			}
-			eye := dir == DirDown && absPixel(absPixel(x)-10) < 3 || (dir == DirLeft || dir == DirRight) && absPixel(x-16) < 3
-			if eye && y >= 3 && y < 13 && (!blink || y >= 10) {
+			if isEyePixel(dir, x, y, blink) {
 				col = edge
 			}
 			dst.SetNRGBA(center.X+i, center.Y+j, col)
