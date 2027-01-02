@@ -1,0 +1,124 @@
+namespace blood_phase1;
+
+test "Go math/rand source parity (seed 777 / 780)" {
+    let r = blood_phase1.gorand.GoRng.new(777i64)
+    let f = r.float64()
+    let d = std.f64.abs(f - 0.28521956245261965)
+    assert d < 1e-15
+    assert r.intn(3i64) == 1i64
+    let r2 = blood_phase1.gorand.GoRng.new(780i64)
+    let f2 = r2.float64()
+    assert std.f64.abs(f2 - 0.0483615526162306) < 1e-15
+    assert r2.intn(3i64) == 1i64
+}
+
+test "round half away matches Go math.Round (Blood round is ties-even)" {
+    assert blood_phase1.data.round_half_away(3.5) == 4.0
+    assert blood_phase1.data.round_half_away(2.5) == 3.0
+    assert blood_phase1.data.round_half_away(-3.5) == -4.0
+    assert blood_phase1.data.round_half_away(0.5) == 1.0
+    assert blood_phase1.data.round_half_away(3.499) == 3.0
+    // 5 * 0.7 = 3.5 -> 4 (catalog weapon_atk_contrib base/apprentice_staff)
+    assert blood_phase1.data.round_half_away(5.0 * 0.7) == 4.0
+}
+
+test "tavern engine: K solid, seat facing, rest and town return" {
+    let rows = town_rows()
+    let _ = rows
+    let tav = rows_from_strs([
+        "############################       ",
+        "#..F.......................#       ",
+        "#.f......K..K............f.#       ",
+        "#..Oh....KKKK.........h....|-------",
+        "#..hth...CCCCCCCCC...hth...|..R...#",
+        "#...h....CCCChCCCC....h....|..R...#",
+        "#........CCChthCCC................#",
+        "#........CCCChCCCC.........|......#",
+        "#...h....CCCCCCCCC....h..O.|....f.#",
+        "#..hth...............hth...|-------",
+        "#...h.................h....#       ",
+        "#.O..........@.............#       ",
+        "#......f...........f.....O.#       ",
+        "############<<<#############       ",
+    ])
+    let e = Engine.new_tavern("knight", 540i64, tav, 10i64, 4i64)
+    assert e.hp == 120i64 && e.gold == 60i64 && e.max_stamina == 90i64
+    // K counter solid in tavern; move up blocked
+    e.try_move(0i64, -1i64)
+    assert e.px == 10i64 && e.py == 4i64
+    // NPC tile blocked
+    let e2 = Engine.new_tavern("knight", 540i64, e.rows.clone(), 10i64, 1i64)
+    e2.try_move(0i64, 1i64)
+    assert e2.px == 10i64 && e2.py == 1i64
+    // seat facing derived from adjacent table
+    let e3 = Engine.new_tavern("knight", 540i64, e.rows.clone(), 3i64, 6i64)
+    match e3.nearest_seat("up") {
+        .Some(idx) => {
+            assert e3.seats[idx].id == "tavern:4,5"
+            assert e3.seats[idx].facing == "up"
+        },
+        .None => assert false,
+    }
+    // rest at tavern: gold 60 -> 40, day 1 -> 2, minutes 420
+    let e4 = Engine.new_tavern("knight", 540i64, e.rows.clone(), 30i64, 6i64)
+    e4.try_move(0i64, -1i64) // target R at (30,5) -> rest without moving
+    assert e4.px == 30i64 && e4.py == 6i64
+    assert e4.day == 2i64 && e4.minutes == 420i64 && e4.gold == 40i64
+    // exit '<' returns to town below T (16,9)
+    let e5 = Engine.new_tavern("knight", 540i64, e.rows.clone(), 13i64, 12i64)
+    e5.try_move(0i64, 1i64)
+    assert e5.zone == "town" && e5.px == 16i64 && e5.py == 9i64
+}
+
+test "movement harness emits fixture-shaped result for inline case" {
+    let fixture = "{\"map\":{\"rows\":[\"#####\",\"#.@.#\",\"#####\"]},\"cases\":[{\"case_id\":\"inline_walk\",\"setup\":{\"class_id\":\"knight\",\"day_minutes\":540},\"start\":{\"x\":2,\"y\":1,\"facing\":\"up\"},\"steps\":[{\"type\":\"move\",\"dir\":\"up\"},{\"type\":\"move\",\"dir\":\"left\"},{\"type\":\"move\",\"dir\":\"down\"}]}]}"
+    let out = run_move_fixture(fixture)?
+    assert out.contains("\"case_id\":\"inline_walk\"")
+    assert out.contains("\"steps\":[")
+    assert out.contains("\"note\":\"blocked\"")
+}
+
+test "catalog harness: inline fit + magic block cases" {
+    let fixture = "{\"cases\":[{\"case_id\":\"fit_base_w_apprentice_staff\",\"class_id\":\"base\",\"weapon_id\":\"apprentice_staff\",\"armor_id\":\"\",\"monster\":{\"id\":\"rock_golem\",\"atk\":16,\"def\":8,\"hp\":85},\"seed\":777},{\"case_id\":\"skill_mage_sword_blocked\",\"class_id\":\"mage\",\"weapon_id\":\"iron_sword\",\"armor_id\":\"cloth_robe\",\"monster\":{\"id\":\"rock_golem\",\"atk\":16,\"def\":8,\"hp\":85},\"seed\":777}]}"
+    let out = run_catalog_fixture(fixture)?
+    assert out.contains("\"weapon_atk_contrib\":4")
+    assert out.contains("\"player_atk\":10")
+    assert out.contains("\"block_reason\":\"magic_weapon_required\"")
+    assert out.contains("\"fx_kind\":\"sword\"")
+}
+
+test "audio synth: tavern BGM length + PCM stats" {
+    assert track_frames(TRACK_TAVERN) == 179928i64
+    let pcm = render_pcm(TRACK_TAVERN)
+    assert pcm.len() == 179928u64 * 4u64
+    let wav = write_wav_bytes(pcm)
+    assert wav.len() == 179928u64 * 4u64 + 44u64
+    assert wav[0] == 82u8 && wav[8] == 87u8
+    let click = render_pcm(SFX_CLICK)
+    assert click.len() == 1543u64 * 4u64
+    let coin = render_pcm(SFX_COIN)
+    assert coin.len() == 6174u64 * 4u64
+}
+
+test "utf8 decoder handles Hangul and ASCII" {
+    let (c0, n0) = utf8_next("A", 0u64)
+    assert c0 == 65u64 && n0 == 1u64
+    let (c1, n1) = utf8_next("여", 0u64)
+    assert c1 == 50668u64 && n1 == 3u64
+    let (c2, n2) = utf8_next("관", 0u64)
+    assert c2 == 44288u64 && n2 == 3u64
+}
+
+test "korean atlas PNG+metrics load in Blood via pkg/image" {
+    provide { std.sys.SystemFs } {
+        let png = std.sys.Fs.read("assets/ko_atlas_16.png")?
+        let js = std.sys.Fs.read("assets/ko_atlas_16.json")?
+        let st = new_text_state()
+        let n = load_atlas(mut st, 0u32, png.view_of(), js.view_of())
+        assert n == 587u32
+        assert st.a16.w == 1008i64 && st.a16.h == 198i64
+        assert st.a16.size == 16i64
+        assert glyph_index_for(st.a16, 50668u64) >= 0i64
+        assert glyph_index_for(st.a16, 63u64) >= 0i64
+    }
+}
