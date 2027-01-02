@@ -100,7 +100,7 @@ func CreationPreviewScale(_ string, spriteH int) float64 {
 
 // CreationPreviewPose is the motion the class-select preview plays while the stylist is closed.
 func CreationPreviewPose(tick int) MotionPose {
-	return creationWalkPose(tick)
+	return creationRunPose(tick)
 }
 
 func (p *PaperDollComposer) basePoseSprite(pose MotionPose) *ebiten.Image {

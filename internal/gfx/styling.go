@@ -110,19 +110,20 @@ func (a *App) editAppearance() bool {
 	}
 	return true
 }
-func creationWalkPose(tick int) MotionPose {
+func creationRunPose(tick int) MotionPose {
 	m := NewHumanoidMotion(0)
 	m.SetFacing(DirDown)
-	m.State = MotionWalk
-	m.MaxTime = walkDuration
-	m.Timer = walkDuration - tick%walkDuration
-	m.steps = tick / walkDuration
+	m.State = MotionRun
+	m.Run = true
+	m.MaxTime = 9
+	m.Timer = 9 - tick%9
+	m.steps = tick / 9
 	return m.Pose(tick)
 }
 
 func (s styling) preview(tick int) MotionPose {
 	if !s.open {
-		return creationWalkPose(tick)
+		return creationRunPose(tick)
 	}
 	m := NewHumanoidMotion(0)
 	m.SetFacing([]FacingDir{DirDown, DirRight, DirUp, DirLeft}[s.dir])

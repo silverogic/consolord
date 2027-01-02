@@ -1273,7 +1273,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
 
-	shadowCol := color.RGBA{0x09, 0x07, 0x06, 0x6E}
 	shadowLight := DayLight(e.Time == game.TimeNight, e.Time == game.TimeEvening)
 	for _, d := range drawList {
 		if d.footX < float64(innerX)-256 || d.footX > float64(innerX+innerW)+256 || d.groundY < float64(innerY)-8 || d.groundY > float64(innerY+innerH)+d.targetH+16 {
@@ -1300,13 +1299,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			sop.GeoM.Scale(-sx, sy)
 		} else {
 			sop.GeoM.Scale(sx, sy)
-		}
-
-		// Grounded contact shadow & 2.5D ambient occlusion anchored directly to groundY & sprite anchorX
-		if !d.isBuilding {
-			shW := max(float32(18), actualW*0.64)
-			vector.DrawFilledRect(vp, float32(d.footX)-shW/2, float32(d.groundY)-2, shW, 5, shadowCol, false)
-			vector.DrawFilledRect(vp, float32(d.footX)-(shW-6)/2, float32(d.groundY)-4, max(float32(4), shW-6), 8, color.RGBA{0x09, 0x07, 0x06, 0x44}, false)
 		}
 
 		if !noGroundShadow(d.id) {
