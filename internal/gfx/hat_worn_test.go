@@ -71,16 +71,6 @@ func TestCapHairFringeColoredUnderBrim(t *testing.T) {
 			if c == ramp[i] {
 				return true
 			}
-			// 2px contact shadow cast by the hat onto the hair directly below the brim.
-			shadowed := color.NRGBA{
-				R: uint8(int(ramp[i].R) * 58 / 100),
-				G: uint8(int(ramp[i].G) * 52 / 100),
-				B: uint8(int(ramp[i].B) * 50 / 100),
-				A: 255,
-			}
-			if c == shadowed {
-				return true
-			}
 		}
 		return false
 	}
@@ -110,6 +100,68 @@ func TestCapHairFringeColoredUnderBrim(t *testing.T) {
 							c := im.NRGBAAt(px, py)
 							if !isHair(c) {
 								t.Fatalf("%s/%s/%s hairline under brim at (%d,%d) = %v, want hair tone (not ink band)", body, hat, style, px, py, c)
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+// TestHatsCastNoContactShadow guards against hats re-introducing the 2px contact
+// occlusion shadow that used to darken the face/hair/forehead pixels just below the
+// brim. A cast shadow pixel is exactly the 58/52/50% darkened version of the same
+// pixel rendered without the hat. Covers every headgear wear mode (cap, full helm,
+// hood), all hat assets, front and side views, haired and bald cuts.
+func TestHatsCastNoContactShadow(t *testing.T) {
+	hats := []string{
+		"wizard_hat", "straw_hat", "tricorn_hat", "scholar_cap", "bishop_mitre",
+		"iron_helm", "ranger_hood",
+	}
+	dirs := []FacingDir{DirDown, DirRight}
+	hairVariants := []string{"short_spiky", "bald"}
+	shadowTone := func(c color.NRGBA) color.NRGBA {
+		return color.NRGBA{
+			R: uint8(int(c.R) * 58 / 100),
+			G: uint8(int(c.G) * 52 / 100),
+			B: uint8(int(c.B) * 50 / 100),
+			A: 255,
+		}
+	}
+	for _, body := range []string{"balanced", "broad"} {
+		for _, hat := range hats {
+			for _, style := range hairVariants {
+				for _, dir := range dirs {
+					pose := MotionPose{Action: MotionIdle, Frame: "idle", ScaleY: 1, Facing: dir}
+					base := data.AvatarSpec{
+						BodyType: body, Skin: "warm", Face: "calm",
+						HairStyle: style, HairColor: "brown",
+						Head: hat, Headgear: hat,
+					}
+					control := base
+					control.Head = ""
+					control.Headgear = ""
+					withHat, err := RenderAvatarCPU(base, pose, 2)
+					if err != nil {
+						t.Fatalf("%s/%s/%s/%s: %v", body, hat, style, dir, err)
+					}
+					withoutHat, err := RenderAvatarCPU(control, pose, 2)
+					if err != nil {
+						t.Fatalf("%s/%s/%s/%s control: %v", body, hat, style, dir, err)
+					}
+					// Head region covering brim, forehead, face and neck.
+					for y := 16; y < 96; y++ {
+						for x := 0; x < 128; x++ {
+							a := withHat.NRGBAAt(x, y)
+							b := withoutHat.NRGBAAt(x, y)
+							if a.A != 255 || b.A != 255 {
+								continue
+							}
+							if a != b && a == shadowTone(b) {
+								t.Errorf("%s/%s/%s/%s: contact shadow pixel at (%d,%d): hat=%v control=%v",
+									body, hat, style, dir, x, y, a, b)
+								return
 							}
 						}
 					}
