@@ -1,0 +1,213 @@
+﻿namespace consolord.tests
+
+fn make_engine(class_id: str, seed: i64) -> consolord.game.Engine fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let opt = consolord.game.new_engine(cat, bundle, "Tester", class_id, seed)
+    let .Some(e) = opt else { fail std.Malformed { at: 0 } }
+    e
+}
+
+test "catalog counts and schemas match Go loader" {
+    let cat = consolord.data.load_catalog()?
+    assert cat.classes.len() == 5
+    assert cat.items.len() == 43
+    assert cat.cities.len() == 4
+    assert cat.monsters.len() == 9
+    assert cat.quests.len() == 8
+
+    let knight_idx = cat.class_index("knight") ?? 99u64
+    assert knight_idx != 99u64
+    assert cat.classes[knight_idx].base_hp == 120
+    assert cat.classes[knight_idx].weapon_fit_for("sword") == 1.0
+    assert cat.classes[knight_idx].weapon_fit_for("staff") == 0.3
+    assert cat.classes[knight_idx].weapon_fit_for("axe") == 0.5
+    assert cat.classes[knight_idx].armor_fit_for("heavy") == 1.0
+    assert cat.classes[knight_idx].armor_fit_for("cloth") == 0.5
+    assert cat.classes[knight_idx].skill.id == "shield_bash"
+
+    let sword_idx = cat.item_index("iron_sword") ?? 99u64
+    assert cat.items[sword_idx].atk == 6
+    assert cat.items[sword_idx].wclass == "sword"
+    let staff_idx = cat.item_index("apprentice_staff") ?? 99u64
+    assert cat.items[staff_idx].magic
+
+    let slime = cat.monster_index("slime") ?? 99u64
+    assert cat.monsters[slime].hp == 28
+    assert cat.monsters[slime].drops.len() == 1
+
+    let alderbury = cat.city_index("alderbury") ?? 99u64
+    assert cat.cities[alderbury].town_map.len() == 28
+    assert cat.cities[alderbury].town_map[0].len() == 54
+    assert cat.cities[alderbury].wilds_map.len() > 0
+}
+
+test "i18n loads ko and en and formats" {
+    let en = consolord.i18n.load_bundle("en")?
+    let ko = consolord.i18n.load_bundle("ko")?
+    assert en.t("app.title") == "CONSOLORD"
+    assert ko.t("app.title") == "CONSOLORD"
+    assert en.t_args("msg.atk_hit", ["Slime", "7", ""]) == "Hit Slime for 7 damage!"
+    assert ko.t_args("msg.level_up", ["2"]).contains("2")
+    assert en.t("missing.key") == "missing.key"
+    assert consolord.i18n.normalize_lang("ko_KR.UTF-8") == "ko"
+    assert consolord.i18n.normalize_lang("en-US") == "en"
+    assert consolord.i18n.parse_lang("KO") is .Some("ko")
+    assert consolord.i18n.parse_lang("fr") is .None
+}
+
+test "new engine matches Go knight defaults and fit formulas" {
+    let e = make_engine("knight", 42)?
+    assert e.player.name == "Tester"
+    assert e.player.hp == 120
+    assert e.player.max_hp == 120
+    assert e.player.stamina == 90
+    assert e.player.gold == 60
+    assert e.player.next_exp == 50
+    assert e.player.level == 1
+    assert e.day == 1 && e.day_minutes == 540
+    assert e.city_id == "alderbury" && e.zone == "town" && e.screen == "explore"
+    assert e.bundle.lang() == "en"
+
+    assert e.weapon_fit_multiplier("iron_sword") == 1.0
+    assert e.armor_fit_multiplier("chainmail") == 1.0
+    assert e.player_atk() == 15
+    assert e.player_def() == 15
+    assert e.skill_effect_multiplier() == 1.0
+    assert e.attack_fx_kind() == "sword"
+    assert e.equipped_weapon_magic_capable() == false
+    assert e.max_carry() == 12
+}
+
+test "equip swap returns previous item to inventory" {
+    let e = make_engine("knight", 42)?
+    assert e.equipped_id("head") == "iron_helm_gear"
+    assert e.player.inv_qty("straw_hat_gear") == 1
+    assert e.equip_from_inventory("straw_hat_gear") == true
+    assert e.equipped_id("head") == "straw_hat_gear"
+    assert e.player.inv_qty("straw_hat_gear") == 0
+    assert e.player.inv_qty("iron_helm_gear") == 1
+    assert e.unequip_slot("head") == true
+    assert e.equipped_id("head") == ""
+    assert e.player.inv_qty("straw_hat_gear") == 1
+}
+
+test "market price formulas match Go with base prices" {
+    let e = make_engine("knight", 42)?
+    e.prices.clear()
+    assert e.buy_price("rye_bread") == 5
+    assert e.sell_price("rye_bread") == 4
+    assert e.buy_price("iron_sword") == 53
+    assert e.sell_price("iron_sword") == 31
+    e.city_id = "alderbury".clone()
+    e.boom_city = "alderbury".clone()
+    e.boom_item = "spices".clone()
+    assert e.market_tag("spices") == "market.tag_boom"
+    assert e.market_tag("wheat") == "market.tag_cheap"
+    assert e.market_tag("iron_ore") == "market.tag_high"
+    assert e.market_tag("rye_bread") == "market.tag_normal"
+}
+
+test "carry weight gates add_item" {
+    let e = make_engine("knight", 42)?
+    let before = e.used_carry()
+    assert e.add_item("rye_bread", 1) == true
+    assert e.used_carry() == before + 1
+    assert e.player.inv_qty("rye_bread") == 3
+    assert e.add_item("rye_bread", 100) == false
+    assert e.remove_item("rye_bread", 3) == true
+    assert e.player.inv_qty("rye_bread") == 0
+    assert e.remove_item("rye_bread", 1) == false
+}
+
+test "combat skill damage and temp defense buff" {
+    let e = make_engine("knight", 42)?
+    assert e.start_combat("slime", 0, 0, false) == true
+    assert e.screen == "combat"
+    assert e.combat.enemy_hp == 28
+    assert e.combat_skill() == true
+    assert e.combat.enemy_hp == 3
+    assert e.player.stamina == 72
+    assert e.combat.temp_def_buff == 5
+    assert e.combat_attack() == true
+    assert e.combat.active == false
+    assert e.screen == "explore"
+    assert e.player.gold >= 60 + 6
+    assert e.day_minutes == 555
+    assert e.player.exp == 18
+}
+
+test "combat is deterministic for a seed" {
+    let a = make_engine("knight", 1234)?
+    let b = make_engine("knight", 1234)?
+    let _ = a.start_combat("wolf", 0, 0, false)
+    let _ = b.start_combat("wolf", 0, 0, false)
+    let _ = a.combat_attack()
+    let _ = b.combat_attack()
+    assert a.combat.enemy_hp == b.combat.enemy_hp
+    assert a.player.hp == b.player.hp
+    assert a.log.len() == b.log.len()
+}
+
+test "magic skill is blocked without a magic-capable weapon" {
+    let e = make_engine("mage", 42)?
+    e.player.weapon_id = "iron_sword".clone()
+    assert e.equipped_weapon_magic_capable() == false
+    assert e.start_combat("slime", 0, 0, false) == true
+    let stm = e.player.stamina
+    assert e.combat_skill() == false
+    assert e.player.stamina == stm
+    assert e.combat.enemy_hp == 28
+    e.player.weapon_id = "apprentice_staff".clone()
+    assert e.equipped_weapon_magic_capable() == true
+    assert e.attack_fx_kind() == "fireball"
+}
+
+test "level up matches Go stat growth" {
+    let e = make_engine("knight", 42)?
+    e.grant_exp(50)
+    assert e.player.level == 2
+    assert e.player.exp == 0
+    assert e.player.next_exp == 73
+    assert e.player.stats.strength == 11
+    assert e.player.stats.vitality == 11
+    assert e.player.max_hp == 137
+    assert e.player.max_stamina == 98
+    assert e.player.hp == 137
+    e.grant_exp(73 + 5)
+    assert e.player.level == 3
+    assert e.player.exp == 5
+}
+
+test "framebuffer blend and PNG encode" {
+    let f = consolord.render.Frame.new(4, 4)
+    f.set_pixel(1, 1, consolord.render.Rgba { r: 255, g: 0, b: 0, a: 255 })
+    assert f.pixels[(1 * 4 + 1) * 4] == 255
+    assert f.pixels[(1 * 4 + 1) * 4 + 3] == 255
+    let f2 = consolord.render.Frame.new(2, 1)
+    f2.set_pixel(0, 0, consolord.render.Rgba { r: 0, g: 0, b: 0, a: 255 })
+    f2.set_pixel(1, 0, consolord.render.Rgba { r: 255, g: 255, b: 255, a: 128 })
+    let p = f2.pixels[4]
+    assert p > 120 && p < 136
+    assert f2.pixels[7] == 255
+
+    let png = f2.encode_png()?
+    assert png.len() > 20
+    assert png[0] == 0x89u8
+    assert png[1] == 'P' && png[2] == 'N' && png[3] == 'G'
+}
+
+test "ASCII map renders tile colors" {
+    let cat = consolord.data.load_catalog()?
+    let ci = cat.city_index("alderbury") ?? 0u64
+    let rows = cat.cities[ci].town_map.clone()
+    let f = consolord.render.render_ascii_map(rows, 8)
+    assert f.w == 432
+    assert f.h == 224
+    assert f.pixels[0] == 35
+    assert f.pixels[1] == 27
+    assert f.pixels[2] == 23
+    let scaled = f.scale_nearest(2)
+    assert scaled.w == 864 && scaled.h == 448
+    assert scaled.pixels.len() == 864u64 * 448u64 * 4
+}

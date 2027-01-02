@@ -1,0 +1,478 @@
+// Core data catalog for Consolord, ported from internal/data/loader.go.
+// YAML is parsed through the first-party `yaml` package (DOM API), because Blood
+// has no struct-unmarshal derive for YAML. Data is embedded by gen_embed.mjs.
+namespace consolord.data
+
+pub struct LocalizedText { pub ko: str, pub en: str }
+
+pub fn LocalizedText.get(t: LocalizedText, lang: str) -> str {
+    if lang == "ko" && !t.ko.is_empty() { t.ko.clone() } else if !t.en.is_empty() { t.en.clone() } else { t.ko.clone() }
+}
+
+pub struct Stats {
+    pub strength: i64,
+    pub agility: i64,
+    pub vitality: i64,
+    pub intellect: i64,
+    pub charisma: i64,
+}
+
+pub struct SkillDef {
+    pub id: str,
+    pub name: LocalizedText,
+    pub desc: LocalizedText,
+    pub stamina_cost: i64,
+    pub multiplier: f64,
+    pub ignore_def: bool,
+    pub guaranteed: bool,
+    pub def_boost: i64,
+    pub magic: bool,
+}
+
+pub struct FitEntry { pub key: str, pub value: f64 }
+
+pub struct ClassDef {
+    pub id: str,
+    pub name: LocalizedText,
+    pub desc: LocalizedText,
+    pub base_hp: i64,
+    pub base_stamina: i64,
+    pub base_carry: i64,
+    pub starting_gold: i64,
+    pub trade_bonus: f64,
+    pub drop_bonus: f64,
+    pub stats: Stats,
+    pub start_weapon: str,
+    pub start_armor: str,
+    pub start_head: str,
+    pub skill: SkillDef,
+    pub weapon_fit: Vec<FitEntry>,
+    pub weapon_fit_default: f64,
+    pub armor_fit: Vec<FitEntry>,
+    pub armor_fit_default: f64,
+}
+
+/// Mirrors ClassDef.WeaponFitFor in internal/data/loader.go.
+pub fn ClassDef.weapon_fit_for(c: ClassDef, wclass: str) -> f64 {
+    if c.weapon_fit.is_empty() { return 1.0 }
+    for f in c.weapon_fit {
+        if f.key == wclass { return f.value }
+    }
+    if c.weapon_fit_default > 0.0 { return c.weapon_fit_default }
+    0.5
+}
+
+/// Mirrors ClassDef.ArmorFitFor in internal/data/loader.go.
+pub fn ClassDef.armor_fit_for(c: ClassDef, aclass: str) -> f64 {
+    if c.armor_fit.is_empty() { return 1.0 }
+    for f in c.armor_fit {
+        if f.key == aclass { return f.value }
+    }
+    if c.armor_fit_default > 0.0 { return c.armor_fit_default }
+    0.5
+}
+
+pub struct ItemDef {
+    pub id: str,
+    pub aliases: Vec<str>,
+    pub name: LocalizedText,
+    pub desc: LocalizedText,
+    pub item_type: str,
+    pub base_price: i64,
+    pub weight: i64,
+    pub hp: i64,
+    pub hunger: i64,
+    pub stamina: i64,
+    pub atk: i64,
+    pub def: i64,
+    pub carry: i64,
+    pub atk_bonus: i64,
+    pub avatar_part: str,
+    pub wclass: str,
+    pub magic: bool,
+    pub aclass: str,
+}
+
+pub struct ExitDef {
+    pub tile: str,
+    pub to_city: str,
+    pub to_zone: str,
+    pub spawn_tile: str,
+    pub label: LocalizedText,
+}
+
+pub struct CityDef {
+    pub id: str,
+    pub name: LocalizedText,
+    pub tavern_name: LocalizedText,
+    pub wilds_name: LocalizedText,
+    pub desc: LocalizedText,
+    pub specialties: Vec<str>,
+    pub demands: Vec<str>,
+    pub gear_stock: Vec<str>,
+    pub monsters: Vec<str>,
+    pub forage_items: Vec<str>,
+    pub town_exits: Vec<ExitDef>,
+    pub wilds_exits: Vec<ExitDef>,
+    pub town_map: Vec<str>,
+    pub wilds_map: Vec<str>,
+}
+
+pub struct DropDef { pub item_id: str, pub chance: f64 }
+
+pub struct MonsterDef {
+    pub id: str,
+    pub symbol: str,
+    pub name: LocalizedText,
+    pub level: i64,
+    pub hp: i64,
+    pub atk: i64,
+    pub def: i64,
+    pub exp: i64,
+    pub min_gold: i64,
+    pub max_gold: i64,
+    pub drops: Vec<DropDef>,
+}
+
+pub struct QuestDef {
+    pub id: str,
+    pub city_id: str,
+    pub title: LocalizedText,
+    pub desc: LocalizedText,
+    pub quest_type: str,
+    pub target_id: str,
+    pub required: i64,
+    pub reward_gold: i64,
+    pub reward_exp: i64,
+}
+
+pub struct Catalog {
+    pub classes: Vec<ClassDef>,
+    pub items: Vec<ItemDef>,
+    pub cities: Vec<CityDef>,
+    pub monsters: Vec<MonsterDef>,
+    pub quests: Vec<QuestDef>,
+}
+
+pub fn Catalog.class_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.classes.len() {
+        if c.classes[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Catalog.item_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.items.len() {
+        if c.items[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Catalog.city_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.cities.len() {
+        if c.cities[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Catalog.monster_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.monsters.len() {
+        if c.monsters[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+pub fn Catalog.quest_index(c: Catalog, id: str) -> Option<u64> {
+    for i in 0..c.quests.len() {
+        if c.quests[i].id == id { return .Some(i) }
+    }
+    .None
+}
+
+// ---------------------------------------------------------------------------
+// YAML helpers (yaml.Doc DOM)
+// ---------------------------------------------------------------------------
+
+fn parse_doc(raw: str) -> yaml.Doc fails { std.Malformed } {
+    yaml.Doc.parse(raw) catch { _ => fail std.Malformed { at: 0 } }
+}
+
+fn root_of(doc: yaml.Doc) -> yaml.NodeId fails { std.Malformed } {
+    match doc.root_id() {
+        .Some(id) => id,
+        .None => fail std.Malformed { at: 0 },
+    }
+}
+
+fn get_i64(doc: yaml.Doc, node: yaml.NodeId, key: str, fallback: i64) -> i64 {
+    if doc.get(node, key) is .Some(id) { doc.as_i64(id) ?? fallback } else { fallback }
+}
+
+fn get_f64(doc: yaml.Doc, node: yaml.NodeId, key: str, fallback: f64) -> f64 {
+    if doc.get(node, key) is .Some(id) { doc.as_f64(id) ?? fallback } else { fallback }
+}
+
+fn get_bool(doc: yaml.Doc, node: yaml.NodeId, key: str, fallback: bool) -> bool {
+    if doc.get(node, key) is .Some(id) { doc.as_bool(id) ?? fallback } else { fallback }
+}
+
+fn get_str(doc: yaml.Doc, node: yaml.NodeId, key: str, fallback: str) -> str {
+    if doc.get(node, key) is .Some(id) { doc.as_str(id) ?? fallback.clone() } else { fallback.clone() }
+}
+
+fn get_loc(doc: yaml.Doc, node: yaml.NodeId, key: str) -> LocalizedText {
+    if doc.get(node, key) is .Some(id) {
+        LocalizedText {
+            ko: get_str(doc, id, "ko", ""),
+            en: get_str(doc, id, "en", ""),
+        }
+    } else {
+        LocalizedText { ko: "", en: "" }
+    }
+}
+
+fn get_str_list(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    if doc.get(node, key) is .Some(id) {
+        if doc.kind(id) == .Seq {
+            for i in 0..doc.child_count(id) {
+                if doc.at(id, i) is .Some(ci) {
+                    let s = doc.as_str(ci) ?? ""
+                    out.push(s)
+                }
+            }
+        }
+    }
+    out
+}
+
+fn get_fit_map(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Vec<FitEntry> {
+    let out: Vec<FitEntry> = Vec.new()
+    if doc.get(node, key) is .Some(id) {
+        if doc.kind(id) == .Map {
+            let pairs = doc.pair_count(id)
+            for i in 0..pairs {
+                if doc.at(id, i * 2) is .Some(ki) {
+                    if doc.at(id, i * 2 + 1) is .Some(vi) {
+                        out.push(FitEntry {
+                            key: doc.as_str(ki) ?? "",
+                            value: doc.as_f64(vi) ?? 0.0,
+                        })
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+fn parse_skill(doc: yaml.Doc, parent: yaml.NodeId) -> SkillDef {
+    if doc.get(parent, "skill") is .Some(s) {
+        SkillDef {
+            id: get_str(doc, s, "id", ""),
+            name: get_loc(doc, s, "name"),
+            desc: get_loc(doc, s, "desc"),
+            stamina_cost: get_i64(doc, s, "stamina_cost", 0),
+            multiplier: get_f64(doc, s, "multiplier", 0.0),
+            ignore_def: get_bool(doc, s, "ignore_def", false),
+            guaranteed: get_bool(doc, s, "guaranteed", false),
+            def_boost: get_i64(doc, s, "def_boost", 0),
+            magic: get_bool(doc, s, "magic", false),
+        }
+    } else {
+        SkillDef {
+            id: "", name: LocalizedText { ko: "", en: "" }, desc: LocalizedText { ko: "", en: "" },
+            stamina_cost: 0, multiplier: 0.0, ignore_def: false, guaranteed: false,
+            def_boost: 0, magic: false,
+        }
+    }
+}
+
+fn parse_classes(raw: str) -> Vec<ClassDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<ClassDef> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            let st = if doc.get(n, "stats") is .Some(s) {
+                Stats {
+                    strength: get_i64(doc, s, "str", 0),
+                    agility: get_i64(doc, s, "agi", 0),
+                    vitality: get_i64(doc, s, "vit", 0),
+                    intellect: get_i64(doc, s, "int", 0),
+                    charisma: get_i64(doc, s, "cha", 0),
+                }
+            } else {
+                Stats { strength: 0, agility: 0, vitality: 0, intellect: 0, charisma: 0 }
+            }
+            out.push(ClassDef {
+                id: get_str(doc, n, "id", ""),
+                name: get_loc(doc, n, "name"),
+                desc: get_loc(doc, n, "desc"),
+                base_hp: get_i64(doc, n, "base_hp", 0),
+                base_stamina: get_i64(doc, n, "base_stamina", 0),
+                base_carry: get_i64(doc, n, "base_carry", 0),
+                starting_gold: get_i64(doc, n, "starting_gold", 0),
+                trade_bonus: get_f64(doc, n, "trade_bonus", 0.0),
+                drop_bonus: get_f64(doc, n, "drop_bonus", 0.0),
+                stats: st,
+                start_weapon: get_str(doc, n, "start_weapon", ""),
+                start_armor: get_str(doc, n, "start_armor", ""),
+                start_head: get_str(doc, n, "start_head", ""),
+                skill: parse_skill(doc, n),
+                weapon_fit: get_fit_map(doc, n, "weapon_fit"),
+                weapon_fit_default: get_f64(doc, n, "weapon_fit_default", 0.0),
+                armor_fit: get_fit_map(doc, n, "armor_fit"),
+                armor_fit_default: get_f64(doc, n, "armor_fit_default", 0.0),
+            })
+        }
+    }
+    out
+}
+
+fn parse_items(raw: str) -> Vec<ItemDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<ItemDef> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            out.push(ItemDef {
+                id: get_str(doc, n, "id", ""),
+                aliases: get_str_list(doc, n, "aliases"),
+                name: get_loc(doc, n, "name"),
+                desc: get_loc(doc, n, "desc"),
+                item_type: get_str(doc, n, "type", ""),
+                base_price: get_i64(doc, n, "base_price", 0),
+                weight: get_i64(doc, n, "weight", 0),
+                hp: get_i64(doc, n, "hp", 0),
+                hunger: get_i64(doc, n, "hunger", 0),
+                stamina: get_i64(doc, n, "stamina", 0),
+                atk: get_i64(doc, n, "atk", 0),
+                def: get_i64(doc, n, "def", 0),
+                carry: get_i64(doc, n, "carry", 0),
+                atk_bonus: get_i64(doc, n, "atk_bonus", 0),
+                avatar_part: get_str(doc, n, "avatar_part", ""),
+                wclass: get_str(doc, n, "wclass", ""),
+                magic: get_bool(doc, n, "magic", false),
+                aclass: get_str(doc, n, "aclass", ""),
+            })
+        }
+    }
+    out
+}
+
+fn parse_exits(doc: yaml.Doc, node: yaml.NodeId, key: str) -> Vec<ExitDef> {
+    let out: Vec<ExitDef> = Vec.new()
+    if doc.get(node, key) is .Some(seq) {
+        for i in 0..doc.child_count(seq) {
+            if doc.at(seq, i) is .Some(n) {
+                out.push(ExitDef {
+                    tile: get_str(doc, n, "tile", ""),
+                    to_city: get_str(doc, n, "to_city", ""),
+                    to_zone: get_str(doc, n, "to_zone", ""),
+                    spawn_tile: get_str(doc, n, "spawn_tile", ""),
+                    label: get_loc(doc, n, "label"),
+                })
+            }
+        }
+    }
+    out
+}
+
+fn parse_cities(raw: str) -> Vec<CityDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<CityDef> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            out.push(CityDef {
+                id: get_str(doc, n, "id", ""),
+                name: get_loc(doc, n, "name"),
+                tavern_name: get_loc(doc, n, "tavern_name"),
+                wilds_name: get_loc(doc, n, "wilds_name"),
+                desc: get_loc(doc, n, "desc"),
+                specialties: get_str_list(doc, n, "specialties"),
+                demands: get_str_list(doc, n, "demands"),
+                gear_stock: get_str_list(doc, n, "gear_stock"),
+                monsters: get_str_list(doc, n, "monsters"),
+                forage_items: get_str_list(doc, n, "forage_items"),
+                town_exits: parse_exits(doc, n, "town_exits"),
+                wilds_exits: parse_exits(doc, n, "wilds_exits"),
+                town_map: get_str_list(doc, n, "town_map"),
+                wilds_map: get_str_list(doc, n, "wilds_map"),
+            })
+        }
+    }
+    out
+}
+
+fn parse_drops(doc: yaml.Doc, node: yaml.NodeId) -> Vec<DropDef> {
+    let out: Vec<DropDef> = Vec.new()
+    if doc.get(node, "drops") is .Some(seq) {
+        for i in 0..doc.child_count(seq) {
+            if doc.at(seq, i) is .Some(n) {
+                out.push(DropDef {
+                    item_id: get_str(doc, n, "item_id", ""),
+                    chance: get_f64(doc, n, "chance", 0.0),
+                })
+            }
+        }
+    }
+    out
+}
+
+fn parse_monsters(raw: str) -> Vec<MonsterDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<MonsterDef> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            out.push(MonsterDef {
+                id: get_str(doc, n, "id", ""),
+                symbol: get_str(doc, n, "symbol", ""),
+                name: get_loc(doc, n, "name"),
+                level: get_i64(doc, n, "level", 0),
+                hp: get_i64(doc, n, "hp", 0),
+                atk: get_i64(doc, n, "atk", 0),
+                def: get_i64(doc, n, "def", 0),
+                exp: get_i64(doc, n, "exp", 0),
+                min_gold: get_i64(doc, n, "min_gold", 0),
+                max_gold: get_i64(doc, n, "max_gold", 0),
+                drops: parse_drops(doc, n),
+            })
+        }
+    }
+    out
+}
+
+fn parse_quests(raw: str) -> Vec<QuestDef> fails { std.Malformed } {
+    let doc = parse_doc(raw)?
+    let root = root_of(doc)?
+    let out: Vec<QuestDef> = Vec.new()
+    for i in 0..doc.child_count(root) {
+        if doc.at(root, i) is .Some(n) {
+            out.push(QuestDef {
+                id: get_str(doc, n, "id", ""),
+                city_id: get_str(doc, n, "city_id", ""),
+                title: get_loc(doc, n, "title"),
+                desc: get_loc(doc, n, "desc"),
+                quest_type: get_str(doc, n, "type", ""),
+                target_id: get_str(doc, n, "target_id", ""),
+                required: get_i64(doc, n, "required", 0),
+                reward_gold: get_i64(doc, n, "reward_gold", 0),
+                reward_exp: get_i64(doc, n, "reward_exp", 0),
+            })
+        }
+    }
+    out
+}
+
+pub fn load_catalog() -> Catalog fails { std.Malformed } {
+    Catalog {
+        classes: parse_classes(consolord.embedded.classes_yaml())?,
+        items: parse_items(consolord.embedded.items_yaml())?,
+        cities: parse_cities(consolord.embedded.world_yaml())?,
+        monsters: parse_monsters(consolord.embedded.monsters_yaml())?,
+        quests: parse_quests(consolord.embedded.quests_yaml())?,
+    }
+}
