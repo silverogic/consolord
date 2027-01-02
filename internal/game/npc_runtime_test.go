@@ -373,40 +373,41 @@ func TestNpcTrimTalkInteractionAllTwelveNPCsDayAndNight(t *testing.T) {
 func TestNpcTrimInteractionReachPriorityAndSeat(t *testing.T) {
 	eng := newTestEngine(t, "knight")
 
-	// Tavern keeper: off-tile counter (2 tiles) yields to nearby NPC; the
-	// adjacent counter tile wins over the NPC.
+	// Tavern keeper sits inside the U-shaped counter (south K row blocked,
+	// north open). The player approaches from the south: the counter tile is
+	// adjacent, yet talk across the one-tile counter gap (2 tiles to the NPC)
+	// still wins over the adjacent counter facility.
 	loadCityZoneAt(t, eng, "alderbury", ZoneTavern, 10*60)
 	keeper := eng.NPCStates["tavern_keeper_alderbury"]
 	if keeper.TileX != 10 || keeper.TileY != 2 {
 		t.Fatalf("day keeper state = %+v", keeper)
 	}
-	eng.Map.PlayerX, eng.Map.PlayerY = 10, 3
-	if got := eng.AdjacentFacility(); got != 0 {
-		t.Fatalf("AdjacentFacility at (10,3) = %q, want 0", string(got))
+	eng.Map.PlayerX, eng.Map.PlayerY = 10, 4
+	if got := eng.AdjacentFacility(); got != 'K' {
+		t.Fatalf("AdjacentFacility at (10,4) = %q, want K (south counter arm)", string(got))
 	}
 	if got := eng.NearbyFacility(); got != 'K' {
-		t.Fatalf("NearbyFacility at (10,3) = %q, want K (off-tile counter)", string(got))
+		t.Fatalf("NearbyFacility at (10,4) = %q, want K (counter)", string(got))
 	}
 	if inter := eng.ResolveExploreInteraction(); inter.Kind != InteractionNPC || inter.NPC.ID != "tavern_keeper_alderbury" {
-		t.Fatalf("priority at (10,3) = %+v, want NPC keeper over off-tile counter", inter)
+		t.Fatalf("priority at (10,4) = %+v, want NPC keeper over adjacent counter", inter)
 	}
 	if !eng.InteractExplore() || eng.Screen != ScreenDialogue || eng.ActiveNPCID != "tavern_keeper_alderbury" {
 		t.Fatalf("InteractExplore near keeper failed: screen=%s active=%q", eng.Screen, eng.ActiveNPCID)
 	}
 	eng.CloseDialogue()
 
-	eng.Map.PlayerX, eng.Map.PlayerY = 9, 2
+	// Beside the west counter arm at (9,4): adjacent K, keeper still 2 tiles
+	// away — NPC talk again wins.
+	eng.Map.PlayerX, eng.Map.PlayerY = 9, 4
 	if got := eng.AdjacentFacility(); got != 'K' {
-		t.Fatalf("AdjacentFacility at (9,2) = %q, want K", string(got))
+		t.Fatalf("AdjacentFacility at (9,4) = %q, want K", string(got))
 	}
-	// Nearby roster NPC talk wins even beside the adjacent counter tile; the
-	// counter screen stays reachable by stepping onto K or pressing E away from
-	// the keeper's 2-tile talk range (see (13,2) below).
 	if inter := eng.ResolveExploreInteraction(); inter.Kind != InteractionNPC || inter.NPC.ID != "tavern_keeper_alderbury" {
-		t.Fatalf("priority at (9,2) = %+v, want NPC keeper over adjacent counter", inter)
+		t.Fatalf("priority at (9,4) = %+v, want NPC keeper over adjacent counter", inter)
 	}
 	if !eng.InteractExplore() || eng.Screen != ScreenDialogue || eng.ActiveNPCID != "tavern_keeper_alderbury" {
-		t.Fatalf("InteractExplore at (9,2) -> screen=%s active=%q, want keeper dialogue", eng.Screen, eng.ActiveNPCID)
+		t.Fatalf("InteractExplore at (9,4) -> screen=%s active=%q, want keeper dialogue", eng.Screen, eng.ActiveNPCID)
 	}
 	eng.CloseDialogue()
 
@@ -429,17 +430,17 @@ func TestNpcTrimInteractionReachPriorityAndSeat(t *testing.T) {
 	// Seat fallback: no facility/NPC -> seat wins in the UI; sitting disables
 	// NPC dialogue resolution entirely.
 	eng.Screen = ScreenExplore
-	eng.Map.PlayerX, eng.Map.PlayerY = 13, 4
+	eng.Map.PlayerX, eng.Map.PlayerY = 4, 6
 	if inter := eng.ResolveExploreInteraction(); inter.Kind != InteractionNone {
 		t.Fatalf("ResolveExploreInteraction at open seat = %+v, want None", inter)
 	}
 	if eng.InteractExplore() {
 		t.Fatal("InteractExplore should defer to seating when no facility/NPC")
 	}
-	if seat, ok := eng.NearbySeat("down"); !ok || seat.ID != "tavern:13,5" {
-		t.Fatalf("NearbySeat(down) = %+v ok=%v", seat, ok)
+	if seat, ok := eng.NearbySeat("up"); !ok || seat.ID != "tavern:4,5" {
+		t.Fatalf("NearbySeat(up) = %+v ok=%v", seat, ok)
 	}
-	if !eng.Sit("tavern:13,5") {
+	if !eng.Sit("tavern:4,5") {
 		t.Fatal("Sit failed")
 	}
 	if inter := eng.ResolveExploreInteraction(); inter.Kind != InteractionNone {
