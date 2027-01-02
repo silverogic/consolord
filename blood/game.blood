@@ -1,0 +1,853 @@
+﻿// Core game rules ported from internal/game/{state,combat,economy,inventory,weapon_class,world,tavern}.go.
+// Scope: state, inventory/equipment, weapon/armor fit, combat, leveling, market pricing.
+// Not ported here: map loading/collision, NPC schedules/dialogue, quests UI, save JSON, rendering integration.
+namespace consolord.game
+
+fn imax(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn imin(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+fn clamp_i(v: i64, lo: i64, hi: i64) -> i64 { if v < lo { lo } else if v > hi { hi } else { v } }
+fn clamp_fit01(v: f64) -> f64 { if v < 0.0 { 0.0 } else if v > 1.0 { 1.0 } else { v } }
+
+fn vec_has(v: Vec<str>, s: str) -> bool {
+    for x in v {
+        if x == s { return true }
+    }
+    false
+}
+
+/// Deterministic xorshift64 RNG. Go uses math/rand; sequences differ by design.
+pub struct Rng { pub state: u64 }
+
+pub fn Rng.new(seed: i64) -> Rng {
+    let s = if seed == 0 { 0x9E37_79B9_7F4A_7C15u64 } else { seed.to_u64() }
+    Rng { state: if s == 0 { 1u64 } else { s } }
+}
+
+pub fn Rng.next_u64(mut r: Rng) -> u64 {
+    let x = r.state
+    let x = x ^ (x >> 12)
+    let x = x ^ (x << 25)
+    let x = x ^ (x >> 27)
+    r.state = x
+    x
+}
+
+pub fn Rng.next_f64(mut r: Rng) -> f64 {
+    let v = r.next_u64() >> 11
+    v.to_f64() / 9_007_199_254_740_992.0
+}
+
+pub fn Rng.intn(mut r: Rng, n: i64) -> i64 {
+    if n <= 0 { return 0 }
+    (r.next_u64() % n.to_u64()).to_i64()
+}
+
+pub struct InvEntry { pub id: str, pub qty: i64 }
+
+pub struct QuestState { pub id: str, pub accepted: bool, pub completed: bool, pub kills: i64 }
+
+pub struct CombatState {
+    pub active: bool,
+    pub monster_id: str,
+    pub monster_x: i64,
+    pub monster_y: i64,
+    pub from_map: bool,
+    pub enemy_hp: i64,
+    pub enemy_max_hp: i64,
+    pub defending: bool,
+    pub temp_def_buff: i64,
+}
+
+pub fn CombatState.empty() -> CombatState {
+    CombatState {
+        active: false, monster_id: "", monster_x: 0, monster_y: 0, from_map: false,
+        enemy_hp: 0, enemy_max_hp: 0, defending: false, temp_def_buff: 0,
+    }
+}
+
+pub struct PriceEntry { pub city_id: str, pub item_id: str, pub price: i64 }
+
+pub struct Player {
+    pub name: str,
+    pub class_id: str,
+    pub level: i64,
+    pub exp: i64,
+    pub next_exp: i64,
+    pub hp: i64,
+    pub max_hp: i64,
+    pub hunger: i64,
+    pub max_hunger: i64,
+    pub stamina: i64,
+    pub max_stamina: i64,
+    pub gold: i64,
+    pub stats: consolord.data.Stats,
+    pub weapon_id: str,
+    pub armor_id: str,
+    pub head_id: str,
+    pub back_id: str,
+    pub boots_id: str,
+    pub accessory_id: str,
+    pub bag_id: str,
+    pub inventory: Vec<InvEntry>,
+    pub temp_atk: i64,
+    pub drank_ale: bool,
+}
+
+pub fn Player.inv_qty(p: Player, id: str) -> i64 {
+    for e in p.inventory {
+        if e.id == id { return e.qty }
+    }
+    0
+}
+
+pub fn Player.set_qty(mut p: Player, id: str, qty: i64) {
+    for i in 0..p.inventory.len() {
+        if p.inventory[i].id == id {
+            p.inventory[i].qty = qty
+            return
+        }
+    }
+    if qty > 0 {
+        p.inventory.push(InvEntry { id: id.clone(), qty })
+    }
+}
+
+pub fn Player.drop_entry(mut p: Player, id: str) {
+    for i in 0..p.inventory.len() {
+        if p.inventory[i].id == id {
+            p.inventory[i].qty = 0
+            return
+        }
+    }
+}
+
+pub struct Engine {
+    pub cat: consolord.data.Catalog,
+    pub bundle: consolord.i18n.Bundle,
+    pub rng: Rng,
+    pub player: Player,
+    pub day: i64,
+    pub day_minutes: i64,
+    pub time: str,
+    pub city_id: str,
+    pub zone: str,
+    pub screen: str,
+    pub combat: CombatState,
+    pub log: Vec<str>,
+    pub boom_city: str,
+    pub boom_item: str,
+    pub prices: Vec<PriceEntry>,
+    pub quests: Vec<QuestState>,
+}
+
+pub fn Engine.current_class_index(e: Engine) -> u64 {
+    e.cat.class_index(e.player.class_id) ?? 0u64
+}
+
+pub fn Engine.current_class(e: Engine) -> consolord.data.ClassDef {
+    let idx = e.current_class_index()
+    e.cat.classes[idx].clone()
+}
+
+pub fn Engine.log_msg(mut e: Engine, msg: str) {
+    if msg.is_empty() { return }
+    e.log.push(msg.clone())
+}
+
+pub fn Engine.advance_minutes(mut e: Engine, mins: i64) {
+    if mins <= 0 { return }
+    e.day_minutes += mins
+    while e.day_minutes >= 24 * 60 {
+        e.day_minutes -= 24 * 60
+        e.day += 1
+        e.player.drank_ale = false
+        e.refresh_market()
+    }
+    let h = (e.day_minutes / 60) % 24
+    if h >= 5 && h < 9 {
+        e.time = "morning".clone()
+    } else if h >= 9 && h < 17 {
+        e.time = "noon".clone()
+    } else if h >= 17 && h < 21 {
+        e.time = "evening".clone()
+    } else {
+        e.time = "night".clone()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Equipment / stats
+// ---------------------------------------------------------------------------
+
+pub fn Engine.equipped_ids(e: Engine) -> Vec<str> {
+    let ids: Vec<str> = Vec.new()
+    if !e.player.weapon_id.is_empty() { ids.push(e.player.weapon_id.clone()) }
+    if !e.player.armor_id.is_empty() { ids.push(e.player.armor_id.clone()) }
+    if !e.player.head_id.is_empty() { ids.push(e.player.head_id.clone()) }
+    if !e.player.back_id.is_empty() { ids.push(e.player.back_id.clone()) }
+    if !e.player.boots_id.is_empty() { ids.push(e.player.boots_id.clone()) }
+    if !e.player.accessory_id.is_empty() { ids.push(e.player.accessory_id.clone()) }
+    if !e.player.bag_id.is_empty() && e.player.bag_id != e.player.back_id {
+        ids.push(e.player.bag_id.clone())
+    }
+    ids
+}
+
+pub fn Engine.max_carry(e: Engine) -> i64 {
+    let cap = e.current_class().base_carry
+    let total = cap
+    for id in e.equipped_ids() {
+        if e.cat.item_index(id) is .Some(idx) {
+            total += e.cat.items[idx].carry
+        }
+    }
+    total
+}
+
+pub fn Engine.used_carry(e: Engine) -> i64 {
+    let used = 0
+    for entry in e.player.inventory {
+        if entry.qty > 0 {
+            if e.cat.item_index(entry.id) is .Some(idx) {
+                used += e.cat.items[idx].weight * entry.qty
+            }
+        }
+    }
+    used
+}
+
+pub fn Engine.weapon_fit_multiplier(e: Engine, item_id: str) -> f64 {
+    if e.cat.item_index(item_id) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        if it.item_type == "weapon" && !it.wclass.is_empty() {
+            return e.current_class().weapon_fit_for(it.wclass)
+        }
+    }
+    1.0
+}
+
+pub fn Engine.armor_fit_multiplier(e: Engine, item_id: str) -> f64 {
+    if e.cat.item_index(item_id) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        if it.item_type == "armor" && !it.aclass.is_empty() {
+            return e.current_class().armor_fit_for(it.aclass)
+        }
+    }
+    1.0
+}
+
+pub fn Engine.player_atk(e: Engine) -> i64 {
+    let base = e.player.stats.strength
+    if e.player.class_id == "mage" {
+        base = e.player.stats.intellect
+    } else if e.player.class_id == "archer" {
+        base = (e.player.stats.agility + e.player.stats.strength) / 2
+    }
+    for id in e.equipped_ids() {
+        if e.cat.item_index(id) is .Some(idx) {
+            let it = e.cat.items[idx].clone()
+            let atk = it.atk
+            if id == e.player.weapon_id {
+                atk = (atk.to_f64() * e.weapon_fit_multiplier(id)).round().to_i64()
+            }
+            base += atk
+        }
+    }
+    base += e.player.temp_atk
+    if e.player.hunger <= 0 {
+        base = imax(1, base - 3)
+    }
+    base
+}
+
+pub fn Engine.player_def(e: Engine) -> i64 {
+    let def = e.player.stats.vitality / 2
+    for id in e.equipped_ids() {
+        if e.cat.item_index(id) is .Some(idx) {
+            let it = e.cat.items[idx].clone()
+            if id == e.player.armor_id && it.item_type == "armor" {
+                def += (it.def.to_f64() * e.armor_fit_multiplier(id)).round().to_i64()
+            } else {
+                def += it.def
+            }
+        }
+    }
+    if e.combat.active {
+        def += e.combat.temp_def_buff
+    }
+    def
+}
+
+pub fn Engine.add_item(mut e: Engine, item_id: str, qty: i64) -> bool {
+    if qty <= 0 { return false }
+    let idx = match e.cat.item_index(item_id) {
+        .Some(i) => i,
+        .None => return false,
+    }
+    let it = e.cat.items[idx].clone()
+    if e.used_carry() + it.weight * qty > e.max_carry() { return false }
+    let cur = e.player.inv_qty(item_id)
+    e.player.set_qty(item_id, cur + qty)
+    true
+}
+
+pub fn Engine.remove_item(mut e: Engine, item_id: str, qty: i64) -> bool {
+    let cur = e.player.inv_qty(item_id)
+    if qty <= 0 || cur < qty { return false }
+    let left = cur - qty
+    if left <= 0 {
+        e.player.drop_entry(item_id)
+    } else {
+        e.player.set_qty(item_id, left)
+    }
+    true
+}
+
+pub fn Engine.find_item_by_query(e: Engine, query: str) -> Option<u64> {
+    let q = std.text.lower(query.trim())
+    if q.is_empty() { return .None }
+    if e.cat.item_index(q) is .Some(i) { return .Some(i) }
+    for i in 0..e.cat.items.len() {
+        let it = e.cat.items[i]
+        if std.text.lower(it.name.ko) == q || std.text.lower(it.name.en) == q {
+            return .Some(i)
+        }
+        for al in it.aliases {
+            if std.text.lower(al) == q { return .Some(i) }
+        }
+    }
+    for i in 0..e.cat.items.len() {
+        let it = e.cat.items[i]
+        if std.text.lower(it.id).contains(q) || std.text.lower(it.name.ko).contains(q) || std.text.lower(it.name.en).contains(q) {
+            return .Some(i)
+        }
+    }
+    .None
+}
+
+pub fn is_equippable(item_type: str) -> bool {
+    item_type == "head" || item_type == "armor" || item_type == "weapon" || item_type == "back" || item_type == "bag" || item_type == "boots" || item_type == "accessory"
+}
+
+pub fn slot_for_item_type(item_type: str) -> str {
+    if item_type == "head" { "head".clone() }
+    else if item_type == "armor" { "armor".clone() }
+    else if item_type == "weapon" { "weapon".clone() }
+    else if item_type == "back" || item_type == "bag" { "back".clone() }
+    else if item_type == "boots" { "boots".clone() }
+    else if item_type == "accessory" { "accessory".clone() }
+    else { "".clone() }
+}
+
+pub fn Engine.equipped_id(e: Engine, slot: str) -> str {
+    if slot == "head" { e.player.head_id.clone() }
+    else if slot == "armor" { e.player.armor_id.clone() }
+    else if slot == "weapon" { e.player.weapon_id.clone() }
+    else if slot == "back" {
+        if !e.player.back_id.is_empty() { e.player.back_id.clone() } else { e.player.bag_id.clone() }
+    }
+    else if slot == "boots" { e.player.boots_id.clone() }
+    else if slot == "accessory" { e.player.accessory_id.clone() }
+    else { "".clone() }
+}
+
+pub fn Engine.set_equipped_id(mut e: Engine, slot: str, id: str) {
+    if slot == "head" { e.player.head_id = id.clone() }
+    else if slot == "armor" { e.player.armor_id = id.clone() }
+    else if slot == "weapon" { e.player.weapon_id = id.clone() }
+    else if slot == "back" { e.player.back_id = id.clone(); e.player.bag_id = id.clone() }
+    else if slot == "boots" { e.player.boots_id = id.clone() }
+    else if slot == "accessory" { e.player.accessory_id = id.clone() }
+}
+
+pub fn Engine.equip_from_inventory(mut e: Engine, item_id: str) -> bool {
+    let idx = match e.cat.item_index(item_id) {
+        .Some(i) => i,
+        .None => return false,
+    }
+    let it = e.cat.items[idx].clone()
+    if e.player.inv_qty(item_id) <= 0 || !is_equippable(it.item_type) { return false }
+    let slot = slot_for_item_type(it.item_type)
+    let prev = e.equipped_id(slot)
+    let qty = e.player.inv_qty(item_id)
+    if qty <= 1 { e.player.drop_entry(item_id) } else { e.player.set_qty(item_id, qty - 1) }
+    if !prev.is_empty() {
+        let pq = e.player.inv_qty(prev)
+        e.player.set_qty(prev, pq + 1)
+    }
+    e.set_equipped_id(slot, item_id)
+    let msg = e.bundle.t_args("msg.equipped", ["${it.name.get(e.bundle.lang())}"])
+    e.log_msg(msg)
+    if it.item_type == "weapon" && !it.wclass.is_empty() {
+        let fit = e.weapon_fit_multiplier(it.id)
+        if fit < 1.0 {
+            let m = e.bundle.t_args("msg.misfit_equip", ["${it.name.get(e.bundle.lang())}", "${(fit * 100.0).round().to_i64()}"])
+            e.log_msg(m)
+        }
+    }
+    if it.item_type == "armor" && !it.aclass.is_empty() {
+        let fit = e.armor_fit_multiplier(it.id)
+        if fit < 1.0 {
+            let m = e.bundle.t_args("msg.misfit_equip", ["${it.name.get(e.bundle.lang())}", "${(fit * 100.0).round().to_i64()}"])
+            e.log_msg(m)
+        }
+    }
+    true
+}
+
+pub fn Engine.unequip_slot(mut e: Engine, slot: str) -> bool {
+    let cur = e.equipped_id(slot)
+    if cur.is_empty() { return false }
+    e.set_equipped_id(slot, "")
+    let q = e.player.inv_qty(cur)
+    e.player.set_qty(cur, q + 1)
+    if e.cat.item_index(cur) is .Some(idx) {
+        let it = e.cat.items[idx].clone()
+        let msg = e.bundle.pick("${it.name.ko}???μ갑???댁젣?덉뒿?덈떎.", "Unequipped ${it.name.en}.")
+        e.log_msg(msg)
+    }
+    true
+}
+
+// ---------------------------------------------------------------------------
+// Weapon-class fit (internal/game/weapon_class.go)
+// ---------------------------------------------------------------------------
+
+pub const SKILL_WEAPON_FIT_FLOOR: f64 = 0.5
+pub const SKILL_ARMOR_FIT_FLOOR: f64 = 0.75
+
+pub fn skill_effect_multiplier_for_fit(fit: f64) -> f64 {
+    let f = clamp_fit01(fit)
+    SKILL_WEAPON_FIT_FLOOR + (1.0 - SKILL_WEAPON_FIT_FLOOR) * f
+}
+
+pub fn armor_skill_effect_multiplier_for_fit(fit: f64) -> f64 {
+    let f = clamp_fit01(fit)
+    SKILL_ARMOR_FIT_FLOOR + (1.0 - SKILL_ARMOR_FIT_FLOOR) * f
+}
+
+pub fn skill_effect_multiplier_for_fits(weapon_fit: f64, armor_fit: f64) -> f64 {
+    skill_effect_multiplier_for_fit(weapon_fit) * armor_skill_effect_multiplier_for_fit(armor_fit)
+}
+
+pub fn Engine.skill_effect_multiplier(e: Engine) -> f64 {
+    skill_effect_multiplier_for_fits(
+        e.weapon_fit_multiplier(e.player.weapon_id),
+        e.armor_fit_multiplier(e.player.armor_id),
+    )
+}
+
+pub fn Engine.equipped_weapon_magic_capable(e: Engine) -> bool {
+    if e.cat.item_index(e.player.weapon_id) is .Some(idx) {
+        e.cat.items[idx].magic
+    } else {
+        false
+    }
+}
+
+pub fn attack_fx_kind_for(wclass: str, magic: bool) -> str {
+    if magic && wclass == "staff" { return "fireball".clone() }
+    if wclass == "sword" { return "sword".clone() }
+    if wclass == "dagger" { return "dagger".clone() }
+    if wclass == "bow" { return "arrow".clone() }
+    "slash".clone()
+}
+
+pub fn Engine.attack_fx_kind(e: Engine) -> str {
+    if e.cat.item_index(e.player.weapon_id) is .Some(idx) {
+        let it = e.cat.items[idx]
+        if it.item_type == "weapon" {
+            return attack_fx_kind_for(it.wclass, it.magic)
+        }
+    }
+    attack_fx_kind_for("", false)
+}
+
+// ---------------------------------------------------------------------------
+// Market (internal/game/economy.go)
+// ---------------------------------------------------------------------------
+
+pub fn Engine.refresh_market(mut e: Engine) {
+    let ncity = e.cat.cities.len().to_i64()
+    let ci = e.rng.intn(ncity).to_u64()
+    let city_id = e.cat.cities[ci].id.clone()
+    let demands = e.cat.cities[ci].demands.clone()
+    let boom_item = if demands.len() > 0 {
+        demands[e.rng.intn(demands.len().to_i64()).to_u64()].clone()
+    } else {
+        "spices".clone()
+    }
+    e.boom_city = city_id
+    e.boom_item = boom_item
+    e.prices.clear()
+    let ncity2 = e.cat.cities.len()
+    for c in 0..ncity2 {
+        let cid = e.cat.cities[c].id.clone()
+        let specs = e.cat.cities[c].specialties.clone()
+        let dems = e.cat.cities[c].demands.clone()
+        let nitems = e.cat.items.len()
+        for i in 0..nitems {
+            let iid = e.cat.items[i].id.clone()
+            let base_price = e.cat.items[i].base_price
+            let mult: f64 = 1.0
+            if vec_has(specs, iid) {
+                mult = 0.72
+            } else if vec_has(dems, iid) {
+                mult = 1.38
+            }
+            if e.boom_city == cid && e.boom_item == iid {
+                mult *= 1.45
+            }
+            let jitter = 0.85 + e.rng.next_f64() * 0.30
+            let price = (base_price.to_f64() * mult * jitter).round().to_i64()
+            if price < 2 { price = 2 }
+            e.prices.push(PriceEntry { city_id: cid.clone(), item_id: iid, price })
+        }
+    }
+}
+
+pub fn Engine.daily_price(e: Engine, city_id: str, item_id: str) -> i64 {
+    for p in e.prices {
+        if p.city_id == city_id && p.item_id == item_id { return p.price }
+    }
+    0
+}
+
+pub fn Engine.base_price(e: Engine, item_id: str) -> i64 {
+    if e.cat.item_index(item_id) is .Some(idx) {
+        e.cat.items[idx].base_price
+    } else {
+        0
+    }
+}
+
+pub fn Engine.buy_price(e: Engine, item_id: str) -> i64 {
+    let base = e.daily_price(e.city_id, item_id)
+    if base <= 0 { base = e.base_price(item_id) }
+    let discount: f64 = e.current_class().trade_bonus + e.player.stats.charisma.to_f64() * 0.006
+    if discount > 0.25 { discount = 0.25 }
+    imax(1, (base.to_f64() * (1.0 - discount)).round().to_i64())
+}
+
+pub fn Engine.sell_price(e: Engine, item_id: str) -> i64 {
+    let base = e.daily_price(e.city_id, item_id)
+    if base <= 0 { base = e.base_price(item_id) }
+    let item_type = if e.cat.item_index(item_id) is .Some(idx) { e.cat.items[idx].item_type.clone() } else { "".clone() }
+    let ratio: f64 = 0.88
+    if item_type == "weapon" || item_type == "armor" || item_type == "bag" { ratio = 0.55 }
+    let bonus: f64 = e.current_class().trade_bonus + e.player.stats.charisma.to_f64() * 0.006
+    if bonus > 0.22 { bonus = 0.22 }
+    imax(1, (base.to_f64() * (ratio + bonus * 0.5)).round().to_i64())
+}
+
+pub fn Engine.market_tag(e: Engine, item_id: str) -> str {
+    let cid = e.city_id.clone()
+    let cidx = match e.cat.city_index(cid) {
+        .Some(i) => i,
+        .None => return "market.tag_normal".clone(),
+    }
+    if e.boom_city == cid && e.boom_item == item_id { return "market.tag_boom".clone() }
+    let city = e.cat.cities[cidx]
+    if vec_has(city.specialties, item_id) { return "market.tag_cheap".clone() }
+    if vec_has(city.demands, item_id) { return "market.tag_high".clone() }
+    "market.tag_normal".clone()
+}
+
+// ---------------------------------------------------------------------------
+// Combat (internal/game/combat.go)
+// ---------------------------------------------------------------------------
+
+pub fn Engine.current_monster_index(e: Engine) -> Option<u64> {
+    if !e.combat.active { return .None }
+    e.cat.monster_index(e.combat.monster_id)
+}
+
+pub fn Engine.start_combat(mut e: Engine, monster_id: str, mx: i64, my: i64, from_map: bool) -> bool {
+    let midx = match e.cat.monster_index(monster_id) {
+        .Some(i) => i,
+        .None => return false,
+    }
+    let mon = e.cat.monsters[midx].clone()
+    e.combat = CombatState {
+        active: true, monster_id: mon.id.clone(), monster_x: mx, monster_y: my, from_map,
+        enemy_hp: mon.hp, enemy_max_hp: mon.hp, defending: false, temp_def_buff: 0,
+    }
+    e.screen = "combat".clone()
+    let msg = e.bundle.t_args("msg.encounter", ["${mon.name.get(e.bundle.lang())}", "${mon.level}"])
+    e.log_msg(msg)
+    true
+}
+
+fn combat_monster(e: Engine) -> Option<consolord.data.MonsterDef> {
+    match e.current_monster_index() {
+        .Some(idx) => .Some(e.cat.monsters[idx].clone()),
+        .None => .None,
+    }
+}
+
+pub fn Engine.combat_attack(mut e: Engine) -> bool {
+    let mon = match combat_monster(e) {
+        .Some(m) => m,
+        .None => return false,
+    }
+    e.combat.defending = false
+    e.combat.temp_def_buff = 0
+    let bonus = e.rng.intn(4)
+    let raw = e.player_atk() + bonus - 1
+    let crit_chance: f64 = 0.08 + e.player.stats.agility.to_f64() * 0.015
+    let crit = e.rng.next_f64() < crit_chance
+    if crit {
+        raw = (raw.to_f64() * 1.5).round().to_i64()
+    }
+    let dmg = imax(1, raw - mon.def)
+    e.combat.enemy_hp = imax(0, e.combat.enemy_hp - dmg)
+    let crit_tag = if crit { e.bundle.t("msg.crit_tag") } else { "".clone() }
+    let msg = e.bundle.t_args("msg.atk_hit", ["${mon.name.get(e.bundle.lang())}", "${dmg}", crit_tag])
+    e.log_msg(msg)
+    if e.combat.enemy_hp <= 0 {
+        e.handle_combat_victory(mon)
+        return true
+    }
+    e.enemy_turn(mon)
+    true
+}
+
+pub fn Engine.combat_skill(mut e: Engine) -> bool {
+    let mon = match combat_monster(e) {
+        .Some(m) => m,
+        .None => return false,
+    }
+    let skill = e.current_class().skill
+    if skill.magic && !e.equipped_weapon_magic_capable() {
+        let msg = e.bundle.t("msg.no_magic_weapon")
+        e.log_msg(msg)
+        return false
+    }
+    if e.player.stamina < skill.stamina_cost {
+        let msg = e.bundle.t_args("msg.not_enough_stm", ["${skill.stamina_cost}"])
+        e.log_msg(msg)
+        return false
+    }
+    e.player.stamina -= skill.stamina_cost
+    e.combat.defending = false
+    let effect_mult = e.skill_effect_multiplier()
+    let def_boost = (skill.def_boost.to_f64() * effect_mult).round().to_i64()
+    e.combat.temp_def_buff = def_boost
+    let raw = (e.player_atk().to_f64() * skill.multiplier * effect_mult).round().to_i64()
+    let def = mon.def
+    if skill.ignore_def { def = 0 }
+    let dmg = imax(2, raw - def)
+    e.combat.enemy_hp = imax(0, e.combat.enemy_hp - dmg)
+    let extra = if def_boost > 0 { e.bundle.pick("(DEF ?곸듅)", "(DEF UP)") } else { "".clone() }
+    let msg = e.bundle.t_args("msg.skill_hit", ["${skill.name.get(e.bundle.lang())}", "${mon.name.get(e.bundle.lang())}", "${dmg}", extra])
+    e.log_msg(msg)
+    if effect_mult < 1.0 - 1e-9 {
+        let m2 = e.bundle.t_args("msg.misfit_skill", ["${skill.name.get(e.bundle.lang())}", "${(effect_mult * 100.0).round().to_i64()}"])
+        e.log_msg(m2)
+    }
+    if e.combat.enemy_hp <= 0 {
+        e.handle_combat_victory(mon)
+        return true
+    }
+    e.enemy_turn(mon)
+    true
+}
+
+pub fn Engine.combat_defend(mut e: Engine) {
+    let mon = match combat_monster(e) {
+        .Some(m) => m,
+        .None => return,
+    }
+    e.combat.defending = true
+    e.player.stamina = clamp_i(e.player.stamina + 12, 0, e.player.max_stamina)
+    let msg = e.bundle.t("msg.defend")
+    e.log_msg(msg)
+    e.enemy_turn(mon)
+}
+
+pub fn Engine.combat_flee(mut e: Engine) {
+    let mon = match combat_monster(e) {
+        .Some(m) => m,
+        .None => return,
+    }
+    let chance: f64 = 0.45 + e.player.stats.agility.to_f64() * 0.03
+    if e.player.class_id == "merchant" { chance += 0.15 }
+    if e.rng.next_f64() < chance {
+        e.combat.active = false
+        e.screen = "explore".clone()
+        let msg = e.bundle.t("msg.flee_ok")
+        e.log_msg(msg)
+        return
+    }
+    let msg = e.bundle.t("msg.flee_fail")
+    e.log_msg(msg)
+    e.enemy_turn(mon)
+}
+
+fn Engine.enemy_turn(mut e: Engine, mon: consolord.data.MonsterDef) {
+    let dodge: f64 = 0.04 + e.player.stats.agility.to_f64() * 0.012
+    if e.rng.next_f64() < dodge {
+        let msg = e.bundle.t_args("msg.enemy_miss", ["${mon.name.get(e.bundle.lang())}"])
+        e.log_msg(msg)
+        return
+    }
+    let roll = e.rng.intn(3)
+    let raw = mon.atk + roll - 1
+    let dmg = imax(1, raw - e.player_def())
+    if e.combat.defending {
+        dmg = imax(1, dmg / 2)
+    }
+    e.player.hp = imax(0, e.player.hp - dmg)
+    let msg = e.bundle.t_args("msg.enemy_hit", ["${mon.name.get(e.bundle.lang())}", "${dmg}"])
+    e.log_msg(msg)
+    if e.player.hp <= 0 {
+        e.handle_combat_defeat()
+    }
+}
+
+fn Engine.handle_combat_victory(mut e: Engine, mon: consolord.data.MonsterDef) {
+    let gold = mon.min_gold
+    if mon.max_gold > mon.min_gold {
+        gold += e.rng.intn(mon.max_gold - mon.min_gold + 1)
+    }
+    e.player.gold += gold
+    e.player.temp_atk = 0
+    let vmsg = e.bundle.t_args("msg.victory", ["${mon.name.get(e.bundle.lang())}", "${mon.exp}", "${gold}"])
+    e.log_msg(vmsg)
+    let drop_bonus = e.current_class().drop_bonus
+    for d in mon.drops {
+        if e.rng.next_f64() < d.chance + drop_bonus {
+            if e.cat.item_index(d.item_id) is .Some(idx) {
+                let it = e.cat.items[idx].clone()
+                if e.add_item(it.id, 1) {
+                    let lmsg = e.bundle.t_args("msg.loot", ["${it.name.get(e.bundle.lang())}"])
+                    e.log_msg(lmsg)
+                }
+            }
+        }
+    }
+    for i in 0..e.cat.quests.len() {
+        if e.cat.quests[i].quest_type == "hunt" && e.cat.quests[i].target_id == mon.id {
+            let qid = e.cat.quests[i].id.clone()
+            for q in 0..e.quests.len() {
+                if e.quests[q].id == qid && e.quests[q].accepted && !e.quests[q].completed {
+                    e.quests[q].kills += 1
+                }
+            }
+        }
+    }
+    e.combat.active = false
+    e.screen = "explore".clone()
+    e.grant_exp(mon.exp)
+    e.advance_minutes(15)
+}
+
+fn Engine.handle_combat_defeat(mut e: Engine) {
+    let penalty = imin(e.player.gold, imax(10, e.player.gold / 4))
+    e.player.gold -= penalty
+    e.player.hp = imax(15, e.player.max_hp / 2)
+    e.player.stamina = imax(20, e.player.max_stamina / 2)
+    e.player.temp_atk = 0
+    e.combat.active = false
+    e.zone = "town".clone()
+    e.screen = "tavern".clone()
+    let msg = e.bundle.t_args("msg.defeat", ["${penalty}"])
+    e.log_msg(msg)
+}
+
+pub fn Engine.grant_exp(mut e: Engine, amount: i64) {
+    e.player.exp += amount
+    while e.player.exp >= e.player.next_exp {
+        e.player.exp -= e.player.next_exp
+        e.player.level += 1
+        e.player.next_exp = (e.player.next_exp.to_f64() * 1.45).round().to_i64()
+        e.player.stats.vitality += 1
+        if e.player.class_id == "knight" {
+            e.player.stats.strength += 2
+            e.player.stats.vitality += 1
+        } else if e.player.class_id == "merchant" {
+            e.player.stats.charisma += 2
+            e.player.stats.agility += 1
+        } else if e.player.class_id == "archer" {
+            e.player.stats.agility += 2
+            e.player.stats.strength += 1
+        } else if e.player.class_id == "mage" {
+            e.player.stats.intellect += 2
+            e.player.stats.charisma += 1
+        }
+        e.player.max_hp += 12 + e.player.stats.vitality / 2
+        e.player.max_stamina += 8
+        e.player.hp = e.player.max_hp
+        e.player.stamina = e.player.max_stamina
+        let msg = e.bundle.t_args("msg.level_up", ["${e.player.level}"])
+        e.log_msg(msg)
+    }
+}
+
+pub fn new_engine(
+    move cat: consolord.data.Catalog,
+    move bundle: consolord.i18n.Bundle,
+    move name: str,
+    class_id: str,
+    seed: i64,
+) -> Option<Engine> {
+    let cidx = match cat.class_index(class_id) {
+        .Some(i) => i,
+        .None => return .None,
+    }
+    let cls = cat.classes[cidx].clone()
+    let pname = if name.trim().is_empty() { "William".clone() } else { name.clone() }
+    let inv: Vec<InvEntry> = [
+        InvEntry { id: "rye_bread".clone(), qty: 2 },
+        InvEntry { id: "healing_potion".clone(), qty: 1 },
+        InvEntry { id: "straw_hat_gear".clone(), qty: 1 },
+        InvEntry { id: "leather_boots_gear".clone(), qty: 1 },
+        InvEntry { id: "traveler_pack".clone(), qty: 1 },
+    ]
+    let e = Engine {
+        cat,
+        bundle,
+        rng: Rng.new(seed),
+        player: Player {
+            name: pname,
+            class_id: cls.id.clone(),
+            level: 1,
+            exp: 0,
+            next_exp: 50,
+            hp: cls.base_hp,
+            max_hp: cls.base_hp,
+            hunger: 100,
+            max_hunger: 100,
+            stamina: cls.base_stamina,
+            max_stamina: cls.base_stamina,
+            gold: cls.starting_gold,
+            stats: cls.stats,
+            weapon_id: cls.start_weapon.clone(),
+            armor_id: cls.start_armor.clone(),
+            head_id: cls.start_head.clone(),
+            back_id: "".clone(),
+            boots_id: "".clone(),
+            accessory_id: "".clone(),
+            bag_id: "".clone(),
+            inventory: inv,
+            temp_atk: 0,
+            drank_ale: false,
+        },
+        day: 1,
+        day_minutes: 9 * 60,
+        time: "noon".clone(),
+        city_id: "alderbury".clone(),
+        zone: "town".clone(),
+        screen: "explore".clone(),
+        combat: CombatState.empty(),
+        log: Vec.new(),
+        boom_city: "".clone(),
+        boom_item: "".clone(),
+        prices: Vec.new(),
+        quests: Vec.new(),
+    }
+    e.refresh_market()
+    let welcome = e.bundle.t_args("msg.welcome", [e.player.name.clone(), cls.name.get(e.bundle.lang())])
+    e.log_msg(welcome)
+    .Some(e)
+}

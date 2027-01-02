@@ -1,0 +1,110 @@
+// i18n bundle ported from internal/i18n/{i18n.go,detect.go}.
+// Locale detection (go-locale OS query) is not ported; the caller passes an explicit lang.
+namespace consolord.i18n
+
+pub struct MsgEntry { pub key: str, pub val: str }
+
+pub struct Bundle {
+    pub lang: str,
+    pub ko: Vec<MsgEntry>,
+    pub en: Vec<MsgEntry>,
+}
+
+fn parse_locale(raw: str) -> Vec<MsgEntry> fails { std.Malformed } {
+    let doc = yaml.Doc.parse(raw) catch { _ => fail std.Malformed { at: 0 } }
+    let root = match doc.root_id() {
+        .Some(id) => id,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let out: Vec<MsgEntry> = Vec.new()
+    if doc.kind(root) == .Map {
+        for i in 0..doc.pair_count(root) {
+            if doc.at(root, i * 2) is .Some(ki) {
+                if doc.at(root, i * 2 + 1) is .Some(vi) {
+                    out.push(MsgEntry { key: doc.as_str(ki) ?? "", val: doc.as_str(vi) ?? "" })
+                }
+            }
+        }
+    }
+    out
+}
+
+pub fn load_bundle(lang: str) -> Bundle fails { std.Malformed } {
+    Bundle {
+        lang: if lang == "ko" { "ko".clone() } else { "en".clone() },
+        ko: parse_locale(consolord.embedded.locale_ko_yaml())?,
+        en: parse_locale(consolord.embedded.locale_en_yaml())?,
+    }
+}
+
+pub fn Bundle.set_lang(mut b: Bundle, lang: str) {
+    if lang == "ko" || lang == "en" { b.lang = lang.clone() }
+}
+
+pub fn Bundle.lang(b: Bundle) -> str { b.lang.clone() }
+
+/// T translates key using the active language, falling back to English then the key.
+pub fn Bundle.t(b: Bundle, key: str) -> str {
+    if b.lang == "ko" {
+        for e in b.ko {
+            if e.key == key { return e.val.clone() }
+        }
+    }
+    for e in b.en {
+        if e.key == key { return e.val.clone() }
+    }
+    key.clone()
+}
+
+/// Pick returns ko when active language is Korean, otherwise en.
+pub fn Bundle.pick(b: Bundle, ko: str, en: str) -> str {
+    if b.lang == "ko" { ko.clone() } else { en.clone() }
+}
+
+/// Formats the Go-style %s / %d / %% placeholders used by the locale files.
+pub fn Bundle.t_args(b: Bundle, key: str, args: Vec<str>) -> str {
+    let tmpl = b.t(key)
+    let parts = tmpl.split("%")
+    if parts.len() <= 1 { return tmpl }
+    let out = parts[0].clone()
+    let argi: u64 = 0
+    for i in 1..parts.len() {
+        let p = parts[i]
+        if p.is_empty() {
+            out.push("%")
+        } else if p.starts_with("s") || p.starts_with("d") {
+            if argi < args.len() { out.push(args[argi]) }
+            argi += 1
+            out.push(p[1..])
+        } else {
+            out.push("%")
+            out.push(p)
+        }
+    }
+    out
+}
+
+/// NormalizeLang in internal/i18n/detect.go.
+pub fn normalize_lang(raw: str) -> str {
+    let s = std.text.lower(raw.trim())
+    if s.is_empty() { return "en".clone() }
+    let stripped = if s.contains(".") { s.split(".")[0].clone() } else if s.contains("@") { s.split("@")[0].clone() } else { s.clone() }
+    let normalized = stripped.replace("_", "-")
+    if normalized == "ko" || normalized.starts_with("ko-") || normalized.starts_with("korean") {
+        "ko".clone()
+    } else {
+        "en".clone()
+    }
+}
+
+/// ParseLang in internal/i18n/detect.go.
+pub fn parse_lang(raw: str) -> Option<str> {
+    let s = std.text.lower(raw.trim())
+    if s == "ko" || s == "kr" || s == "korean" || s == "한국어" || s == "한글" {
+        .Some("ko".clone())
+    } else if s == "en" || s == "english" || s == "영어" {
+        .Some("en".clone())
+    } else {
+        .None
+    }
+}

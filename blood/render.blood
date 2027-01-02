@@ -1,0 +1,165 @@
+﻿// CPU RGBA framebuffer port of internal/ui/framebuffer.go and a tile-map scene
+// renderer. Ebiten is not ported; this proves Blood can own the pixel buffer,
+// blend pixels, and encode PNG through the first-party `image` package.
+namespace consolord.render
+
+pub struct Rgba { pub r: u8, pub g: u8, pub b: u8, pub a: u8 }
+
+pub fn rgb(hex: u32) -> Rgba {
+    Rgba {
+        r: ((hex >> 16) & 0xff).to_u8(),
+        g: ((hex >> 8) & 0xff).to_u8(),
+        b: (hex & 0xff).to_u8(),
+        a: 255u8,
+    }
+}
+
+fn clamp_u8(v: f64) -> u8 {
+    if v <= 0.0 { 0u8 } else if v >= 255.0 { 255u8 } else { v.round().to_u8() }
+}
+
+pub struct Frame { pub w: u32, pub h: u32, pub pixels: Vec<u8> }
+
+pub fn Frame.new(w: u32, h: u32) -> Frame {
+    Frame { w, h, pixels: Vec.filled(w.to_u64() * h.to_u64() * 4, 0u8) }
+}
+
+/// Straight-alpha blend matching ui.Framebuffer.SetPixel in internal/ui/framebuffer.go.
+pub fn Frame.set_pixel(mut f: Frame, x: i64, y: i64, c: Rgba) {
+    if x < 0 || y < 0 || x >= f.w.to_i64() || y >= f.h.to_i64() || c.a == 0 { return }
+    let idx = (y.to_u64() * f.w.to_u64() + x.to_u64()) * 4
+    if c.a == 255 {
+        f.pixels[idx] = c.r
+        f.pixels[idx + 1] = c.g
+        f.pixels[idx + 2] = c.b
+        f.pixels[idx + 3] = 255
+        return
+    }
+    let a = c.a.to_f64() / 255.0
+    let inv = 1.0 - a
+    let dr = f.pixels[idx].to_f64()
+    let dg = f.pixels[idx + 1].to_f64()
+    let db = f.pixels[idx + 2].to_f64()
+    f.pixels[idx] = clamp_u8(c.r.to_f64() * a + dr * inv)
+    f.pixels[idx + 1] = clamp_u8(c.g.to_f64() * a + dg * inv)
+    f.pixels[idx + 2] = clamp_u8(c.b.to_f64() * a + db * inv)
+    f.pixels[idx + 3] = 255
+}
+
+pub fn Frame.fill_rect(mut f: Frame, x: i64, y: i64, w: i64, h: i64, c: Rgba) {
+    for dy in 0..h {
+        for dx in 0..w {
+            f.set_pixel(x + dx, y + dy, c)
+        }
+    }
+}
+
+pub fn Frame.draw_ellipse(mut f: Frame, cx: i64, cy: i64, rx: i64, ry: i64, c: Rgba) {
+    if rx <= 0 || ry <= 0 { return }
+    for dy in -ry..=ry {
+        for dx in -rx..=rx {
+            let nx = dx.to_f64() / rx.to_f64()
+            let ny = dy.to_f64() / ry.to_f64()
+            if nx * nx + ny * ny <= 1.0 {
+                f.set_pixel(cx + dx, cy + dy, c)
+            }
+        }
+    }
+}
+
+pub fn Frame.pixels_copy(f: Frame) -> Vec<u8> { f.pixels.clone() }
+
+pub fn Frame.encode_png(move f: Frame) -> Vec<u8> fails { image.Error } {
+    let img = image.Image { w: f.w, h: f.h, pixels: f.pixels }
+    image.png_encode(img)?
+}
+
+pub fn Frame.scale_nearest(move f: Frame, factor: u32) -> Frame {
+    let out = Frame.new(f.w * factor, f.h * factor)
+    let n = factor.to_i64()
+    for y in 0..f.h.to_i64() {
+        for x in 0..f.w.to_i64() {
+            let idx = (y.to_u64() * f.w.to_u64() + x.to_u64()) * 4
+            let c = Rgba { r: f.pixels[idx], g: f.pixels[idx + 1], b: f.pixels[idx + 2], a: f.pixels[idx + 3] }
+            out.fill_rect(x * n, y * n, n, n, c)
+        }
+    }
+    out
+}
+
+// Palette subset from internal/ui/palette.go (16-bit medieval master palette).
+pub fn pal_ink() -> Rgba { rgb(0x231B17) }
+pub fn pal_stone_dark() -> Rgba { rgb(0x4A4A4C) }
+pub fn pal_stone_mid() -> Rgba { rgb(0x767674) }
+pub fn pal_stone_light() -> Rgba { rgb(0xAAAAA2) }
+pub fn pal_wood_dark() -> Rgba { rgb(0x3A2418) }
+pub fn pal_wood_mid() -> Rgba { rgb(0x6E452A) }
+pub fn pal_wood_light() -> Rgba { rgb(0xA87446) }
+pub fn pal_dirt_light() -> Rgba { rgb(0xB69A72) }
+pub fn pal_dirt_mid() -> Rgba { rgb(0x8C7252) }
+pub fn pal_grass_deep() -> Rgba { rgb(0x263C24) }
+pub fn pal_grass_dark() -> Rgba { rgb(0x466E2E) }
+pub fn pal_grass_mid() -> Rgba { rgb(0x729E38) }
+pub fn pal_grass_light() -> Rgba { rgb(0xA8C848) }
+pub fn pal_water_mid() -> Rgba { rgb(0x4A8CA6) }
+pub fn pal_water_light() -> Rgba { rgb(0x88C6D8) }
+pub fn pal_plaster() -> Rgba { rgb(0xD6C8B0) }
+pub fn pal_crimson() -> Rgba { rgb(0xB63E42) }
+pub fn pal_gold() -> Rgba { rgb(0xF5C85A) }
+pub fn pal_flower() -> Rgba { rgb(0xE7A563) }
+pub fn pal_cream() -> Rgba { rgb(0xECE2CC) }
+
+/// Tile color mapping for the ASCII world maps in world.yaml. TileSize = 8 px
+/// matches ui.TileSize in internal/ui/framebuffer.go.
+pub fn tile_color(ch: u8, x: i64, y: i64) -> Rgba {
+    let checker = (x + y) % 2 == 0
+    if ch == '#' { return pal_ink() }
+    if ch == ',' { return if checker { pal_grass_mid() } else { pal_grass_dark() } }
+    if ch == '.' { return if checker { pal_dirt_light() } else { pal_dirt_mid() } }
+    if ch == '^' { return pal_grass_deep() }
+    if ch == '~' { return if checker { pal_water_mid() } else { pal_water_light() } }
+    if ch == '=' { return pal_wood_mid() }
+    if ch == '"' { return pal_plaster() }
+    if ch == 'f' { return pal_flower() }
+    if ch == 'L' { return pal_gold() }
+    if ch == 'T' { return pal_wood_dark() }
+    if ch == 'A' { return pal_crimson() }
+    if ch == '@' { return pal_cream() }
+    if ch >= 'A' && ch <= 'Z' { return pal_wood_light() }
+    if ch >= 'a' && ch <= 'z' { return pal_stone_light() }
+    return pal_stone_mid()
+}
+
+/// Renders a city ASCII map to an RGBA frame at 8 px per tile.
+pub fn render_ascii_map(rows: Vec<str>, tile_size: i64) -> Frame {
+    let h = rows.len().to_i64()
+    let max_cols = 0i64
+    for r in rows {
+        let n = r.len().to_i64()
+        if n > max_cols { max_cols = n }
+    }
+    let w = if max_cols > 0 { max_cols } else { 1 }
+    let hh = if h > 0 { h } else { 1 }
+    let f = Frame.new((w * tile_size).to_u32(), (hh * tile_size).to_u32())
+    for ty in 0..h {
+        let row = rows[ty.to_u64()]
+        for tx in 0..row.len().to_i64() {
+            let ch = row.byte(tx.to_u64())
+            let c = tile_color(ch, tx, ty)
+            f.fill_rect(tx * tile_size, ty * tile_size, tile_size, tile_size, c)
+        }
+    }
+    // Draw a 3x5 px '@' player marker on the spawn tile if present.
+    for ty in 0..h {
+        let row = rows[ty.to_u64()]
+        for tx in 0..row.len().to_i64() {
+            if row.byte(tx.to_u64()) == '@' {
+                let px = tx * tile_size + tile_size / 2 - 2
+                let py = ty * tile_size + tile_size / 2 - 3
+                f.fill_rect(px, py, 4, 6, pal_ink())
+                f.fill_rect(px + 1, py + 1, 2, 4, pal_cream())
+            }
+        }
+    }
+    f
+}
