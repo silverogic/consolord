@@ -437,7 +437,7 @@ func TestTavernKeeperFacilityWiring(t *testing.T) {
 	}
 	koDisp := facilityNpcDisplayFor(spec, i18n.LangKO)
 	enDisp := facilityNpcDisplayFor(spec, i18n.LangEN)
-	if koDisp.Name != "여관 주인" || enDisp.Name != "Innkeeper" {
+	if koDisp.Name != "여관 주인 보린" || enDisp.Name != "Innkeeper Borin" {
 		t.Errorf("tavern display names = %q / %q", koDisp.Name, enDisp.Name)
 	}
 	if koDisp.Role == "" || enDisp.Role == "" || !bytes.Contains([]byte(koDisp.Role), []byte("알더베리")) ||
