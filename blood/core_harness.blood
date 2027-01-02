@@ -4,6 +4,7 @@
 namespace consolord.core_harness
 
 pub struct StepState {
+    pub city: str,
     pub x: i64,
     pub y: i64,
     pub zone: str,
@@ -23,20 +24,18 @@ pub struct StepState {
 }
 
 pub fn json_quote(s: str) -> str {
-    let out = "\"".clone()
-    let i: u64 = 0
-    while i < s.len() {
-        let ch = s.byte(i)
-        if ch == 34u8 { out.push("\\\"") }
-        else if ch == 92u8 { out.push("\\\\") }
-        else if ch == 10u8 { out.push("\\n") }
-        else if ch == 13u8 { out.push("\\r") }
-        else if ch == 9u8 { out.push("\\t") }
-        else { out.push(s[i..i + 1]) }
-        i += 1
+    let b = std.text.Builder.from_str("\"")
+    for c in s.chars() {
+        let cp: u32 = c
+        if cp == 34u32 { b.push_str("\\\"") }
+        else if cp == 92u32 { b.push_str("\\\\") }
+        else if cp == 10u32 { b.push_str("\\n") }
+        else if cp == 13u32 { b.push_str("\\r") }
+        else if cp == 9u32 { b.push_str("\\t") }
+        else { let _ = b.push_scalar(cp) }
     }
-    out.push("\"")
-    out
+    b.push_str("\"")
+    b.finish()
 }
 
 pub fn fmt_round6(v: f64) -> str {
@@ -85,8 +84,14 @@ fn j_bool(node: std.json.DocNode, key: str, fallback: bool) -> bool {
     fallback
 }
 
-fn state_json(s: StepState) -> str {
-    let out = "{\"x\":${s.x},\"y\":${s.y},\"zone\":".clone()
+fn state_json_opts(s: StepState, with_city: bool) -> str {
+    let out = "{".clone()
+    if with_city {
+        out.push("\"city\":")
+        out.push(json_quote(s.city))
+        out.push(",")
+    }
+    out.push("\"x\":${s.x},\"y\":${s.y},\"zone\":")
     out.push(json_quote(s.zone))
     out.push(",\"screen\":")
     out.push(json_quote(s.screen))
@@ -108,10 +113,14 @@ fn state_json(s: StepState) -> str {
     out
 }
 
+fn state_json(s: StepState) -> str { state_json_opts(s, false) }
+fn state_json_v2(s: StepState) -> str { state_json_opts(s, true) }
+
 fn snap(e: consolord.game.Engine, moved: bool, blocked: bool, note: str) -> StepState {
     let seat_id = "".clone()
     if e.seating_seat() is .Some(seat) { seat_id = seat.id.clone() }
     StepState {
+        city: e.city_id.clone(),
         x: e.map.player_x, y: e.map.player_y,
         zone: e.zone.clone(), screen: e.screen.clone(),
         sitting: e.is_sitting(), seat_id,
@@ -315,12 +324,12 @@ fn run_movement_case(
                 else if typ == "sit" { do_sit(mut e, j_str(st, "seat_id", "")) }
                 else if typ == "stand" { do_stand(mut e) }
                 else { fail std.Malformed { at: 0 } }
-            states.push(state_json(cur))
+            states.push(state_json_v2(cur))
         }
         i += 1
     }
     if states.len() == 0 {
-        states.push(state_json(snap(e, false, false, "spawn")))
+        states.push(state_json_v2(snap(e, false, false, "spawn")))
     }
     let final_json = states[states.len() - 1].clone()
     let out = "{\"case_id\":".clone()
@@ -475,6 +484,97 @@ pub fn run_catalog_rules_results(fixture_json: str) -> str fails { std.Malformed
         if i > 0 { out.push(",") }
         if cases.at(i) is .Some(c) {
             out.push(catalog_case_result(cat.clone(), bundle.clone(), c)?)
+        }
+        i += 1
+    }
+    out.push("]}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// town_interaction_cases.json (multi-map v2)
+// ---------------------------------------------------------------------------
+
+fn run_town_interaction_case(
+    cat: consolord.data.Catalog,
+    bundle: consolord.i18n.Bundle,
+    case: std.json.DocNode,
+) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let setup = match case.get("setup") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    let start = match case.get("start") { .Some(n) => n, .None => fail std.Malformed { at: 0 } }
+    let class_id = j_str(setup, "class_id", "knight")
+    let day_minutes = j_i64(setup, "day_minutes", 540)
+    let city_id = j_str(start, "city_id", "alderbury")
+    let zone = j_str(start, "zone", "town")
+    let start_x = j_i64(start, "x", 0)
+    let start_y = j_i64(start, "y", 0)
+    let start_facing = j_str(start, "facing", "down")
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, 20240) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    e.city_id = city_id
+    e.day_minutes = day_minutes
+    e.time = consolord.game.time_of_day_from_minutes(day_minutes)
+    e.zone = zone
+    e.load_current_map()
+    e.map.player_x = start_x
+    e.map.player_y = start_y
+    e.screen = "explore".clone()
+    e.facing = start_facing
+    let _ = e.clear_sitting()
+
+    let states: Vec<str> = Vec.new()
+    let steps = case.get("steps")
+    let nsteps = match steps { .Some(s) => s.len(), .None => 0u64 }
+    let i: u64 = 0
+    while i < nsteps {
+        let step: Option<std.json.DocNode> = match steps { .Some(s) => s.at(i), .None => Option.None }
+        if step is .Some(st) {
+            let typ = j_str(st, "type", "")
+            let cur = if typ == "move" { do_move(mut e, j_str(st, "dir", "")) }
+                else if typ == "interact" { do_interact(mut e) }
+                else if typ == "dialogue_advance" { do_dialogue_advance(mut e) }
+                else if typ == "esc" { do_esc(mut e) }
+                else if typ == "sit" { do_sit(mut e, j_str(st, "seat_id", "")) }
+                else if typ == "stand" { do_stand(mut e) }
+                else { fail std.Malformed { at: 0 } }
+            states.push(state_json_v2(cur))
+        }
+        i += 1
+    }
+    if states.len() == 0 {
+        states.push(state_json_v2(snap(e, false, false, "spawn")))
+    }
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"final\":")
+    out.push(states[states.len() - 1].clone())
+    out.push(",\"steps\":[")
+    let k: u64 = 0
+    while k < states.len() {
+        if k > 0 { out.push(",") }
+        out.push(states[k].clone())
+        k += 1
+    }
+    out.push("]}}")
+    out
+}
+
+pub fn run_town_interaction_results(fixture_json: str) -> str fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let doc = std.json.Doc.parse(fixture_json) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let cases = match root.get("cases") { .Some(c) => c, .None => fail std.Malformed { at: 0 } }
+    let out = "{\"results\":[".clone()
+    let n = cases.len()
+    let i: u64 = 0
+    while i < n {
+        if i > 0 { out.push(",") }
+        if cases.at(i) is .Some(c) {
+            out.push(run_town_interaction_case(cat.clone(), bundle.clone(), c)?)
         }
         i += 1
     }

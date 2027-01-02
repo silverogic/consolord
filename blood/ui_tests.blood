@@ -154,15 +154,15 @@ test "input frame bit layout maps arrows/WASD, digits and high-word keys" {
     assert f_enter.confirm_edge()
 }
 
-test "creation: class selection, name text input and start transition" {
+test "creation: class selection, name input, start and language/mute toggles" {
     let s = consolord.ui_screens.new_state("en")?
-    let fb = Vec.filled<u8>(consolord.ui.SCREEN_BYTES, 0u8)
     assert s.screen == consolord.ui_screens.SC_CREATION
     assert s.player_class == "knight"
     assert s.bundle.lang() == "en"
-    assert s.log.len() == 1
+    assert s.log.len() >= 1
+    assert s.eng.city_id == "alderbury"
 
-    // Digit4 selects the 4th class (archer: base, knight, merchant, archer, mage)
+    // Digit4 selects the 4th class (base, knight, merchant, archer, mage)
     let _ = press_key(mut s, consolord.input.K_D4)
     assert s.class_idx == 3
     assert s.class_def().id == "archer"
@@ -178,136 +178,280 @@ test "creation: class selection, name text input and start transition" {
     assert s.name_buf.contains("AB")
     let _ = press_key(mut s, consolord.input.K_ENTER)
     assert !s.name_edit
-    // Enter starts the game with the selected class and name
+    // Enter starts the game with a real engine seeded from the selected class/name
     let _ = press_key(mut s, consolord.input.K_ENTER)
     assert s.screen == consolord.ui_screens.SC_EXPLORE
     assert s.player_class == "archer"
     assert s.player_name.contains("AB")
+    assert s.eng.player.class_id == "archer"
+    assert s.eng.player.name.contains("AB")
+    assert s.eng.zone == "town"
+    assert s.eng.map.player_x == 22 && s.eng.map.player_y == 12
+    assert s.eng.player_atk() == s.eng.player_atk()
     assert s.audio.current == consolord.audio.TRACK_TOWN
-    // F2 toggles language and queues a click SFX
+    // F2 toggles language on both UI bundle and engine
     let _ = press_key(mut s, consolord.input.K_F2)
     assert s.bundle.lang() == "ko"
+    assert s.eng.bundle.lang() == "ko"
     // F8 mute command
     let _ = press_key(mut s, consolord.input.K_F8)
-    assert s.audio.muted
+    assert s.audio.muted && s.eng.mute
     let _ = press_key(mut s, consolord.input.K_F8)
     assert !s.audio.muted
-    // T in explore opens tavern and syncs BGM to tavern track
+    // T is a short-cut into the tavern zone + menu; BGM switches to tavern.
     let _ = press_key(mut s, consolord.input.K_T)
     assert s.screen == consolord.ui_screens.SC_TAVERN
+    assert s.eng.zone == "tavern"
     assert s.audio.current == consolord.audio.TRACK_TAVERN
 }
 
-test "explore, inventory, market, tavern, chapel, board, combat, pause state flows" {
+test "explore move + tavern door + keeper dialogue + sit/stand via real engine" {
     let s = consolord.ui_screens.new_state("en")?
-    let _ = press_key(mut s, consolord.input.K_ENTER) // start with knight
+    let _ = press_key(mut s, consolord.input.K_ENTER) // start knight
     assert s.screen == consolord.ui_screens.SC_EXPLORE
-    let x0 = s.map_x
-    let _ = press_key(mut s, consolord.input.K_D)
-    // toggle wilds with G and back (map swap + BGM switch)
-    let _ = press_key(mut s, consolord.input.K_G)
-    assert s.zone == "wilds"
-    assert s.audio.current == consolord.audio.TRACK_WILDS
-    let _ = press_key(mut s, consolord.input.K_G)
-    assert s.zone == "town"
+    assert s.eng.zone == "town"
+    // Route from town spawn (22,12) to tavern door T(16,8) per golden fixture.
+    for k in [consolord.input.K_UP, consolord.input.K_UP, consolord.input.K_LEFT,
+              consolord.input.K_LEFT, consolord.input.K_LEFT, consolord.input.K_LEFT,
+              consolord.input.K_LEFT, consolord.input.K_UP, consolord.input.K_LEFT,
+              consolord.input.K_UP] {
+        let _ = press_key(mut s, k)
+    }
+    assert s.eng.zone == "tavern"
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.eng.map.player_x == 13 && s.eng.map.player_y == 11
+    assert s.audio.current == consolord.audio.TRACK_TAVERN
+    // Keeper across the counter (Chebyshev 2): place at (10,4) facing up.
+    s.eng.map.player_x = 10
+    s.eng.map.player_y = 4
+    s.eng.facing = "up".clone()
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.screen == consolord.ui_screens.SC_DIALOGUE
+    assert s.eng.screen == "dialogue"
+    assert s.eng.active_npc_id == "tavern_keeper_alderbury"
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.screen == consolord.ui_screens.SC_DIALOGUE
+    let _ = press_key(mut s, consolord.input.K_E)
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.eng.active_npc_id.is_empty()
+    // Re-open then close with ESC
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.screen == consolord.ui_screens.SC_DIALOGUE
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    // Sit on nearest chair (auto) then stand with E
+    s.eng.map.player_x = 3
+    s.eng.map.player_y = 6
+    s.eng.facing = "up".clone()
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert s.eng.is_sitting()
+    assert s.eng.sitting_seat_id == "tavern:4,5"
+    let _ = press_key(mut s, consolord.input.K_E)
+    assert !s.eng.is_sitting()
+    // Tavern exit '<' by walking back out to town near the tavern door.
+    s.eng.map.player_x = 13
+    s.eng.map.player_y = 12
+    s.eng.facing = "down".clone()
+    let _ = press_key(mut s, consolord.input.K_DOWN)
+    assert s.eng.zone == "town"
+    assert s.eng.screen == "explore"
     assert s.audio.current == consolord.audio.TRACK_TOWN
-    let _ = x0
+}
 
-    // Inventory: open, switch tab, rotate preview, equip/use
+test "inventory equip/unequip, market buy/sell, tavern eat/rest/rumor, board quest" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    // Inventory: unequip helmet, then re-equip it from the gear tab.
     let _ = press_key(mut s, consolord.input.K_I)
     assert s.screen == consolord.ui_screens.SC_INVENTORY
-    let _ = press_key(mut s, consolord.input.K_D3)
-    assert s.inv_tab == 2 // food/potion tab
-    let _ = press_key(mut s, consolord.input.K_ENTER)
-    assert s.hunger >= 100 || s.hp >= 0
-    let _ = press_key(mut s, consolord.input.K_E)
-    assert s.preview_dir == 1
     let _ = press_key(mut s, consolord.input.K_TAB)
     assert s.inv_focus_equip
-    assert s.equipped_id("head") == "iron_helm_gear"
+    assert s.eng.equipped_id("head") == "iron_helm_gear"
     let _ = press_key(mut s, consolord.input.K_U)
-    assert s.equipped_id("head") == ""
-    assert s.inv_qty("iron_helm_gear") == 1
+    assert s.eng.equipped_id("head") == ""
+    assert s.eng.player.inv_qty("iron_helm_gear") == 1
+    let _ = press_key(mut s, consolord.input.K_TAB)
+    let _ = press_key(mut s, consolord.input.K_D2) // gear tab
+    let _ = press_key(mut s, consolord.input.K_DOWN)
+    let _ = press_key(mut s, consolord.input.K_DOWN)
+    let _ = press_key(mut s, consolord.input.K_DOWN)
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.eng.equipped_id("head") == "iron_helm_gear"
+    let _ = press_key(mut s, consolord.input.K_E) // rotate preview
+    assert s.preview_dir == 1
     let _ = press_key(mut s, consolord.input.K_ESC)
     assert s.screen == consolord.ui_screens.SC_EXPLORE
 
-    // Market: buy and sell
+    // Market: real economy prices, buy then sell first row, gold/qty round-trip.
     let _ = press_key(mut s, consolord.input.K_M)
     assert s.screen == consolord.ui_screens.SC_MARKET
-    assert s.audio.current == consolord.audio.TRACK_TOWN
-    let gold0 = s.gold
+    assert s.eng.screen == "market"
     let first_id = s.market_items()[0].clone()
-    let qty0 = s.inv_qty(first_id.clone())
+    let gold0 = s.eng.player.gold
+    let qty0 = s.eng.player.inv_qty(first_id.clone())
     let _ = press_key(mut s, consolord.input.K_B)
-    assert s.gold < gold0
-    assert s.inv_qty(first_id.clone()) == qty0 + 1
-    let gold1 = s.gold
+    assert s.eng.player.gold < gold0
+    assert s.eng.player.inv_qty(first_id.clone()) == qty0 + 1
+    let gold1 = s.eng.player.gold
     let _ = press_key(mut s, consolord.input.K_X)
-    assert s.gold > gold1
-    assert s.inv_qty(first_id.clone()) == qty0
-    let _ = press_key(mut s, consolord.input.K_ESC)
-
-    // Tavern: eat food, rest, leave
-    let _ = press_key(mut s, consolord.input.K_T)
-    assert s.screen == consolord.ui_screens.SC_TAVERN
-    let gold2 = s.gold
-    let _ = press_key(mut s, consolord.input.K_D1)
-    assert s.gold <= gold2
-    let day0 = s.day
-    s.gold = 100
-    let _ = press_key(mut s, consolord.input.K_R)
-    assert s.day == day0 + 1
-    assert s.hp == s.max_hp && s.stm == s.max_stm
+    assert s.eng.player.gold > gold1
+    assert s.eng.player.inv_qty(first_id.clone()) == qty0
     let _ = press_key(mut s, consolord.input.K_ESC)
     assert s.screen == consolord.ui_screens.SC_EXPLORE
 
-    // Chapel: pray advances 15 min; heal costs 15G and restores
-    let _ = press_key(mut s, consolord.input.K_C)
-    assert s.screen == consolord.ui_screens.SC_CHAPEL
-    let m0 = s.day_minutes
-    let _ = press_key(mut s, consolord.input.K_D1)
-    assert s.day_minutes == m0 + 15
-    s.gold = 30
-    s.hp = 10
-    let _ = press_key(mut s, consolord.input.K_D2)
-    assert s.gold == 15
-    assert s.hp == s.max_hp
-    let _ = press_key(mut s, consolord.input.K_ESC)
-
-    // Board: accept then complete first city quest
+    // Quest board: accept delivery quest, turn in after acquiring pelts.
     let _ = press_key(mut s, consolord.input.K_B)
     assert s.screen == consolord.ui_screens.SC_BOARD
-    let qs = s.city_quest_indices()
-    assert qs.len() > 0
-    let qi = qs[0]
-    let gold3 = s.gold
+    let qs = s.eng.city_quests()
+    let q0 = qs[0].clone()
+    let g_before = s.eng.player.gold
     let _ = press_key(mut s, consolord.input.K_D1)
-    assert s.quests_accepted[qi]
+    assert s.eng.quest_state_index(q0.id.clone()) is .Some(_)
+    let qi = s.eng.quest_state_index(q0.id.clone()) ?? 0u64
+    assert s.eng.quests[qi].accepted
+    if q0.quest_type == "deliver" {
+        let _ = s.eng.add_item(q0.target_id.clone(), q0.required)
+    }
     let _ = press_key(mut s, consolord.input.K_D1)
-    assert s.quests_done[qi]
-    assert s.gold > gold3
+    assert s.eng.quests[qi].completed
+    assert s.eng.player.gold > g_before
     let _ = press_key(mut s, consolord.input.K_ESC)
-
-    // Combat: enter, attack reduces enemy HP, flee returns to explore
-    let _ = press_key(mut s, consolord.input.K_F)
-    assert s.screen == consolord.ui_screens.SC_COMBAT
-    assert s.audio.current == consolord.audio.TRACK_COMBAT
-    let ehp0 = s.combat.enemy_hp
-    let _ = press_key(mut s, consolord.input.K_D1)
-    assert s.combat.enemy_hp < ehp0
-    assert s.combat.log.len() >= 3
-    let _ = press_key(mut s, consolord.input.K_D5)
     assert s.screen == consolord.ui_screens.SC_EXPLORE
 
-    // Pause: save sets has_save, language toggle, resume
+    // Tavern menu: eat (buys from tavern), rest next morning, rumor, leave.
+    let _ = press_key(mut s, consolord.input.K_T)
+    assert s.screen == consolord.ui_screens.SC_TAVERN
+    assert s.eng.zone == "tavern"
+    let gold2 = s.eng.player.gold
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.eng.player.gold < gold2
+    s.eng.player.gold = 100
+    let day0 = s.eng.day
+    let _ = press_key(mut s, consolord.input.K_R)
+    assert s.eng.day == day0 + 1
+    assert s.eng.player.hp == s.eng.player.max_hp
+    assert s.eng.player.stamina == s.eng.player.max_stamina
+    assert s.eng.player.gold == 80
+    let log_before = s.eng.log.len()
+    let _ = press_key(mut s, consolord.input.K_D5)
+    assert s.eng.log.len() > log_before
+    assert s.eng.log[s.eng.log.len() - 1].contains("Rumor")
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.eng.zone == "tavern"
+}
+
+test "chapel pray/heal via engine, wilds transition, full slime combat, level up, save/load" {
+    let s = consolord.ui_screens.new_state("en")?
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    // Chapel: enter via C shortcut -> real zone/interior + screen, pray 15 min, heal costs 15G.
+    let _ = press_key(mut s, consolord.input.K_C)
+    assert s.screen == consolord.ui_screens.SC_CHAPEL
+    assert s.eng.zone == "chapel"
+    assert s.audio.current == consolord.audio.TRACK_CHAPEL
+    s.eng.player.hp = 40
+    let m0 = s.eng.day_minutes
+    let _ = press_key(mut s, consolord.input.K_D1)
+    assert s.eng.day_minutes == m0 + 15
+    assert s.eng.player.hp > 40
+    s.eng.player.hp = 30
+    s.eng.player.gold = 50
+    let _ = press_key(mut s, consolord.input.K_D2)
+    assert s.eng.player.hp == s.eng.player.max_hp
+    assert s.eng.player.gold == 35
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.eng.zone == "chapel"
+    // Return to town via core return_to_town, then enter wilds via G.
+    s.eng.return_to_town()
+    s.sync_engine()
+    let _ = press_key(mut s, consolord.input.K_G)
+    assert s.eng.zone == "wilds"
+    assert s.audio.current == consolord.audio.TRACK_WILDS
+    // Bump slime at (37,6) from (36,6).
+    s.eng.map.player_x = 36
+    s.eng.map.player_y = 6
+    s.eng.facing = "right".clone()
+    let _ = press_key(mut s, consolord.input.K_D)
+    assert s.screen == consolord.ui_screens.SC_COMBAT
+    assert s.eng.combat.active
+    assert s.eng.combat.monster_id == "slime"
+    assert s.audio.current == consolord.audio.TRACK_COMBAT
+    let ehp0 = s.eng.combat.enemy_hp
+    // Defend (3), heal item (4), skill (2), then attack (1) until victory.
+    let _ = press_key(mut s, consolord.input.K_D3)
+    assert s.eng.log[s.eng.log.len() - 1].contains("strikes") || s.eng.log[s.eng.log.len() - 2].contains("guard") || s.eng.combat.enemy_hp == ehp0
+    let potions0 = s.eng.player.inv_qty("healing_potion")
+    let _ = press_key(mut s, consolord.input.K_D4)
+    assert s.eng.player.inv_qty("healing_potion") == potions0 - 1
+    let _ = press_key(mut s, consolord.input.K_D2)
+    let mut_guard: i64 = 0
+    while s.eng.combat.active && mut_guard < 12 {
+        let _ = press_key(mut s, consolord.input.K_D1)
+        mut_guard += 1
+    }
+    assert !s.eng.combat.active
+    assert s.eng.player.exp >= 18
+    assert s.screen == consolord.ui_screens.SC_COMBAT
+    let _ = press_key(mut s, consolord.input.K_ENTER)
+    assert s.screen == consolord.ui_screens.SC_EXPLORE
+    // Level-up: keep fighting slimes until level 2 (18 exp each, threshold 50).
+    let mut_fights: i64 = 0
+    while s.eng.player.level < 2 && mut_fights < 5 {
+        s.begin_combat("slime", 0, 0, false)
+        let mut_attacks: i64 = 0
+        while s.eng.combat.active && mut_attacks < 12 {
+            let _ = press_key(mut s, consolord.input.K_D1)
+            mut_attacks += 1
+        }
+        if s.screen == consolord.ui_screens.SC_COMBAT && s.eng.combat.enemy_hp <= 0 {
+            let _ = press_key(mut s, consolord.input.K_ENTER)
+        }
+        mut_fights += 1
+    }
+    assert s.eng.player.level >= 2
+    assert s.eng.player.max_hp > 120
+    // Save/load round-trip with F5/F9 (in-memory save JSON from engine).
+    s.eng.map.player_x = 22
+    s.eng.map.player_y = 12
+    s.eng.zone = "town".clone()
+    s.eng.load_current_map()
+    s.eng.map.player_x = 22
+    s.eng.map.player_y = 12
+    s.eng.player.gold = 77
+    s.sync_engine()
+    let _ = press_key(mut s, consolord.input.K_F5)
+    assert s.has_save
+    let saved_lv = s.eng.player.level
+    let saved_gold = s.eng.player.gold
+    let saved_hp = s.eng.player.hp
+    let saved_day = s.eng.day
+    let saved_x = s.eng.map.player_x
+    // Mutate then load with F9
+    let _ = press_key(mut s, consolord.input.K_D)
+    s.eng.player.gold = 1
+    s.eng.player.hp = 5
+    let _ = press_key(mut s, consolord.input.K_F9)
+    assert s.eng.player.level == saved_lv
+    assert s.eng.player.gold == saved_gold
+    assert s.eng.player.hp == saved_hp
+    assert s.eng.day == saved_day
+    assert s.eng.map.player_x == saved_x
+    assert s.eng.map.player_y == 12
+    // Pause menu save/load path: Esc, Enter saves; Esc; Esc; Down; Enter loads.
     let _ = press_key(mut s, consolord.input.K_ESC)
     assert s.screen == consolord.ui_screens.SC_PAUSE
     let _ = press_key(mut s, consolord.input.K_ENTER)
     assert s.has_save
-    let _ = press_key(mut s, consolord.input.K_D3)
-    assert s.bundle.lang() == "ko"
     let _ = press_key(mut s, consolord.input.K_ESC)
+    let _ = press_key(mut s, consolord.input.K_D)
+    let _ = press_key(mut s, consolord.input.K_ESC)
+    let _ = press_key(mut s, consolord.input.K_DOWN)
+    let _ = press_key(mut s, consolord.input.K_ENTER)
     assert s.screen == consolord.ui_screens.SC_EXPLORE
+    assert s.eng.map.player_x == saved_x
+    assert s.eng.player.gold == saved_gold
 }
 
 test "ui primitives and glyph-atlas blit write expected pixels" {

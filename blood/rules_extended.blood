@@ -1,0 +1,774 @@
+﻿// rules_cases_extended.json (v2) harness: combat scripts, grind level-up,
+// market prices/transactions, quests and save/load round-trip.
+namespace consolord.rules_extended
+
+fn json_quote(s: str) -> str { consolord.core_harness.json_quote(s) }
+fn fmt_round6(v: f64) -> str { consolord.core_harness.fmt_round6(v) }
+
+fn j_str(node: std.json.DocNode, key: str, fallback: str) -> str {
+    if node.get(key) is .Some(v) {
+        if v.as_str() is .Some(s) { return s }
+    }
+    fallback.clone()
+}
+
+fn j_i64(node: std.json.DocNode, key: str, fallback: i64) -> i64 {
+    if node.get(key) is .Some(v) {
+        if v.as_i64() is .Some(n) { return n }
+    }
+    fallback
+}
+
+fn j_bool(node: std.json.DocNode, key: str, fallback: bool) -> bool {
+    if node.get(key) is .Some(v) {
+        if v.as_bool() is .Some(b) { return b }
+    }
+    fallback
+}
+
+fn b_str(b: bool) -> str { if b { "true".clone() } else { "false".clone() } }
+
+fn push_kv(mut out: str, key: str, val: str) {
+    out.push(json_quote(key))
+    out.push(":")
+    out.push(val)
+}
+
+fn logs_json(e: consolord.game.Engine, start: u64) -> str {
+    if start >= e.log.len() { return "null".clone() }
+    let out = "[".clone()
+    let i = start
+    while i < e.log.len() {
+        if i > start { out.push(",") }
+        out.push(json_quote(e.log[i]))
+        i += 1
+    }
+    out.push("]")
+    out
+}
+
+fn logs_vec_json(v: Vec<str>) -> str {
+    if v.len() == 0u64 { return "null".clone() }
+    let out = "[".clone()
+    let i: u64 = 0
+    while i < v.len() {
+        if i > 0 { out.push(",") }
+        out.push(json_quote(v[i]))
+        i += 1
+    }
+    out.push("]")
+    out
+}
+
+fn inventory_json(e: consolord.game.Engine) -> str {
+    let out = "{".clone()
+    let first = true
+    let i: u64 = 0
+    while i < e.player.inventory.len() {
+        let entry = e.player.inventory[i]
+        if entry.qty > 0 {
+            if !first { out.push(",") }
+            first = false
+            push_kv(mut out, entry.id, "${entry.qty}")
+        }
+        i += 1
+    }
+    out.push("}")
+    out
+}
+
+fn stats_json(e: consolord.game.Engine) -> str {
+    let out = "{".clone()
+    push_kv(mut out, "str", "${e.player.stats.strength}")
+    out.push(",")
+    push_kv(mut out, "agi", "${e.player.stats.agility}")
+    out.push(",")
+    push_kv(mut out, "vit", "${e.player.stats.vitality}")
+    out.push(",")
+    push_kv(mut out, "int", "${e.player.stats.intellect}")
+    out.push(",")
+    push_kv(mut out, "cha", "${e.player.stats.charisma}")
+    out.push("}")
+    out
+}
+
+fn avatar_json() -> str {
+    let out = "{".clone()
+    push_kv(mut out, "skin", "\"\"")
+    out.push(",")
+    push_kv(mut out, "back", "\"\"")
+    out.push(",")
+    push_kv(mut out, "outfit", "\"\"")
+    out.push(",")
+    push_kv(mut out, "face", "\"\"")
+    out.push(",")
+    push_kv(mut out, "head", "\"\"")
+    out.push(",")
+    push_kv(mut out, "hair_color", "\"\"")
+    out.push(",")
+    push_kv(mut out, "weapon", "\"\"")
+    out.push("}")
+    out
+}
+
+fn player_json(e: consolord.game.Engine) -> str {
+    let out = "{".clone()
+    push_kv(mut out, "name", json_quote(e.player.name))
+    out.push(",")
+    push_kv(mut out, "class_id", json_quote(e.player.class_id))
+    out.push(",\"level\":${e.player.level},\"exp\":${e.player.exp},\"next_exp\":${e.player.next_exp}")
+    out.push(",\"hp\":${e.player.hp},\"max_hp\":${e.player.max_hp},\"hunger\":${e.player.hunger},\"max_hunger\":${e.player.max_hunger}")
+    out.push(",\"stamina\":${e.player.stamina},\"max_stamina\":${e.player.max_stamina},\"gold\":${e.player.gold}")
+    out.push(",\"stats\":")
+    out.push(stats_json(e))
+    out.push(",\"weapon_id\":")
+    out.push(json_quote(e.player.weapon_id))
+    out.push(",\"armor_id\":")
+    out.push(json_quote(e.player.armor_id))
+    out.push(",\"head_id\":")
+    out.push(json_quote(e.player.head_id))
+    out.push(",\"back_id\":")
+    out.push(json_quote(e.player.back_id))
+    out.push(",\"boots_id\":")
+    out.push(json_quote(e.player.boots_id))
+    out.push(",\"accessory_id\":")
+    out.push(json_quote(e.player.accessory_id))
+    out.push(",\"bag_id\":")
+    out.push(json_quote(e.player.bag_id))
+    out.push(",\"inventory\":")
+    out.push(inventory_json(e))
+    out.push(",\"avatar\":")
+    out.push(avatar_json())
+    out.push(",\"temp_atk\":${e.player.temp_atk},\"drank_ale\":")
+    out.push(b_str(e.player.drank_ale))
+    out.push("}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Combat scripts
+// ---------------------------------------------------------------------------
+
+pub struct Turn {
+    pub i: i64,
+    pub action: str,
+    pub allowed: bool,
+    pub block_reason: str,
+    pub ehp_before: i64,
+    pub ehp_after: i64,
+    pub dmg: i64,
+    pub php: i64,
+    pub stm: i64,
+    pub stm_before: i64,
+    pub gold: i64,
+    pub level: i64,
+    pub exp: i64,
+    pub next_exp: i64,
+    pub screen: str,
+    pub active: bool,
+    pub logs: Vec<str>,
+}
+
+pub struct CombatBlock {
+    pub turns: Vec<Turn>,
+    pub victory: bool,
+    pub fled: bool,
+    pub defeat: bool,
+}
+
+fn turn_json(t: Turn) -> str {
+    let out = "{\"i\":${t.i},\"action\":".clone()
+    out.push(json_quote(t.action))
+    out.push(",\"allowed\":")
+    out.push(b_str(t.allowed))
+    out.push(",\"block_reason\":")
+    out.push(json_quote(t.block_reason))
+    out.push(",\"enemy_hp_before\":${t.ehp_before},\"enemy_hp_after\":${t.ehp_after},\"damage_dealt\":${t.dmg}")
+    out.push(",\"player_hp\":${t.php},\"stamina\":${t.stm},\"stamina_before\":${t.stm_before}")
+    out.push(",\"gold\":${t.gold},\"level\":${t.level},\"exp\":${t.exp},\"next_exp\":${t.next_exp}")
+    out.push(",\"screen\":")
+    out.push(json_quote(t.screen))
+    out.push(",\"combat_active\":")
+    out.push(b_str(t.active))
+    out.push(",\"victory\":false,\"logs\":")
+    out.push(logs_vec_json(t.logs))
+    out.push("}")
+    out
+}
+
+fn turns_json(turns: Vec<Turn>) -> str {
+    let out = "[".clone()
+    let i: u64 = 0
+    while i < turns.len() {
+        if i > 0 { out.push(",") }
+        out.push(turn_json(turns[i]))
+        i += 1
+    }
+    out.push("]")
+    out
+}
+
+fn run_combat_block(
+    mut e: consolord.game.Engine,
+    monster_id: str,
+    actions: Vec<str>,
+    max_actions: i64,
+) -> CombatBlock {
+    let turns: Vec<Turn> = Vec.new()
+    let _ = e.start_combat(monster_id, 0, 0, false)
+    if !e.combat.active { return CombatBlock { turns, victory: false, fled: false, defeat: false } }
+    let last_ehp = e.combat.enemy_hp
+    let last_gold_before = e.player.gold
+    let last_exp_before = e.player.exp
+    let i: i64 = 0
+    while i < max_actions && e.combat.active {
+        let action = actions[(i % actions.len().to_i64()).to_u64()].clone()
+        let before_len = e.log.len()
+        let ehp_before = e.combat.enemy_hp
+        let stm_before = e.player.stamina
+        last_gold_before = e.player.gold
+        last_exp_before = e.player.exp
+        let allowed = true
+        let block_reason = "none".clone()
+        if action == "attack" {
+            let _ = e.combat_attack()
+        } else if action == "skill" {
+            let skill = e.current_class().skill
+            if skill.magic && !e.equipped_weapon_magic_capable() {
+                block_reason = "magic_weapon_required".clone()
+                allowed = e.combat_skill()
+            } else if e.player.stamina < skill.stamina_cost {
+                block_reason = "insufficient_stamina".clone()
+                allowed = e.combat_skill()
+            } else {
+                allowed = e.combat_skill()
+            }
+        } else if action == "defend" {
+            e.combat_defend()
+        } else if action == "heal" {
+            e.combat_use_healing_item()
+        } else if action == "flee" {
+            e.combat_flee()
+        } else {
+            block_reason = "unknown_action".clone()
+        }
+        let mut_ehp_after = 0i64
+        let mut_active = false
+        if e.combat.active {
+            mut_ehp_after = e.combat.enemy_hp
+            last_ehp = e.combat.enemy_hp
+            mut_active = true
+        } else {
+            mut_ehp_after = last_ehp
+        }
+        let mut_logs: Vec<str> = Vec.new()
+        let k = before_len
+        while k < e.log.len() {
+            mut_logs.push(e.log[k].clone())
+            k += 1
+        }
+        turns.push(Turn {
+            i, action: action.clone(), allowed, block_reason: block_reason.clone(),
+            ehp_before, ehp_after: mut_ehp_after, dmg: ehp_before - mut_ehp_after,
+            php: e.player.hp, stm: e.player.stamina, stm_before,
+            gold: e.player.gold, level: e.player.level, exp: e.player.exp,
+            next_exp: e.player.next_exp, screen: e.screen.clone(), active: mut_active,
+            logs: mut_logs,
+        })
+        i += 1
+    }
+    let mut_victory = false
+    let mut_fled = false
+    let mut_defeat = false
+    if !e.combat.active {
+        if e.screen == "tavern" {
+            mut_defeat = true
+        } else {
+            let mut_is_victory = false
+            let mut_is_flee = false
+            if turns.len() > 0 {
+                let last = turns[turns.len() - 1].clone()
+                for l in last.logs {
+                    if l.contains("Defeated ") { mut_is_victory = true }
+                    if l.contains("Escaped safely") { mut_is_flee = true }
+                }
+            }
+            if !mut_is_victory && !mut_is_flee {
+                mut_is_victory = e.player.exp > last_exp_before || e.player.gold > last_gold_before
+            }
+            if mut_is_victory {
+                mut_victory = true
+                if turns.len() > 0 {
+                    let last = turns[turns.len() - 1].clone()
+                    if last.ehp_after != 0 {
+                        last.dmg = last.ehp_before
+                        last.ehp_after = 0
+                        turns[turns.len() - 1] = last
+                    }
+                }
+            } else {
+                mut_fled = true
+            }
+        }
+        let _ = last_ehp
+    }
+    CombatBlock { turns, victory: mut_victory, fled: mut_fled, defeat: mut_defeat }
+}
+
+fn combat_block_json(blk: CombatBlock) -> str {
+    let out = "{\"turns\":".clone()
+    out.push(turns_json(blk.turns))
+    out.push(",\"victory\":")
+    out.push(b_str(blk.victory))
+    out.push(",\"fled\":")
+    out.push(b_str(blk.fled))
+    out.push(",\"defeat\":")
+    out.push(b_str(blk.defeat))
+    out.push("}")
+    out
+}
+
+fn final_combat_json(e: consolord.game.Engine) -> str {
+    let out = "{\"day_minutes\":${e.day_minutes},\"exp\":${e.player.exp},\"gold\":${e.player.gold},\"hunger\":${e.player.hunger},\"inventory\":".clone()
+    out.push(inventory_json(e))
+    out.push(",\"level\":${e.player.level},\"max_hp\":${e.player.max_hp},\"max_stamina\":${e.player.max_stamina},\"next_exp\":${e.player.next_exp}")
+    out.push(",\"player_atk\":${e.player_atk()},\"player_def\":${e.player_def()},\"player_hp\":${e.player.hp}")
+    out.push(",\"screen\":")
+    out.push(json_quote(e.screen))
+    out.push(",\"stamina\":${e.player.stamina},\"zone\":")
+    out.push(json_quote(e.zone))
+    out.push("}")
+    out
+}
+
+fn combat_case_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let monster_id = j_str(case, "monster_id", "rock_golem")
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let weapon_id = j_str(case, "weapon_id", "")
+    let armor_id = j_str(case, "armor_id", "")
+    if !weapon_id.is_empty() { e.player.weapon_id = weapon_id.clone() }
+    if !armor_id.is_empty() { e.player.armor_id = armor_id.clone() }
+    if case.get("setup_stamina") is .Some(v) {
+        if v.as_i64() is .Some(n) { e.player.stamina = n }
+    }
+    let actions: Vec<str> = Vec.new()
+    if case.get("actions") is .Some(arr) {
+        let i: u64 = 0
+        while i < arr.len() {
+            if arr.at(i) is .Some(a) {
+                if a.as_str() is .Some(s) { actions.push(s.clone()) }
+            }
+            i += 1
+        }
+    }
+    let max_actions = j_i64(case, "max_actions", 12)
+    let blk = run_combat_block(mut e, monster_id.clone(), actions, max_actions)
+    let mon = match e.cat.monster_index(monster_id) {
+        .Some(i) => e.cat.monsters[i].clone(),
+        .None => fail std.Malformed { at: 0 },
+    }
+    let skill = e.current_class().skill
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"defeat\":")
+    out.push(b_str(blk.defeat))
+    out.push(",\"final\":")
+    out.push(final_combat_json(e))
+    out.push(",\"fled\":")
+    out.push(b_str(blk.fled))
+    out.push(",\"monster\":{\"atk\":${mon.atk},\"def\":${mon.def},\"exp\":${mon.exp},\"hp\":${mon.hp},\"id\":")
+    out.push(json_quote(mon.id))
+    out.push(",\"max_gold\":${mon.max_gold},\"min_gold\":${mon.min_gold}},\"skill\":{\"id\":")
+    out.push(json_quote(skill.id))
+    out.push(",\"stamina_cost\":${skill.stamina_cost},\"multiplier\":")
+    out.push(fmt_round6(skill.multiplier))
+    out.push(",\"ignore_def\":")
+    out.push(b_str(skill.ignore_def))
+    out.push(",\"guaranteed\":")
+    out.push(b_str(skill.guaranteed))
+    out.push(",\"def_boost\":${skill.def_boost},\"magic\":")
+    out.push(b_str(skill.magic))
+    out.push("},\"turns\":")
+    out.push(turns_json(blk.turns))
+    out.push(",\"victory\":")
+    out.push(b_str(blk.victory))
+    out.push("}}")
+    out
+}
+
+fn combat_grind_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let monster_id = j_str(case, "monster_id", "slime")
+    let target_level = if case.get("expected") is .Some(ex) { j_i64(ex, "target_level", 3) } else { 3 }
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let act: Vec<str> = Vec.new()
+    for _ in 0..5 { act.push("attack".clone()) }
+    let parts: Vec<str> = Vec.new()
+    let post_heads: Vec<str> = Vec.new()
+    let mut_i: i64 = 0
+    while mut_i < 12 && e.player.level < target_level {
+        let blk = run_combat_block(mut e, monster_id.clone(), act.clone(), 10)
+        let part = "{\"index\":${mut_i},\"turns\":".clone()
+        part.push(turns_json(blk.turns))
+        part.push(",\"victory\":")
+        part.push(b_str(blk.victory))
+        parts.push(part)
+        let post = "{\"level\":${e.player.level},\"exp\":${e.player.exp},\"next_exp\":${e.player.next_exp},\"gold\":${e.player.gold},\"hp\":${e.player.hp},\"max_hp\":${e.player.max_hp},\"stamina\":${e.player.stamina},\"max_stamina\":${e.player.max_stamina}".clone()
+        post_heads.push(post)
+        mut_i += 1
+    }
+    // Go's fixture snapshots share Player.Inventory map references, so every
+    // combat's post.inventory reflects the final inventory; mirror that shape.
+    let final_inv = inventory_json(e)
+    let combats = "[".clone()
+    let ci: u64 = 0
+    while ci < parts.len() {
+        if ci > 0 { combats.push(",") }
+        combats.push(parts[ci].clone())
+        combats.push(",\"post\":")
+        combats.push(post_heads[ci].clone())
+        combats.push(",\"inventory\":")
+        combats.push(final_inv.clone())
+        combats.push("}}")
+        ci += 1
+    }
+    combats.push("]")
+    let mon = match e.cat.monster_index(monster_id) {
+        .Some(i) => e.cat.monsters[i].clone(),
+        .None => fail std.Malformed { at: 0 },
+    }
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"combats\":")
+    out.push(combats)
+    out.push(",\"final\":{\"level\":${e.player.level},\"exp\":${e.player.exp},\"next_exp\":${e.player.next_exp},\"gold\":${e.player.gold},\"hp\":${e.player.hp},\"max_hp\":${e.player.max_hp},\"inventory\":")
+    out.push(inventory_json(e))
+    out.push("},\"monster\":{\"atk\":${mon.atk},\"def\":${mon.def},\"exp\":${mon.exp},\"hp\":${mon.hp},\"id\":")
+    out.push(json_quote(mon.id))
+    out.push("},\"target_level\":${target_level}}}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Economy
+// ---------------------------------------------------------------------------
+
+fn economy_prices_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"prices\":{")
+    if case.get("cities") is .Some(cities) {
+        let ci: u64 = 0
+        while ci < cities.len() {
+            if ci > 0 { out.push(",") }
+            let city = match cities.at(ci) { .Some(n) => match n.as_str() { .Some(s) => s.clone(), .None => "".clone() }, .None => "".clone() }
+            e.city_id = city.clone()
+            out.push(json_quote(city))
+            out.push(":{")
+            if case.get("items") is .Some(items) {
+                let ii: u64 = 0
+                while ii < items.len() {
+                    if ii > 0 { out.push(",") }
+                    let item = match items.at(ii) { .Some(n) => match n.as_str() { .Some(s) => s.clone(), .None => "".clone() }, .None => "".clone() }
+                    out.push(json_quote(item.clone()))
+                    out.push(":{\"daily_price\":${e.daily_price(city.clone(), item.clone())},\"buy\":${e.buy_price(item.clone())},\"sell\":${e.sell_price(item.clone())},\"tag\":")
+                    out.push(json_quote(e.market_tag(item.clone())))
+                    out.push("}")
+                    ii += 1
+                }
+            }
+            out.push("}")
+            ci += 1
+        }
+    }
+    out.push("}}}")
+    out
+}
+
+fn econ_op_result(e: consolord.game.Engine) -> str {
+    let items = e.cat.items
+    let _ = items
+    ""
+}
+
+fn economy_tx_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let city_id = j_str(case, "city_id", "alderbury")
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    e.city_id = city_id
+    if case.get("give") is .Some(give) {
+        for it in e.cat.items {
+            if give.get(it.id) is .Some(v) {
+                if v.as_i64() is .Some(q) { let _ = e.add_item(it.id.clone(), q) }
+            }
+        }
+    }
+    let ops_out = "[".clone()
+    if case.get("ops") is .Some(ops) {
+        let i: u64 = 0
+        while i < ops.len() {
+            if i > 0 { ops_out.push(",") }
+            let opn = match ops.at(i) { .Some(v) => v, .None => fail std.Malformed { at: 0 } }
+            let op = j_str(opn, "op", "")
+            let item = j_str(opn, "item", "")
+            let qty = j_i64(opn, "qty", 1)
+            let before_len = e.log.len()
+            let gold_before = e.player.gold
+            let hp_before = e.player.hp
+            let stm_before = e.player.stamina
+            let hunger_before = e.player.hunger
+            let qty_before = e.player.inv_qty(item.clone())
+            if op == "buy" {
+                e.buy_item(item.clone(), qty)
+            } else if op == "sell" {
+                e.sell_item(item.clone(), qty)
+            } else if op == "eat" {
+                e.eat_item(item.clone(), false)
+            }
+            let gold_after = e.player.gold
+            let qty_after = e.player.inv_qty(item.clone())
+            let mut_ok = false
+            if op == "buy" { mut_ok = gold_after < gold_before || e.player.bag_id == item }
+            else if op == "sell" { mut_ok = gold_after > gold_before }
+            else if op == "eat" { mut_ok = qty_after < qty_before }
+            let out = "{\"op\":".clone()
+            out.push(json_quote(op))
+            out.push(",\"item\":")
+            out.push(json_quote(item))
+            out.push(",\"qty\":${qty},\"ok\":")
+            out.push(b_str(mut_ok))
+            out.push(",\"gold_before\":${gold_before},\"gold_after\":${gold_after},\"item_qty_before\":${qty_before},\"item_qty_after\":${qty_after}")
+            out.push(",\"total_cost\":${gold_before - gold_after},\"hp_before\":${hp_before},\"hp_after\":${e.player.hp}")
+            out.push(",\"stamina_before\":${stm_before},\"stamina_after\":${e.player.stamina},\"hunger_before\":${hunger_before},\"hunger_after\":${e.player.hunger}")
+            out.push(",\"drank_ale\":")
+            out.push(b_str(e.player.drank_ale))
+            out.push(",\"logs\":")
+            out.push(logs_json(e, before_len))
+            out.push("}")
+            ops_out.push(out)
+            i += 1
+        }
+    }
+    ops_out.push("]")
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"final\":{\"day_minutes\":${e.day_minutes},\"drank_ale\":")
+    out.push(b_str(e.player.drank_ale))
+    out.push(",\"gold\":${e.player.gold},\"hp\":${e.player.hp},\"hunger\":${e.player.hunger},\"inventory\":")
+    out.push(inventory_json(e))
+    out.push(",\"stamina\":${e.player.stamina}},\"ops\":")
+    out.push(ops_out)
+    out.push("}}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Quests
+// ---------------------------------------------------------------------------
+
+fn quest_state_json(mut e: consolord.game.Engine, qid: str) -> str {
+    let qi = e.quest_state_add(qid)
+    let q = e.quests[qi]
+    let out = "{\"accepted\":".clone()
+    out.push(b_str(q.accepted))
+    out.push(",\"completed\":")
+    out.push(b_str(q.completed))
+    out.push(",\"kills\":${q.kills}}")
+    out
+}
+
+fn quest_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let quest_id = j_str(case, "quest_id", "")
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    let quest_idx = match e.cat.quest_index(quest_id) { .Some(i) => i, .None => fail std.Malformed { at: 0 } }
+    let q = e.cat.quests[quest_idx].clone()
+    let events = "[".clone()
+    if case.get("quest_ops") is .Some(ops) {
+        let i: u64 = 0
+        while i < ops.len() {
+            if i > 0 { events.push(",") }
+            let op = match ops.at(i) { .Some(v) => match v.as_str() { .Some(s) => s.clone(), .None => "".clone() }, .None => "".clone() }
+            let before_len = e.log.len()
+            let mut_combat: Option<CombatBlock> = .None
+            if op == "accept" || op == "turnin" {
+                e.interact_quest(q.clone())
+            } else if op.starts_with("give:") {
+                let rest = op[5..].clone()
+                let idx = std.text.find_sub_in(rest, 0, rest.len(), ":")
+                if idx is .Some(pos) {
+                    let item = rest[0..pos].clone()
+                    let qty = std.num.parse_i64(rest[pos + 1..].trim()) ?? 1
+                    let _ = e.add_item(item, qty)
+                }
+            } else if op.starts_with("kill:") {
+                let mid = op[5..].clone()
+                let acts: Vec<str> = Vec.new()
+                for _ in 0..4 { acts.push("attack".clone()) }
+                let blk = run_combat_block(mut e, mid, acts, 15)
+                mut_combat = .Some(blk)
+            }
+            let out = "{\"op\":".clone()
+            out.push(json_quote(op))
+            out.push(",\"quest\":")
+            out.push(quest_state_json(mut e, quest_id.clone()))
+            out.push(",\"gold\":${e.player.gold},\"level\":${e.player.level},\"exp\":${e.player.exp},\"next_exp\":${e.player.next_exp},\"hp\":${e.player.hp},\"stamina\":${e.player.stamina}")
+            if mut_combat is .Some(blk) {
+                out.push(",\"combat\":")
+                out.push(combat_block_json(blk))
+            }
+            out.push(",\"logs\":")
+            out.push(logs_json(e, before_len))
+            out.push("}")
+            events.push(out)
+            i += 1
+        }
+    }
+    events.push("]")
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"events\":")
+    out.push(events)
+    out.push("}}")
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Save round-trip
+// ---------------------------------------------------------------------------
+
+fn time_enum(e: consolord.game.Engine) -> i64 {
+    if e.time == "morning" { 0 } else if e.time == "noon" { 1 } else if e.time == "evening" { 2 } else { 3 }
+}
+
+fn save_result(cat: consolord.data.Catalog, bundle: consolord.i18n.Bundle, case: std.json.DocNode) -> str fails { std.Malformed } {
+    let case_id = j_str(case, "case_id", "")
+    let class_id = j_str(case, "class_id", "")
+    let seed = j_i64(case, "seed", 777)
+    let e = match consolord.game.new_engine(cat.clone(), bundle.clone(), "Fixture", class_id, seed) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    if case.get("save_ops") is .Some(ops) {
+        let i: u64 = 0
+        while i < ops.len() {
+            if ops.at(i) is .Some(opn) {
+                let op = j_str(opn, "op", "")
+                let item = j_str(opn, "item", "")
+                let qty = j_i64(opn, "qty", 1)
+                if op == "buy" { e.buy_item(item, qty) }
+                else if op == "sell" { e.sell_item(item, qty) }
+                else if op == "eat" { e.eat_item(item, false) }
+                else if op == "quest_accept" {
+                    let qid = j_str(opn, "quest_id", "")
+                    if e.cat.quest_index(qid) is .Some(qi) {
+                        let q = e.cat.quests[qi].clone()
+                        e.interact_quest(q)
+                    }
+                } else if op == "advance_minutes" {
+                    e.advance_minutes(j_i64(opn, "mins", 0))
+                }
+            }
+            i += 1
+        }
+    }
+    let saved = e.save_to_json()
+    let e2 = consolord.save.load_save(cat.clone(), bundle.clone(), saved)?
+    let out = "{\"case_id\":".clone()
+    out.push(json_quote(case_id))
+    out.push(",\"result\":{\"player\":")
+    out.push(player_json(e2))
+    out.push(",\"day\":${e2.day},\"day_minutes\":${e2.day_minutes},\"time\":${time_enum(e2)},\"city_id\":")
+    out.push(json_quote(e2.city_id))
+    out.push(",\"zone\":")
+    out.push(json_quote(e2.zone))
+    out.push(",\"screen\":")
+    out.push(json_quote(e2.screen))
+    out.push(",\"daily_prices\":{")
+    let mut_cfirst = true
+    for c in e2.cat.cities {
+        if !mut_cfirst { out.push(",") }
+        mut_cfirst = false
+        out.push(json_quote(c.id))
+        out.push(":{")
+        let mut_ifirst = true
+        for it in e2.cat.items {
+            if !mut_ifirst { out.push(",") }
+            mut_ifirst = false
+            push_kv(mut out, it.id, "${e2.daily_price(c.id.clone(), it.id.clone())}")
+        }
+        out.push("}")
+    }
+    out.push("},\"boom\":{\"city_id\":")
+    out.push(json_quote(e2.boom_city))
+    out.push(",\"item_id\":")
+    out.push(json_quote(e2.boom_item))
+    out.push("},\"quests\":{")
+    let mut_qfirst = true
+    for q in e2.quests {
+        if !mut_qfirst { out.push(",") }
+        mut_qfirst = false
+        out.push(json_quote(q.id))
+        out.push(":{\"accepted\":")
+        out.push(b_str(q.accepted))
+        out.push(",\"completed\":")
+        out.push(b_str(q.completed))
+        out.push(",\"kills\":${q.kills}}")
+    }
+    out.push("},\"map_player_x\":${e2.map.player_x},\"map_player_y\":${e2.map.player_y},\"player_atk\":${e2.player_atk()},\"player_def\":${e2.player_def()}}}")
+    out
+}
+
+pub fn run_rules_extended_results(fixture_json: str) -> str fails { std.Malformed } {
+    let cat = consolord.data.load_catalog()?
+    let bundle = consolord.i18n.load_bundle("en")?
+    let doc = std.json.Doc.parse(fixture_json) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let cases = match root.get("cases") { .Some(c) => c, .None => fail std.Malformed { at: 0 } }
+    let out = "{\"results\":[".clone()
+    let i: u64 = 0
+    while i < cases.len() {
+        if i > 0 { out.push(",") }
+        if cases.at(i) is .Some(c) {
+            let kind = j_str(c, "kind", "")
+            if kind == "combat" { out.push(combat_case_result(cat.clone(), bundle.clone(), c)?) }
+            else if kind == "combat_grind" { out.push(combat_grind_result(cat.clone(), bundle.clone(), c)?) }
+            else if kind == "economy_prices" { out.push(economy_prices_result(cat.clone(), bundle.clone(), c)?) }
+            else if kind == "economy_tx" { out.push(economy_tx_result(cat.clone(), bundle.clone(), c)?) }
+            else if kind == "quest" { out.push(quest_result(cat.clone(), bundle.clone(), c)?) }
+            else if kind == "save" { out.push(save_result(cat.clone(), bundle.clone(), c)?) }
+            else { fail std.Malformed { at: 0 } }
+        }
+        i += 1
+    }
+    out.push("]}")
+    out
+}

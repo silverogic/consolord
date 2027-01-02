@@ -150,7 +150,11 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
         std.sys.write_text("${golden_out}/blood_tavern_results.json", tavern)?
         std.sys.write_text("${golden_out}/blood_town_results.json", town)?
         std.sys.write_text("${golden_out}/blood_catalog_rules_results.json", rules)?
-        let msg = "wrote golden results to ${golden_out} (tavern/town/catalog)\n"
+        let town_inter = consolord.core_harness.run_town_interaction_results(consolord.embedded.town_interaction_json())?
+        std.sys.write_text("${golden_out}/blood_town_interaction_results.json", town_inter)?
+        let rules_ext = consolord.rules_extended.run_rules_extended_results(consolord.embedded.rules_extended_json())?
+        std.sys.write_text("${golden_out}/blood_rules_extended_results.json", rules_ext)?
+        let msg = "wrote golden results to ${golden_out} (tavern/town/catalog/town_interaction/rules_extended)\n"
         std.sys.Stdio.write_out(msg)?
     }
     if !scene.is_empty() {

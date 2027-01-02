@@ -9,7 +9,7 @@ const FB_H = 720;
 const FB_BYTES = FB_W * FB_H * 4;
 const SCREENS = [
   ['creation', 0], ['explore', 1], ['combat', 2], ['inventory', 3], ['tavern', 4],
-  ['market', 5], ['chapel', 6], ['board', 7], ['pause', 8],
+  ['market', 5], ['chapel', 6], ['board', 7], ['pause', 8], ['dialogue', 9],
 ];
 const SCREEN_NAMES = Object.fromEntries(SCREENS.map(([n, i]) => [i, n]));
 const FACE_FILES = [
@@ -31,7 +31,7 @@ const startScreenName = (params.get('screen') || 'creation').toLowerCase();
 const startScreenId = (() => {
   const hit = SCREENS.find(([n]) => n === startScreenName);
   if (hit) return hit[1];
-  if (startScreenName === 'dialogue' || startScreenName === 'title') return startScreenName === 'title' ? 0 : 1;
+  if (startScreenName === 'title') return 0;
   return 0;
 })();
 const startLangKo = (params.get('lang') || 'en').toLowerCase().startsWith('ko');
@@ -98,6 +98,7 @@ const KEYMAP = {
   ArrowRight: [0, b(3)], KeyD: [0, b(7)],
   KeyE: [0, b(8)], Enter: [0, b(9)], Escape: [0, b(10)], Tab: [0, b(11)],
   Space: [0, b(12)], Backspace: [0, b(13)], F1: [0, b(14)], F2: [0, b(15)], F8: [0, b(16)],
+  F5: [1, b(12)], F9: [1, b(13)],
   Digit1: [0, b(17)], Digit2: [0, b(18)], Digit3: [0, b(19)], Digit4: [0, b(20)],
   Digit5: [0, b(21)], Digit6: [0, b(22)], Digit7: [0, b(23)], Digit8: [0, b(24)], Digit9: [0, b(25)],
   KeyI: [0, b(26)], KeyM: [0, b(27)], KeyT: [0, b(28)], KeyC: [0, b(29)], KeyB: [0, b(30)], KeyF: [0, b(31)],
@@ -581,6 +582,11 @@ async function boot() {
       const hit = SCREENS.find(([n]) => n === name);
       if (hit) ex.bd_set_screen(handle, BigInt(hit[1]));
     },
+    state(field) {
+      return ex.bd_state_int ? Number(ex.bd_state_int(handle, field >>> 0)) : 0;
+    },
+    save() { return ex.bd_save_now ? ex.bd_save_now(handle) >>> 0 : 0; },
+    load() { return ex.bd_load_now ? ex.bd_load_now(handle) >>> 0 : 0; },
   };
 }
 
