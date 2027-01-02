@@ -1,0 +1,465 @@
+// JSON save/load round-trip for all mutable core game state.
+// Core keys follow docs/BLOOD_PORT_SPECS/06_game_rules.md (SaveSnapshot schema,
+// Go-compatible); additive settings/world sections persist facing/screen/
+// position, active dialogue, seat occupancy and NPC runtime state.
+namespace consolord.save
+
+fn sv_quote(s: str) -> str {
+    let out = "\"".clone()
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == 34u8 { out.push("\\\""); i += 1 }
+        else if b == 92u8 { out.push("\\\\"); i += 1 }
+        else if b == 10u8 { out.push("\\n"); i += 1 }
+        else if b == 13u8 { out.push("\\r"); i += 1 }
+        else if b == 9u8 { out.push("\\t"); i += 1 }
+        else if b < 0x20u8 {
+            out.push("\\u00")
+            let hex = "0123456789abcdef"
+            out.push(hex[(b >> 4u8).to_u64()..((b >> 4u8).to_u64() + 1)])
+            out.push(hex[(b & 15u8).to_u64()..((b & 15u8).to_u64() + 1)])
+            i += 1
+        } else if b < 0x80u8 {
+            out.push(s[i..i + 1])
+            i += 1
+        } else {
+            let n: u64 = if b >= 240u8 { 4 } else if b >= 224u8 { 3 } else { 2 }
+            out.push(s[i..i + n])
+            i += n
+        }
+    }
+    out.push("\"")
+    out
+}
+
+fn sv_bool(b: bool) -> str { if b { "true".clone() } else { "false".clone() } }
+
+fn sv_get_bool(node: std.json.DocNode, key: str, fallback: bool) -> bool {
+    if node.get(key) is .Some(v) {
+        if v.as_bool() is .Some(b) { return b }
+    }
+    fallback
+}
+
+fn sv_get_i64(node: std.json.DocNode, key: str, fallback: i64) -> i64 {
+    if node.get(key) is .Some(v) {
+        if v.as_i64() is .Some(n) { return n }
+    }
+    fallback
+}
+
+fn sv_get_str(node: std.json.DocNode, key: str, fallback: str) -> str {
+    if node.get(key) is .Some(v) {
+        if v.as_str() is .Some(s) { return s }
+    }
+    fallback.clone()
+}
+
+fn sv_get_f64(node: std.json.DocNode, key: str, fallback: f64) -> f64 {
+    if node.get(key) is .Some(v) {
+        if v.as_f64() is .Some(n) { return n }
+    }
+    fallback
+}
+
+fn sv_has(node: std.json.DocNode, key: str) -> bool {
+    node.get(key) is .Some(_)
+}
+
+fn migrate_city(id: str) -> str {
+    if id == "oakhaven" { return "alderbury".clone() }
+    if id == "ironcrag" { return "eisenberg".clone() }
+    if id == "saltport" { return "bruges".clone() }
+    if id == "crownhold" { return "winchester".clone() }
+    id.clone()
+}
+
+fn push_kv(mut out: str, key: str, val: str) {
+    out.push(sv_quote(key))
+    out.push(":")
+    out.push(val)
+}
+
+pub fn consolord.game.Engine.save_to_json(e: consolord.game.Engine) -> str {
+    let out = "{\n".clone()
+    push_kv(mut out, "lang", sv_quote(e.bundle.lang()))
+    out.push(",\n")
+    push_kv(mut out, "mute", sv_bool(e.mute))
+    out.push(",\n")
+    out.push("\"player\":{\n")
+    push_kv(mut out, "name", sv_quote(e.player.name))
+    out.push(",\n")
+    push_kv(mut out, "class_id", sv_quote(e.player.class_id))
+    out.push(",\n")
+    push_kv(mut out, "level", "${e.player.level}")
+    out.push(",\n")
+    push_kv(mut out, "exp", "${e.player.exp}")
+    out.push(",\n")
+    push_kv(mut out, "next_exp", "${e.player.next_exp}")
+    out.push(",\n")
+    push_kv(mut out, "hp", "${e.player.hp}")
+    out.push(",\n")
+    push_kv(mut out, "max_hp", "${e.player.max_hp}")
+    out.push(",\n")
+    push_kv(mut out, "hunger", "${e.player.hunger}")
+    out.push(",\n")
+    push_kv(mut out, "max_hunger", "${e.player.max_hunger}")
+    out.push(",\n")
+    push_kv(mut out, "stamina", "${e.player.stamina}")
+    out.push(",\n")
+    push_kv(mut out, "max_stamina", "${e.player.max_stamina}")
+    out.push(",\n")
+    push_kv(mut out, "gold", "${e.player.gold}")
+    out.push(",\n")
+    out.push("\"stats\":{")
+    push_kv(mut out, "str", "${e.player.stats.strength}")
+    out.push(",")
+    push_kv(mut out, "agi", "${e.player.stats.agility}")
+    out.push(",")
+    push_kv(mut out, "vit", "${e.player.stats.vitality}")
+    out.push(",")
+    push_kv(mut out, "int", "${e.player.stats.intellect}")
+    out.push(",")
+    push_kv(mut out, "cha", "${e.player.stats.charisma}")
+    out.push("},\n")
+    push_kv(mut out, "weapon_id", sv_quote(e.player.weapon_id))
+    out.push(",\n")
+    push_kv(mut out, "armor_id", sv_quote(e.player.armor_id))
+    out.push(",\n")
+    push_kv(mut out, "head_id", sv_quote(e.player.head_id))
+    out.push(",\n")
+    push_kv(mut out, "back_id", sv_quote(e.player.back_id))
+    out.push(",\n")
+    push_kv(mut out, "boots_id", sv_quote(e.player.boots_id))
+    out.push(",\n")
+    push_kv(mut out, "accessory_id", sv_quote(e.player.accessory_id))
+    out.push(",\n")
+    push_kv(mut out, "bag_id", sv_quote(e.player.bag_id))
+    out.push(",\n")
+    out.push("\"inventory\":{")
+    let first = true
+    for it in e.cat.items {
+        let qty = e.player.inv_qty(it.id)
+        if qty > 0 {
+            if !first { out.push(",") }
+            first = false
+            push_kv(mut out, it.id, "${qty}")
+        }
+    }
+    out.push("},\n")
+    out.push("\"avatar\":{")
+    out.push("\"body_type\":\"\",\"face_shape\":\"\",\"eyes\":\"\",\"brows\":\"\",\"expression\":\"\",\"beard\":\"\",\"beard_color\":\"\",\"eyewear\":\"\",\"hair_style\":\"\",\"headgear\":\"\",\"skin\":\"\",\"back\":\"\",\"outfit\":\"\",\"face\":\"\",\"head\":\"\",\"hair_color\":\"\",\"weapon\":\"\",\"boots\":\"\"")
+    out.push("},\n")
+    push_kv(mut out, "temp_atk", "${e.player.temp_atk}")
+    out.push(",\n")
+    push_kv(mut out, "drank_ale", sv_bool(e.player.drank_ale))
+    out.push("\n},\n")
+    push_kv(mut out, "day", "${e.day}")
+    out.push(",\n")
+    push_kv(mut out, "day_minutes", "${e.day_minutes}")
+    out.push(",\n")
+    push_kv(mut out, "time", sv_quote(e.time))
+    out.push(",\n")
+    push_kv(mut out, "city_id", sv_quote(e.city_id))
+    out.push(",\n")
+    push_kv(mut out, "zone", sv_quote(e.zone))
+    out.push(",\n")
+    out.push("\"daily_prices\":{")
+    let cfirst = true
+    for c in e.cat.cities {
+        if !cfirst { out.push(",") }
+        cfirst = false
+        out.push(sv_quote(c.id))
+        out.push(":{")
+        let ifirst = true
+        for it in e.cat.items {
+            let price = e.daily_price(c.id, it.id)
+            if ifirst == true {
+                ifirst = false
+            } else { out.push(",") }
+            push_kv(mut out, it.id, "${price}")
+        }
+        out.push("}")
+    }
+    out.push("},\n")
+    out.push("\"boom\":{")
+    push_kv(mut out, "city_id", sv_quote(e.boom_city))
+    out.push(",")
+    push_kv(mut out, "item_id", sv_quote(e.boom_item))
+    out.push("},\n")
+    out.push("\"quests\":{")
+    let qfirst = true
+    for q in e.quests {
+        if !qfirst { out.push(",") }
+        qfirst = false
+        out.push(sv_quote(q.id))
+        out.push(":{\"accepted\":")
+        out.push(sv_bool(q.accepted))
+        out.push(",\"completed\":")
+        out.push(sv_bool(q.completed))
+        out.push(",\"kills\":${q.kills}}")
+    }
+    out.push("},\n")
+    out.push("\"settings\":{")
+    push_kv(mut out, "lang", sv_quote(e.bundle.lang()))
+    out.push(",")
+    push_kv(mut out, "mute", sv_bool(e.mute))
+    out.push("},\n")
+    out.push("\"world\":{")
+    push_kv(mut out, "screen", sv_quote(e.screen))
+    out.push(",")
+    push_kv(mut out, "facing", sv_quote(e.facing))
+    out.push(",")
+    push_kv(mut out, "player_x", "${e.map.player_x}")
+    out.push(",")
+    push_kv(mut out, "player_y", "${e.map.player_y}")
+    out.push(",")
+    push_kv(mut out, "step_counter", "${e.step_counter}")
+    out.push(",")
+    push_kv(mut out, "last_town_x", "${e.last_town_x}")
+    out.push(",")
+    push_kv(mut out, "last_town_y", "${e.last_town_y}")
+    out.push(",")
+    push_kv(mut out, "has_last_town_pos", sv_bool(e.has_last_town_pos))
+    out.push(",")
+    push_kv(mut out, "region_banner", sv_quote(e.region_banner))
+    out.push(",")
+    push_kv(mut out, "active_npc_id", sv_quote(e.active_npc_id))
+    out.push(",")
+    push_kv(mut out, "dialogue_idx", "${e.dialogue_idx}")
+    out.push(",")
+    push_kv(mut out, "sitting_seat_id", sv_quote(e.sitting_seat_id))
+    out.push(",\"seat_occupants\":[")
+    let sfirst = true
+    for o in e.seat_occupants {
+        if !sfirst { out.push(",") }
+        sfirst = false
+        out.push("{\"seat_id\":")
+        out.push(sv_quote(o.seat_id))
+        out.push(",\"occupant\":")
+        out.push(sv_quote(o.occupant))
+        out.push("}")
+    }
+    out.push("],\"npc_states\":[")
+    let nfirst = true
+    for st in e.npc_states {
+        if !nfirst { out.push(",") }
+        nfirst = false
+        out.push("{\"id\":")
+        out.push(sv_quote(st.id))
+        out.push(",\"zone\":")
+        out.push(sv_quote(st.zone))
+        out.push(",\"tile_x\":${st.tile_x},\"tile_y\":${st.tile_y},\"facing\":")
+        out.push(sv_quote(st.facing))
+        out.push(",\"idle_anim\":")
+        out.push(sv_quote(st.idle_anim))
+        out.push(",\"patrol_idx\":${st.patrol_idx},\"patrol\":[")
+        let pfirst = true
+        for p in st.patrol {
+            if !pfirst { out.push(",") }
+            pfirst = false
+            out.push("{\"x\":${p.x},\"y\":${p.y}}")
+        }
+        out.push("]}")
+    }
+    out.push("]\n}\n}\n")
+    out
+}
+
+pub fn consolord.game.Engine.apply_save_json(mut e: consolord.game.Engine, text: str) fails { std.Malformed } {
+    let doc = std.json.Doc.parse(text) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let settings = root.get("settings")
+    let mut_lang = sv_get_str(root, "lang", "")
+    if settings is .Some(sn) {
+        if mut_lang.is_empty() { mut_lang = sv_get_str(sn, "lang", "") }
+    }
+    if mut_lang == "ko" || mut_lang == "en" { e.bundle.set_lang(mut_lang) }
+    let mut_mute = sv_get_bool(root, "mute", e.mute)
+    if settings is .Some(sn) {
+        mut_mute = sv_get_bool(sn, "mute", mut_mute)
+    }
+    e.mute = mut_mute
+
+    if root.get("player") is .Some(p) {
+        e.player.name = sv_get_str(p, "name", e.player.name)
+        let cid = sv_get_str(p, "class_id", e.player.class_id)
+        if !cid.is_empty() { e.player.class_id = cid }
+        e.player.level = sv_get_i64(p, "level", e.player.level)
+        e.player.exp = sv_get_i64(p, "exp", e.player.exp)
+        e.player.next_exp = sv_get_i64(p, "next_exp", e.player.next_exp)
+        e.player.hp = sv_get_i64(p, "hp", e.player.hp)
+        e.player.max_hp = sv_get_i64(p, "max_hp", e.player.max_hp)
+        e.player.hunger = sv_get_i64(p, "hunger", e.player.hunger)
+        e.player.max_hunger = sv_get_i64(p, "max_hunger", e.player.max_hunger)
+        e.player.stamina = sv_get_i64(p, "stamina", e.player.stamina)
+        e.player.max_stamina = sv_get_i64(p, "max_stamina", e.player.max_stamina)
+        e.player.gold = sv_get_i64(p, "gold", e.player.gold)
+        if p.get("stats") is .Some(st) {
+            e.player.stats.strength = sv_get_i64(st, "str", e.player.stats.strength)
+            e.player.stats.agility = sv_get_i64(st, "agi", e.player.stats.agility)
+            e.player.stats.vitality = sv_get_i64(st, "vit", e.player.stats.vitality)
+            e.player.stats.intellect = sv_get_i64(st, "int", e.player.stats.intellect)
+            e.player.stats.charisma = sv_get_i64(st, "cha", e.player.stats.charisma)
+        }
+        e.player.weapon_id = sv_get_str(p, "weapon_id", e.player.weapon_id)
+        e.player.armor_id = sv_get_str(p, "armor_id", e.player.armor_id)
+        e.player.head_id = sv_get_str(p, "head_id", "")
+        if e.player.head_id.is_empty() { e.player.head_id = e.current_class().start_head }
+        e.player.back_id = sv_get_str(p, "back_id", "")
+        e.player.boots_id = sv_get_str(p, "boots_id", "")
+        e.player.accessory_id = sv_get_str(p, "accessory_id", "")
+        e.player.bag_id = sv_get_str(p, "bag_id", "")
+        e.player.temp_atk = sv_get_i64(p, "temp_atk", 0)
+        e.player.drank_ale = sv_get_bool(p, "drank_ale", false)
+        if p.get("inventory") is .Some(inv) {
+            e.player.inventory.clear()
+            for it in e.cat.items {
+                if inv.get(it.id) is .Some(v) {
+                    if v.as_i64() is .Some(q) && q > 0 {
+                        e.player.inventory.push(consolord.game.InvEntry { id: it.id.clone(), qty: q })
+                    }
+                }
+            }
+        }
+    }
+
+    e.day = sv_get_i64(root, "day", e.day)
+    let has_minutes = root.get("day_minutes") is .Some(_)
+    let mut_minutes = sv_get_i64(root, "day_minutes", 0)
+    let saved_time = sv_get_str(root, "time", e.time)
+    if has_minutes && mut_minutes > 0 && mut_minutes < 1440 {
+        e.day_minutes = mut_minutes
+        e.time = consolord.game.time_of_day_from_minutes(mut_minutes)
+    } else {
+        let legacy_minutes = if saved_time == "morning" { 7 * 60 }
+            else if saved_time == "noon" { 12 * 60 }
+            else if saved_time == "evening" { 18 * 60 }
+            else { 22 * 60 }
+        e.day_minutes = legacy_minutes
+        e.time = saved_time
+    }
+    e.city_id = migrate_city(sv_get_str(root, "city_id", e.city_id))
+    e.zone = sv_get_str(root, "zone", e.zone)
+
+    if root.get("daily_prices") is .Some(dp) {
+        e.prices.clear()
+        for c in e.cat.cities {
+            if dp.get(c.id) is .Some(cmap) {
+                for it in e.cat.items {
+                    if cmap.get(it.id) is .Some(pv) {
+                        if pv.as_i64() is .Some(price) {
+                            e.prices.push(consolord.game.PriceEntry {
+                                city_id: c.id.clone(), item_id: it.id.clone(), price,
+                            })
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        e.refresh_market()
+    }
+    e.boom_city = "".clone()
+    e.boom_item = "".clone()
+    if root.get("boom") is .Some(b) {
+        e.boom_city = migrate_city(sv_get_str(b, "city_id", ""))
+        e.boom_item = sv_get_str(b, "item_id", "")
+    }
+    if root.get("quests") is .Some(qs) {
+        e.quests.clear()
+        for qd in e.cat.quests {
+            if qs.get(qd.id) is .Some(qv) {
+                e.quests.push(consolord.game.QuestState {
+                    id: qd.id.clone(),
+                    accepted: sv_get_bool(qv, "accepted", false),
+                    completed: sv_get_bool(qv, "completed", false),
+                    kills: sv_get_i64(qv, "kills", 0),
+                })
+            }
+        }
+    }
+    e.screen = "explore".clone()
+    e.combat = consolord.game.CombatState.empty()
+    e.load_current_map()
+    if root.get("world") is .Some(w) {
+        e.screen = sv_get_str(w, "screen", "explore")
+        e.facing = sv_get_str(w, "facing", "down")
+        e.step_counter = sv_get_i64(w, "step_counter", 0)
+        e.last_town_x = sv_get_i64(w, "last_town_x", 0)
+        e.last_town_y = sv_get_i64(w, "last_town_y", 0)
+        e.has_last_town_pos = sv_get_bool(w, "has_last_town_pos", false)
+        e.region_banner = sv_get_str(w, "region_banner", "")
+        e.active_npc_id = sv_get_str(w, "active_npc_id", "")
+        e.dialogue_idx = sv_get_i64(w, "dialogue_idx", 0)
+        if e.has_map {
+            let px = sv_get_i64(w, "player_x", e.map.player_x)
+            let py = sv_get_i64(w, "player_y", e.map.player_y)
+            if py >= 0 && py < e.map.height && px >= 0 && px < e.map.tiles[py.to_u64()].len().to_i64() {
+                e.map.player_x = px
+                e.map.player_y = py
+            }
+        }
+        e.seat_occupants.clear()
+        if w.get("seat_occupants") is .Some(arr) {
+            for i in 0..arr.len() {
+                if arr.at(i) is .Some(o) {
+                    e.seat_occupants.push(consolord.world.SeatOccupant {
+                        seat_id: sv_get_str(o, "seat_id", ""),
+                        occupant: sv_get_str(o, "occupant", ""),
+                    })
+                }
+            }
+        }
+        e.sitting_seat_id = sv_get_str(w, "sitting_seat_id", "")
+        if w.get("npc_states") is .Some(arr) {
+            let states: Vec<consolord.npc.NpcState> = Vec.new()
+            for i in 0..arr.len() {
+                if arr.at(i) is .Some(n) {
+                    let patrol: Vec<consolord.data.NpcPoint> = Vec.new()
+                    if n.get("patrol") is .Some(pl) {
+                        for j in 0..pl.len() {
+                            if pl.at(j) is .Some(pt) {
+                                patrol.push(consolord.data.NpcPoint {
+                                    x: sv_get_i64(pt, "x", 0), y: sv_get_i64(pt, "y", 0),
+                                })
+                            }
+                        }
+                    }
+                    states.push(consolord.npc.NpcState {
+                        id: sv_get_str(n, "id", ""),
+                        zone: sv_get_str(n, "zone", ""),
+                        tile_x: sv_get_i64(n, "tile_x", 0),
+                        tile_y: sv_get_i64(n, "tile_y", 0),
+                        facing: sv_get_str(n, "facing", "down"),
+                        idle_anim: sv_get_str(n, "idle_anim", ""),
+                        patrol,
+                        patrol_idx: sv_get_i64(n, "patrol_idx", 0),
+                    })
+                }
+            }
+            if states.len() > 0 {
+                e.npc_states = states
+                e.npc_synced = true
+            }
+        }
+    }
+}
+
+pub fn load_save(
+    move cat: consolord.data.Catalog,
+    move bundle: consolord.i18n.Bundle,
+    text: str,
+) -> consolord.game.Engine fails { std.Malformed } {
+    let doc = std.json.Doc.parse(text) catch { _ => fail std.Malformed { at: 0 } }
+    let root = doc.root()
+    let class_id = if root.get("player") is .Some(p) { sv_get_str(p, "class_id", "knight") } else { "knight".clone() }
+    let player_name = if root.get("player") is .Some(p) { sv_get_str(p, "name", "Aldric") } else { "Aldric".clone() }
+    let e = match consolord.game.new_engine(cat, bundle, player_name, class_id, 1) {
+        .Some(v) => v,
+        .None => fail std.Malformed { at: 0 },
+    }
+    e.apply_save_json(text)?
+    e
+}

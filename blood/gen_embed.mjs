@@ -14,8 +14,18 @@ const sources = [
   ['MONSTERS_YAML', 'internal/data/monsters.yaml'],
   ['WORLD_YAML', 'internal/data/world.yaml'],
   ['QUESTS_YAML', 'internal/data/quests.yaml'],
+  ['NPCS_YAML', 'internal/data/npcs.yaml'],
+  ['NPC_ROSTER_YAML', 'internal/data/npc_roster.yaml'],
+  ['EQUIPMENT_BINDINGS_YAML', 'internal/data/equipment_bindings.yaml'],
+  ['EQUIPMENT_RECIPES_YAML', 'internal/data/equipment_recipes.yaml'],
   ['LOCALE_KO_YAML', 'internal/i18n/locales/ko.yaml'],
   ['LOCALE_EN_YAML', 'internal/i18n/locales/en.yaml'],
+  // Committed static golden fixtures (JSON, no Go runtime dependency): used by
+  // the Blood golden-parity tests and the `--golden-run` harness.
+  ['TAVERN_MOVEMENT_JSON', 'docs/BLOOD_PORT_SPECS/golden/tavern_movement_cases.json'],
+  ['TOWN_MOVEMENT_JSON', 'docs/BLOOD_PORT_SPECS/golden/town_movement_cases.json'],
+  ['CATALOG_RULES_JSON', 'docs/BLOOD_PORT_SPECS/golden/catalog_rules_cases.json'],
+  ['CATALOG_EXPORT_JSON', 'docs/BLOOD_PORT_SPECS/golden/catalog_export.json'],
 ];
 
 function escape(s) {

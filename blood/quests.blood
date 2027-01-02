@@ -1,0 +1,59 @@
+// Quest state/progress hooks ported from internal/game/tavern.go
+// (CityQuests / QuestState / IsQuestReady / InteractQuest).
+namespace consolord.quests
+
+pub fn consolord.game.Engine.quest_state_index(e: consolord.game.Engine, quest_id: str) -> Option<u64> {
+    for i in 0..e.quests.len() {
+        if e.quests[i].id == quest_id { return .Some(i) }
+    }
+    .None
+}
+
+/// Mirrors Engine.QuestState(questID): look up or create an empty progress entry.
+pub fn consolord.game.Engine.quest_state_add(mut e: consolord.game.Engine, quest_id: str) -> u64 {
+    if e.quest_state_index(quest_id) is .Some(i) { return i }
+    e.quests.push(consolord.game.QuestState {
+        id: quest_id.clone(), accepted: false, completed: false, kills: 0,
+    })
+    e.quests.len() - 1
+}
+
+pub fn consolord.game.Engine.city_quests(e: consolord.game.Engine) -> Vec<consolord.data.QuestDef> {
+    let out: Vec<consolord.data.QuestDef> = Vec.new()
+    for q in e.cat.quests {
+        if q.city_id == e.city_id { out.push(q.clone()) }
+    }
+    out
+}
+
+pub fn consolord.game.Engine.is_quest_ready(mut e: consolord.game.Engine, q: consolord.data.QuestDef) -> bool {
+    let idx = e.quest_state_add(q.id)
+    let qp = e.quests[idx].clone()
+    if !qp.accepted || qp.completed { return false }
+    if q.quest_type == "deliver" {
+        return e.player.inv_qty(q.target_id) >= q.required
+    }
+    qp.kills >= q.required
+}
+
+pub fn consolord.game.Engine.interact_quest(mut e: consolord.game.Engine, q: consolord.data.QuestDef) {
+    let idx = e.quest_state_add(q.id)
+    if e.quests[idx].completed { return }
+    if !e.quests[idx].accepted {
+        e.quests[idx].accepted = true
+        let title = q.title.get(e.bundle.lang())
+        let msg = e.bundle.t_args("msg.quest_accepted", [title])
+        e.log_msg(msg)
+        return
+    }
+    if !e.is_quest_ready(q) { return }
+    if q.quest_type == "deliver" {
+        let _ = e.remove_item(q.target_id, q.required)
+    }
+    e.quests[idx].completed = true
+    e.player.gold += q.reward_gold
+    let title = q.title.get(e.bundle.lang())
+    let msg = e.bundle.t_args("msg.quest_completed", [title, "${q.reward_gold}", "${q.reward_exp}"])
+    e.log_msg(msg)
+    e.grant_exp(q.reward_exp)
+}

@@ -38,7 +38,7 @@ test "catalog counts and schemas match Go loader" {
 
     let alderbury = cat.city_index("alderbury") ?? 99u64
     assert cat.cities[alderbury].town_map.len() == 28
-    assert cat.cities[alderbury].town_map[0].len() == 54
+    assert cat.cities[alderbury].town_map[0].len() == 60
     assert cat.cities[alderbury].wilds_map.len() > 0
 }
 
@@ -202,12 +202,12 @@ test "ASCII map renders tile colors" {
     let ci = cat.city_index("alderbury") ?? 0u64
     let rows = cat.cities[ci].town_map.clone()
     let f = consolord.render.render_ascii_map(rows, 8)
-    assert f.w == 432
+    assert f.w == 480
     assert f.h == 224
     assert f.pixels[0] == 35
     assert f.pixels[1] == 27
     assert f.pixels[2] == 23
     let scaled = f.scale_nearest(2)
-    assert scaled.w == 864 && scaled.h == 448
-    assert scaled.pixels.len() == 864u64 * 448u64 * 4
+    assert scaled.w == 960 && scaled.h == 448
+    assert scaled.pixels.len() == 960u64 * 448u64 * 4
 }
