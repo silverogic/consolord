@@ -80,6 +80,8 @@ func LookupOutfitSlot(outfitID string) EquipmentSlot {
 	switch outfitID {
 	case "mage_robe", "scholar_robe", "captain_coat":
 		return SlotFullBody
+	case "tavern_overalls":
+		return SlotTop
 	case "":
 		return ""
 	default:

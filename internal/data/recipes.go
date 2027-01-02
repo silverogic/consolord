@@ -24,7 +24,11 @@ type GearRecipe struct {
 	Pauldrons   bool      `yaml:"pauldrons"`
 	PrimaryRamp [3]uint32 `yaml:"primary_ramp"` // [shadow, mid, highlight] 0xRRGGBB
 	TrimRamp    [3]uint32 `yaml:"trim_ramp"`    // [shadow, mid, highlight] 0xRRGGBB
-	AccentRamp  [3]uint32 `yaml:"accent_ramp"`  // optional tabard/sash ramp
+	AccentRamp  [3]uint32 `yaml:"accent_ramp"`  // optional tabard/sash/shirt ramp
+	// Optional garment silhouette features (zero values keep legacy recipes unchanged).
+	Bib    bool `yaml:"bib"`    // overalls chest bib panel over the base shirt
+	Straps bool `yaml:"straps"` // overalls shoulder straps
+	Stole  bool `yaml:"stole"`  // vertical clerical stole bands
 }
 
 // GearRecipeBook holds all parsed equipment recipes indexed by ID.

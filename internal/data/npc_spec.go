@@ -199,9 +199,8 @@ var NpcPresets = []NpcPreset{
 // declared here; each P0-2/P0-3 commit removes its IDs once the real recipe or
 // sprite exists.
 var npcPresetGapAssets = map[string]string{
-	"tavern_overalls": "P0-2 beige bib overalls recipe",
-	"bishop_robe":     "P0-3 white bishop robe recipe",
-	"bishop_mitre":    "P0-3 white bishop mitre headgear PNG",
+	"bishop_robe":  "P0-3 white bishop robe recipe",
+	"bishop_mitre": "P0-3 white bishop mitre headgear PNG",
 }
 
 // NpcCityModifiers is an optional fixed city -> override table applied after

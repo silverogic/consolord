@@ -197,3 +197,31 @@ recipes:
     pauldrons: true
     primary_ramp: [0x22334A, 0x3A557A, 0x6283AD]
     trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+
+  # --- P0 NPC: Tavern Keeper beige bib overalls ---
+  - id: tavern_overalls
+    slot: top
+    thickness: 1.15
+    collar: round
+    sleeve: short
+    hem: tunic
+    belt: true
+    pauldrons: false
+    bib: true
+    straps: true
+    primary_ramp: [0x8A745C, 0xC2A980, 0xEAD7B2]   # beige overalls
+    trim_ramp: [0x3A2A1E, 0x5C4028, 0x9A7340]      # dark brown leather belt
+    accent_ramp: [0xC9C0AE, 0xF1E9D6, 0xFFFDF5]    # cream linen shirt
+
+  - id: tavern_overalls_bottom
+    slot: bottom
+    thickness: 1.0
+    hem: waist
+    primary_ramp: [0x7E6A54, 0xB8A17B, 0xDECBA5]
+    trim_ramp: [0x3A2A1E, 0x5C4028, 0x9A7340]
+
+  - id: commoner_boots
+    slot: shoes
+    thickness: 1.0
+    primary_ramp: [0x3A251B, 0x5E3D28, 0x8C5C3C]
+    trim_ramp: [0x2A1912, 0x452A1C, 0x6B4630]

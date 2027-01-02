@@ -162,6 +162,10 @@ func (c portrait) drawGearSleeve(a, e, h image.Point, run bool, rDelta float64, 
 	}
 	prim := recipeRamp(r.PrimaryRamp)
 	trim := recipeRamp(r.TrimRamp)
+	// Overalls: cream shirt shows on the sleeves while the beige overalls cover the torso.
+	if (r.Bib || r.Straps) && (r.AccentRamp[0] != 0 || r.AccentRamp[1] != 0 || r.AccentRamp[2] != 0) {
+		prim = recipeRamp(r.AccentRamp)
+	}
 	thick := max(0.6, r.Thickness)
 	r0 := max(2.4, 3.1+rDelta+thick*0.42)
 	r1 := max(2.2, 2.8+rDelta+thick*0.32)
@@ -220,6 +224,11 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 	if hasAccent {
 		accent = recipeRamp(r.AccentRamp)
 	}
+	hasBibLayout := r.Bib || r.Straps
+	garment := prim
+	if hasBibLayout && hasAccent {
+		garment = accent // base garment is the cream shirt under the overalls
+	}
 	if widthScale <= 0 {
 		widthScale = 1.0
 	}
@@ -250,13 +259,13 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 	hipFrac := float64(max(1, hip.Y-neck.Y)) / max(1.0, float64(endPt.Y-neck.Y))
 
 	frontKnots := [][2]float64{
-		{0.00, 3.8 + thick*0.5},          // collar
-		{0.12, 7.2 + thick*0.6},          // tailored shoulder slope
-		{0.25, 8.6 + thick*0.6},          // chest fullness
-		{0.48, 7.9 + thick*0.4},          // ribcage taper
+		{0.00, 3.8 + thick*0.5},           // collar
+		{0.12, 7.2 + thick*0.6},           // tailored shoulder slope
+		{0.25, 8.6 + thick*0.6},           // chest fullness
+		{0.48, 7.9 + thick*0.4},           // ribcage taper
 		{hipFrac * 0.78, 7.1 + thick*0.3}, // crisp waist cinch
-		{hipFrac, 8.2 + thick*0.5},       // hip curve
-		{1.00, 8.8 + thick*0.6},          // tailored hem flare
+		{hipFrac, 8.2 + thick*0.5},        // hip curve
+		{1.00, 8.8 + thick*0.6},           // tailored hem flare
 	}
 	if r.Hem == "robe" || r.Slot == string(SlotFullBody) {
 		frontKnots[len(frontKnots)-1][1] = 9.6 + thick*0.6
@@ -314,19 +323,19 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 
 			x := int(math.Round(cx + px*sf))
 			y := int(math.Round(cy + py*sf))
-			u := (sf + leftW)/span*2.0 - 1.0
+			u := (sf+leftW)/span*2.0 - 1.0
 			lit := -u*0.65 + (0.28 - t*0.35)
 
-			// Base garment tone
-			col := prim[2]
+			// Base garment tone (cream shirt under overalls, primary ramp otherwise)
+			col := garment[2]
 			if lit > 0.30 {
-				col = prim[3]
+				col = garment[3]
 			} else if lit < -0.26 {
-				col = prim[1]
+				col = garment[1]
 			}
 
 			// Center tabard / robe front vertical panel
-			if !side && dir == DirDown && hasAccent && t > 0.14 && absPixel(s) <= 2 {
+			if !side && dir == DirDown && hasAccent && !hasBibLayout && t > 0.14 && absPixel(s) <= 2 {
 				col = accent[2]
 				if lit > 0.20 {
 					col = accent[3]
@@ -335,23 +344,90 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 				}
 			}
 
+			// Overalls silhouette: beige chest bib, shoulder straps and lower body panel.
+			au := math.Abs(u)
+			strapPixel := false
+			if hasBibLayout {
+				inOveralls := false
+				waistT := hipFrac * 0.84
+				if side {
+					switch {
+					case t >= waistT:
+						inOveralls = true
+					case r.Bib && t >= 0.22 && u >= 0.10:
+						inOveralls = true
+					case r.Straps && t < 0.22 && u >= 0.10 && u <= 0.56:
+						inOveralls = true
+						strapPixel = true
+					}
+				} else {
+					switch {
+					case t >= waistT:
+						inOveralls = true
+					case r.Bib && t >= 0.22 && au <= 0.52:
+						inOveralls = true
+					}
+					if r.Straps && t < 0.22 && au >= 0.34 && au <= 0.52 {
+						inOveralls = true
+						strapPixel = true
+					}
+				}
+				if inOveralls {
+					col = prim[2]
+					if lit > 0.22 {
+						col = prim[3]
+					} else if lit < -0.20 {
+						col = prim[1]
+					}
+					// Crisp dark seam outline separating beige overalls from the cream shirt.
+					if !side && t >= 0.22 && t < waistT && math.Abs(au-0.52) < 0.07 {
+						col = prim[0]
+					}
+					if !side && strapPixel && (math.Abs(au-0.34) < 0.05 || math.Abs(au-0.52) < 0.05) {
+						col = prim[0]
+					}
+					if side && r.Bib && t >= 0.22 && t < waistT && math.Abs(u-0.10) < 0.07 {
+						col = prim[0]
+					}
+					if !side && math.Abs(t-0.22) < 0.025 && au < 0.34 {
+						col = prim[1] // bib top edge shadow
+					}
+					if !side && dir == DirDown && t > 0.38 && t < 0.43 && au > 0.16 && au < 0.36 {
+						col = prim[1] // bib pocket seam
+					}
+				}
+			}
+
 			// Crisp collar trim, waist belt + buckle, and hem trim
 			if isCollar {
-				col = trim[2]
-				if r.Collar == "high" && t < 0.04 {
-					col = trim[3]
+				if hasBibLayout && strapPixel {
+					// straps pass over the collar/shoulder line
+				} else if hasBibLayout {
+					col = garment[3]
+				} else {
+					col = trim[2]
+					if r.Collar == "high" && t < 0.04 {
+						col = trim[3]
+					}
 				}
 			} else if isWaistBelt {
 				col = trim[1]
 				if !side && dir == DirDown && absPixel(s) <= 1 {
-					col = trim[3] // gold belt buckle
+					col = trim[3] // belt buckle
 				} else if lit > 0.15 {
 					col = trim[2]
 				}
 			} else if isHem {
-				col = trim[2]
-				if t > 0.97 {
-					col = trim[1]
+				if hasBibLayout {
+					col = prim[1]
+					if t > 0.97 {
+						col = prim[0]
+					}
+				} else {
+					col = trim[2]
+					if t > 0.97 {
+						col = trim[1]
+					}
 				}
 			} else if sf < -leftW+1.0 || sf > rightW-1.0 {
 				// Crisp garment edge contour separating torso from sleeves
@@ -450,6 +526,8 @@ func resolveEquippedRecipes(avatar data.AvatarSpec) map[EquipmentSlot]data.GearR
 	case "mage_robe", "scholar_robe":
 		lookup(SlotGloves, "mage_gloves")
 		lookup(SlotShoes, "mage_boots")
+	case "tavern_overalls":
+		lookup(SlotShoes, "commoner_boots")
 	}
 	return out
 }
