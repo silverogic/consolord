@@ -499,6 +499,9 @@ func RenderGearLayerCPU(recipe data.GearRecipe, pose MotionPose, spec CharacterS
 			a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 			k = k.Add(kneeNudge(pose, i, side))
 			f = f.Add(stepNudge(pose, i, side))
+			if dir == DirUp && pose.Action == MotionSit {
+				f.Y++
+			}
 			c.drawGearBottom(a, k, f, spec.LimbRadiusDelta, recipe)
 		}
 	case SlotShoes:
@@ -506,6 +509,9 @@ func RenderGearLayerCPU(recipe data.GearRecipe, pose MotionPose, spec CharacterS
 			k, f := at(b.knee[i]), at(b.ankle[i])
 			k = k.Add(kneeNudge(pose, i, side))
 			f = f.Add(stepNudge(pose, i, side))
+			if dir == DirUp && pose.Action == MotionSit {
+				f.Y++
+			}
 			c.drawGearShoes(k, f, side, spec.LimbRadiusDelta, recipe)
 		}
 	case SlotGloves:
@@ -615,6 +621,10 @@ func RenderEquippedBodyCPU(avatar data.AvatarSpec, pose MotionPose, charSpec Cha
 		a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 		k = k.Add(kneeNudge(pose, i, side))
 		f = f.Add(stepNudge(pose, i, side))
+		if dir == DirUp && pose.Action == MotionSit {
+			// Back view projects the seated forward foot offset upward; re-plant the soles.
+			f.Y++
+		}
 		legSeam := flesh[1]
 		c.drawRoundedLimb(a, k, max(2.2, 3.3+rDelta), max(2.1, 3.1+rDelta), flesh, legSeam)
 		c.drawRoundedLimb(k, f, max(2.1, 3.1+rDelta), max(2.0, 3.0+rDelta), flesh, legSeam)

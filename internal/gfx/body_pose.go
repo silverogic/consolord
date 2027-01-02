@@ -657,6 +657,10 @@ func baseFrameForSpec(p MotionPose, spec CharacterSpec) *image.NRGBA {
 		a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 		k = k.Add(kneeNudge(p, i, side))
 		f = f.Add(stepNudge(p, i, side))
+		if dir == DirUp && p.Action == MotionSit {
+			// Back view projects the seated forward foot offset upward; re-plant the soles.
+			f.Y++
+		}
 		// Short, sturdy pillar legs with smooth 3-tone directional shading and narrow gap.
 		legSeam := flesh[1]
 		c.drawRoundedLimb(a, k, max(2.2, 3.3+rDelta), max(2.1, 3.1+rDelta), flesh, legSeam)

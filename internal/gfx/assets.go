@@ -156,12 +156,7 @@ func LoadAssets() (*Assets, error) {
 			}
 		}
 	}
-	for _, id := range []string{
-		"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
-		"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "bench", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
-		"tavern_hearth", "tavern_bar", "tavern_table", "tavern_bed",
-		"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
-	} {
+	for _, id := range hdPropIDs {
 		if im := loadBeveledPNG(fmt.Sprintf("assets/sprites/props/%s.png", id), bevelSkipProp(id)); im != nil {
 			a.Props[id] = im
 		}
@@ -187,6 +182,18 @@ func LoadAssets() (*Assets, error) {
 	}
 	a.ground = ground
 	return a, nil
+}
+
+// hdPropIDs lists optional HD furniture/prop sprites embedded from
+// assets/sprites/props/. Loaded into Assets.Props; missing files are skipped.
+var hdPropIDs = []string{
+	"orecart", "crystal", "pithead", "rocks", "grave", "sarcophagus", "candles", "column", "palm", "nets", "driftwood", "shells", "stall", "statue", "blossom", "fruit",
+	"oak", "fir", "lime", "spruce", "apple", "willow", "arch", "tent", "barrel", "bench", "planter", "banner", "fence", "stump", "mushrooms", "reeds", "flowers", "tree", "fountain", "well", "cart", "crates", "haystack", "chest", "lantern", "campfire", "boulder", "ruin_pillar", "quest_board",
+	"tavern_hearth", "tavern_bar", "tavern_table", "tavern_table_plain", "tavern_bed",
+	"tavern_chair_down_back", "tavern_chair_down_front",
+	"tavern_chair_up_back", "tavern_chair_up_front",
+	"tavern_chair_side_back", "tavern_chair_side_front",
+	"chapel_altar", "chapel_pew", "chapel_candelabra", "chapel_font", "chapel_pulpit",
 }
 
 func loadOptionalPNG(path string) *ebiten.Image {

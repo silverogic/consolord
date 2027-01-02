@@ -99,6 +99,9 @@ func RenderAvatarCPU(spec data.AvatarSpec, pose MotionPose, scale int) (*image.N
 		case strings.HasPrefix(basePose.Frame, "run"):
 			basePose.Action = MotionRun
 			basePose.Phase = 250
+		case strings.HasPrefix(basePose.Frame, "sit"):
+			basePose.Action = MotionSit
+			basePose.Phase = 500
 		case basePose.Frame == "attack":
 			basePose.Action = MotionAttack
 			basePose.Phase = 480
