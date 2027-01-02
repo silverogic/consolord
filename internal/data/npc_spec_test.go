@@ -3,7 +3,11 @@ package data
 import (
 	"sync"
 	"testing"
+
+	"github.com/silverogic/consolord/internal/i18n"
 )
+
+func i18nKO() i18n.Lang { return i18n.LangKO }
 
 func TestLoadCatalogNPCLegacyCompatible(t *testing.T) {
 	cat, err := LoadCatalog()
@@ -232,20 +236,14 @@ func TestResolveNpcSpecRejectsUnknownIDs(t *testing.T) {
 	}
 }
 
-func TestCatalogLegacyNPCResolutionFlagsKnownGap(t *testing.T) {
+func TestCatalogLegacyNPCResolutionAllValid(t *testing.T) {
 	cat, err := LoadCatalog()
 	if err != nil {
 		t.Fatalf("LoadCatalog: %v", err)
 	}
+	digests := map[string]bool{}
 	for _, npc := range cat.NPCs {
 		resolved, err := ResolveNpcSpec(npc)
-		if npc.ID == "miller_thomas" {
-			// Existing gap: walking_cane PNG is missing in this baseline.
-			if err == nil {
-				t.Fatalf("expected miller_thomas walking_cane gap to be flagged, got %+v", resolved.Avatar)
-			}
-			continue
-		}
 		if err != nil {
 			t.Errorf("legacy NPC %s failed to resolve: %v", npc.ID, err)
 			continue
@@ -253,6 +251,117 @@ func TestCatalogLegacyNPCResolutionFlagsKnownGap(t *testing.T) {
 		if resolved.Avatar.BodyType == "" || resolved.Avatar.Outfit == "" {
 			t.Errorf("legacy NPC %s resolved incomplete avatar: %+v", npc.ID, resolved.Avatar)
 		}
+		if digests[resolved.Digest] {
+			t.Errorf("legacy NPC %s shares digest %s with another NPC", npc.ID, resolved.Digest)
+		}
+		digests[resolved.Digest] = true
+		if npc.ID == "miller_thomas" {
+			if resolved.Avatar.Weapon != "walking_cane" {
+				t.Errorf("miller_thomas weapon = %q, want walking_cane", resolved.Avatar.Weapon)
+			}
+			if resolved.Avatar.Outfit != "miller_tunic" || resolved.Avatar.HairStyle != "bald" || resolved.Avatar.Beard != "long" {
+				t.Errorf("miller_thomas normalized avatar unexpected: %+v", resolved.Avatar)
+			}
+		}
+		if npc.ID == "smith_bruno" {
+			if resolved.Avatar.Outfit != "smith_apron" || resolved.Avatar.Beard != "full" || resolved.Avatar.BeardColor != "brown" {
+				t.Errorf("smith_bruno normalized avatar unexpected: %+v", resolved.Avatar)
+			}
+		}
+	}
+
+	// The 4 legacy NPCs use split-piece outfits whose bottom/shoes recipes were
+	// missing before equip P0; verify the bindings now resolve them.
+	book, err := LoadGearRecipes()
+	if err != nil {
+		t.Fatalf("LoadGearRecipes: %v", err)
+	}
+	for _, id := range []string{"miller_tunic_bottom", "smith_apron_bottom", "commoner_boots", "archer_gloves"} {
+		if _, ok := book.ByID[id]; !ok {
+			t.Errorf("legacy NPC companion recipe %q missing", id)
+		}
+	}
+}
+
+func TestNpcServicesSchemaAndFacilityLinking(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	// Legacy npcs.yaml entries stay dialogue-only unless services are declared.
+	for _, npc := range cat.NPCs {
+		if npc.HasService("tavern") {
+			t.Errorf("legacy town NPC %s unexpectedly claims tavern service", npc.ID)
+		}
+		if npc.ServiceRef("tavern") != "" {
+			t.Errorf("legacy town NPC %s has tavern service ref", npc.ID)
+		}
+	}
+
+	bishop := ChapelBishopSpec()
+	if !bishop.HasService("chapel") || bishop.ServiceRef("chapel") != "" {
+		t.Errorf("chapel bishop spec service schema not honored: %+v", bishop.Services)
+	}
+
+	for _, city := range []string{"alderbury", "eisenberg", "bruges", "winchester"} {
+		spec, ok := cat.NPCForService(city, "tavern")
+		if !ok {
+			t.Fatalf("NPCForService(%s, tavern) missing", city)
+		}
+		if spec.ID != "tavern_keeper_"+city || spec.CityID != city {
+			t.Errorf("tavern spec identity = %s/%s", spec.ID, spec.CityID)
+		}
+		if !spec.HasService("tavern") || spec.Preset != "tavern_keeper" || spec.PortraitID != "" {
+			t.Errorf("tavern spec fields unexpected: %+v", spec)
+		}
+		if spec.Portrait.Mode != "auto" || spec.Portrait.Crop != "bust" || spec.Portrait.Scale != 5 {
+			t.Errorf("tavern portrait spec unexpected: %+v", spec.Portrait)
+		}
+		if spec.Name.Get(i18nKO()) == "" || spec.Role.Get(i18nKO()) == "" || len(spec.Dialogues) < 2 {
+			t.Errorf("tavern spec missing localized text: %+v", spec)
+		}
+		resolved, err := ResolveNpcSpec(spec)
+		if err != nil {
+			t.Fatalf("resolve tavern facility NPC %s: %v", city, err)
+		}
+		av := resolved.Avatar
+		if av.BodyType != "broad" || av.Beard != "full" || av.BeardColor != "brown" ||
+			av.Outfit != "tavern_overalls" || av.Headgear != "none" {
+			t.Errorf("tavern facility avatar drifted: %+v", av)
+		}
+		if resolved.Seed != 424242 {
+			t.Errorf("tavern facility seed = %d, want 424242", resolved.Seed)
+		}
+	}
+
+	if _, ok := cat.NPCForService("alderbury", "market"); ok {
+		t.Error("market service should have no P1 facility spec yet")
+	}
+	if _, ok := FacilityNpcSpec("alderbury", "unknown"); ok {
+		t.Error("unknown facility kind should not resolve")
+	}
+}
+
+func TestFacilityTavernDialoguesConstantAcrossCalls(t *testing.T) {
+	a := TavernKeeperSpec("bruges")
+	b := TavernKeeperSpec("bruges")
+	if len(a.Dialogues) != len(b.Dialogues) {
+		t.Fatalf("dialogue count changed between calls: %d vs %d", len(a.Dialogues), len(b.Dialogues))
+	}
+	for i := range a.Dialogues {
+		if a.Dialogues[i] != b.Dialogues[i] {
+			t.Errorf("dialogue[%d] not deterministic: %+v vs %+v", i, a.Dialogues[i], b.Dialogues[i])
+		}
+	}
+	// Cities share the fixed preset appearance but get distinct identities.
+	ra, _ := ResolveNpcSpec(a)
+	rb, _ := ResolveNpcSpec(TavernKeeperSpec("alderbury"))
+	if ra.Avatar != rb.Avatar {
+		t.Errorf("tavern_keeper preset appearance varied by city: %+v vs %+v", ra.Avatar, rb.Avatar)
+	}
+	// Same fixed appearance + fixed seed intentionally shares the portrait digest.
+	if ra.Digest != rb.Digest {
+		t.Errorf("fixed tavern_keeper facility digest should be shared across cities: %s vs %s", ra.Digest, rb.Digest)
 	}
 }
 

@@ -553,7 +553,7 @@ func TestAllPaperDollPNGPartsEmbedded(t *testing.T) {
 	// in the unified CPU pipeline; body, face, outfit, and cape layers are procedural.
 	expected := map[string][]string{
 		"head":   {"straw_hat", "iron_helm", "ranger_hood", "tricorn_hat", "wizard_hat", "scholar_cap", "bishop_mitre"},
-		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "grip", "grip_leather", "grip_steel"},
+		"weapon": {"knight_sword", "archer_bow", "merchant_dagger", "mage_staff", "wheat_sack", "forge_hammer", "spyglass", "tome", "walking_cane", "grip", "grip_leather", "grip_steel"},
 	}
 	for sub, names := range expected {
 		for _, id := range names {

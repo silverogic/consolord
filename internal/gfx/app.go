@@ -87,7 +87,7 @@ type App struct {
 	baseModel    baseRenderer
 	queuedMotion MotionState
 	playerMotion MotionController
-	npcMotion    MotionController
+	npcs         *npcSystem
 	monMotions   map[[2]int]MotionController
 	doorFX       doorTransition
 	creating     bool
@@ -148,7 +148,7 @@ func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
 		sound:        snd,
 		paperdoll:    NewPaperDollComposer(),
 		playerMotion: NewHumanoidMotion(0),
-		npcMotion:    NewHumanoidMotion(1.7),
+		npcs:         newNpcSystem(),
 		monMotions:   make(map[[2]int]MotionController),
 		creating:     true,
 		nameBuf:      "William",
@@ -230,9 +230,7 @@ func (a *App) Update() error {
 	if a.playerMotion != nil {
 		a.playerMotion.Update()
 	}
-	if a.npcMotion != nil {
-		a.npcMotion.Update()
-	}
+	a.npcSys().update()
 	if a.doorFX.Active {
 		a.doorFX.Timer--
 		if !a.doorFX.Switched && a.doorFX.Timer <= a.doorFX.MaxTime/2 {
@@ -579,10 +577,12 @@ func (a *App) updateGame() error {
 				a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, DoorStyleArch, a.engine.ReturnToTown)
 				return nil
 			}
-			if near == 'N' {
-				a.npcMotion.Trigger(MotionTalk, 0, 0)
-			}
 			a.engine.Interact()
+			if npc, ok := a.engine.CurrentNPC(); ok {
+				if m := a.npcSys().motion(npc); m != nil {
+					m.Trigger(MotionTalk, 0, 0)
+				}
+			}
 			a.playerMotion.Trigger(MotionIdle, 0, 0)
 			a.sound.PlaySFX("click")
 		}
@@ -602,8 +602,13 @@ func (a *App) updateGame() error {
 
 	case game.ScreenDialogue:
 		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeySpace) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+			npc, hadNPC := a.engine.CurrentNPC()
 			a.engine.AdvanceDialogue()
-			a.npcMotion.Trigger(MotionTalk, 0, 0)
+			if hadNPC {
+				if m := a.npcSys().motion(npc); m != nil {
+					m.Trigger(MotionTalk, 0, 0)
+				}
+			}
 			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyEscape) {
@@ -1334,9 +1339,13 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if !ok {
 				continue
 			}
-			pose := a.npcMotion.Pose(a.tick)
-			pose.Facing = DirRight
-			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: npc.Avatar}
+			// P1-1: per-NPC motion (seed-derived idle phase), 4-direction facing
+			// (spec default, turning toward the player within 2 tiles), and
+			// night tint via the shared nightFx draw pass.
+			sys := a.npcSys()
+			resolved := sys.resolve(npc)
+			pose := sys.explorePose(npc, ent.TileX, ent.TileY, e.Map.PlayerX, e.Map.PlayerY, a.tick)
+			var npcRend CharacterRenderer = &PaperDollRenderer{Composer: a.paperdoll, Spec: resolved.Avatar}
 			sp := npcRend.Render(pose)
 			if sp == nil {
 				continue
@@ -1348,11 +1357,13 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				targetH: 72,
 				scaleY:  pose.ScaleY,
 				anchorX: 0.5,
-				flip:    e.Map.PlayerX < ent.TileX,
+				// PaperDollComposer maps DirLeft to DirRight and callers mirror.
+				flip:    pose.Facing == DirLeft,
 				footX:   npcFootX,
 				groundY: npcGroundY,
 				bob:     pose.Bob*scale - 4,
-				nightFx: false,
+				nightFx: true,
+				id:      npc.ID,
 			})
 		case "prop":
 			tree := ent.ID == "tree"
@@ -1789,7 +1800,7 @@ func (a *App) drawDialogue(screen *ebiten.Image, x, y, w, h int) {
 	vector.StrokeRect(screen, float32(bx+3), float32(by+3), float32(bw-6), float32(boxH-6), 1, colBorder, false)
 
 	textX := bx + 20
-	if port := a.assets.Portraits[npc.PortraitID]; port != nil {
+	if port := a.npcPortrait(npc, 128); port != nil {
 		a.drawPortraitBox(screen, port, bx+18, by+20, 128, 128)
 		textX = bx + 164
 	}
@@ -2002,8 +2013,20 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
+	// P1-3: bind ScreenTavern to the city's tavern service NPC (tavern_keeper
+	// preset) for name/role/greeting/portrait, keeping the legacy i18n/static
+	// npc_innkeeper asset as fallback when no spec is available.
+	tavernSpec, hasTavernSpec := a.facilityNpcFor(e.CityID, "tavern")
+	var tavernDisp facilityNpcDisplay
+	if hasTavernSpec {
+		tavernDisp = facilityNpcDisplayFor(tavernSpec, lang)
+	}
+	greeting := a.i18n.T("tavern.greeting")
+	if hasTavernSpec && tavernDisp.Greeting != "" {
+		greeting = fmt.Sprintf("%s: \"%s\"", tavernDisp.Name, tavernDisp.Greeting)
+	}
 	a.drawTextClipped(screen, a.i18n.T("tavern.title", city.TavernName.Get(lang)), x+24, y+20, w-48, 22, colGold)
-	a.drawTextWrapped(screen, a.i18n.T("tavern.greeting"), x+24, y+52, w-48, 16, 22, colCream)
+	a.drawTextWrapped(screen, greeting, x+24, y+52, w-48, 16, 22, colCream)
 
 	// HD tavern interior illustration when embedded, otherwise 16-bit procedural fallback
 	if hdScene := a.assets.Portraits["tavern_interior"]; hdScene != nil {
@@ -2020,11 +2043,26 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 		screen.DrawImage(a.tavernImg, op)
 	}
 
-	// Optional HD Tavern Innkeeper portrait below the interior scene
-	if innkeeper := a.assets.Portraits["npc_innkeeper"]; innkeeper != nil {
+	// Tavern keeper NPC portrait/name/role/dialogue below the interior scene.
+	if innkeeper := a.servicePortrait(e.CityID, "tavern", "npc_innkeeper", 128); innkeeper != nil {
+		name := a.i18n.Pick("여관 주인", "Innkeeper")
+		role := ""
+		line := a.i18n.Pick("따뜻한 스튜와 에일이 준비되어 있소!", "Warm stew and fresh ale are ready!")
+		if hasTavernSpec {
+			if tavernDisp.Name != "" {
+				name = tavernDisp.Name
+			}
+			role = tavernDisp.Role
+			if tavernDisp.Line != "" {
+				line = tavernDisp.Line
+			}
+		}
 		a.drawPortraitBox(screen, innkeeper, x+24, y+328, 128, 128)
-		a.drawTextClipped(screen, a.i18n.Pick("여관 주인", "Innkeeper"), x+166, y+334, 168, 16, colGold)
-		a.drawTextWrapped(screen, a.i18n.Pick("따뜻한 스튜와 에일이 준비되어 있소!", "Warm stew and fresh ale are ready!"), x+166, y+360, 168, 14, 20, colCream)
+		a.drawTextClipped(screen, name, x+166, y+334, 168, 16, colGold)
+		if role != "" {
+			a.drawTextClipped(screen, role, x+166, y+354, 168, 12, colMuted)
+		}
+		a.drawTextWrapped(screen, line, x+166, y+374, 168, 14, 19, colCream)
 	}
 
 	mx := x + 356
@@ -2097,7 +2135,7 @@ func (a *App) drawMarket(screen *ebiten.Image, x, y, w, h int) {
 	items := e.MarketItems()
 
 	titleMaxW := w - 48
-	if merch := a.assets.Portraits["npc_merchant"]; merch != nil {
+	if merch := a.servicePortrait(e.CityID, "market", "npc_merchant", 64); merch != nil {
 		a.drawPortraitBox(screen, merch, x+w-92, y+12, 64, 64)
 		titleMaxW = w - 124
 	}
@@ -2154,7 +2192,7 @@ func (a *App) drawBoard(screen *ebiten.Image, x, y, w, h int) {
 	quests := e.CityQuests()
 
 	titleMaxW := w - 48
-	if gm := a.assets.Portraits["npc_guildmaster"]; gm != nil {
+	if gm := a.servicePortrait(e.CityID, "quests", "npc_guildmaster", 56); gm != nil {
 		a.drawPortraitBox(screen, gm, x+w-88, y+10, 56, 56)
 		titleMaxW = w - 120
 	}
