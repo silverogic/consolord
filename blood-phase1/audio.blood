@@ -1,0 +1,288 @@
+// Audio probe: pure-Blood synthesis port of internal/gfx/sound.go (22050 Hz,
+// 16-bit stereo PCM). Tavern BGM + 6 SFX are rendered with the same oscillator
+// formulas as Go; the JS host copies the PCM out of WASM memory and plays it
+// through WebAudio (AudioBufferSourceNode loop), and the native harness writes
+// a WAV for offline verification.
+namespace blood_phase1;
+
+const SR: f64 = 22050.0
+const SR_I: i64 = 22050i64
+
+pub const TRACK_TAVERN: u32 = 0u32
+pub const SFX_CLICK: u32 = 1u32
+pub const SFX_COIN: u32 = 2u32
+pub const SFX_ATTACK: u32 = 3u32
+pub const SFX_SKILL: u32 = 4u32
+pub const SFX_HIT: u32 = 5u32
+pub const SFX_DOOR: u32 = 6u32
+pub const SFX_VICTORY: u32 = 7u32
+
+pub fn track_frames(track: u32) -> i64 {
+    if track == TRACK_TAVERN { 179928i64 }
+    else if track == SFX_CLICK { 1543i64 }      // int(round(0.07 * 22050))
+    else if track == SFX_COIN { 6174i64 }       // int(0.28 * 22050)
+    else if track == SFX_ATTACK { 3087i64 }     // int(0.14 * 22050)
+    else if track == SFX_SKILL { 7056i64 }      // int(0.32 * 22050)
+    else if track == SFX_HIT { 3528i64 }        // int(0.16 * 22050)
+    else if track == SFX_DOOR { 7056i64 }       // int(0.32 * 22050)
+    else if track == SFX_VICTORY { 14994i64 }   // int(0.68 * 22050)
+    else { 0i64 }
+}
+
+fn midi_freq(midi: i64) -> f64 {
+    440.0 * std.f64.pow(2.0, (midi.to_f64() - 69.0) / 12.0)
+}
+
+fn add_lute(mut buf: Vec<f64>, start_sec: f64, dur_sec: f64, midi: i64, amp: f64) {
+    if midi <= 0i64 { return }
+    let freq = midi_freq(midi)
+    let start = (start_sec * SR).to_i64()
+    let n = (dur_sec * SR).to_i64()
+    let len = buf.len().to_i64()
+    for i in 0..n {
+        if start + i >= len { break }
+        let t = i.to_f64() / SR
+        let mut_env = std.f64.exp(-t * 4.8)
+        if i < 60i64 {
+            mut_env *= i.to_f64() / 60.0
+        }
+        let w = 0.65 * std.f64.sin(2.0 * std.f64.PI * freq * t)
+            + 0.25 * std.f64.sin(2.0 * std.f64.PI * freq * 2.0 * t) * std.f64.exp(-t * 6.0)
+            + 0.10 * std.f64.sin(2.0 * std.f64.PI * freq * 3.0 * t) * std.f64.exp(-t * 9.0)
+        let idx = (start + i).to_u64()
+        buf[idx] = buf[idx] + w * mut_env * amp
+    }
+}
+
+fn add_flute(mut buf: Vec<f64>, start_sec: f64, dur_sec: f64, midi: i64, amp: f64) {
+    if midi <= 0i64 { return }
+    let freq = midi_freq(midi)
+    let start = (start_sec * SR).to_i64()
+    let n = (dur_sec * SR).to_i64()
+    let len = buf.len().to_i64()
+    for i in 0..n {
+        if start + i >= len { break }
+        let t = i.to_f64() / SR
+        let mut_env = 1.0
+        if t < 0.04 {
+            mut_env = t / 0.04
+        } else if t > dur_sec - 0.06 {
+            let e = (dur_sec - t) / 0.06
+            mut_env = if e > 0.0 { e } else { 0.0 }
+        }
+        let vib = 1.0 + 0.004 * std.f64.sin(2.0 * std.f64.PI * 5.2 * t)
+        let w = 0.80 * std.f64.sin(2.0 * std.f64.PI * freq * vib * t)
+            + 0.16 * std.f64.sin(2.0 * std.f64.PI * freq * 2.0 * t)
+        let idx = (start + i).to_u64()
+        buf[idx] = buf[idx] + w * mut_env * amp
+    }
+}
+
+fn add_drum_thump(mut buf: Vec<f64>, start_sec: f64, amp: f64) {
+    let start = (start_sec * SR).to_i64()
+    let n = (0.14 * SR).to_i64()
+    let len = buf.len().to_i64()
+    for i in 0..n {
+        if start + i >= len { break }
+        let t = i.to_f64() / SR
+        let freq = 115.0 * std.f64.exp(-t * 18.0)
+        let env = std.f64.exp(-t * 22.0)
+        let idx = (start + i).to_u64()
+        buf[idx] = buf[idx] + std.f64.sin(2.0 * std.f64.PI * freq * t) * env * amp
+    }
+}
+
+fn add_harpsichord(mut buf: Vec<f64>, start_sec: f64, dur_sec: f64, midi: i64, amp: f64) {
+    if midi <= 0i64 { return }
+    let freq = midi_freq(midi)
+    let start = (start_sec * SR).to_i64()
+    let n = (dur_sec * SR).to_i64()
+    let len = buf.len().to_i64()
+    for i in 0..n {
+        if start + i >= len { break }
+        let t = i.to_f64() / SR
+        let env = std.f64.exp(-t * 6.2)
+        let w = 0.45 * std.f64.sin(2.0 * std.f64.PI * freq * t)
+            + 0.30 * std.f64.sin(2.0 * std.f64.PI * freq * 2.0 * t)
+            + 0.18 * std.f64.sin(2.0 * std.f64.PI * freq * 3.0 * t)
+            + 0.07 * std.f64.sin(2.0 * std.f64.PI * freq * 5.0 * t)
+        let idx = (start + i).to_u64()
+        buf[idx] = buf[idx] + w * env * amp
+    }
+}
+
+const TAVERN_MELODY: [i64; 48] = [
+    62, 66, 69, 74, 71, 69,
+    67, 69, 71, 69, 66, 62,
+    64, 67, 71, 73, 71, 69,
+    74, 73, 71, 69, 66, 0,
+    74, 73, 71, 69, 67, 66,
+    67, 69, 71, 69, 66, 62,
+    64, 66, 67, 69, 66, 64,
+    62, 69, 66, 62, 0, 0,
+]
+const TAVERN_BASS: [i64; 48] = [
+    50, 57, 62, 50, 57, 62,
+    55, 62, 67, 50, 57, 62,
+    52, 59, 64, 57, 64, 69,
+    50, 57, 62, 50, 57, 62,
+    50, 57, 62, 55, 62, 67,
+    55, 62, 67, 50, 57, 62,
+    52, 59, 64, 57, 64, 69,
+    50, 57, 62, 50, 57, 62,
+]
+
+pub fn render_track(track: u32) -> Vec<f64> {
+    let frames = track_frames(track)
+    let buf = Vec.filled<f64>(frames.to_u64(), 0.0)
+    if track == TRACK_TAVERN {
+        let step = 0.17
+        for i in 0..48u64 {
+            let t = i.to_f64() * step
+            add_lute(mut buf, t, step * 1.4, TAVERN_BASS[i], 0.25)
+            if i % 3u64 == 0u64 {
+                add_drum_thump(mut buf, t, 0.24)
+            }
+            let m = TAVERN_MELODY[i]
+            if m > 0i64 {
+                add_flute(mut buf, t, step * 0.88, m, 0.21)
+                add_harpsichord(mut buf, t, step * 0.8, m - 12i64, 0.12)
+            }
+        }
+    } else if track == SFX_CLICK {
+        add_lute(mut buf, 0.0, 0.06, 74i64, 0.45)
+    } else if track == SFX_COIN {
+        add_lute(mut buf, 0.0, 0.14, 83i64, 0.42)
+        add_lute(mut buf, 0.07, 0.20, 88i64, 0.48)
+    } else if track == SFX_ATTACK {
+        let rng = blood_phase1.gorand.GoRng.new(7i64)
+        for i in 0..frames {
+            let t = i.to_f64() / SR
+            let env = std.f64.exp(-t * 28.0)
+            let sweep = std.f64.sin(2.0 * std.f64.PI * (520.0 - 2400.0 * t) * t)
+            let noise = (rng.float64() * 2.0 - 1.0) * 0.45
+            buf[i.to_u64()] = (sweep * 0.55 + noise) * env * 0.55
+        }
+    } else if track == SFX_SKILL {
+        for i in 0..frames {
+            let t = i.to_f64() / SR
+            let env = std.f64.exp(-t * 6.5)
+            let f = 260.0 + 780.0 * t
+            buf[i.to_u64()] = (0.6 * std.f64.sin(2.0 * std.f64.PI * f * t)
+                + 0.3 * std.f64.sin(2.0 * std.f64.PI * f * 1.5 * t)) * env * 0.48
+        }
+    } else if track == SFX_HIT {
+        add_drum_thump(mut buf, 0.0, 0.75)
+    } else if track == SFX_DOOR {
+        let rng = blood_phase1.gorand.GoRng.new(42i64)
+        for i in 0..frames {
+            let t = i.to_f64() / SR
+            let v = 0.0
+            if t < 0.03 {
+                let env = std.f64.exp(-t * 140.0)
+                let noise = (rng.float64() * 2.0 - 1.0) * 0.4
+                v = (std.f64.sin(2.0 * std.f64.PI * 1150.0 * t) * 0.5 + noise) * env * 0.42
+            }
+            if t >= 0.04 && t < 0.24 {
+                let lt = t - 0.04
+                let env = std.f64.sin(std.f64.PI * lt / 0.20)
+                let freq = 165.0 + 95.0 * std.f64.sin(lt * 19.0) + 120.0 * lt
+                let creak = 0.55 * std.f64.sin(2.0 * std.f64.PI * freq * lt)
+                    + 0.30 * std.f64.sin(2.0 * std.f64.PI * freq * 2.02 * lt)
+                    + 0.15 * std.f64.sin(2.0 * std.f64.PI * freq * 3.05 * lt)
+                v += creak * env * 0.28
+            }
+            if t >= 0.24 {
+                let lt = t - 0.24
+                let env = std.f64.exp(-lt * 42.0)
+                v += std.f64.sin(2.0 * std.f64.PI * (110.0 - 350.0 * lt) * lt) * env * 0.45
+            }
+            buf[i.to_u64()] = v
+        }
+    } else if track == SFX_VICTORY {
+        add_lute(mut buf, 0.0, 0.20, 62i64, 0.45)
+        add_lute(mut buf, 0.11, 0.20, 66i64, 0.45)
+        add_lute(mut buf, 0.22, 0.20, 69i64, 0.45)
+        add_lute(mut buf, 0.34, 0.32, 74i64, 0.55)
+        add_flute(mut buf, 0.34, 0.32, 74i64, 0.32)
+    }
+    buf
+}
+
+pub fn mix_to_pcm_bytes(buf: Vec<f64>) -> Vec<u8> {
+    let out = Vec.with_capacity<u8>(buf.len() * 4u64)
+    for i in 0..buf.len() {
+        let mut_v = buf[i]
+        if mut_v > 0.95 { mut_v = 0.95 } else if mut_v < -0.95 { mut_v = -0.95 }
+        let s = (mut_v * 32000.0).to_i64()
+        let u = s & 65535i64
+        let lo = (u & 255i64).to_u8()
+        let hi = ((u / 256i64) & 255i64).to_u8()
+        out.push(lo)
+        out.push(hi)
+        out.push(lo)
+        out.push(hi)
+    }
+    out
+}
+
+pub fn render_pcm(track: u32) -> Vec<u8> {
+    let buf = render_track(track)
+    mix_to_pcm_bytes(buf)
+}
+
+pub fn write_wav_bytes(pcm: Vec<u8>) -> Vec<u8> {
+    let w = Vec.with_capacity<u8>(pcm.len() + 44u64)
+    let data_len = pcm.len().to_u32()
+    // RIFF header (little-endian)
+    w.push(82u8); w.push(73u8); w.push(70u8); w.push(70u8) // RIFF
+    let chunk_size = 36u32 + data_len
+    w.push((chunk_size & 255u32).to_u8()); w.push(((chunk_size >> 8u32) & 255u32).to_u8())
+    w.push(((chunk_size >> 16u32) & 255u32).to_u8()); w.push(((chunk_size >> 24u32) & 255u32).to_u8())
+    w.push(87u8); w.push(65u8); w.push(86u8); w.push(69u8) // WAVE
+    w.push(102u8); w.push(109u8); w.push(116u8); w.push(32u8) // fmt 
+    w.push(16u8); w.push(0u8); w.push(0u8); w.push(0u8) // 16
+    w.push(1u8); w.push(0u8) // PCM
+    w.push(2u8); w.push(0u8) // stereo
+    let sr = 22050u32
+    w.push((sr & 255u32).to_u8()); w.push(((sr >> 8u32) & 255u32).to_u8()); w.push(((sr >> 16u32) & 255u32).to_u8()); w.push(0u8)
+    let byte_rate = 22050u32 * 4u32
+    w.push((byte_rate & 255u32).to_u8()); w.push(((byte_rate >> 8u32) & 255u32).to_u8()); w.push(((byte_rate >> 16u32) & 255u32).to_u8()); w.push(((byte_rate >> 24u32) & 255u32).to_u8())
+    w.push(4u8); w.push(0u8) // block align
+    w.push(16u8); w.push(0u8) // bits per sample
+    w.push(100u8); w.push(97u8); w.push(116u8); w.push(97u8) // data
+    w.push((data_len & 255u32).to_u8()); w.push(((data_len >> 8u32) & 255u32).to_u8())
+    w.push(((data_len >> 16u32) & 255u32).to_u8()); w.push(((data_len >> 24u32) & 255u32).to_u8())
+    for i in 0..pcm.len() { w.push(pcm[i]) }
+    w
+}
+
+@export("bp1_audio_frames")
+pub fn bp1_audio_frames(track: u32) -> u64 {
+    track_frames(track).to_u64()
+}
+
+// Fills `out` (u8 buffer of frames*4 bytes, interleaved Int16LE stereo) and
+// returns the number of frames written (0 if `out` is too small / unknown track).
+@export("bp1_audio_synth")
+pub fn bp1_audio_synth(mut out: [u8], track: u32) -> u32 {
+    let frames = track_frames(track)
+    if frames <= 0i64 || out.len() < (frames.to_u64() * 4u64) {
+        return 0u32
+    }
+    let pcm = render_pcm(track)
+    for i in 0..pcm.len() {
+        out[i] = pcm[i]
+    }
+    frames.to_u32()
+}
+
+@export("bp1_audio_root")
+pub fn audio_root(flag: u32) -> u32 {
+    if flag == 0x4155_4449u32 {
+        let _ = bp1_audio_frames(TRACK_TAVERN)
+        let buf = Vec.filled<u8>(16u64, 0u8)
+        let _ = bp1_audio_synth(mut buf, SFX_CLICK)
+    }
+    0x4155_4449u32
+}

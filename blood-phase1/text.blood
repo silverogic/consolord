@@ -1,0 +1,467 @@
+// Korean text rendering probe: bitmap glyph atlases (assets/ko_atlas_{16,32}.png/json,
+// generated offline by tools/gen_font_atlas.mjs from internal/gfx/assets/font.otf)
+// decoded in Blood via pkg/image and blitted into a 1600x900 software framebuffer.
+namespace blood_phase1;
+
+pub const SCREEN_W: u64 = 1600u64
+pub const SCREEN_H: u64 = 900u64
+pub const SCREEN_BYTES: u64 = 5_760_000u64
+
+@derive(Copy)
+pub struct Glyph {
+    pub c: u64,
+    pub x: i64,
+    pub y: i64,
+    pub w: i64,
+    pub h: i64,
+    pub adv: i64,
+}
+
+pub struct Atlas {
+    pub loaded: bool,
+    pub w: i64,
+    pub h: i64,
+    pub pixels: Vec<u8>,
+    pub glyphs: Vec<Glyph>,
+    pub size: i64,
+    pub line_h: i64,
+    pub ascent: i64,
+}
+
+pub fn empty_atlas() -> Atlas {
+    Atlas {
+        loaded: false,
+        w: 0i64,
+        h: 0i64,
+        pixels: Vec.new<u8>(),
+        glyphs: Vec.new<Glyph>(),
+        size: 0i64,
+        line_h: 0i64,
+        ascent: 0i64,
+    }
+}
+
+pub struct TextState {
+    pub a16: Atlas,
+    pub a32: Atlas,
+    pub frame: u64,
+    pub ticks: u64,
+}
+
+pub fn new_text_state() -> TextState {
+    TextState { a16: empty_atlas(), a32: empty_atlas(), frame: 0u64, ticks: 0u64 }
+}
+
+pub fn load_atlas(mut st: TextState, slot: u32, data: [u8], metrics: [u8]) -> u32 {
+    let pixels = Vec.new<u8>()
+    let hdr = try {
+        image.decode_into(data, image.Caps.default(), mut pixels)?
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => return 0u32
+    }
+    let mstr = try {
+        std.text.from_utf8_slice(metrics)?
+    } catch {
+        std.Malformed { .. } => return 0u32
+    }
+    let root = try {
+        std.json.Value.parse(mstr)?
+    } catch {
+        std.json.Bad { .. } => return 0u32
+    }
+    let glyphs = Vec.new<Glyph>()
+    match root.get_view("glyphs") {
+        .Some(gv) => {
+            let n = gv.len()
+            for i in 0..n {
+                match gv.at_view(i) {
+                    .Some(go) => {
+                        glyphs.push(Glyph {
+                            c: j_i64(go, "c", 63i64).to_u64(),
+                            x: j_i64(go, "x", 0i64),
+                            y: j_i64(go, "y", 0i64),
+                            w: j_i64(go, "w", 0i64),
+                            h: j_i64(go, "h", 0i64),
+                            adv: j_i64(go, "adv", 0i64),
+                        })
+                    },
+                    .None => (),
+                }
+            }
+        },
+        .None => (),
+    }
+    let atlas = Atlas {
+        loaded: true,
+        w: hdr.w.to_i64(),
+        h: hdr.h.to_i64(),
+        pixels: move pixels,
+        glyphs: move glyphs,
+        size: j_i64(root, "size", 0i64),
+        line_h: j_i64(root, "lineHeight", 0i64),
+        ascent: j_i64(root, "baseline", 0i64),
+    }
+    let count = atlas.glyphs.len().to_u32()
+    if slot == 0u32 {
+        st.a16 = move atlas
+    } else {
+        st.a32 = move atlas
+    }
+    count
+}
+
+fn find_glyph(a: Atlas, cp: u64) -> i64 {
+    let lo: u64 = 0u64
+    let hi: u64 = a.glyphs.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2u64
+        let gc = a.glyphs[mid].c
+        if gc < cp {
+            lo = mid + 1u64
+        } else {
+            hi = mid
+        }
+    }
+    if lo < a.glyphs.len() && a.glyphs[lo].c == cp {
+        lo.to_i64()
+    } else {
+        -1i64
+    }
+}
+
+fn utf8_next(s: str, at: u64) -> (u64, u64) {
+    let b0 = s.byte(at).to_u64()
+    if b0 < 128u64 {
+        return (b0, at + 1u64)
+    }
+    if b0 >= 224u64 && b0 < 240u64 && at + 2u64 < s.len() + 1u64 && at + 2u64 <= s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let b2 = s.byte(at + 2u64).to_u64()
+        let cp = ((b0 & 15u64) << 12u32) | ((b1 & 63u64) << 6u32) | (b2 & 63u64)
+        return (cp, at + 3u64)
+    }
+    if b0 >= 192u64 && b0 < 224u64 && at + 1u64 < s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let cp = ((b0 & 31u64) << 6u32) | (b1 & 63u64)
+        return (cp, at + 2u64)
+    }
+    if b0 >= 240u64 && at + 3u64 < s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let b2 = s.byte(at + 2u64).to_u64()
+        let b3 = s.byte(at + 3u64).to_u64()
+        let cp = ((b0 & 7u64) << 18u32) | ((b1 & 63u64) << 12u32) | ((b2 & 63u64) << 6u32) | (b3 & 63u64)
+        return (cp, at + 4u64)
+    }
+    (63u64, at + 1u64)
+}
+
+pub fn glyph_index_for(a: Atlas, cp: u64) -> i64 {
+    let gi = find_glyph(a, cp)
+    if gi >= 0i64 { gi } else { find_glyph(a, 63u64) }
+}
+
+pub fn draw_glyph(mut fb: [u8], a: Atlas, gi: i64, px: i64, py: i64, color: u32) {
+    if gi < 0i64 { return }
+    let g = a.glyphs[gi.to_u64()]
+    let cr = ((color >> 16u32) & 255u32).to_u64()
+    let cg = ((color >> 8u32) & 255u32).to_u64()
+    let cb = (color & 255u32).to_u64()
+    for gy in 0..g.h {
+        let dy = py + gy
+        if dy < 0i64 || dy >= SCREEN_H.to_i64() { continue }
+        for gx in 0..g.w {
+            let dx = px + gx
+            if dx < 0i64 || dx >= SCREEN_W.to_i64() { continue }
+            let si = ((g.y + gy) * a.w + (g.x + gx)) * 4i64
+            let siu = si.to_u64()
+            let al = a.pixels[siu + 3u64].to_u64()
+            if al == 0u64 { continue }
+            let di = ((dy.to_u64() * SCREEN_W + dx.to_u64()) * 4u64)
+            let inv = 255u64 - al
+            let dr = fb[di].to_u64()
+            let dg = fb[di + 1u64].to_u64()
+            let db = fb[di + 2u64].to_u64()
+            fb[di] = ((cr * al + dr * inv + 127u64) / 255u64).to_u8()
+            fb[di + 1u64] = ((cg * al + dg * inv + 127u64) / 255u64).to_u8()
+            fb[di + 2u64] = ((cb * al + db * inv + 127u64) / 255u64).to_u8()
+            fb[di + 3u64] = 255u8
+        }
+    }
+}
+
+// Draws one line (no wrapping; handles '\n'); returns end pen x.
+pub fn draw_text(mut fb: [u8], a: Atlas, text: str, x: i64, y: i64, color: u32) -> i64 {
+    let pen_x = x
+    let pen_y = y
+    let at: u64 = 0u64
+    let lh = if a.line_h > 0i64 { a.line_h } else { 20i64 }
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        if cp == 10u64 {
+            pen_x = x
+            pen_y += lh
+            continue
+        }
+        let gi = glyph_index_for(a, cp)
+        if gi >= 0i64 {
+            let g = a.glyphs[gi.to_u64()]
+            draw_glyph(mut fb, a, gi, pen_x, pen_y, color)
+            pen_x += g.adv
+        } else {
+            pen_x += 8i64
+        }
+    }
+    pen_x
+}
+
+pub fn text_width(a: Atlas, text: str) -> i64 {
+    let w = 0i64
+    let at: u64 = 0u64
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        let gi = glyph_index_for(a, cp)
+        if gi >= 0i64 {
+            w += a.glyphs[gi.to_u64()].adv
+        } else {
+            w += 8i64
+        }
+    }
+    w
+}
+
+pub fn draw_text_wrapped(mut fb: [u8], a: Atlas, text: str, x: i64, y: i64, max_w: i64, color: u32) -> i64 {
+    let lh = if a.line_h > 0i64 { a.line_h } else { 20i64 }
+    let pen_x = x
+    let pen_y = y
+    let at: u64 = 0u64
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        if cp == 10u64 {
+            pen_x = x
+            pen_y += lh
+            continue
+        }
+        let gi = glyph_index_for(a, cp)
+        let adv = if gi >= 0i64 { a.glyphs[gi.to_u64()].adv } else { 8i64 }
+        if pen_x > x && pen_x - x + adv > max_w {
+            pen_x = x
+            pen_y += lh
+        }
+        if gi >= 0i64 {
+            draw_glyph(mut fb, a, gi, pen_x, pen_y, color)
+        }
+        pen_x += adv
+    }
+    pen_y + lh
+}
+
+// ---------------------------------------------------------------- shapes
+
+fn fill_rect(mut fb: [u8], x0: i64, y0: i64, w: i64, h: i64, color: u32) {
+    let cr = ((color >> 16u32) & 255u32).to_u8()
+    let cg = ((color >> 8u32) & 255u32).to_u8()
+    let cb = (color & 255u32).to_u8()
+    let x1 = x0 + w
+    let y1 = y0 + h
+    for yy in y0..y1 {
+        if yy < 0i64 || yy >= SCREEN_H.to_i64() { continue }
+        for xx in x0..x1 {
+            if xx < 0i64 || xx >= SCREEN_W.to_i64() { continue }
+            let i = (yy.to_u64() * SCREEN_W + xx.to_u64()) * 4u64
+            fb[i] = cr
+            fb[i + 1u64] = cg
+            fb[i + 2u64] = cb
+            fb[i + 3u64] = 255u8
+        }
+    }
+}
+
+fn fill_bg(mut fb: [u8], color: u32) {
+    let cr = ((color >> 16u32) & 255u32).to_u8()
+    let cg = ((color >> 8u32) & 255u32).to_u8()
+    let cb = (color & 255u32).to_u8()
+    for i in 0..(SCREEN_W * SCREEN_H) {
+        let p = i * 4u64
+        fb[p] = cr
+        fb[p + 1u64] = cg
+        fb[p + 2u64] = cb
+        fb[p + 3u64] = 255u8
+    }
+}
+
+fn panel(mut fb: [u8], x: i64, y: i64, w: i64, h: i64) {
+    fill_rect(mut fb, x, y, w, h, 0x1d1713u32)
+    fill_rect(mut fb, x, y, w, 2i64, 0x6e452au32)
+    fill_rect(mut fb, x, y + h - 2i64, w, 2i64, 0x6e452au32)
+    fill_rect(mut fb, x, y, 2i64, h, 0x6e452au32)
+    fill_rect(mut fb, x + w - 2i64, y, 2i64, h, 0x6e452au32)
+}
+
+// Simple scaled hero silhouette for the 72px (explore) and 240px (combat) contexts.
+fn draw_hero(mut fb: [u8], x0: i64, y0: i64, h: i64, facing: i64) {
+    let u = h / 32i64 // scale unit from a 32px base sprite
+    let s = if u < 1i64 { 1i64 } else { u }
+    // shadow
+    fill_rect(mut fb, x0 + 4i64 * s, y0 + 27i64 * s, 24i64 * s, 3i64 * s, 0x2d241eu32)
+    // boots
+    fill_rect(mut fb, x0 + 9i64 * s, y0 + 22i64 * s, 5i64 * s, 8i64 * s, 0x322218u32)
+    fill_rect(mut fb, x0 + 18i64 * s, y0 + 22i64 * s, 5i64 * s, 8i64 * s, 0x322218u32)
+    // tunic
+    fill_rect(mut fb, x0 + 8i64 * s, y0 + 13i64 * s, 16i64 * s, 11i64 * s, 0x34669cu32)
+    fill_rect(mut fb, x0 + 8i64 * s, y0 + 13i64 * s, 16i64 * s, 3i64 * s, 0x4a82bcu32)
+    fill_rect(mut fb, x0 + 7i64 * s, y0 + 20i64 * s, 18i64 * s, 2i64 * s, 0x7a5828u32)
+    // arms
+    fill_rect(mut fb, x0 + 5i64 * s, y0 + 14i64 * s, 3i64 * s, 9i64 * s, 0x325e8cu32)
+    fill_rect(mut fb, x0 + 24i64 * s, y0 + 14i64 * s, 3i64 * s, 9i64 * s, 0x325e8cu32)
+    // head
+    fill_rect(mut fb, x0 + 10i64 * s, y0 + 5i64 * s, 12i64 * s, 8i64 * s, 0xf0c694u32)
+    fill_rect(mut fb, x0 + 10i64 * s, y0 + 3i64 * s, 12i64 * s, 4i64 * s, 0x5c3e26u32)
+    // eyes
+    let eo = if facing == 2i64 { -1i64 } else if facing == 3i64 { 1i64 } else { 0i64 }
+    fill_rect(mut fb, x0 + (13i64 + eo) * s, y0 + 9i64 * s, 2i64 * s, 2i64 * s, 0x1e1814u32)
+    fill_rect(mut fb, x0 + (18i64 + eo) * s, y0 + 9i64 * s, 2i64 * s, 2i64 * s, 0x1e1814u32)
+}
+
+fn draw_all_text(mut fb: [u8], st: TextState) {
+    let a = st.a16
+    let b = st.a32
+    // Top bar
+    fill_rect(mut fb, 0i64, 0i64, SCREEN_W.to_i64(), 68i64, 0x261e18u32)
+    fill_rect(mut fb, 0i64, 66i64, SCREEN_W.to_i64(), 2i64, 0x6e452au32)
+    let _ = draw_text(mut fb, b, "CONSOLORD — 백조 여관", 28i64, 14i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "체력 120/120   기력 90/90   골드 60G   DAY 1 [낮]", 1010i64, 24i64, 0xece2ccu32)
+
+    // Dialogue panel
+    panel(mut fb, 28i64, 84i64, 904i64, 560i64)
+    let _ = draw_text(mut fb, b, "여관 주인 보린", 56i64, 104i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "알더베리 백조 여관 주인", 56i64, 148i64, 0xb69a72u32)
+    fill_rect(mut fb, 56i64, 176i64, 848i64, 2i64, 0x4a382au32)
+    let mut_yd = draw_text_wrapped(mut fb, a, "어서 오게, 여행자! 백조 여관의 스튜와 시원한 에일이 아직 따뜻하네.", 56i64, 196i64, 840i64, 0xece2ccu32)
+    mut_yd = draw_text_wrapped(mut fb, a, "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되지.", 56i64, mut_yd + 8i64, 840i64, 0xece2ccu32)
+    mut_yd = draw_text_wrapped(mut fb, a, "알더베리의 소식이 궁금하면 카운터로 오게.", 56i64, mut_yd + 8i64, 840i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "대화 1/3", 56i64, 596i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "[E / Space / Enter] 다음 대화    [Esc] 대화 종료", 430i64, 596i64, 0xa8c848u32)
+
+    // Tavern menu panel
+    panel(mut fb, 28i64, 664i64, 904i64, 208i64)
+    let _ = draw_text(mut fb, b, "선술집 메뉴", 56i64, 680i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "[1] 양고기 스튜 18G    [2] 호밀 빵 6G    [R] 숙박 20G    [5] 소문 듣기", 56i64, 728i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "능력치  힘 9  민첩 5  체질 9  지능 3  매력 5", 56i64, 760i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "장비  철검 · 사슬갑옷    소지품  호밀 빵 2 · 회복 물약 1", 56i64, 792i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "퀘스트  쥐 퇴치 (진행 0/5)    저장됨", 56i64, 824i64, 0xa8c848u32)
+
+    // 72px explore context
+    panel(mut fb, 952i64, 84i64, 620i64, 304i64)
+    let _ = draw_text(mut fb, b, "탐험 72px 컨텍스트", 976i64, 100i64, 0xf5c85au32)
+    draw_hero(mut fb, 1000i64, 190i64, 72i64, 1i64)
+    let _ = draw_text(mut fb, a, "여관 주인 보린", 1100i64, 204i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "여관 주인", 1100i64, 232i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "[E] 대화", 1100i64, 266i64, 0xa8c848u32)
+    let _ = draw_text(mut fb, a, "72px 캐릭터 옆 이름표/프롬프트 가독성 확인", 976i64, 336i64, 0xb69a72u32)
+
+    // 240px combat context
+    panel(mut fb, 952i64, 404i64, 620i64, 304i64)
+    let _ = draw_text(mut fb, b, "전투 240px 컨텍스트", 976i64, 420i64, 0xf5c85au32)
+    draw_hero(mut fb, 986i64, 470i64, 224i64, 3i64)
+    let _ = draw_text(mut fb, b, "방패 강타", 1250i64, 486i64, 0xf5c85au32)
+    let _ = draw_text_wrapped(mut fb, a, "1.7배 물리 피해 + 이번 턴 방어력 상승", 1250i64, 536i64, 300i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "적  바위 골렘  체력 85/85", 1250i64, 600i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "치명타! 26", 1250i64, 640i64, 0xe0645au32)
+    let _ = draw_text(mut fb, a, "[1] 공격  [2] 스킬  [3] 방어  [4] 아이템", 976i64, 676i64, 0x88c6d8u32)
+
+    // Atlas facts panel
+    panel(mut fb, 952i64, 724i64, 620i64, 148i64)
+    let _ = draw_text(mut fb, b, "한글 비트맵 아틀라스", 976i64, 740i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "글리프 587개 · 16px/32px PNG 아틀라스", 976i64, 788i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "임의의 새 음절은 아틀라스 재생성 필요", 976i64, 820i64, 0xb69a72u32)
+
+    let _ = a
+}
+
+pub fn render_text_scene(mut fb: [u8], st: TextState, t_ms: u32) {
+    if fb.len() < SCREEN_BYTES {
+        return
+    }
+    fill_bg(mut fb, 0x14110fu32)
+    draw_all_text(mut fb, st)
+    // Dynamic floating combat text (animated with t_ms) to prove per-frame text draws.
+    let bob = ((t_ms / 20u32) % 12u32).to_i64()
+    if st.frame % 2u64 == 0u64 {
+        let _ = draw_text(mut fb, st.a32, "치명타! 26", 1250i64, 640i64 - bob, 0xff7a6au32)
+    }
+    let _ = st.ticks
+}
+
+pub fn bench_text(mut fb: [u8], st: TextState, repeats: u32) {
+    for i in 0..repeats {
+        draw_all_text(mut fb, st)
+    }
+}
+
+// ---------------------------------------------------------------- wasm exports
+
+@export("bp1_new")
+pub fn bp1_new() -> u64 {
+    let s = new_text_state()
+    match std.hot.try_box_new<TextState>(move s) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("bp1_load_atlas")
+pub fn bp1_load_atlas(handle: u64, slot: u32, data: [u8], metrics: [u8]) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    let r = load_atlas(mut s, slot, data, metrics)
+    std.hot.box_put<TextState>(handle, move s)
+    r
+}
+
+@export("bp1_tick")
+pub fn bp1_tick(handle: u64, mut fb: [u8], t_ms: u32) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    s.frame += 1u64
+    s.ticks += 1u64
+    render_text_scene(mut fb, s, t_ms)
+    std.hot.box_put<TextState>(handle, move s)
+    s_placeholder()
+}
+
+fn s_placeholder() -> u32 { 1u32 }
+
+@export("bp1_bench_text")
+pub fn bp1_bench_text(handle: u64, mut fb: [u8], repeats: u32) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    bench_text(mut fb, s, repeats)
+    let n = s.a16.glyphs.len().to_u32() + s.a32.glyphs.len().to_u32()
+    std.hot.box_put<TextState>(handle, move s)
+    n
+}
+
+@export("bp1_frames")
+pub fn bp1_frames(handle: u64) -> u64 {
+    let s = std.hot.box_take<TextState>(handle)
+    let r = s.frame
+    std.hot.box_put<TextState>(handle, move s)
+    r
+}
+
+@export("bp1_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4250_3141u32 {
+        let h = bp1_new()
+        let _ = bp1_load_atlas(h, 0u32, b"", b"")
+        let fb = Vec.filled<u8>(SCREEN_BYTES, 0u8)
+        let _ = bp1_tick(h, mut fb, 0u32)
+        let _ = bp1_bench_text(h, mut fb, 0u32)
+        let _ = bp1_frames(h)
+        // Keep audio probe WASM exports reachable from the same cdylib root.
+        let _ = blood_phase1.bp1_audio_frames(0u32)
+        let abuf = Vec.filled<u8>(16u64, 0u8)
+        let _ = blood_phase1.bp1_audio_synth(mut abuf, 0u32)
+    }
+    0x4250_3141u32
+}

@@ -1,0 +1,2436 @@
+app.title: "CONSOLORD"
+app.subtitle: "프롬프트로 살아가는 중세 모험 RPG"
+app.create_prompt: "모험가의 이름을 입력하고 직업을 선택하세요"
+app.name_label: "이름"
+app.name_placeholder: "Aldric"
+app.class_label: "직업 선택 (↑/↓ 또는 1-4, Enter로 시작)"
+app.load_hint: "[L] 저장된 게임 불러오기 | [Ctrl+L] 언어 전환 (한국어/English) | [Ctrl+C] 종료"
+
+mode.explore: "탐험"
+mode.command: "명령"
+mode.tavern: "선술집"
+mode.market: "시장"
+mode.board: "의뢰"
+mode.combat: "전투"
+mode.chapel: "성당"
+mode.dialogue: "대화"
+
+time.morning: "아침"
+time.noon: "낮"
+time.evening: "저녁"
+time.night: "밤"
+
+loc.town: "마을"
+loc.wilds: "사냥터"
+loc.tavern: "선술집 실내"
+loc.chapel: "성당 실내"
+
+stat.hp: "체력"
+stat.hunger: "포만"
+stat.stamina: "기력"
+stat.gold: "골드"
+stat.day: "DAY %d [%s]"
+stat.level: "Lv.%d"
+stat.exp: "EXP %d/%d"
+
+panel.legend: "주변 / 범례"
+panel.inventory: "가방 (%d/%d)"
+panel.equip: "장비"
+panel.log: "모험 일지"
+panel.stats: "능력치"
+
+legend.player: "@ 나"
+legend.tavern: "T 선술집 (식사·숙박·소문)"
+legend.market: "M 시장 (무역·장비)"
+legend.board: "B 의뢰 게시판"
+legend.gate: "> 성문 (사냥터)"
+legend.exit: "< 마을로 귀환"
+legend.monster: "m 몬스터 (접촉 시 전투)"
+legend.herb: "* 채집물 (약초/광물)"
+legend.chest: "$ 보물상자"
+
+hint.explore: "[WASD/방향키] 이동 | [E] 상호작용 | [Tab] 풀맵 | [:] 명령어 | [H] 사냥터"
+hint.command: "명령어 입력 후 Enter | [Esc] 탐험 복귀 (예: eat stew, buy wheat 3, lang en, save)"
+hint.tavern: "[1-4] 음식/숙박 | [5] 소문 듣기 | [6/Esc] 나가기 | [:] 명령어"
+hint.chapel: "[1] 기도 (무료) | [2] 봉헌 치유 (15G) | [3/Esc] 나가기"
+hint.dialogue: "[E / Space / Enter] 다음 대화 | [Esc] 대화 종료"
+hint.market: "[↑/↓] 품목 선택 | [B] 구매 | [S] 판매 | [E] 장비 착용 | [Esc] 나가기"
+hint.board: "[1-3] 의뢰 수락/완료 | [Esc] 나가기"
+hint.combat: "[1] 공격 | [2] 스킬 | [3] 방어 | [4] 포션/음식 | [5] 도주"
+
+prompt.near_tavern: "선술집 입구 앞입니다. [E] 들어가기"
+prompt.near_chapel: "성당 정문 앞입니다. [E] 성당 들어가기"
+prompt.near_market: "시장 광장 앞입니다. [E] 시장 열기"
+prompt.near_board: "의뢰 게시판 앞입니다. [E] 의뢰 확인"
+prompt.near_npc: "%s 앞입니다. [E] 대화하기"
+prompt.talk_npc: "[E] 대화 — %s (%s)"
+prompt.near_gate: "성문 앞입니다. [E] 사냥터 입장"
+prompt.near_exit: "마을로 돌아가는 길입니다. [E] 마을 귀환"
+prompt.near_counter: "주인장 카운터 앞입니다. [E] 음식 주문 / 시세 소문"
+prompt.near_altar: "성당 강단 앞입니다. [E] 주교님께 기도 및 치유 받기"
+prompt.near_bishop: "성당 강단 앞입니다. [E] 주교님께 기도 및 치유 받기"
+prompt.near_bed: "여관 침대 앞입니다. [E] 숙박하기 (20G, HP/기력 100%% 회복)"
+prompt.near_seat: "자리에 앉기 [E]"
+prompt.seated: "의자에 앉아 있습니다. [E] 또는 이동키로 일어서기"
+prompt.tavern_walk: "선술집 안입니다. 카운터에서 식사하거나 침대에서 쉴 수 있습니다."
+prompt.chapel_walk: "경건한 성당 안입니다. 북쪽 강단의 주교님께 기도하거나 치유를 받을 수 있습니다."
+prompt.wilds_walk: "사냥터를 탐색 중입니다. 몬스터와 부딪히면 전투가 시작됩니다."
+
+tavern.title: "선술집 — %s"
+tavern.greeting: "주인장: \"어서 오게! 따뜻한 스튜와 시원한 에일이 준비되어 있네.\""
+tavern.rest: "여관 숙박 (HP·기력 100% 회복, 다음 날 아침)"
+tavern.rumor: "주인장에게 시세 소문 듣기 (무료 / 에일 마신 뒤 정확도 상승)"
+tavern.leave: "마을로 나가기"
+
+chapel.title: "성당 — %s"
+chapel.greeting: "주교: \"평화가 함께하길, 여행자여. 지친 몸과 영혼을 강단 앞에서 쉬어가시게.\""
+chapel.bishop_name: "성당 주교"
+chapel.bishop_motto: "빛의 축복이 모험가의 앞길을 비추기를."
+chapel.pray: "고요히 기도하기 (무료, 체력·기력 소량 회복)"
+chapel.pray_desc: "강단 앞에서 잠시 기도를 올립니다. (HP +20%, 기력 +25%, 15분 경과)"
+chapel.heal: "성당에 봉헌하고 완전 치유 (15G, 체력·기력 100% 회복)"
+chapel.heal_desc: "%dG를 봉헌하고 주교의 축복을 받아 체력과 기력을 100%% 회복합니다."
+chapel.leave: "성당 안으로 돌아가기"
+
+market.title: "시장 — %s (일일 시세)"
+market.col_item: "품목"
+market.col_buy: "구매가"
+market.col_sell: "판매가"
+market.col_own: "보유"
+market.col_tag: "시세"
+market.tag_cheap: "특산↓"
+market.tag_high: "수요↑"
+market.tag_boom: "폭등!!"
+market.tag_normal: "보통"
+
+board.title: "의뢰 게시판 — %s"
+board.active: "[진행중]"
+board.ready: "[완료 가능!]"
+board.open: "[수락 가능]"
+board.done: "[완료]"
+
+combat.title: "전투! %s (Lv.%d)"
+combat.enemy_hp: "적 체력: %d/%d  ATK:%d  DEF:%d"
+combat.opt_attack: "[1] 기본 공격"
+combat.opt_skill: "[2] %s (기력 %d)"
+combat.opt_defend: "[3] 방어 (피해 50%% 감소, 기력 +12)"
+combat.opt_item: "[4] 회복 아이템 사용 (포션/음식)"
+combat.opt_flee: "[5] 도주 시도"
+
+msg.welcome: "%s(%s)의 모험이 알더베리에서 시작되었습니다!"
+msg.lang_changed: "언어가 한국어로 변경되었습니다."
+msg.not_enough_gold: "골드가 부족합니다. (필요: %dG)"
+msg.bag_full: "가방이 가득 찼습니다! (%d/%d)"
+msg.no_item: "보유한 %s이(가) 없습니다."
+msg.bought: "%s x%d 구매 (-%dG)"
+msg.sold: "%s x%d 판매 (+%dG)"
+msg.ate: "%s을(를) 먹었습니다. (포만 +%d, 체력 +%d, 기력 +%d)"
+msg.rested: "여관에서 푹 쉬었습니다. DAY %d 아침이 밝았습니다. (HP/기력 100%% 회복)"
+msg.rumor: "소문: %s"
+msg.no_rumor: "오늘은 특별한 시세 소문이 없습니다."
+msg.entered_wilds: "%s에 진입했습니다. 주변을 경계하세요!"
+msg.returned_town: "%s 마을로 돌아왔습니다."
+msg.forage: "야생에서 %s을(를) 채집했습니다!"
+msg.chest: "보물상자에서 %dG를 발견했습니다!"
+msg.encounter: "%s(Lv.%d)와(과) 마주쳤습니다!"
+msg.atk_hit: "%s에게 %d의 피해를 입혔습니다!%s"
+msg.crit_tag: " (치명타!)"
+msg.skill_hit: "[%s] %s에게 %d의 피해! %s"
+msg.defend: "방어 자세를 취했습니다. (기력 +12)"
+msg.enemy_hit: "%s의 공격! %d의 피해를 입었습니다."
+msg.enemy_miss: "%s의 공격을 날렵하게 회피했습니다!"
+msg.flee_ok: "전투에서 무사히 도망쳤습니다."
+msg.flee_fail: "도주에 실패했습니다!"
+msg.victory: "%s 처치! (+%d EXP, +%dG)"
+msg.loot: "전리품 획득: %s"
+msg.level_up: "레벨 업! Lv.%d 달성! (모든 능력치 상승, HP/기력 회복)"
+msg.defeat: "쓰러졌습니다... 마을 선술집으로 실려 갔습니다. (-%dG)"
+msg.starving: "배가 고파 체력이 빠집니다! 선술집에서 음식을 사 드세요."
+msg.not_enough_stm: "기력이 부족합니다. (필요: %d)"
+msg.equipped: "%s을(를) 장착했습니다."
+msg.misfit_equip: "%s은(는) 직업에 맞지 않는 무기입니다 — 무기 공격력 %d%%로 감소."
+msg.no_magic_weapon: "마법 무기가 없어 스킬이 실패했습니다. (지팡이/완드 필요)"
+msg.quest_accepted: "의뢰 수락: %s"
+msg.quest_completed: "의뢰 완료! %s (+%dG, +%d EXP)"
+msg.saved: "게임을 저장했습니다. (%s)"
+msg.loaded: "저장된 게임을 불러왔습니다."
+msg.no_save: "저장된 게임 파일이 없습니다."
+msg.unknown_cmd: "알 수 없는 명령어입니다: %s ('help' 입력)"
+msg.help: "명령어: eat <음식> | rest | rumor | buy <품목> [수량] | sell <품목> [수량] | equip <장비> | hunt | town | lang ko|en | save | load | quit"
+msg.misfit_skill: "%s: 장비 부적합으로 스킬 효과가 %d%%로 감소했습니다."
+msg.misfit_armor: "%s은(는) 직업에 맞지 않는 방어구입니다 - 방어력 %d%%로 감소."
+
+app.title: "CONSOLORD"
+app.subtitle: "A Medieval Terminal Adventure RPG"
+app.create_prompt: "Enter your adventurer's name and choose a class"
+app.name_label: "Name"
+app.name_placeholder: "Aldric"
+app.class_label: "Choose Class (↑/↓ or 1-4, Enter to start)"
+app.load_hint: "[L] Load Saved Game | [Ctrl+L] Switch Language (KO/EN) | [Ctrl+C] Quit"
+
+mode.explore: "EXPLORE"
+mode.command: "CMD"
+mode.tavern: "TAVERN"
+mode.market: "MARKET"
+mode.board: "QUESTS"
+mode.combat: "COMBAT"
+mode.chapel: "CHAPEL"
+mode.dialogue: "TALK"
+
+time.morning: "MORNING"
+time.noon: "NOON"
+time.evening: "EVENING"
+time.night: "NIGHT"
+
+loc.town: "Town"
+loc.wilds: "Wilds"
+loc.tavern: "Tavern Interior"
+loc.chapel: "Chapel Interior"
+
+stat.hp: "HP"
+stat.hunger: "FOOD"
+stat.stamina: "STM"
+stat.gold: "GOLD"
+stat.day: "DAY %d [%s]"
+stat.level: "Lv.%d"
+stat.exp: "EXP %d/%d"
+
+panel.legend: "NEARBY / LEGEND"
+panel.inventory: "INVENTORY (%d/%d)"
+panel.equip: "EQUIPMENT"
+panel.log: "CHRONICLE"
+panel.stats: "STATS"
+
+legend.player: "@ You"
+legend.tavern: "T Tavern (Food, Rest, Rumors)"
+legend.market: "M Market (Trade & Gear)"
+legend.board: "B Quest Board"
+legend.gate: "> Gate (Wilds)"
+legend.exit: "< Return to Town"
+legend.monster: "m Monster (Bump to fight)"
+legend.herb: "* Forage (Herbs/Ore)"
+legend.chest: "$ Treasure Chest"
+
+hint.explore: "[WASD/Arrows] Move | [E] Interact | [Tab] Full Map | [:] Command | [H] Wilds"
+hint.command: "Type command + Enter | [Esc] Back to Explore (e.g. eat stew, buy wheat 3, lang ko, save)"
+hint.tavern: "[1-4] Food/Rest | [5] Rumor | [6/Esc] Leave | [:] Command"
+hint.chapel: "[1] Pray (Free) | [2] Donate & Full Heal (15G) | [3/Esc] Leave"
+hint.dialogue: "[E / Space / Enter] Next Line | [Esc] Close Dialogue"
+hint.market: "[↑/↓] Select | [B] Buy | [S] Sell | [E] Equip | [Esc] Leave"
+hint.board: "[1-3] Accept/Turn-in Quest | [Esc] Leave"
+hint.combat: "[1] Attack | [2] Skill | [3] Defend | [4] Potion/Food | [5] Flee"
+
+prompt.near_tavern: "At the Tavern entrance. Press [E] to enter."
+prompt.near_chapel: "At the Chapel doors. Press [E] to enter."
+prompt.near_market: "At the Market square. Press [E] to trade."
+prompt.near_board: "At the Quest Board. Press [E] to inspect."
+prompt.near_npc: "Standing near %s. Press [E] to talk."
+prompt.talk_npc: "[E] Talk — %s (%s)"
+prompt.near_gate: "At the Town Gate. [E] Enter Wilds"
+prompt.near_exit: "Path back to town. Press [E] to return."
+prompt.near_counter: "At the Innkeeper's counter. [E] Order food & hear rumors"
+prompt.near_altar: "Before the pulpit. Press [E] to pray or receive the Bishop's blessing."
+prompt.near_bishop: "Before the pulpit. Press [E] to pray or receive the Bishop's blessing."
+prompt.near_bed: "At the Inn bed. [E] Rest for the night (20G, full HP/STM)"
+prompt.near_seat: "Sit down [E]"
+prompt.seated: "Seated. [E] or move to stand up"
+prompt.tavern_walk: "Inside the Tavern. Walk to the counter to eat or the bed to rest."
+prompt.chapel_walk: "Inside the Chapel. Walk to the pulpit to pray or receive the Bishop's blessing."
+prompt.wilds_walk: "Exploring the wilds. Walk into monsters to start combat."
+
+tavern.title: "TAVERN — %s"
+tavern.greeting: "Innkeeper: \"Welcome! Hot mutton stew and honey ale are ready for weary travelers.\""
+tavern.rest: "Rent a Room (Restore 100% HP & Stamina, next morning)"
+tavern.rumor: "Ask for Market Rumors (Free; more accurate after an ale)"
+tavern.leave: "Step outside to Town"
+
+chapel.title: "CHAPEL — %s"
+chapel.greeting: "Bishop: \"Peace be with you, traveler. Rest your weary spirit before the pulpit.\""
+chapel.bishop_name: "Chapel Bishop"
+chapel.bishop_motto: "May the light guide your footsteps."
+chapel.pray: "Quiet Prayer (Free, restore a small amount of HP & Stamina)"
+chapel.pray_desc: "Offer a quiet prayer before the pulpit. (+20% HP, +25% STM, 15 min)"
+chapel.heal: "Offer Alms & Full Healing (15G, restore 100% HP & Stamina)"
+chapel.heal_desc: "Donate %dG for the Bishop's blessing restoring 100%% HP and Stamina."
+chapel.leave: "Return to Chapel Hall"
+
+market.title: "MARKET — %s (Daily Prices)"
+market.col_item: "Item"
+market.col_buy: "Buy"
+market.col_sell: "Sell"
+market.col_own: "Own"
+market.col_tag: "Trend"
+market.tag_cheap: "LOCAL↓"
+market.tag_high: "HIGH↑"
+market.tag_boom: "BOOM!!"
+market.tag_normal: "NORM"
+
+board.title: "QUEST BOARD — %s"
+board.active: "[ACTIVE]"
+board.ready: "[READY!]"
+board.open: "[OPEN]"
+board.done: "[DONE]"
+
+combat.title: "COMBAT! %s (Lv.%d)"
+combat.enemy_hp: "Enemy HP: %d/%d  ATK:%d  DEF:%d"
+combat.opt_attack: "[1] Basic Attack"
+combat.opt_skill: "[2] %s (STM %d)"
+combat.opt_defend: "[3] Defend (-50%% dmg taken, +12 STM)"
+combat.opt_item: "[4] Use Healing Item (Potion/Food)"
+combat.opt_flee: "[5] Attempt to Flee"
+
+msg.welcome: "%s the %s begins their journey in Alderbury!"
+msg.lang_changed: "Language switched to English."
+msg.not_enough_gold: "Not enough gold. (Need: %dG)"
+msg.bag_full: "Inventory is full! (%d/%d)"
+msg.no_item: "You don't have any %s."
+msg.bought: "Bought %s x%d (-%dG)"
+msg.sold: "Sold %s x%d (+%dG)"
+msg.ate: "Consumed %s. (Food +%d, HP +%d, STM +%d)"
+msg.rested: "You slept soundly at the inn. DAY %d morning begins! (HP/STM 100%%)"
+msg.rumor: "Rumor: %s"
+msg.no_rumor: "No unusual market rumors today."
+msg.entered_wilds: "Entered %s. Stay alert!"
+msg.returned_town: "Returned to %s."
+msg.forage: "Foraged %s in the wilds!"
+msg.chest: "Found %dG in a hidden chest!"
+msg.encounter: "Encountered %s (Lv.%d)!"
+msg.atk_hit: "Hit %s for %d damage!%s"
+msg.crit_tag: " (CRIT!)"
+msg.skill_hit: "[%s] Dealt %d damage to %s! %s"
+msg.defend: "Raised your guard. (+12 STM)"
+msg.enemy_hit: "%s strikes for %d damage!"
+msg.enemy_miss: "Nimble dodge! Avoided %s's attack!"
+msg.flee_ok: "Escaped safely from combat."
+msg.flee_fail: "Failed to escape!"
+msg.victory: "Defeated %s! (+%d EXP, +%dG)"
+msg.loot: "Looted: %s"
+msg.level_up: "LEVEL UP! Reached Lv.%d! (Stats increased, HP/STM restored)"
+msg.defeat: "You fell unconscious... Carried back to the tavern. (-%dG)"
+msg.starving: "You are starving and losing HP! Buy food at the tavern."
+msg.not_enough_stm: "Not enough stamina. (Need: %d)"
+msg.equipped: "Equipped %s."
+msg.misfit_equip: "%s is a poor fit for your class — weapon ATK reduced to %d%%."
+msg.no_magic_weapon: "No magic weapon equipped — your skill fizzles. (Requires a staff/wand)"
+msg.quest_accepted: "Quest accepted: %s"
+msg.quest_completed: "Quest completed! %s (+%dG, +%d EXP)"
+msg.saved: "Game saved to %s."
+msg.loaded: "Saved game loaded."
+msg.no_save: "No save file found."
+msg.unknown_cmd: "Unknown command: %s (type 'help')"
+msg.help: "Commands: eat <food> | rest | rumor | buy <item> [qty] | sell <item> [qty] | equip <gear> | hunt | town | lang ko|en | save | load | quit"
+msg.misfit_skill: "%s: equipment mismatch reduced skill effect to %d%%."
+msg.misfit_armor: "%s is a poor fit for your class - armor DEF reduced to %d%%."
+
+# Consolord NPC roster (trimmed to 1/3: exactly 3 roster NPCs per city, 12 total).
+# Each city has its own thematic set of 3 identities while the legacy npcs.yaml
+# 4 town NPCs remain the single N-tile story NPCs and NPCByCity fallback.
+# Facility screens still resolve services via roster entries when present, and
+# fall back to the canonical FacilityNpcSpec helpers for every other service.
+
+# --- Alderbury (rural market town): innkeeper + farmer + market merchant -----
+
+- id: tavern_keeper_alderbury
+  city_id: alderbury
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인 보린", en: "Innkeeper Borin" }
+  role: { ko: "알더베리 백조 여관 주인", en: "Alderbury Innkeeper · The White Swan" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게, 여행자! 백조 여관의 스튜와 시원한 에일이 아직 따뜻하네."
+      en: "Welcome, traveler! The White Swan's stew and cold ale are still warm."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되지."
+      en: "A night's rest here restores your health and stamina in full."
+    - ko: "알더베리의 소식이 궁금하면 카운터로 오게."
+      en: "Come to the counter if you want news of Alderbury."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 등불을 낮추고 자네를 위한 자리를 남겨 두었지."
+        en: "It is late. I've dimmed the lantern and kept a place for you."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: farmer_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: farmer
+  preset: farmer
+  name: { ko: "농부 휴고", en: "Farmer Hugo" }
+  role: { ko: "알더베리 밀밭 농부", en: "Alderbury Wheat Farmer" }
+  placement:
+    zone: town
+    x: 20
+    y: 14
+  facing: up
+  idle_anim: work
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "올해 알더베리 밀 이삭이 유난히 굵게 여물었지요."
+      en: "This year's Alderbury wheat has ripened thick and golden."
+    - ko: "해가 지면 밭일을 접고 여관 앞으로 가서 이야기를 나눕니다."
+      en: "When the sun sets I leave the field and chat by the inn."
+  dialogue_sets:
+    night:
+      - ko: "낮의 밭일은 끝났습니다. 모자 벗고 쉬는 시간이지요."
+        en: "Field work is done for the day. Time to take off the hat and rest."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 14}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 11}
+      idle_anim: idle
+      dialogue_set: night
+      avatar_overlay:
+        headgear: none
+
+- id: merchant_alderbury
+  city_id: alderbury
+  zone: town
+  role_key: merchant
+  preset: merchant
+  name: { ko: "상인 마틸다", en: "Merchant Matilda" }
+  role: { ko: "알더베리 시장 상인", en: "Alderbury Market Merchant" }
+  placement:
+    zone: town
+    x: 24
+    y: 11
+  facing: left
+  idle_anim: trade
+  services: [{ kind: market }, { kind: shop }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오세요! 알더베리 시장 물가는 오늘도 좋습니다."
+      en: "Welcome! Alderbury's market prices are fine today too."
+    - ko: "밀과 사과 과수원 특산품, 여행에 필요한 장비를 둘러보세요."
+      en: "Browse our wheat, orchard produce, and travel gear."
+  dialogue_sets:
+    night:
+      - ko: "시장은 문을 닫았지만 필요한 이야기는 아직 나눌 수 있지요."
+        en: "The stalls are closed, but I can still share a word or two."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 24, y: 11}
+      idle_anim: trade
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 20, y: 11}
+      idle_anim: idle
+      dialogue_set: night
+
+# --- Eisenberg (mining/mountain town): innkeeper + blacksmith + gate watch --
+
+- id: tavern_keeper_eisenberg
+  city_id: eisenberg
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인 그레타", en: "Innkeeper Greta" }
+  role: { ko: "아이젠베르크 검은 멧돼지 여관 주인", en: "Eisenberg Innkeeper · The Black Boar" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 검은 멧돼지 여관의 스튜가 광부들의 피로를 녹여 주지."
+      en: "Welcome! The Black Boar's stew melts away a miner's fatigue."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "아이젠베르크의 소식이 궁금하면 카운터로 오게."
+      en: "Come to the counter if you want news of Eisenberg."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 화덕의 온기가 식기 전에 따뜻한 스튜를 먹게."
+        en: "It is late. Have a hot stew before the hearth cools."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: blacksmith_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: blacksmith
+  preset: blacksmith
+  name: { ko: "대장장이 오트마르", en: "Blacksmith Otmar" }
+  role: { ko: "아이젠베르크 대장간 장인", en: "Eisenberg Forge Master" }
+  placement:
+    zone: town
+    x: 20
+    y: 16
+  facing: left
+  idle_anim: hammer
+  services: [{ kind: smith }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "쇠를 두드리는 소리에 놀라지 말게. 여긴 최고의 철광석이 나는 곳이라네."
+      en: "Don't mind the hammering. The finest iron ore in the realm comes from here."
+    - ko: "무기가 필요하면 대장간 앞에서 말을 걸게."
+      en: "If you need a blade, speak to me by the smithy."
+  dialogue_sets:
+    night:
+      - ko: "화덕 불은 꺼졌지만 쇠는 내일 다시 달궈지지."
+        en: "The forge is banked for the night; the steel will glow again tomorrow."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 16}
+      idle_anim: hammer
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 18, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: town_guard_eisenberg
+  city_id: eisenberg
+  zone: town
+  role_key: town_guard
+  preset: town_guard
+  name: { ko: "경비대장 발터", en: "Watch Captain Walter" }
+  role: { ko: "아이젠베르크 성문 경비대", en: "Eisenberg Gate Watch" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+    patrol:
+      - { x: 35, y: 12 }
+      - { x: 36, y: 12 }
+      - { x: 36, y: 11 }
+      - { x: 35, y: 11 }
+  facing: right
+  idle_anim: guard
+  services: [{ kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "아이젠베르크의 치안은 우리 경비대가 지키고 있네."
+      en: "Our watch keeps the peace in Eisenberg."
+    - ko: "해가 지면 성문 쪽을 순찰하니 무슨 일이 있으면 찾아오게."
+      en: "After dark I patrol by the gate; come find me if you need help."
+  dialogue_sets:
+    night:
+      - ko: "밤 순찰 중이네. 광산 길은 어둡고 위험하니 조심하게."
+        en: "Night watch in progress. The mine road is dark and dangerous—stay careful."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12, patrol: [{ x: 35, y: 12 }, { x: 36, y: 12 }, { x: 36, y: 11 }, { x: 35, y: 11 }]}
+      idle_anim: guard
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 48, y: 12}
+      idle_anim: guard
+      dialogue_set: night
+
+# --- Bruges (harbor): innkeeper + harbor fisher + harbor carter -------------
+
+- id: tavern_keeper_bruges
+  city_id: bruges
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인 안셀름", en: "Innkeeper Anselm" }
+  role: { ko: "브뤼허 황금 닻 여관 주인", en: "Bruges Innkeeper · The Golden Anchor" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 황금 닻 여관의 스튜와 에일이 준비돼 있지."
+      en: "Welcome! Stew and ale are ready at The Golden Anchor."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "브뤼허 항구의 소식이 궁금하면 카운터로 오게."
+      en: "Come to the counter if you want news of Bruges harbor."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 뱃사람들이 돌아올 때까지 등불을 켜 두었지."
+        en: "It is late. I've kept the lantern lit until the sailors return."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: fisher_bruges
+  city_id: bruges
+  zone: town
+  role_key: fisher
+  preset: fisher
+  avatar: { headgear: straw_hat }
+  name: { ko: "어부 얀", en: "Fisher Jan" }
+  role: { ko: "브뤼허 항구 어부", en: "Bruges Harbor Fisher" }
+  placement:
+    zone: town
+    x: 20
+    y: 16
+  facing: down
+  idle_anim: fish
+  services: [{ kind: dialogue }, { kind: rumor }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "밀물을 타고 고기 떼가 들어오고 있지요."
+      en: "The tide is bringing in a fine shoal of fish."
+    - ko: "해가 지면 그물을 말고 여관 앞에서 소식을 나눕니다."
+      en: "At sunset I dry the nets and trade news by the inn."
+  dialogue_sets:
+    night:
+      - ko: "밤바다 바람이 차니 후드를 둘러쓰고 불 곁에 앉았지요."
+        en: "The night sea wind bites; I've pulled up my hood by the fire."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 20, y: 16}
+      idle_anim: fish
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 19, y: 11}
+      idle_anim: idle
+      dialogue_set: night
+      avatar_overlay:
+        headgear: ranger_hood
+
+- id: coachman_bruges
+  city_id: bruges
+  zone: town
+  role_key: coachman
+  preset: coachman
+  name: { ko: "마부 요리스", en: "Carter Joris" }
+  role: { ko: "브뤼허 항구 마부", en: "Bruges Harbor Carter" }
+  placement:
+    zone: town
+    x: 35
+    y: 12
+  facing: right
+  idle_anim: idle
+  services: [{ kind: travel }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "짐마차는 준비되어 있네. 부두와 성문 길을 따라 다음 마을로 갈 수 있지."
+      en: "The cart is ready. Follow the dock road and gate to the next town."
+    - ko: "브뤼허의 향신료와 비단 상자를 실어 나르는 게 내 일이지."
+      en: "Hauling Bruges's spice and silk crates is my trade."
+  dialogue_sets:
+    night:
+      - ko: "밤길은 위험하니 성문이 열릴 때까지 기다리는 게 좋네."
+        en: "Night roads are risky; wait for the gate to open at dawn."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 35, y: 12}
+      idle_anim: idle
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 32, y: 11}
+      idle_anim: idle
+      dialogue_set: night
+
+# --- Winchester (royal/chapel city): innkeeper + bishop + court patron ------
+
+- id: tavern_keeper_winchester
+  city_id: winchester
+  zone: tavern
+  role_key: tavern_keeper
+  preset: tavern_keeper
+  seed: 424242
+  name: { ko: "여관 주인 로웨나", en: "Innkeeper Rowena" }
+  role: { ko: "윈체스터 왕관과 장미 여관 주인", en: "Winchester Innkeeper · The Crown & Rose" }
+  placement:
+    zone: tavern
+    x: 10
+    y: 2
+  facing: down
+  idle_anim: work
+  services: [{ kind: tavern }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "어서 오게! 왕관과 장미 여관의 스튜와 꿀 에일이 준비돼 있지."
+      en: "Welcome! Stew and honey ale are ready at The Crown & Rose."
+    - ko: "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되네."
+      en: "A night's rest here restores health and stamina in full."
+    - ko: "윈체스터의 이야기를 나누고 싶다면 카운터로 오게."
+      en: "Come to the counter if you want to hear news of Winchester."
+  dialogue_sets:
+    night:
+      - ko: "늦은 밤이네. 성당의 종소리와 함께 등불을 낮추었지."
+        en: "It is late. I've dimmed the lanterns as the cathedral bells fade."
+      - ko: "여관 문은 아침까지 열려 있으니 편히 쉬다 가게."
+        en: "The inn stays open until dawn, so rest easy."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: tavern, x: 10, y: 2}
+      idle_anim: work
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: tavern, x: 11, y: 2}
+      idle_anim: work
+      dialogue_set: night
+
+- id: bishop_winchester
+  city_id: winchester
+  zone: town
+  role_key: bishop
+  preset: bishop
+  seed: 515151
+  name: { ko: "주교 세베리누스", en: "Bishop Severinus" }
+  role: { ko: "윈체스터 대성당 주교", en: "Bishop of Winchester Cathedral" }
+  placement:
+    zone: town
+    x: 41
+    y: 12
+  facing: up
+  idle_anim: preach
+  services: [{ kind: chapel }]
+  portrait_id: npc_bishop
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "빛이 그대의 길을 비추기를, 여행자여. 이 성당은 언제나 열려 있네."
+      en: "May the light guide your path, traveler. This cathedral is always open to you."
+    - ko: "긴 여정에 지쳤거든 제단 앞에서 기도하거나 봉헌으로 축복을 받게."
+      en: "When the road wearies you, pray at the altar or offer alms for a blessing."
+  dialogue_sets:
+    night:
+      - ko: "밤의 성당에도 촛불은 꺼지지 않으니 마음 편히 머물게."
+        en: "The candles of the cathedral stay lit through the night; rest here in peace."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 41, y: 12}
+      idle_anim: preach
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 42, y: 12}
+      idle_anim: preach
+      dialogue_set: night
+
+- id: noble_winchester
+  city_id: winchester
+  zone: town
+  role_key: noble
+  preset: noble
+  name: { ko: "원로 귀족 알드릭", en: "Lord Aldric" }
+  role: { ko: "윈체스터 의뢰 게시판 후원자", en: "Winchester Quest Board Patron" }
+  placement:
+    zone: town
+    x: 36
+    y: 11
+  facing: left
+  idle_anim: read
+  services: [{ kind: quests }, { kind: dialogue }]
+  portrait: { mode: auto, scale: 5, crop: bust }
+  dialogues:
+    - ko: "의뢰 게시판을 살펴보게. 윈체스터에 필요한 일들이 걸려 있네."
+      en: "Have a look at the quest board. Winchester has work waiting."
+    - ko: "공을 세우면 명예와 보상이 함께 따를 걸세."
+      en: "Render service and both honor and reward will follow."
+  dialogue_sets:
+    night:
+      - ko: "해가 진 뒤에는 게시판의 의뢰도 한가해 보이는군."
+        en: "After sunset, even the quest board seems quieter."
+  schedule:
+    - from: "06:00"
+      to: "18:00"
+      placement: {zone: town, x: 36, y: 11}
+      idle_anim: read
+    - from: "18:00"
+      to: "06:00"
+      placement: {zone: town, x: 30, y: 10}
+      idle_anim: idle
+      dialogue_set: night
+
+- id: base
+  name:
+    ko: "기본형"
+    en: "Base"
+  desc:
+    ko: "민머리 · 회색 반바지 · 맨발 · 빈손"
+    en: "Bald, grey shorts, barefoot and empty-handed"
+  base_hp: 100
+  base_stamina: 100
+  base_carry: 15
+  starting_gold: 50
+  trade_bonus: 0.0
+  drop_bonus: 0.0
+  stats:
+    str: 6
+    agi: 6
+    vit: 7
+    int: 5
+    cha: 6
+  start_weapon: ""
+  start_armor: ""
+  start_head: ""
+  weapon_fit_default: 0.7
+  weapon_fit:
+    dagger: 0.9
+    sword: 0.9
+    bow: 0.8
+    staff: 0.7
+  armor_fit_default: 0.8
+  armor_fit:
+    cloth: 0.8
+    light: 0.8
+    heavy: 0.8
+  skill:
+    id: basic_strike
+    name:
+      ko: "기본 공격"
+      en: "Strike"
+    desc:
+      ko: "맨손으로 공격합니다."
+      en: "Strike with empty hands."
+    stamina_cost: 10
+    multiplier: 1.2
+
+- id: knight
+  name:
+    ko: "기사"
+    en: "Knight"
+  desc:
+    ko: "높은 체력과 방어력으로 전장을 지배하는 중갑 전사"
+    en: "Armored warrior with high HP, defense, and heavy strikes"
+  base_hp: 120
+  base_stamina: 90
+  base_carry: 12
+  starting_gold: 60
+  trade_bonus: 0.0
+  drop_bonus: 0.0
+  stats:
+    str: 9
+    agi: 5
+    vit: 9
+    int: 3
+    cha: 5
+  start_weapon: iron_sword
+  start_armor: chainmail
+  start_head: iron_helm_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    sword: 1.0
+    dagger: 0.7
+    bow: 0.4
+    staff: 0.3
+  armor_fit_default: 0.6
+  armor_fit:
+    heavy: 1.0
+    light: 0.65
+    cloth: 0.5
+  skill:
+    id: shield_bash
+    name:
+      ko: "방패 강타"
+      en: "Shield Bash"
+    desc:
+      ko: "1.7배 물리 피해 + 이번 턴 방어력 상승"
+      en: "1.7x physical damage + temporary defense boost"
+    stamina_cost: 18
+    multiplier: 1.7
+    def_boost: 5
+
+- id: merchant
+  name:
+    ko: "상인"
+    en: "Merchant"
+  desc:
+    ko: "넉넉한 가방과 뛰어난 흥정술로 무역의 제왕을 노리는 교역가"
+    en: "Shrewd trader with +50% bag capacity and better market prices"
+  base_hp: 95
+  base_stamina: 100
+  base_carry: 18
+  starting_gold: 110
+  trade_bonus: 0.12
+  drop_bonus: 0.05
+  stats:
+    str: 5
+    agi: 6
+    vit: 7
+    int: 6
+    cha: 10
+  start_weapon: iron_dagger
+  start_armor: leather_vest
+  start_head: tricorn_hat_gear
+  weapon_fit_default: 0.6
+  weapon_fit:
+    dagger: 1.0
+    sword: 0.8
+    bow: 0.7
+    staff: 0.4
+  armor_fit_default: 0.75
+  armor_fit:
+    light: 1.0
+    cloth: 0.85
+    heavy: 0.55
+  skill:
+    id: coin_toss
+    name:
+      ko: "금화 투척"
+      en: "Gilded Strike"
+    desc:
+      ko: "방어 무시 1.5배 기습 타격"
+      en: "1.5x armor-piercing surprise strike"
+    stamina_cost: 15
+    multiplier: 1.5
+    ignore_def: true
+
+- id: archer
+  name:
+    ko: "궁수"
+    en: "Archer"
+  desc:
+    ko: "날렵한 회피와 치명타, 높은 전리품 획득률을 자랑하는 명사수"
+    en: "Agile marksman with high crit, dodge, and bonus monster loot"
+  base_hp: 95
+  base_stamina: 105
+  base_carry: 13
+  starting_gold: 70
+  trade_bonus: 0.0
+  drop_bonus: 0.25
+  stats:
+    str: 7
+    agi: 10
+    vit: 6
+    int: 4
+    cha: 5
+  start_weapon: oak_bow
+  start_armor: leather_vest
+  start_head: ranger_hood_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    bow: 1.0
+    dagger: 0.8
+    sword: 0.6
+    staff: 0.4
+  armor_fit_default: 0.75
+  armor_fit:
+    light: 1.0
+    cloth: 0.85
+    heavy: 0.55
+  skill:
+    id: aimed_shot
+    name:
+      ko: "정조준 사격"
+      en: "Aimed Shot"
+    desc:
+      ko: "필중 1.9배 정밀 사격"
+      en: "Guaranteed 1.9x precision shot"
+    stamina_cost: 18
+    multiplier: 1.9
+    guaranteed: true
+
+- id: mage
+  name:
+    ko: "마법사"
+    en: "Mage"
+  desc:
+    ko: "방어를 꿰뚫는 강력한 비전 마법과 풍부한 기력을 지닌 학자"
+    en: "Arcane scholar wielding defense-ignoring spells and high stamina"
+  base_hp: 85
+  base_stamina: 125
+  base_carry: 11
+  starting_gold: 75
+  trade_bonus: 0.04
+  drop_bonus: 0.10
+  stats:
+    str: 3
+    agi: 6
+    vit: 5
+    int: 11
+    cha: 7
+  start_weapon: apprentice_staff
+  start_armor: cloth_robe
+  start_head: wizard_hat_gear
+  weapon_fit_default: 0.5
+  weapon_fit:
+    staff: 1.0
+    dagger: 0.6
+    sword: 0.5
+    bow: 0.5
+  armor_fit_default: 0.5
+  armor_fit:
+    cloth: 1.0
+    light: 0.6
+    heavy: 0.35
+  skill:
+    id: fireball
+    name:
+      ko: "파이어볼"
+      en: "Fireball"
+    desc:
+      ko: "적 방어 무시 2.1배 화염 마법 피해"
+      en: "2.1x arcane fire damage ignoring defense"
+    stamina_cost: 22
+    multiplier: 2.1
+    ignore_def: true
+    guaranteed: true
+    magic: true
+
+# === Tavern Food & Drink ===
+- id: rye_bread
+  aliases: [bread, 빵, 호밀빵]
+  name: { ko: "호밀빵", en: "Rye Bread" }
+  desc: { ko: "담백하고 든든한 여행자용 빵", en: "Hearty dark bread for travelers" }
+  type: food
+  base_price: 5
+  weight: 1
+  hunger: 25
+  hp: 5
+
+- id: mutton_stew
+  aliases: [stew, 스튜, 양고기스튜]
+  name: { ko: "양고기 스튜", en: "Mutton Stew" }
+  desc: { ko: "허기와 체력을 크게 채워주는 따뜻한 스튜", en: "Hot stew restoring hunger and HP" }
+  type: food
+  base_price: 15
+  weight: 1
+  hunger: 60
+  hp: 25
+  stamina: 10
+
+- id: honey_ale
+  aliases: [ale, 에일, 꿀에일]
+  name: { ko: "꿀에일", en: "Honey Ale" }
+  desc: { ko: "기력을 회복하고 주인장의 입을 열게 하는 황금빛 술", en: "Restores stamina and loosens tavern tongues" }
+  type: food
+  base_price: 8
+  weight: 1
+  hunger: 10
+  stamina: 35
+
+- id: lord_roast
+  aliases: [roast, 구이, 특선구이]
+  name: { ko: "영주 특선 구이", en: "Lord's Roast" }
+  desc: { ko: "포만감·체력 대폭 회복 + 다음 전투 공격력 +4", en: "Full feast +4 ATK for next combat" }
+  type: food
+  base_price: 35
+  weight: 1
+  hunger: 100
+  hp: 60
+  stamina: 25
+  atk_bonus: 4
+
+# === Potions ===
+- id: healing_potion
+  aliases: [potion, 포션, 물약, 회복물약]
+  name: { ko: "회복 물약", en: "Healing Potion" }
+  desc: { ko: "전투 중 체력을 45 회복", en: "Restores 45 HP in or out of combat" }
+  type: potion
+  base_price: 22
+  weight: 1
+  hp: 45
+
+# === Trade Goods ===
+- id: wheat
+  aliases: [곡물, 밀]
+  name: { ko: "곡물 자루", en: "Sack of Wheat" }
+  desc: { ko: "알더베리 특산. 광산촌에서 비싸게 팔림", en: "Alderbury staple; high demand in Eisenberg" }
+  type: trade
+  base_price: 14
+  weight: 1
+
+- id: cider
+  aliases: [사과주, 사이다]
+  name: { ko: "사과주 통", en: "Apple Cider" }
+  desc: { ko: "향긋한 과실주. 항구와 왕도에서 인기", en: "Crisp orchard cider" }
+  type: trade
+  base_price: 20
+  weight: 1
+
+- id: timber
+  aliases: [목재, 나무]
+  name: { ko: "참나무 목재", en: "Oak Timber" }
+  desc: { ko: "조선소와 성채 보수에 쓰이는 목재", en: "Sturdy wood needed at shipyards" }
+  type: trade
+  base_price: 18
+  weight: 1
+
+- id: iron_ore
+  aliases: [iron, 철, 철광석]
+  name: { ko: "철광석", en: "Iron Ore" }
+  desc: { ko: "아이젠베르크 특산. 농업 마을과 항구에서 고가", en: "Mined in Eisenberg; prized elsewhere" }
+  type: trade
+  base_price: 28
+  weight: 1
+
+- id: coal
+  aliases: [석탄]
+  name: { ko: "석탄", en: "Coal" }
+  desc: { ko: "대장간 연료로 쓰이는 검은 석탄", en: "Fuel for forges and hearths" }
+  type: trade
+  base_price: 16
+  weight: 1
+
+- id: salt
+  aliases: [소금]
+  name: { ko: "바다 소금", en: "Sea Salt" }
+  desc: { ko: "브뤼허 특산. 내륙 광산촌에서 귀함", en: "Harvested at Bruges; precious inland" }
+  type: trade
+  base_price: 24
+  weight: 1
+
+- id: spices
+  aliases: [spice, 향신료]
+  name: { ko: "이국 향신료", en: "Exotic Spices" }
+  desc: { ko: "항구에서 들어오는 고가 교역품", en: "Valuable spices sought by nobles" }
+  type: trade
+  base_price: 45
+  weight: 1
+
+- id: silk
+  aliases: [비단]
+  name: { ko: "동방 비단", en: "Eastern Silk" }
+  desc: { ko: "왕도 귀족들이 열광하는 고급 직물", en: "Fine cloth commanding top coin in Winchester" }
+  type: trade
+  base_price: 62
+  weight: 1
+
+- id: gems
+  aliases: [gem, 보석]
+  name: { ko: "세공 보석", en: "Cut Gems" }
+  desc: { ko: "가볍지만 매우 값비싼 사치품", en: "Rare luxury stones" }
+  type: trade
+  base_price: 90
+  weight: 1
+
+# === Monster Loot & Forage ===
+- id: wild_herb
+  aliases: [herb, 약초]
+  name: { ko: "야생 약초", en: "Wild Herb" }
+  desc: { ko: "먹으면 체력 +15, 시장에 팔 수도 있음", en: "Restores 15 HP or sells for coin" }
+  type: loot
+  base_price: 10
+  weight: 1
+  hp: 15
+
+- id: wolf_pelt
+  aliases: [pelt, 늑대가죽, 가죽]
+  name: { ko: "늑대 가죽", en: "Wolf Pelt" }
+  desc: { ko: "따뜻한 모피. 의뢰 납품 및 거래용", en: "Warm fur prized by tanners" }
+  type: loot
+  base_price: 18
+  weight: 1
+
+- id: goblin_dagger
+  aliases: [고블린단검]
+  name: { ko: "고블린 단검", en: "Goblin Dagger" }
+  desc: { ko: "조잡하지만 대장간에서 매입하는 전리품", en: "Crude blade bought as scrap" }
+  type: loot
+  base_price: 26
+  weight: 1
+
+- id: ore_shard
+  aliases: [shard, 광석파편]
+  name: { ko: "빛나는 광석 파편", en: "Glowing Ore Shard" }
+  desc: { ko: "골렘에게서 떨어진 희귀 광석", en: "Rare mineral from stone golems" }
+  type: loot
+  base_price: 42
+  weight: 1
+
+- id: pirate_coin
+  aliases: [해적은화]
+  name: { ko: "해적 은화", en: "Pirate Silver" }
+  desc: { ko: "항구 수집가들이 좋아하는 낡은 은화", en: "Old silver coveted by collectors" }
+  type: loot
+  base_price: 38
+  weight: 1
+
+- id: ancient_ring
+  aliases: [ring, 고대반지]
+  name: { ko: "고대 반지", en: "Ancient Ring" }
+  desc: { ko: "지하묘지에서 발견된 값비싼 유물", en: "Priceless relic from the crypts" }
+  type: loot
+  base_price: 85
+  weight: 1
+
+# === Equipment: Weapons ===
+- id: iron_dagger
+  aliases: [dagger, 단검]
+  name: { ko: "낡은 단검", en: "Worn Dagger" }
+  desc: { ko: "가벼운 호신용 단검 (ATK +3)", en: "Light backup blade (+3 ATK)" }
+  type: weapon
+  base_price: 25
+  weight: 1
+  atk: 3
+  avatar_part: merchant_dagger
+  wclass: dagger
+
+- id: iron_sword
+  aliases: [sword, 철검]
+  name: { ko: "강철 검", en: "Steel Sword" }
+  desc: { ko: "기사의 표준 무기 (ATK +6)", en: "Reliable knight's blade (+6 ATK)" }
+  type: weapon
+  base_price: 55
+  weight: 1
+  atk: 6
+  avatar_part: knight_sword
+  wclass: sword
+
+- id: knight_blade
+  aliases: [장검, 기사의검]
+  name: { ko: "왕실 장검", en: "Royal Longsword" }
+  desc: { ko: "명장이 벼린 강인한 검 (ATK +12)", en: "Masterwork longsword (+12 ATK)" }
+  type: weapon
+  base_price: 165
+  weight: 1
+  atk: 12
+  avatar_part: knight_sword
+  wclass: sword
+
+- id: oak_bow
+  aliases: [bow, 활, 참나무활]
+  name: { ko: "참나무 활", en: "Oak Bow" }
+  desc: { ko: "탄력 좋은 사냥용 활 (ATK +5)", en: "Flexible hunting bow (+5 ATK)" }
+  type: weapon
+  base_price: 50
+  weight: 1
+  atk: 5
+  avatar_part: archer_bow
+  wclass: bow
+
+- id: hunter_bow
+  aliases: [명궁, 장궁]
+  name: { ko: "엘븐 장궁", en: "Composite Longbow" }
+  desc: { ko: "원거리 치명타가 매서운 장궁 (ATK +11)", en: "High-draw longbow (+11 ATK)" }
+  type: weapon
+  base_price: 155
+  weight: 1
+  atk: 11
+  avatar_part: archer_bow
+  wclass: bow
+
+- id: apprentice_staff
+  aliases: [staff, 지팡이]
+  name: { ko: "견습 지팡이", en: "Apprentice Staff" }
+  desc: { ko: "마력을 증폭하는 나무 지팡이 (ATK +5)", en: "Focuses arcane energy (+5 ATK)" }
+  type: weapon
+  base_price: 50
+  weight: 1
+  atk: 5
+  avatar_part: mage_staff
+  wclass: staff
+  magic: true
+
+- id: arcane_staff
+  aliases: [비전지팡이, 마법지팡이]
+  name: { ko: "비전 지팡이", en: "Arcane Staff" }
+  desc: { ko: "룬이 새겨진 상급 마법사의 지팡이 (ATK +13)", en: "Rune-etched mage staff (+13 ATK)" }
+  type: weapon
+  base_price: 175
+  weight: 1
+  atk: 13
+  avatar_part: mage_staff
+  wclass: staff
+  magic: true
+
+# === Equipment: Armor ===
+- id: cloth_robe
+  aliases: [robe, 로브]
+  name: { ko: "여행자 로브", en: "Traveler Robe" }
+  desc: { ko: "가볍고 활동하기 편한 로브 (DEF +2)", en: "Light cloth robe (+2 DEF)" }
+  type: armor
+  base_price: 25
+  weight: 1
+  def: 2
+  avatar_part: mage_robe
+  aclass: cloth
+
+- id: leather_vest
+  aliases: [vest, 가죽갑옷]
+  name: { ko: "가죽 조끼", en: "Leather Vest" }
+  desc: { ko: "질긴 가죽 방어구 (DEF +3)", en: "Supple leather armor (+3 DEF)" }
+  type: armor
+  base_price: 45
+  weight: 1
+  def: 3
+  avatar_part: archer_tunic
+  aclass: light
+
+- id: chainmail
+  aliases: [사슬갑옷]
+  name: { ko: "사슬 갑옷", en: "Chainmail" }
+  desc: { ko: "검격을 막아내는 철제 사슬 갑옷 (DEF +6)", en: "Interlocking iron rings (+6 DEF)" }
+  type: armor
+  base_price: 95
+  weight: 1
+  def: 6
+  aclass: heavy
+
+- id: plate_armor
+  aliases: [판금갑옷]
+  name: { ko: "기사단 판금 갑옷", en: "Knight Plate" }
+  desc: { ko: "왕국 최상급 중갑 (DEF +11)", en: "Finest royal plate armor (+11 DEF)" }
+  type: armor
+  base_price: 210
+  weight: 1
+  def: 11
+  avatar_part: knight_plate
+  aclass: heavy
+
+# === Equipment: Headgear (WearableEngine Cap / Hood / FullHelm) ===
+- id: straw_hat_gear
+  aliases: [밀짚모자, straw_hat]
+  name: { ko: "여행자 밀짚모자", en: "Traveler Straw Hat" }
+  desc: { ko: "햇볕을 가려주는 가벼운 밀짚모자 (DEF +1)", en: "Light straw hat (+1 DEF)" }
+  type: head
+  base_price: 18
+  weight: 1
+  def: 1
+  avatar_part: straw_hat
+
+- id: ranger_hood_gear
+  aliases: [후드, 레인저후드]
+  name: { ko: "레인저 후드", en: "Ranger Hood" }
+  desc: { ko: "숲속에서 몸을 숨겨주는 초록 두건 (DEF +2, ATK +1)", en: "Forest ranger hood (+2 DEF, +1 ATK)" }
+  type: head
+  base_price: 42
+  weight: 1
+  def: 2
+  atk: 1
+  avatar_part: ranger_hood
+
+- id: wizard_hat_gear
+  aliases: [마법사모자, wizard_hat]
+  name: { ko: "비전 마법사 모자", en: "Arcane Wizard Hat" }
+  desc: { ko: "마력 감응도를 높이는 푸른 고깔모자 (ATK +3, DEF +1)", en: "Pointed arcane hat (+3 ATK, +1 DEF)" }
+  type: head
+  base_price: 68
+  weight: 1
+  atk: 3
+  def: 1
+  avatar_part: wizard_hat
+
+- id: tricorn_hat_gear
+  aliases: [삼각모, 선장모, 상인 베레모]
+  name: { ko: "깃털 상인 베레모", en: "Feathered Merchant Beret" }
+  desc: { ko: "상인 길드의 깃털 장식 벨벳 베레모 (ATK +2, DEF +2)", en: "Velvet merchant beret (+2 ATK, +2 DEF)" }
+  type: head
+  base_price: 75
+  weight: 1
+  atk: 2
+  def: 2
+  avatar_part: tricorn_hat
+
+- id: iron_helm_gear
+  aliases: [투구, 철투구]
+  name: { ko: "기사단 강철 투구", en: "Knight Iron Helm" }
+  desc: { ko: "머리를 완벽히 보호하는 강철 투구 (DEF +5)", en: "Full steel knight helm (+5 DEF)" }
+  type: head
+  base_price: 95
+  weight: 1
+  def: 5
+  avatar_part: iron_helm
+
+# === Equipment: Back (Capes & Packs) ===
+- id: knight_cape_gear
+  aliases: [망토, 기사망토]
+  name: { ko: "기사단 붉은 망토", en: "Royal Knight Cape" }
+  desc: { ko: "위엄과 방어력을 높여주는 붉은 망토 (DEF +3, 적재 +2)", en: "Crimson royal cape (+3 DEF, +2 Carry)" }
+  type: back
+  base_price: 85
+  weight: 1
+  def: 3
+  carry: 2
+  avatar_part: knight_cape
+
+- id: traveler_pack
+  aliases: [pack, 배낭]
+  name: { ko: "여행자 배낭", en: "Traveler Pack" }
+  desc: { ko: "적재량 +6 증가", en: "Increases bag capacity by +6" }
+  type: bag
+  base_price: 75
+  weight: 0
+  carry: 6
+  avatar_part: traveler_pack
+
+- id: merchant_pack
+  aliases: [상인마차, 대형배낭]
+  name: { ko: "상인의 노새 짐꾸러미", en: "Merchant Mule Pack" }
+  desc: { ko: "적재량 +14 증가", en: "Increases bag capacity by +14" }
+  type: bag
+  base_price: 180
+  weight: 0
+  carry: 14
+  avatar_part: merchant_pack
+
+# === Equipment: Boots & Accessories ===
+- id: leather_boots_gear
+  aliases: [부츠, 가죽부츠]
+  name: { ko: "튼튼한 가죽 부츠", en: "Sturdy Leather Boots" }
+  desc: { ko: "먼 길도 거뜬한 여행자 부츠 (DEF +1)", en: "Durable travel boots (+1 DEF)" }
+  type: boots
+  base_price: 30
+  weight: 1
+  def: 1
+  avatar_part: archer_boots
+
+- id: steel_greaves_gear
+  aliases: [그리브, 강철부츠]
+  name: { ko: "강철 그리브", en: "Steel Greaves" }
+  desc: { ko: "정강이와 발을 보호하는 강철 장화 (DEF +4)", en: "Armored steel greaves (+4 DEF)" }
+  type: boots
+  base_price: 90
+  weight: 1
+  def: 4
+  avatar_part: knight_boots
+
+- id: silver_ring_gear
+  aliases: [은반지, 반지]
+  name: { ko: "수호의 은반지", en: "Silver Guard Ring" }
+  desc: { ko: "균형 잡힌 공방 보너스를 주는 은반지 (ATK +2, DEF +2)", en: "Engraved silver ring (+2 ATK, +2 DEF)" }
+  type: accessory
+  base_price: 70
+  weight: 0
+  atk: 2
+  def: 2
+
+- id: royal_signet_gear
+  aliases: [인장, 왕실인장]
+  name: { ko: "왕실 황금 인장", en: "Royal Gold Signet" }
+  desc: { ko: "왕국의 신임을 상징하는 귀한 인장 (ATK +4, DEF +4)", en: "Prestigious royal signet (+4 ATK, +4 DEF)" }
+  type: accessory
+  base_price: 190
+  weight: 0
+  atk: 4
+  def: 4
+
+- id: alderbury
+  name: { ko: "알더베리", en: "Alderbury" }
+  tavern_name: { ko: "백조 여관", en: "The White Swan" }
+  wilds_name: { ko: "블랙우드 숲", en: "Blackwood" }
+  desc: { ko: "밀밭과 사과 과수원이 펼쳐진 잉글랜드풍 중세 농업 장원", en: "A peaceful medieval farming manor of wheat fields and orchards" }
+  specialties: [wheat, cider, timber]
+  demands: [iron_ore, spices]
+  gear_stock: [healing_potion, iron_sword, oak_bow, apprentice_staff, leather_vest, straw_hat_gear, ranger_hood_gear, leather_boots_gear, traveler_pack]
+  monsters: [slime, wolf]
+  forage_items: [wild_herb, timber]
+  town_exits:
+    - { tile: ">", to_city: alderbury, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 셔우드 숲 (사냥터)", en: "East Gate → Sherwood Wilds" } }
+  wilds_exits:
+    - { tile: "<", to_city: alderbury, to_zone: town, spawn_tile: ">", label: { ko: "서문 → 알더베리 마을", en: "West Gate → Alderbury Town" } }
+    - { tile: "1", to_city: eisenberg, to_zone: town, spawn_tile: "1", label: { ko: "북쪽 산길 → 아이젠베르크", en: "North Mountain Path → Eisenberg" } }
+    - { tile: "2", to_city: bruges, to_zone: town, spawn_tile: "1", label: { ko: "남쪽 해안길 → 브뤼허", en: "South Coast Road → Bruges" } }
+  town_map:
+    - '############################################################'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,/##\,#'
+    - '#,,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,/""""\#'
+    - '#,,,,^^^^^^^,,,,^^^,,,,,,^^^^^,,,,,^^^^^^,,,,^^^^^,,,#""""##'
+    - '#,,,,^^^^^,,,,^^,,,y,,^^,,,,,,,^^,,,,,^,,,,^,,^^^,,,,#""""##'
+    - '#,^,,^^^,,,^,,,.....,,,,,,,,,,,,,,.....,,,,,,,^^^,,,,.""""##'
+    - '#,,,,^^,,^,,,,...O...........L...........,,,,,^^^,^,,#""""##'
+    - '#,,,,^^,,,,,,,..T....L..M.....M..B....A..,,,,,^^^,,,,\""""/#'
+    - '#,,^,^^^,,,,,,.....O.....................,,,,^^^^,,,,,\##/,#'
+    - '#,,,,^^^,,,,,,P.....f........f....c...P,,,,,,^^^^,,^,,,,,,,#'
+    - '#,,,,^^,,,....................................^^^....,,,,,,#'
+    - '#,,,^^,,,,............@....N...............................>'
+    - '#,,,,^^,,,...""""f....f..U..f.bb...........V.........,,,,,,#'
+    - '#,,,,^^,,,,,,"""""...f.......f.........,,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,^^^,,,L,"""".....L.....L....f......L..,,,,,,,,,,,/##\,#'
+    - '#,,,,^^^,,,,,,,.....,~~~~=~~~~,,...........,,,,^^,,,,/""""\#'
+    - '#,,,,^^^^,,,,,,H....~~~~~=~~~~~,...F.......,,,^^^^,,,#""""##'
+    - '#,,,,^^^^,,,,,,,,,,~~~~~~=~~~~~~......a..H.,,^^^^,,,,#""""##'
+    - '#,^,,^^^^^,,^,,,,,,,~~~~~=~~~~~~,,,,,,,,,,^^,^^^^,,,,.""""##'
+    - '#,,,,^^^^^^,,,^,,.f.............Wf.,,,,^^,,,^^^^^,^,,#""""##'
+    - '#,,,,^^^^^^^,,,,^^,,,,,~~~~~,,,,,,,,^^^,,,^^^^^^^,,,,#""""##'
+    - '#,,^,^^^^^^^^^^,,,,^^^^^^^^^^^^^^,,,,^^^^^^^^^^^^,,,,#""""##'
+    - '#,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,\""""/#'
+    - '#,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,\##/,#'
+    - '#,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,^,,,,,,,,,,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#'
+    - '############################################################'
+  wilds_map:
+    - '###########################1##################################'
+    - '#^^,,^^,,^^,,^^,,^^,,^^,^^,...,,^^,,^^,,^^,,^^,^^,,^^,,,,,,u,#'
+    - '#,,,^^^^,,,,^^^^,,,,^^^^,,,^...,,,,^^^^,,,,^^^^,,,^^^,r,,^,,,#'
+    - '#,^,^,^,^,^,^^,^,^,^,^,^,^,^...^,^,^^,^,^,^,^,^,^,^,^r,,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,.,,,,...,,,,,,,,,,,,,,,,,,,,,^r,r,,,,,#'
+    - '#^^,,,,,,,,,,,,,,,,,,...,,,...,,,,,,,,,,,,,,,,,^^,,^,,,,u,,,,#'
+    - '#^,,^,,,,,,,,,^,^^,*....,,^...^,,,,,,s,^^,,,,,,^,,^,,,,,,r,u,#'
+    - '#^^^,..,,,,,^^^^^w..E.,..^Z..,,,r,,,,^^^,u,,,,,^^^,,,,,,^,,,,#'
+    - '#^........,,u^^^........X...^,^,,,,,,^^^*^^^,,,^,^,^,r,,,,,,r#'
+    - '#..........,,,...........s....,,,,,,,E,^,,^,,,,,^^^^,,ru,r^r,#'
+    - '<....,,...@............,.........,,.w,,,,,,,,,,,,^^,,,,,,,,,,#'
+    - '#.^^,,,,,,...........,,,...,.X......,,,,,,,,,,,,^^,^^,,,,,,,,#'
+    - '#,,^^,,,,,,..*.....,,,,,,...~~~.....,,,,,,,,,,,,,^^^^,,,,,,,,#'
+    - '#^^,^,,,,,,r,,..^,w,,,,,,,.~~~~~.....,,,^,,,,s,^^,^,^,r,,,,,,#'
+    - '#^^,,^,,,,,,,^,,^^^,,,,,,^,~~~~~,,...*.^^u^,,,,^^,,^^,,^,,^,,#'
+    - '#^,,,^^,,,,,,,^^^,^^,,,,^^,,~~~,,,,.....,^^^,,,^,,,^^,,,,,,r,#'
+    - '#^^,^,^,,,,,s,^,^^,^,,,,,u,^...,,,,,,.....r^,,,^^,^,^,,,,,,,^#'
+    - '#,,,,^,,,,,,,,^^^^E,,,,,,,w^...,,,,,,,^$...,,,,,,,,,,,,,,,,,,#'
+    - '#,^^,,,,,,,,,,,,*,,,,,,,,,,...,,,,,,,,,,,..,,,,,^^,^,,^,,,u,,#'
+    - '#,,^^,,,,,,,,,,r,,,,,,,,,,,...,,,,,,,,,,,,s,,,,,,^^,,,,r,,r,,#'
+    - '#,^^^,,,,,,,,,,,,,,,,,,,,,...,,,,,,,,,,,,,,,,,,,^^^,,,r,^,,,,#'
+    - '#^,^,,,,,,,,,,^^^^,,,,,,,...^,,,,,,,,,,^^,,,,,,^,^,^,,,,,,,,,#'
+    - '#^^^^^^,,,,,,,,,,,^^^^^^...^^^,,,,,,,,,,,^^^^^^^^^^^^,,,,,,ru#'
+    - '#^,^^,^^,^^,^,,^,,^,,^,^...^,^^,^^,^,,^,,^,,^,^^,^^,^,^r,,,,,#'
+    - '#^^,,^^,,^^,,^^,,^^,,^^,...,^^,,^^,,^^,,^^,,^^,^^,,^^,u,rr,,,#'
+    - '#,,,^^^^,,,,^^^^,,,,^^^^,...^^^,,,,,,,,,,,,,,,,,,,^^^,,^^^,,,#'
+    - '#,^,^,^,^,^,^^,^,^,^,^,^,^...^,^,^,,,,/###,###\,,,^,^,,,,,,,,#'
+    - '#,,,r,^,,,u^,,,,u,,,r,,,,.....,,,,,,,/,,,,,,,,,\,,r,,,^,,,,,^#'
+    - '#u,,,,,ru,,,,rr^,,,r,,^,,.....rr,,,,,#,,,,,,,,,#,,,u,,,,,,u,,#'
+    - '#,,,,u,,,,,,,,,,u,,,^u,,,.....u,,,,,,\,,,,,,,,,/,,^,,,,u,u,,,#'
+    - '#^,,,,,,,,^rru,r,,,,r,^u,.....,,,,u,,,\#######/,,,,,,,,,,r,,,#'
+    - '###########################2##################################'
+
+- id: eisenberg
+  name: { ko: "아이젠베르크", en: "Eisenberg" }
+  tavern_name: { ko: "검은 멧돼지 여관", en: "The Black Boar" }
+  wilds_name: { ko: "하르츠 갱도", en: "Harz Mines" }
+  desc: { ko: "대장간 연기가 피어오르는 험준한 산악 철광 도시", en: "A rugged mountain iron-mining town echoing with hammer strikes" }
+  specialties: [iron_ore, coal]
+  demands: [wheat, salt, cider]
+  gear_stock: [healing_potion, iron_sword, chainmail, iron_helm_gear, steel_greaves_gear, knight_cape_gear, traveler_pack, knight_blade]
+  monsters: [goblin, rock_golem]
+  forage_items: [iron_ore, coal]
+  town_exits:
+    - { tile: ">", to_city: eisenberg, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 하르츠 갱도 (사냥터)", en: "East Gate → Harz Mines" } }
+    - { tile: "1", to_city: alderbury, to_zone: wilds, spawn_tile: "1", label: { ko: "남문 → 셔우드 숲 (알더베리 방면)", en: "South Gate → Sherwood Wilds (to Alderbury)" } }
+  wilds_exits:
+    - { tile: "<", to_city: eisenberg, to_zone: town, spawn_tile: ">", label: { ko: "서문 → 아이젠베르크 마을", en: "West Gate → Eisenberg Town" } }
+    - { tile: "1", to_city: winchester, to_zone: town, spawn_tile: "1", label: { ko: "동쪽 왕도길 → 윈체스터", en: "East Royal Road → Winchester" } }
+  town_map:
+    - '################################################################'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,,,,,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,#######,,,,#####,,,######,,,,#######,,,#####r,,,,,,,,,,,,,#'
+    - '#,,,,#####,,,r,,,###,,,,r,,,,###,,,,,,r,,,,######,,,,,,###\,,,,#'
+    - '#,r,,####,,^,,,,,,.........,,,,,,,,.......,,,####,,,,,,#,,,\,,,#'
+    - '#,,,,###,,,....O.............L.............,,,###,r,,,,#,,,,\,,#'
+    - '#,,,,##,,,....T........M......x..B....A....,,,###,,,,,,#,,,,#,,#'
+    - '#,,r,###,,.................................,,####,,,,,,#,,,,#,,#'
+    - '#,,,,###,,...P.....x.....O....r.......P....,,####,,r,,,##..##,,#'
+    - '#,,,,##,,,,,,,,.....,,.......,,,,,.....,,,,,,,###,,,,,,,,..,,,,#'
+    - '#,,,r#,,,.............@....N...................................>'
+    - '#,,,,##,,.....x.............................V..##,,,,,,,,..,,,,#'
+    - '#,,,,##,,......r....L....W..L.................###,,,,,,,,..,,,,#'
+    - '#,,,,###,,,,,,,.....,,.......,,,,,.....,,,,,,,###,,,,,,,,..,,,,#'
+    - '#,,,,###,,..xL.................c.......L.....,###,,,,,,,,..,,,,#'
+    - '#,,,,####,,....F.....................H......,,###r,,,,,##..##,,#'
+    - '#,,,,####,,a......c...................O..r..,,,##,,,,,,#,,,,#,,#'
+    - '#,r,,#####,,..^^^^...................^^^^..,,####,,,,,,#,,,,/,,#'
+    - '#,,,,######,,,^^^,,,,,,,,r,.,,,,,,,,,,^^,,#######,r,,,,#,,,/,,,#'
+    - '#,,,,########,,,,r,,,######.###,,,,r,,,,#########,,,,,,#,,/,,,,#'
+    - '#,,r,###########,,,########.#####,,,#############,,,,,,##/,,,,,#'
+    - '#,,,,,,,,,,,r,,,,,,,,,,,,r,.,,,,,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,#'
+    - '#,,,,,,,r,,,,,,,,,,,,r,,,,,.,,,,,,r,,,,,,,,,,,,r,,,,,,,,,,,,,,,#'
+    - '#,,,r,,,,,,,,,,,,r,,,,,,,,,.,,r,,,,,,,,,,,,r,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,/######,,,######\,,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,/,,,,,,,,,,,,,,,,,\,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,#,,,,,,,,,,,,,r,,,#r,,,,,#'
+    - '#,,,r,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,#,,,r,,,,,,,,,,,,,#,,,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,\,,,,,,r,,,,,,,,,,/,r,,,,#'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,\###############/,,,,,,,#'
+    - '#,,,,,r,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#'
+    - '###########################1####################################'
+  wilds_map:
+    - '##############################################################'
+    - '##############################################################'
+    - '##############################################################'
+    - '##############################################################'
+    - '##############################################################'
+    - '##########....*.###...........#####........*##################'
+    - '########...r..g#####....L.......###..##G......################'
+    - '#######.........###..................###.r.....###############'
+    - '######..r........L...#####...........###........##############'
+    - '######....L....x.....#####.........r.g..........##############'
+    - '<........@......................................##############'
+    - '######.........g.................L........X.....#####........#'
+    - '######..................E....................................1'
+    - '######....*.r......x.#####......................#####........#'
+    - '######...............#####............G.........##############'
+    - '######.......r..............r#####.....E........##############'
+    - '######........G..........L...#####....$.........##############'
+    - '######.............X.........#####..............##############'
+    - '#######....x.................#####........gL...###############'
+    - '########......g............r.#####......*.....################'
+    - '##########..................L...............##################'
+    - '##########################...#################################'
+    - '##########################...#################################'
+    - '##########################...#################################'
+    - '##########################...#################################'
+    - '##########################...#################################'
+    - '##########################...#################################'
+    - '#########,,,,,,,,,,,,,,,,,,,,,,,,,,,,/#########\,,,,,,,#######'
+    - '#########,,,,,,,,,,,,,,,,,,,,,,,,,,,/,,,,,,,,,,,\,,,,,,#######'
+    - '#########,,,,,,,,,,,,,,,,,,,,,,r,,,,#,,,,,,,,,,,#,,,,,,#######'
+    - '#########,,,,,,,,,,,r,,,,,,,,,,,,,,,\,,,,,,,,,,,/,,,r,,#######'
+    - '#########,,,,,,r,,,,,,,,,,,,,,,,,,,,,\###,,,###/,,,,,,,#######'
+    - '#########,,,,,,,,,,,,,,,,r,,,,,,,,,,,,,,,,*,,,,,,,,,,,,#######'
+    - '##############################################################'
+
+- id: bruges
+  name: { ko: "브뤼허", en: "Bruges" }
+  tavern_name: { ko: "황금 닻 여관", en: "The Golden Anchor" }
+  wilds_name: { ko: "북해 해안", en: "North Sea Coast" }
+  desc: { ko: "이국 상선과 향신료가 오가는 번화한 플랑드르 무역항", en: "A bustling medieval trade harbor smelling of brine and exotic spices" }
+  specialties: [salt, spices, silk]
+  demands: [iron_ore, timber, coal]
+  gear_stock: [healing_potion, hunter_bow, chainmail, tricorn_hat_gear, wizard_hat_gear, silver_ring_gear, traveler_pack, merchant_pack]
+  monsters: [pirate, sea_serpent]
+  forage_items: [salt, wild_herb]
+  town_exits:
+    - { tile: ">", to_city: bruges, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 북해 해안 (사냥터)", en: "East Gate → North Sea Coast" } }
+    - { tile: "1", to_city: alderbury, to_zone: wilds, spawn_tile: "2", label: { ko: "북문 → 셔우드 숲 (알더베리 방면)", en: "North Gate → Sherwood Wilds (to Alderbury)" } }
+  wilds_exits:
+    - { tile: "<", to_city: bruges, to_zone: town, spawn_tile: ">", label: { ko: "서문 → 브뤼허 항구", en: "West Gate → Bruges Harbor" } }
+    - { tile: "1", to_city: winchester, to_zone: town, spawn_tile: "2", label: { ko: "동쪽 항구길 → 윈체스터", en: "East Causeway → Winchester" } }
+  town_map:
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~1~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~.~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~'
+    - '~~,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~'
+    - '~~,,,~~~~~~~~~~~~~~~~~~~~~~.~~~~~~~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,~~~~~~~~~~~~~~,,,,,,,,.,,,,,,~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,~~~~~~~~~,,,,,,.............,,,,,,~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,~~~~~~,,....O...........L.............,,~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,~~~~,,......T......M.....x..B....A....,,,~~~,,,,,,,#####\,~~~~~~~'
+    - '~~,,,~~~,,...O.............................,,~~~~,,,,,,,,,,,,,\~~~~~~~'
+    - '~~,,,~~~,,,,,..P...L...........L......P...,,,~~~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~,,,,,,x.....................c......,,,,~~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~,,.............@....N...................................======>'
+    - '~~,,,~~~,,,,,.........f..U..f.............,V,,~~~,,,,,x,,,,,,,#~~~~~~~'
+    - '~~,,,~~~,,,,,.............................,,,,,~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~~~,,,,L.......O..........x......L..,,,,~~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~~~,,....D.....................D......,,~~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~~~~,,.....c.....~~==~..........O....,,~~~~,,,,,,,,,,,,,#~~~~~~~'
+    - '~~,,,~~~~~~,,....~~~~~~=====~~~~~.......H.,,~~~~~,,,,,,,,,,L,,#~~~~~~~'
+    - '~~,,,~~~~~~~,,..~~~~~~~=====~~~~~~.......,,~~~~~~,,,,,,,,,,,,,/~~~~~~~'
+    - '~~,,,~~~~~~~~,,^^,,,~~~~~~~~~~~~~~~,,,^^,,~~~~~~~,,,,,,,#####/,~~~~~~~'
+    - '~~,,,~~~~~~~~~~~,,^^,,,,,,,,,,,,,,,^^,,~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~,,,~~~~~~~~~~~~~~~~~~'
+    - '~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~'
+    - '~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~'
+    - '~~,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+  wilds_map:
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~....................~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~.......*.......r.p...........~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~........r.....................x....~~~~~~~~~~,/#######\~~'
+    - '~~~~~~.r...............x................*.......~~~~~~~~~~/,,,,,,,,,\~'
+    - '~~~~~~.........u..p............E................~~~~~~~~~,#,,,,,,,,,#~'
+    - '<=======.@......................~~~.............~~~~~~~~~,\,,,,,,,*,/~'
+    - '~~~~~~...............X.........~~~~~............~~~~~~~~~,,\###,###/,~'
+    - '~~~~~~.........~~~.............~~~~~..........===========............1'
+    - '~~~~~~........~~~~~.............~~~.............~~~~~~~~~,,,,,,,,,,,,~'
+    - '~~~~~~........~~~~~......u......................~~~~~~~~~,,,,,,,,,,,,~'
+    - '~~~~~~..x*.....~~~.................p..x.........~~~~~~~~~,,,,,,,,,,,,~'
+    - '~~~~~~................r.r................$......~~~~~~~~~~,,,,,,,,,,~~'
+    - '~~~~~~...............S.............x............~~~~~~~~~~~,,,,,,,,~~~'
+    - '~~~~~~.......p..................................~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~...................~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~.............~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+    - '~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~'
+
+- id: winchester
+  name: { ko: "윈체스터", en: "Winchester" }
+  tavern_name: { ko: "왕관과 장미 여관", en: "The Crown & Rose" }
+  wilds_name: { ko: "성 알반 지하묘지", en: "St. Alban Catacombs" }
+  desc: { ko: "웅장한 대성당과 귀족 시장이 늘어선 왕국의 옛 수도", en: "The grand royal capital of stone cathedrals and noble markets" }
+  specialties: [gems]
+  demands: [spices, silk, cider]
+  gear_stock: [healing_potion, knight_blade, hunter_bow, arcane_staff, plate_armor, iron_helm_gear, wizard_hat_gear, knight_cape_gear, royal_signet_gear, merchant_pack]
+  monsters: [skeleton, dark_knight]
+  forage_items: [wild_herb, gems]
+  town_exits:
+    - { tile: ">", to_city: winchester, to_zone: wilds, spawn_tile: "<", label: { ko: "동문 → 성 알반 지하묘지", en: "East Gate → St. Alban Catacombs" } }
+    - { tile: "1", to_city: eisenberg, to_zone: wilds, spawn_tile: "1", label: { ko: "북문 → 하르츠 갱도 (아이젠베르크 방면)", en: "North Gate → Harz Mines (to Eisenberg)" } }
+    - { tile: "2", to_city: bruges, to_zone: wilds, spawn_tile: "1", label: { ko: "남문 → 북해 해안 (브뤼허 방면)", en: "South Gate → North Sea Coast (to Bruges)" } }
+  wilds_exits:
+    - { tile: "<", to_city: winchester, to_zone: town, spawn_tile: ">", label: { ko: "서문 → 윈체스터 왕도", en: "West Gate → Winchester Capital" } }
+  town_map:
+    - '###########################1##########################'
+    - '#,,,,,,,,,,,,,,,,,,,,,,,,,,.,,,,,,,,,,,,,,,,,,,,,,,,,#'
+    - '#,,,,^,,,,,,,,,,,,^,,,,,,,,.,,,^,,,,,,,,,,,,^,,,,,,,,#'
+    - '#,,,,,,,,,,,,,^,,,,,,,,,,,,.,,,,,,,,,,,,^,,,,,,,,,,,,#'
+    - '#,,,,~~~~~~~###############.##############~~~~~~~^,,,#'
+    - '#,,,,~~~~~###,,,,,,,,,,,,,,.,,,,,,,,,,,,,###~~~~~,,,,#'
+    - '#,^,,~~~###,,.....#.#.#........#.#.#.......###~~~,,,,#'
+    - '#,,,,~~##,,,...O.............L...............##~~,^,,#'
+    - '#,,,,~##,,,......T......M.....x..B....A......,##~,,,,#'
+    - '#,,^,~#,,,....................................,#~,,,,#'
+    - '#,,,,~#,,,..^.P....^....f.f....^......P..^....,#~,,^,#'
+    - '#,,,,#,,...,,,,.....,,.......,,,,,.....,,,,,...##,,,,#'
+    - '#,,,^#,,.......c......@....N.........................>'
+    - '#,,,,#,,..............f..U..f..............V...##,,,,#'
+    - '#,,,,~#,,.........f.............f.............,#~,,,,#'
+    - '#,,,,~#,,,..L...........................L.....,#~,,,,#'
+    - '#,,,,~##,,,....F.....^...L....^........H.....,##~,,,,#'
+    - '#,,,,~~##,,,..f...a.....~~~~~~........f.....,##~~^,,,#'
+    - '#,,,,~~~##,,..........~~~~~.~~~~............##~~~,,,,#'
+    - '#,^,,~~~~###,,.........~~~~.~~~...........###~~~~,,,,#'
+    - '#,,,,~~~~~###,,f,,,,,,,,,,,.,,,,,,,,,,f,,###~~~~~,^,,#'
+    - '#,,,,~~~~~~~####,,,,,,,,,,,.,,,,,,,,,,####~~~~~~~,,,,#'
+    - '#,,^,~~~~~~~~~~############.###########~~~~~~~~~~,,,,#'
+    - '#,,,,,,,,,,,^,,,,,,,,,,,,^,.,,,,,,,,,,^,,,,,,,,,,,,^,#'
+    - '#,,,,,,,^,,,,,,,,,,,,^,,,,,.,,,,,,^,,,,,,,,,,,,^,,,,,#'
+    - '#,,,,,,/#####,,#####\,,,,,,.,,,,,/#####,,#####\,,,,,,#'
+    - '#,,,,,/,,,,,,,,,,,,,,\,,,,,.,,,,/,,,,,,,,,,,,,,\,,,,,#'
+    - '#,,,,,#,,,f,,,,,,f,,,#,,,,,.,,,,#,,,f,,,,,,f,,,#,,,,,#'
+    - '#,,,,,#,,,,,,,,,,,,,,#,,,,,.,,,,#,,,,,,,,,,,,,,#,,,,,#'
+    - '#,,,,,\,,,f,,,,,,f,,,/,,,,,.,,,,\,,,f,,,,,,f,,,/,,,,,#'
+    - '#,,,,,,\############/,,,,,,.,,,,,\############/,,,,,,#'
+    - '###########################2##########################'
+  wilds_map:
+    - '######################################################'
+    - '######################################################'
+    - '######################################################'
+    - '######################################################'
+    - '######################################################'
+    - '##########....k...............#####........*##########'
+    - '########....E...........L.......###....K......########'
+    - '#######.r.....r.....r.....r.....L.....r..E..r..#######'
+    - '######.....E.........#####......................######'
+    - '######....L..........#####...........k..........######'
+    - '<........@......................................######'
+    - '######.........k.................L.......X......######'
+    - '######.................E.................*......######'
+    - '######....*..........#####.r....................######'
+    - '######............E..#####............K.........######'
+    - '######..r...r.r.....r.....r.....r.....rE....r...######'
+    - '######........K..........L.......E....$.........######'
+    - '######..........L..X............................######'
+    - '#######.r..x..r.....r.....r.....r.....r...k.r..#######'
+    - '########......k............r............*.....########'
+    - '##########..................L...............##########'
+    - '##########################...#########################'
+    - '##########################...#########################'
+    - '##########################...#########################'
+    - '##########..................................##########'
+    - '#######........................................#######'
+    - '#######.../###.###\................/###.###\...#######'
+    - '#######../.........\............../.........\..#######'
+    - '#######..#....E....#..............#....E....#..#######'
+    - '#######..\........./..............\........./..#######'
+    - '#######...\#######/..........*.....\#######/...#######'
+    - '######################################################'
+
+- id: slime
+  symbol: "s"
+  name: { ko: "초원 슬라임", en: "Meadow Slime" }
+  level: 1
+  hp: 28
+  atk: 6
+  def: 1
+  exp: 18
+  min_gold: 6
+  max_gold: 12
+  drops:
+    - { item_id: wild_herb, chance: 0.45 }
+
+- id: wolf
+  symbol: "w"
+  name: { ko: "회색 늑대", en: "Timber Wolf" }
+  level: 2
+  hp: 42
+  atk: 10
+  def: 2
+  exp: 28
+  min_gold: 10
+  max_gold: 18
+  drops:
+    - { item_id: wolf_pelt, chance: 0.65 }
+
+- id: goblin
+  symbol: "g"
+  name: { ko: "광산 고블린", en: "Mine Goblin" }
+  level: 3
+  hp: 58
+  atk: 13
+  def: 4
+  exp: 42
+  min_gold: 16
+  max_gold: 28
+  drops:
+    - { item_id: goblin_dagger, chance: 0.55 }
+    - { item_id: iron_ore, chance: 0.30 }
+
+- id: rock_golem
+  symbol: "G"
+  name: { ko: "바위 골렘", en: "Rock Golem" }
+  level: 4
+  hp: 85
+  atk: 16
+  def: 8
+  exp: 65
+  min_gold: 25
+  max_gold: 40
+  drops:
+    - { item_id: ore_shard, chance: 0.60 }
+
+- id: pirate
+  symbol: "p"
+  name: { ko: "해안 해적", en: "Coast Raider" }
+  level: 4
+  hp: 76
+  atk: 17
+  def: 5
+  exp: 60
+  min_gold: 28
+  max_gold: 48
+  drops:
+    - { item_id: pirate_coin, chance: 0.60 }
+    - { item_id: salt, chance: 0.30 }
+
+- id: sea_serpent
+  symbol: "S"
+  name: { ko: "안개 바다뱀", en: "Mist Serpent" }
+  level: 5
+  hp: 105
+  atk: 21
+  def: 7
+  exp: 85
+  min_gold: 35
+  max_gold: 60
+  drops:
+    - { item_id: spices, chance: 0.45 }
+    - { item_id: pirate_coin, chance: 0.50 }
+
+- id: skeleton
+  symbol: "k"
+  name: { ko: "해골 병사", en: "Crypt Skeleton" }
+  level: 5
+  hp: 96
+  atk: 22
+  def: 8
+  exp: 82
+  min_gold: 32
+  max_gold: 54
+  drops:
+    - { item_id: ancient_ring, chance: 0.40 }
+
+- id: dark_knight
+  symbol: "K"
+  name: { ko: "타락한 흑기사", en: "Dark Knight" }
+  level: 7
+  hp: 145
+  atk: 28
+  def: 12
+  exp: 135
+  min_gold: 65
+  max_gold: 110
+  drops:
+    - { item_id: ancient_ring, chance: 0.70 }
+    - { item_id: gems, chance: 0.35 }
+
+- id: bandit
+  symbol: "b"
+  name: { ko: "교역로 산적", en: "Road Bandit" }
+  level: 3
+  hp: 54
+  atk: 13
+  def: 3
+  exp: 38
+  min_gold: 20
+  max_gold: 35
+  drops:
+    - { item_id: rye_bread, chance: 0.40 }
+    - { item_id: goblin_dagger, chance: 0.35 }
+
+- id: oak_wolf_pelt
+  city_id: alderbury
+  title: { ko: "늑대 가죽 납품", en: "Wolf Pelt Delivery" }
+  desc: { ko: "가죽 장인에게 늑대 가죽 2장을 납품하세요.", en: "Deliver 2 Wolf Pelts to the local tanner." }
+  type: deliver
+  target_id: wolf_pelt
+  required: 2
+  reward_gold: 65
+  reward_exp: 45
+
+- id: oak_slime_hunt
+  city_id: alderbury
+  title: { ko: "숲의 슬라임 소탕", en: "Clear Meadow Slimes" }
+  desc: { ko: "속삭이는 숲의 초원 슬라임 3마리를 처치하세요.", en: "Defeat 3 Meadow Slimes in Whispering Woods." }
+  type: hunt
+  target_id: slime
+  required: 3
+  reward_gold: 55
+  reward_exp: 50
+
+- id: iron_goblin_hunt
+  city_id: eisenberg
+  title: { ko: "갱도 고블린 토벌", en: "Mine Goblin Bounty" }
+  desc: { ko: "버려진 갱도의 광산 고블린 2마리를 처치하세요.", en: "Defeat 2 Mine Goblins in Abandoned Mines." }
+  type: hunt
+  target_id: goblin
+  required: 2
+  reward_gold: 95
+  reward_exp: 80
+
+- id: iron_wheat_supply
+  city_id: eisenberg
+  title: { ko: "광산촌 곡물 조달", en: "Grain for the Miners" }
+  desc: { ko: "아이젠베르크에 곡물 자루 3개를 조달하세요.", en: "Deliver 3 Sacks of Wheat to Eisenberg." }
+  type: deliver
+  target_id: wheat
+  required: 3
+  reward_gold: 110
+  reward_exp: 70
+
+- id: salt_pirate_hunt
+  city_id: bruges
+  title: { ko: "해안 해적 소탕", en: "Coast Raider Bounty" }
+  desc: { ko: "안개 낀 해안의 해적 2명을 처치하세요.", en: "Defeat 2 Coast Raiders on Misty Coast." }
+  type: hunt
+  target_id: pirate
+  required: 2
+  reward_gold: 130
+  reward_exp: 105
+
+- id: salt_iron_supply
+  city_id: bruges
+  title: { ko: "조선소 철광석 납품", en: "Iron for the Shipyard" }
+  desc: { ko: "브뤼허 조선소에 철광석 2개를 납품하세요.", en: "Deliver 2 Iron Ore to Bruges shipyard." }
+  type: deliver
+  target_id: iron_ore
+  required: 2
+  reward_gold: 135
+  reward_exp: 95
+
+- id: crown_crypt_hunt
+  city_id: winchester
+  title: { ko: "흑기사 토벌령", en: "Dark Knight Decree" }
+  desc: { ko: "고대 지하묘지의 타락한 흑기사 1명을 처치하세요.", en: "Defeat 1 Dark Knight in the Ancient Crypts." }
+  type: hunt
+  target_id: dark_knight
+  required: 1
+  reward_gold: 240
+  reward_exp: 180
+
+- id: crown_silk_supply
+  city_id: winchester
+  title: { ko: "왕실 비단 조달", en: "Royal Silk Commission" }
+  desc: { ko: "왕도에 동방 비단 2필을 납품하세요.", en: "Deliver 2 Eastern Silk to Winchester." }
+  type: deliver
+  target_id: silk
+  required: 2
+  reward_gold: 230
+  reward_exp: 140
+
+
+# --- probe scene strings (text.blood) ---
+// Korean text rendering probe: bitmap glyph atlases (assets/ko_atlas_{16,32}.png/json,
+// generated offline by tools/gen_font_atlas.mjs from internal/gfx/assets/font.otf)
+// decoded in Blood via pkg/image and blitted into a 1600x900 software framebuffer.
+namespace blood_phase1;
+
+pub const SCREEN_W: u64 = 1600u64
+pub const SCREEN_H: u64 = 900u64
+pub const SCREEN_BYTES: u64 = 5_760_000u64
+
+pub struct Glyph {
+    pub c: u64,
+    pub x: i64,
+    pub y: i64,
+    pub w: i64,
+    pub h: i64,
+    pub adv: i64,
+}
+
+pub struct Atlas {
+    pub loaded: bool,
+    pub w: i64,
+    pub h: i64,
+    pub pixels: Vec<u8>,
+    pub glyphs: Vec<Glyph>,
+    pub size: i64,
+    pub line_h: i64,
+    pub ascent: i64,
+}
+
+pub fn empty_atlas() -> Atlas {
+    Atlas {
+        loaded: false,
+        w: 0i64,
+        h: 0i64,
+        pixels: Vec.new<u8>(),
+        glyphs: Vec.new<Glyph>(),
+        size: 0i64,
+        line_h: 0i64,
+        ascent: 0i64,
+    }
+}
+
+pub struct TextState {
+    pub a16: Atlas,
+    pub a32: Atlas,
+    pub frame: u64,
+    pub ticks: u64,
+}
+
+pub fn new_text_state() -> TextState {
+    TextState { a16: empty_atlas(), a32: empty_atlas(), frame: 0u64, ticks: 0u64 }
+}
+
+pub fn load_atlas(mut st: TextState, slot: u32, data: [u8], metrics: [u8]) -> u32 {
+    let pixels = Vec.new<u8>()
+    let hdr = try {
+        image.decode_into(data, image.Caps.default(), mut pixels)?
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => return 0u32
+    }
+    let mstr = try {
+        std.text.from_utf8_slice(metrics)?
+    } catch {
+        std.Malformed { .. } => return 0u32
+    }
+    let root = try {
+        std.json.Value.parse(mstr)?
+    } catch {
+        std.json.Bad { .. } => return 0u32
+    }
+    let glyphs = Vec.new<Glyph>()
+    match root.get_view("glyphs") {
+        .Some(gv) => {
+            let n = gv.len()
+            for i in 0..n {
+                match gv.at_view(i) {
+                    .Some(go) => {
+                        glyphs.push(Glyph {
+                            c: j_i64(go, "c", 63i64).to_u64(),
+                            x: j_i64(go, "x", 0i64),
+                            y: j_i64(go, "y", 0i64),
+                            w: j_i64(go, "w", 0i64),
+                            h: j_i64(go, "h", 0i64),
+                            adv: j_i64(go, "adv", 0i64),
+                        })
+                    },
+                    .None => (),
+                }
+            }
+        },
+        .None => (),
+    }
+    let atlas = Atlas {
+        loaded: true,
+        w: hdr.w.to_i64(),
+        h: hdr.h.to_i64(),
+        pixels: move pixels,
+        glyphs: move glyphs,
+        size: j_i64(root, "size", 0i64),
+        line_h: j_i64(root, "lineHeight", 0i64),
+        ascent: j_i64(root, "baseline", 0i64),
+    }
+    let count = atlas.glyphs.len().to_u32()
+    if slot == 0u32 {
+        st.a16 = move atlas
+    } else {
+        st.a32 = move atlas
+    }
+    count
+}
+
+fn find_glyph(a: Atlas, cp: u64) -> i64 {
+    let lo: u64 = 0u64
+    let hi: u64 = a.glyphs.len()
+    while lo < hi {
+        let mid = (lo + hi) / 2u64
+        let gc = a.glyphs[mid].c
+        if gc < cp {
+            lo = mid + 1u64
+        } else {
+            hi = mid
+        }
+    }
+    if lo < a.glyphs.len() && a.glyphs[lo].c == cp {
+        lo.to_i64()
+    } else {
+        -1i64
+    }
+}
+
+fn utf8_next(s: str, at: u64) -> (u64, u64) {
+    let b0 = s.byte(at).to_u64()
+    if b0 < 128u64 {
+        return (b0, at + 1u64)
+    }
+    if b0 >= 224u64 && b0 < 240u64 && at + 2u64 < s.len() + 1u64 && at + 2u64 <= s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let b2 = s.byte(at + 2u64).to_u64()
+        let cp = ((b0 & 15u64) << 12u32) | ((b1 & 63u64) << 6u32) | (b2 & 63u64)
+        return (cp, at + 3u64)
+    }
+    if b0 >= 192u64 && b0 < 224u64 && at + 1u64 < s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let cp = ((b0 & 31u64) << 6u32) | (b1 & 63u64)
+        return (cp, at + 2u64)
+    }
+    if b0 >= 240u64 && at + 3u64 < s.len() {
+        let b1 = s.byte(at + 1u64).to_u64()
+        let b2 = s.byte(at + 2u64).to_u64()
+        let b3 = s.byte(at + 3u64).to_u64()
+        let cp = ((b0 & 7u64) << 18u32) | ((b1 & 63u64) << 12u32) | ((b2 & 63u64) << 6u32) | (b3 & 63u64)
+        return (cp, at + 4u64)
+    }
+    (63u64, at + 1u64)
+}
+
+pub fn glyph_index_for(a: Atlas, cp: u64) -> i64 {
+    let gi = find_glyph(a, cp)
+    if gi >= 0i64 { gi } else { find_glyph(a, 63u64) }
+}
+
+pub fn draw_glyph(mut fb: [u8], a: Atlas, gi: i64, px: i64, py: i64, color: u32) {
+    if gi < 0i64 { return }
+    let g = a.glyphs[gi.to_u64()]
+    let cr = ((color >> 16u32) & 255u32).to_u64()
+    let cg = ((color >> 8u32) & 255u32).to_u64()
+    let cb = (color & 255u32).to_u64()
+    for gy in 0..g.h {
+        let dy = py + gy
+        if dy < 0i64 || dy >= SCREEN_H.to_i64() { continue }
+        for gx in 0..g.w {
+            let dx = px + gx
+            if dx < 0i64 || dx >= SCREEN_W.to_i64() { continue }
+            let si = ((g.y + gy) * a.w + (g.x + gx)) * 4i64
+            let siu = si.to_u64()
+            let al = a.pixels[siu + 3u64].to_u64()
+            if al == 0u64 { continue }
+            let di = ((dy.to_u64() * SCREEN_W + dx.to_u64()) * 4u64)
+            let inv = 255u64 - al
+            let dr = fb[di].to_u64()
+            let dg = fb[di + 1u64].to_u64()
+            let db = fb[di + 2u64].to_u64()
+            fb[di] = ((cr * al + dr * inv + 127u64) / 255u64).to_u8()
+            fb[di + 1u64] = ((cg * al + dg * inv + 127u64) / 255u64).to_u8()
+            fb[di + 2u64] = ((cb * al + db * inv + 127u64) / 255u64).to_u8()
+            fb[di + 3u64] = 255u8
+        }
+    }
+}
+
+// Draws one line (no wrapping; handles '\n'); returns end pen x.
+pub fn draw_text(mut fb: [u8], a: Atlas, text: str, x: i64, y: i64, color: u32) -> i64 {
+    let pen_x = x
+    let pen_y = y
+    let at: u64 = 0u64
+    let lh = if a.line_h > 0i64 { a.line_h } else { 20i64 }
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        if cp == 10u64 {
+            pen_x = x
+            pen_y += lh
+            continue
+        }
+        let gi = glyph_index_for(a, cp)
+        if gi >= 0i64 {
+            let g = a.glyphs[gi.to_u64()]
+            draw_glyph(mut fb, a, gi, pen_x, pen_y, color)
+            pen_x += g.adv
+        } else {
+            pen_x += 8i64
+        }
+    }
+    pen_x
+}
+
+pub fn text_width(a: Atlas, text: str) -> i64 {
+    let w = 0i64
+    let at: u64 = 0u64
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        let gi = glyph_index_for(a, cp)
+        if gi >= 0i64 {
+            w += a.glyphs[gi.to_u64()].adv
+        } else {
+            w += 8i64
+        }
+    }
+    w
+}
+
+pub fn draw_text_wrapped(mut fb: [u8], a: Atlas, text: str, x: i64, y: i64, max_w: i64, color: u32) -> i64 {
+    let lh = if a.line_h > 0i64 { a.line_h } else { 20i64 }
+    let pen_x = x
+    let pen_y = y
+    let at: u64 = 0u64
+    while at < text.len() {
+        let (cp, next) = utf8_next(text, at)
+        at = next
+        if cp == 10u64 {
+            pen_x = x
+            pen_y += lh
+            continue
+        }
+        let gi = glyph_index_for(a, cp)
+        let adv = if gi >= 0i64 { a.glyphs[gi.to_u64()].adv } else { 8i64 }
+        if pen_x > x && pen_x - x + adv > max_w {
+            pen_x = x
+            pen_y += lh
+        }
+        if gi >= 0i64 {
+            draw_glyph(mut fb, a, gi, pen_x, pen_y, color)
+        }
+        pen_x += adv
+    }
+    pen_y + lh
+}
+
+// ---------------------------------------------------------------- shapes
+
+fn fill_rect(mut fb: [u8], x0: i64, y0: i64, w: i64, h: i64, color: u32) {
+    let cr = ((color >> 16u32) & 255u32).to_u8()
+    let cg = ((color >> 8u32) & 255u32).to_u8()
+    let cb = (color & 255u32).to_u8()
+    let x1 = x0 + w
+    let y1 = y0 + h
+    for yy in y0..y1 {
+        if yy < 0i64 || yy >= SCREEN_H.to_i64() { continue }
+        for xx in x0..x1 {
+            if xx < 0i64 || xx >= SCREEN_W.to_i64() { continue }
+            let i = (yy.to_u64() * SCREEN_W + xx.to_u64()) * 4u64
+            fb[i] = cr
+            fb[i + 1u64] = cg
+            fb[i + 2u64] = cb
+            fb[i + 3u64] = 255u8
+        }
+    }
+}
+
+fn fill_bg(mut fb: [u8], color: u32) {
+    let cr = ((color >> 16u32) & 255u32).to_u8()
+    let cg = ((color >> 8u32) & 255u32).to_u8()
+    let cb = (color & 255u32).to_u8()
+    for i in 0..(SCREEN_W * SCREEN_H) {
+        let p = i * 4u64
+        fb[p] = cr
+        fb[p + 1u64] = cg
+        fb[p + 2u64] = cb
+        fb[p + 3u64] = 255u8
+    }
+}
+
+fn panel(mut fb: [u8], x: i64, y: i64, w: i64, h: i64) {
+    fill_rect(mut fb, x, y, w, h, 0x1d1713u32)
+    fill_rect(mut fb, x, y, w, 2i64, 0x6e452au32)
+    fill_rect(mut fb, x, y + h - 2i64, w, 2i64, 0x6e452au32)
+    fill_rect(mut fb, x, y, 2i64, h, 0x6e452au32)
+    fill_rect(mut fb, x + w - 2i64, y, 2i64, h, 0x6e452au32)
+}
+
+// Simple scaled hero silhouette for the 72px (explore) and 240px (combat) contexts.
+fn draw_hero(mut fb: [u8], x0: i64, y0: i64, h: i64, facing: i64) {
+    let u = h / 32i64 // scale unit from a 32px base sprite
+    let s = if u < 1i64 { 1i64 } else { u }
+    // shadow
+    fill_rect(mut fb, x0 + 4i64 * s, y0 + 27i64 * s, 24i64 * s, 3i64 * s, 0x2d241eu32)
+    // boots
+    fill_rect(mut fb, x0 + 9i64 * s, y0 + 22i64 * s, 5i64 * s, 8i64 * s, 0x322218u32)
+    fill_rect(mut fb, x0 + 18i64 * s, y0 + 22i64 * s, 5i64 * s, 8i64 * s, 0x322218u32)
+    // tunic
+    fill_rect(mut fb, x0 + 8i64 * s, y0 + 13i64 * s, 16i64 * s, 11i64 * s, 0x34669cu32)
+    fill_rect(mut fb, x0 + 8i64 * s, y0 + 13i64 * s, 16i64 * s, 3i64 * s, 0x4a82bcu32)
+    fill_rect(mut fb, x0 + 7i64 * s, y0 + 20i64 * s, 18i64 * s, 2i64 * s, 0x7a5828u32)
+    // arms
+    fill_rect(mut fb, x0 + 5i64 * s, y0 + 14i64 * s, 3i64 * s, 9i64 * s, 0x325e8cu32)
+    fill_rect(mut fb, x0 + 24i64 * s, y0 + 14i64 * s, 3i64 * s, 9i64 * s, 0x325e8cu32)
+    // head
+    fill_rect(mut fb, x0 + 10i64 * s, y0 + 5i64 * s, 12i64 * s, 8i64 * s, 0xf0c694u32)
+    fill_rect(mut fb, x0 + 10i64 * s, y0 + 3i64 * s, 12i64 * s, 4i64 * s, 0x5c3e26u32)
+    // eyes
+    let eo = if facing == 2i64 { -1i64 } else if facing == 3i64 { 1i64 } else { 0i64 }
+    fill_rect(mut fb, x0 + (13i64 + eo) * s, y0 + 9i64 * s, 2i64 * s, 2i64 * s, 0x1e1814u32)
+    fill_rect(mut fb, x0 + (18i64 + eo) * s, y0 + 9i64 * s, 2i64 * s, 2i64 * s, 0x1e1814u32)
+}
+
+fn draw_all_text(mut fb: [u8], st: TextState) {
+    let a = st.a16
+    let b = st.a32
+    // Top bar
+    fill_rect(mut fb, 0i64, 0i64, SCREEN_W.to_i64(), 68i64, 0x261e18u32)
+    fill_rect(mut fb, 0i64, 66i64, SCREEN_W.to_i64(), 2i64, 0x6e452au32)
+    let _ = draw_text(mut fb, b, "CONSOLORD — 백조 여관", 28i64, 14i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "체력 120/120   기력 90/90   골드 60G   DAY 1 [낮]", 1010i64, 24i64, 0xece2ccu32)
+
+    // Dialogue panel
+    panel(mut fb, 28i64, 84i64, 904i64, 560i64)
+    let _ = draw_text(mut fb, b, "여관 주인 보린", 56i64, 104i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "알더베리 백조 여관 주인", 56i64, 148i64, 0xb69a72u32)
+    fill_rect(mut fb, 56i64, 176i64, 848i64, 2i64, 0x4a382au32)
+    let mut_yd = draw_text_wrapped(mut fb, a, "어서 오게, 여행자! 백조 여관의 스튜와 시원한 에일이 아직 따뜻하네.", 56i64, 196i64, 840i64, 0xece2ccu32)
+    mut_yd = draw_text_wrapped(mut fb, a, "하룻밤 푹 쉬면 체력과 기력이 온전히 회복되지.", 56i64, mut_yd + 8i64, 840i64, 0xece2ccu32)
+    mut_yd = draw_text_wrapped(mut fb, a, "알더베리의 소식이 궁금하면 카운터로 오게.", 56i64, mut_yd + 8i64, 840i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "대화 1/3", 56i64, 596i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "[E / Space / Enter] 다음 대화    [Esc] 대화 종료", 430i64, 596i64, 0xa8c848u32)
+
+    // Tavern menu panel
+    panel(mut fb, 28i64, 664i64, 904i64, 208i64)
+    let _ = draw_text(mut fb, b, "선술집 메뉴", 56i64, 680i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "[1] 양고기 스튜 18G    [2] 호밀 빵 6G    [R] 숙박 20G    [5] 소문 듣기", 56i64, 728i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "능력치  힘 9  민첩 5  체질 9  지능 3  매력 5", 56i64, 760i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "장비  철검 · 사슬갑옷    소지품  호밀 빵 2 · 회복 물약 1", 56i64, 792i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "퀘스트  쥐 퇴치 (진행 0/5)    저장됨", 56i64, 824i64, 0xa8c848u32)
+
+    // 72px explore context
+    panel(mut fb, 952i64, 84i64, 620i64, 304i64)
+    let _ = draw_text(mut fb, b, "탐험 72px 컨텍스트", 976i64, 100i64, 0xf5c85au32)
+    draw_hero(mut fb, 1000i64, 190i64, 72i64, 1i64)
+    let _ = draw_text(mut fb, a, "여관 주인 보린", 1100i64, 204i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "여관 주인", 1100i64, 232i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "[E] 대화", 1100i64, 266i64, 0xa8c848u32)
+    let _ = draw_text(mut fb, a, "72px 캐릭터 옆 이름표/프롬프트 가독성 확인", 976i64, 336i64, 0xb69a72u32)
+
+    // 240px combat context
+    panel(mut fb, 952i64, 404i64, 620i64, 304i64)
+    let _ = draw_text(mut fb, b, "전투 240px 컨텍스트", 976i64, 420i64, 0xf5c85au32)
+    draw_hero(mut fb, 986i64, 470i64, 224i64, 3i64)
+    let _ = draw_text(mut fb, b, "방패 강타", 1250i64, 486i64, 0xf5c85au32)
+    let _ = draw_text_wrapped(mut fb, a, "1.7배 물리 피해 + 이번 턴 방어력 상승", 1250i64, 536i64, 300i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "적  바위 골렘  체력 85/85", 1250i64, 600i64, 0xb69a72u32)
+    let _ = draw_text(mut fb, a, "치명타! 26", 1250i64, 640i64, 0xe0645au32)
+    let _ = draw_text(mut fb, a, "[1] 공격  [2] 스킬  [3] 방어  [4] 아이템", 976i64, 676i64, 0x88c6d8u32)
+
+    // Atlas facts panel
+    panel(mut fb, 952i64, 724i64, 620i64, 148i64)
+    let _ = draw_text(mut fb, b, "한글 비트맵 아틀라스", 976i64, 740i64, 0xf5c85au32)
+    let _ = draw_text(mut fb, a, "글리프 572개 · 16px/32px PNG 아틀라스", 976i64, 788i64, 0xece2ccu32)
+    let _ = draw_text(mut fb, a, "임의의 새 음절은 아틀라스 재생성 필요", 976i64, 820i64, 0xb69a72u32)
+
+    let _ = a
+}
+
+pub fn render_text_scene(mut fb: [u8], st: TextState, t_ms: u32) {
+    if fb.len() < SCREEN_BYTES {
+        return
+    }
+    fill_bg(mut fb, 0x14110fu32)
+    draw_all_text(mut fb, st)
+    // Dynamic floating combat text (animated with t_ms) to prove per-frame text draws.
+    let bob = ((t_ms / 20u32) % 12u32).to_i64()
+    if st.frame % 2u64 == 0u64 {
+        let _ = draw_text(mut fb, st.a32, "치명타! 26", 1250i64, 640i64 - bob, 0xff7a6au32)
+    }
+    let _ = st.ticks
+}
+
+pub fn bench_text(mut fb: [u8], st: TextState, repeats: u32) {
+    for i in 0..repeats {
+        draw_all_text(mut fb, st)
+    }
+}
+
+// ---------------------------------------------------------------- wasm exports
+
+@export("bp1_new")
+pub fn bp1_new() -> u64 {
+    let s = new_text_state()
+    match std.hot.try_box_new<TextState>(move s) {
+        .Ok(h) => h,
+        .Err(_) => 0u64,
+    }
+}
+
+@export("bp1_load_atlas")
+pub fn bp1_load_atlas(handle: u64, slot: u32, data: [u8], metrics: [u8]) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    let r = load_atlas(mut s, slot, data, metrics)
+    std.hot.box_put<TextState>(handle, move s)
+    r
+}
+
+@export("bp1_tick")
+pub fn bp1_tick(handle: u64, mut fb: [u8], t_ms: u32) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    s.frame += 1u64
+    s.ticks += 1u64
+    render_text_scene(mut fb, s, t_ms)
+    std.hot.box_put<TextState>(handle, move s)
+    s_placeholder()
+}
+
+fn s_placeholder() -> u32 { 1u32 }
+
+@export("bp1_bench_text")
+pub fn bp1_bench_text(handle: u64, mut fb: [u8], repeats: u32) -> u32 {
+    let s = std.hot.box_take<TextState>(handle)
+    bench_text(mut fb, s, repeats)
+    let n = s.a16.glyphs.len().to_u32() + s.a32.glyphs.len().to_u32()
+    std.hot.box_put<TextState>(handle, move s)
+    n
+}
+
+@export("bp1_frames")
+pub fn bp1_frames(handle: u64) -> u64 {
+    let s = std.hot.box_take<TextState>(handle)
+    let r = s.frame
+    std.hot.box_put<TextState>(handle, move s)
+    r
+}
+
+@export("bp1_root")
+pub fn root(flag: u32) -> u32 {
+    if flag == 0x4250_3141u32 {
+        let h = bp1_new()
+        let _ = bp1_load_atlas(h, 0u32, b"", b"")
+        let fb = Vec.filled<u8>(SCREEN_BYTES, 0u8)
+        let _ = bp1_tick(h, mut fb, 0u32)
+        let _ = bp1_bench_text(h, mut fb, 0u32)
+        let _ = bp1_frames(h)
+        // Keep audio probe WASM exports reachable from the same cdylib root.
+        let _ = blood_phase1.bp1_audio_frames(0u32)
+        let abuf = Vec.filled<u8>(16u64, 0u8)
+        let _ = blood_phase1.bp1_audio_synth(mut abuf, 0u32)
+    }
+    0x4250_3141u32
+}

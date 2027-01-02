@@ -1,0 +1,7 @@
+Package {
+    name: "blood_phase1"
+    version: "0.1.0"
+    entry: "blood_phase1.main"
+    deps: [Dep { name: "image", source: .Blood }]
+    ffi: Ffi { symbols: ["bp1_*"] }
+}
