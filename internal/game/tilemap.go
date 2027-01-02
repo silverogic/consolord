@@ -95,7 +95,7 @@ func (e *Engine) LoadCurrentMap() {
 	for y := 0; y < h; y++ {
 		for x := 0; x < len(tiles[y]); x++ {
 			ch := tiles[y][x]
-			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && (ch == 'C' || ch == 'S' || ch == 'D' || ch == 'T' || ch == 'B' || ch == 'p' || ch == 'L' || ch == 'f')) {
+			if ch == '.' || ch == ',' || ch == '#' || IsDiagWallTile(ch) || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && (ch == 'C' || ch == 'S' || ch == 'D' || ch == 'T' || ch == 'B' || ch == 'p' || ch == 'L' || ch == 'f')) {
 				continue
 			}
 			grassNeighbors := 0
@@ -131,7 +131,7 @@ func (e *Engine) LoadCurrentMap() {
 
 func isSolidTile(ch rune) bool {
 	switch ch {
-	case '#', ' ', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't', 'h',
+	case '#', TileDiagSlash, TileDiagBackslash, ' ', '~', '^', '+', '-', '|', ':', 'W', 'L', 'H', 'O', 'F', 't', 'h',
 		'D', 'V', 'U', 'c', 'x', 'y', 'P', 'I', 'r', 'u', 'X', 'E', 'Z', 'p', 'N', 'b':
 		return true
 	default:
