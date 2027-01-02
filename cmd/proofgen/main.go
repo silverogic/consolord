@@ -440,9 +440,21 @@ func main() {
 	tavernFront := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(13, 7))
 	tavernBedroom := renderProofInterior(tavernMap, game.ZoneTavern, propSprites, player(30, 6))
 	chapelSteps := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 6))
+	chapelFront := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 8))
+	chapelBehindBishop := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, player(14, 3))
 	savePNG(filepath.Join(outDir, "composite_player_tavern.png"), tavernFront)
 	savePNG(filepath.Join(outDir, "composite_player_tavern_bedroom.png"), tavernBedroom)
 	savePNG(filepath.Join(outDir, "composite_player_chapel.png"), chapelSteps)
+	savePNG(filepath.Join(outDir, "composite_player_chapel_front.png"), chapelFront)
+	// Chapel P1: bishop on the dais behind the pulpit; player behind vs in front
+	// proves the elevation/Y-sort occlusion order (bishop 146 < pulpit 190 < player).
+	savePNG(filepath.Join(outDir, "layering_chapel_bishop.png"), sideBySide(chapelBehindBishop, chapelSteps, pad))
+	// Bishop actor sheet (240px and 4x) + generated ScreenChapel portrait.
+	// Row 1 = bishop preset (white robe + mitre), Row 2 = bald validation cut
+	// (no hair, no beard, no headgear) per the owner rule.
+	renderChapelBishopSheet(filepath.Join(outDir, "chapel_bishop_sheet_240.png"), 192, 240)
+	renderChapelBishopSheet(filepath.Join(outDir, "chapel_bishop_sheet_4x.png"), 512, 640)
+	savePNG(filepath.Join(outDir, "chapel_bishop_portrait.png"), gfx.RenderChapelBishopPortraitRGBA())
 
 	// Owner validation rule: always include a bald character (HairStyle "bald",
 	// Headgear "none") in proof cuts so silhouette and face visibility are
@@ -459,6 +471,7 @@ func main() {
 	savePNG(filepath.Join(outDir, "bald_idle_down.png"), baldSprite)
 	chapelBald := renderProofInterior(chapelMap, game.ZoneChapel, propSprites, &proofPlayer{tileX: 14, tileY: 6, sprite: baldSprite})
 	savePNG(filepath.Join(outDir, "composite_player_chapel_bald.png"), chapelBald)
+	savePNG(filepath.Join(outDir, "composite_player_chapel_bald_front.png"), renderProofInterior(chapelMap, game.ZoneChapel, propSprites, &proofPlayer{tileX: 14, tileY: 8, sprite: baldSprite}))
 	// Four-direction bald sheet against the dark proof matte for silhouette checks.
 	baldSheet := image.NewRGBA(image.Rect(0, 0, 4*128+pad*5, 160+pad*2))
 	draw.Draw(baldSheet, baldSheet.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x10, 0xFF}), image.Point{}, draw.Src)
@@ -532,6 +545,20 @@ func renderProofInterior(tm *game.TileMap, zone game.ZoneType, propCache map[str
 		layers = append(layers, proofLayer{
 			sp: scaleNN(sp, w, h), footX: prop.FootX, footY: prop.FootY, anchorX: ax,
 		})
+	}
+	// Chapel P1: bishop actor on the dais (marker B), elevated by
+	// ChapelBishopElevationPx and Y-sorted with props/player exactly like the
+	// live explore drawList.
+	if zone == game.ZoneChapel {
+		if place, ok := gfx.ChapelBishopAt(tm); ok {
+			if bsp := gfx.ChapelBishopStillRGBA(gfx.DirDown); bsp != nil {
+				h := gfx.ChapelBishopTargetH
+				w := int(math.Round(float64(bsp.Bounds().Dx()) * h / float64(bsp.Bounds().Dy())))
+				layers = append(layers, proofLayer{
+					sp: scaleNN(bsp, w, int(math.Round(h))), footX: place.FootX, footY: place.GroundY, anchorX: 0.5,
+				})
+			}
+		}
 	}
 	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
 	for _, l := range layers {
@@ -931,6 +958,39 @@ func renderNightSheet(path string) {
 			}
 		}
 		x += cellW[id] * 2
+	}
+	savePNG(path, sheet)
+}
+
+// renderChapelBishopSheet renders the chapel bishop actor in all 4 directions
+// at cellW x cellH (240px and 4x proof cuts), with a second row showing the
+// bald validation cut (no hair, no beard, no headgear).
+func renderChapelBishopSheet(path string, cellW, cellH int) {
+	dirs := []gfx.FacingDir{gfx.DirDown, gfx.DirRight, gfx.DirUp, gfx.DirLeft}
+	const pad, gap = 12, 8
+	w := pad*2 + len(dirs)*cellW + (len(dirs)-1)*gap
+	h := pad*2 + 2*cellH + gap
+	sheet := image.NewRGBA(image.Rect(0, 0, w, h))
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{0x2A, 0x26, 0x22, 0xFF}), image.Point{}, draw.Src)
+	rows := []struct {
+		spec data.AvatarSpec
+		bg   color.RGBA
+	}{
+		{gfx.ChapelBishopAvatar(), color.RGBA{0x36, 0x31, 0x2B, 0xFF}},
+		{gfx.ChapelBishopBaldAvatar(), color.RGBA{0x33, 0x2E, 0x36, 0xFF}},
+	}
+	for ri, row := range rows {
+		for ci, dir := range dirs {
+			still := gfx.RenderAvatarStillRGBA(row.spec, dir)
+			if still == nil {
+				panic("failed to render chapel bishop proof sprite")
+			}
+			scaled := scaleNN(still, cellW, cellH)
+			x := pad + ci*(cellW+gap)
+			y := pad + ri*(cellH+gap)
+			draw.Draw(sheet, image.Rect(x, y, x+cellW, y+cellH), image.NewUniform(row.bg), image.Point{}, draw.Src)
+			blit(sheet, scaled, x, y)
+		}
 	}
 	savePNG(path, sheet)
 }

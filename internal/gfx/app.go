@@ -1442,6 +1442,28 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
+	// Chapel P1: bishop actor on the dais (marker B), Y-sorted with the pulpit
+	// prop and the player. groundY includes the dais elevation so the bishop
+	// (146) draws before the pulpit (190) and the player on the steps (222).
+	if useHDTiles && e.Zone == game.ZoneChapel {
+		if bishop, ok := ChapelBishopAt(e.Map); ok && a.paperdoll != nil {
+			pose := ChapelBishopPose(a.tick)
+			sp := (&PaperDollRenderer{Composer: a.paperdoll, Spec: ChapelBishopAvatar()}).Render(pose)
+			if sp != nil {
+				ratio := float64(HDTilePx) / float64(ui.TileSize)
+				drawList = append(drawList, drawEnt{
+					sp:      sp,
+					targetH: 72,
+					scaleY:  pose.ScaleY,
+					anchorX: 0.5,
+					footX:   float64(innerX) + bishop.FootX - camX*ratio,
+					groundY: float64(innerY) + bishop.GroundY - camY*ratio,
+					id:      "chapel_bishop",
+				})
+			}
+		}
+	}
+
 	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
 
 	shadowLight := DayLight(e.Time)
@@ -1644,20 +1666,28 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 	switch near {
 	case 'T':
-		msg, col = a.i18n.T("prompt.near_tavern"), colGreen
+		if e.Zone == game.ZoneChapel {
+			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
+		} else {
+			msg, col = a.i18n.T("prompt.near_tavern"), colGreen
+		}
 	case 'A':
 		msg, col = a.i18n.T("prompt.near_chapel"), colGreen
 	case 'M':
 		msg, col = a.i18n.T("prompt.near_market"), colGreen
 	case 'B':
-		msg, col = a.i18n.T("prompt.near_board"), colGreen
+		if e.Zone == game.ZoneChapel {
+			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
+		} else {
+			msg, col = a.i18n.T("prompt.near_board"), colGreen
+		}
 	case 'N':
 		if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
 			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
 		}
 	case 'K':
 		if e.Zone == game.ZoneChapel {
-			msg, col = a.i18n.T("prompt.near_altar"), colGreen
+			msg, col = a.i18n.T("prompt.near_bishop"), colGreen
 		} else {
 			msg, col = a.i18n.T("prompt.near_counter"), colGreen
 		}
@@ -2013,6 +2043,21 @@ func (a *App) drawTavern(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, fmt.Sprintf("[6/Esc] %s", a.i18n.T("tavern.leave")), mx, my, maxMenuW, 16, colMuted)
 }
 
+// chapelPortraitID selects the ScreenChapel portrait: the generated bishop
+// portrait first, falling back to the legacy priest portrait when absent.
+func chapelPortraitID(assets *Assets) string {
+	if assets == nil {
+		return ""
+	}
+	if img := assets.Portraits["npc_bishop"]; img != nil {
+		return "npc_bishop"
+	}
+	if img := assets.Portraits["npc_priest"]; img != nil {
+		return "npc_priest"
+	}
+	return ""
+}
+
 func (a *App) drawChapel(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
 	lang := a.i18n.Lang()
@@ -2021,12 +2066,13 @@ func (a *App) drawChapel(screen *ebiten.Image, x, y, w, h int) {
 	a.drawTextClipped(screen, a.i18n.T("chapel.title", city.Name.Get(lang)), x+24, y+20, w-48, 22, colGold)
 	a.drawTextWrapped(screen, a.i18n.T("chapel.greeting"), x+24, y+54, w-48, 16, 22, colCream)
 
-	// Priest 2D dot-art portrait + sanctuary badge
-	if priest := a.assets.Portraits["npc_priest"]; priest != nil {
-		a.drawPortraitBox(screen, priest, x+24, y+112, 160, 160)
-		a.drawTextClipped(screen, a.i18n.Pick("성당 신부", "Chapel Priest"), x+24, y+284, 164, 16, colGold)
-		a.drawTextWrapped(screen, a.i18n.Pick("빛의 축복이 모험가의 앞길을 비추기를.", "May the light guide your footsteps."), x+24, y+308, 180, 14, 20, colMuted)
+	// Bishop 2D dot-art portrait (npc_bishop generated from the P0 bishop
+	// preset) + sanctuary badge, with legacy npc_priest fallback.
+	if key := chapelPortraitID(a.assets); key != "" {
+		a.drawPortraitBox(screen, a.assets.Portraits[key], x+24, y+112, 160, 160)
 	}
+	a.drawTextClipped(screen, a.i18n.T("chapel.bishop_name"), x+24, y+284, 164, 16, colGold)
+	a.drawTextWrapped(screen, a.i18n.T("chapel.bishop_motto"), x+24, y+308, 180, 14, 20, colMuted)
 
 	mx := x + 228
 	maxMenuW := (x + w) - mx - 24
@@ -2034,12 +2080,12 @@ func (a *App) drawChapel(screen *ebiten.Image, x, y, w, h int) {
 
 	drawBox(screen, mx-12, my-10, maxMenuW+8, 74, colPromptBg, colBorder)
 	a.drawTextClipped(screen, fmt.Sprintf("[1] %s", a.i18n.T("chapel.pray")), mx, my, maxMenuW-8, 17, colGreen)
-	a.drawTextWrapped(screen, a.i18n.Pick("제단 앞에서 잠시 기도를 올립니다. (HP +20%, 기력 +25%, 15분 경과)", "Offer a quiet prayer before the altar. (+20% HP, +25% STM, 15 min)"), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
+	a.drawTextWrapped(screen, a.i18n.T("chapel.pray_desc"), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
 	my += 92
 
 	drawBox(screen, mx-12, my-10, maxMenuW+8, 74, colPromptBg, colBorder)
 	a.drawTextClipped(screen, fmt.Sprintf("[2] %s", a.i18n.T("chapel.heal")), mx, my, maxMenuW-8, 17, colCyan)
-	a.drawTextWrapped(screen, a.i18n.Pick(fmt.Sprintf("%dG를 봉헌하고 축복을 받아 체력과 기력을 100%% 회복합니다.", game.ChapelHealCost), fmt.Sprintf("Donate %dG for a full sanctuary blessing restoring 100%% HP and Stamina.", game.ChapelHealCost)), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
+	a.drawTextWrapped(screen, a.i18n.T("chapel.heal_desc", game.ChapelHealCost), mx+12, my+26, maxMenuW-20, 14, 19, colMuted)
 	my += 96
 
 	a.drawTextClipped(screen, fmt.Sprintf("[3/Esc] %s", a.i18n.T("chapel.leave")), mx, my, maxMenuW, 16, colMuted)

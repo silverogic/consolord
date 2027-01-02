@@ -65,7 +65,7 @@ func (e *Engine) ChapelHeal() bool {
 	e.Player.Gold -= ChapelHealCost
 	e.Player.HP = e.Player.MaxHP
 	e.Player.Stamina = e.Player.MaxStamina
-	e.Log(e.I18n.Pick("성당에 15G를 봉헌하고 사제의 축복으로 체력과 기력을 완전히 회복했습니다!", "Donated 15G at the altar. The priest's blessing fully restores HP and Stamina!"))
+	e.Log(e.I18n.Pick("성당에 15G를 봉헌하고 주교의 축복으로 체력과 기력을 완전히 회복했습니다!", "Donated 15G at the pulpit. The bishop's blessing fully restores HP and Stamina!"))
 	return true
 }
 

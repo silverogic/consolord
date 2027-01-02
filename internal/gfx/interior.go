@@ -269,7 +269,17 @@ func RenderHDInteriorFurnishedRGBA(tm *game.TileMap, zone game.ZoneType) *image.
 	if tm == nil {
 		return img
 	}
-	for _, p := range InteriorProps(tm, zone) {
+	// Collect props (and, for the chapel, the P1 bishop actor on the dais) into
+	// one Y-sorted layer list so the pulpit overlaps the bishop's lower body.
+	type furnishedLayer struct {
+		sp      *image.RGBA
+		footX   float64
+		footY   float64
+		anchorX float64
+	}
+	props := InteriorProps(tm, zone)
+	layers := make([]furnishedLayer, 0, len(props)+1)
+	for _, p := range props {
 		raw, err := assetsFS.ReadFile("assets/sprites/props/" + p.ID + ".png")
 		if err != nil {
 			continue
@@ -285,9 +295,25 @@ func RenderHDInteriorFurnishedRGBA(tm *game.TileMap, zone game.ZoneType) *image.
 		if ax <= 0 {
 			ax = 0.5
 		}
-		x0 := int(math.Round(p.FootX - float64(scaled.Bounds().Dx())*ax))
-		y0 := int(math.Round(p.FootY - float64(scaled.Bounds().Dy())))
-		draw.Draw(img, image.Rect(x0, y0, x0+scaled.Bounds().Dx(), y0+scaled.Bounds().Dy()), scaled, image.Point{}, draw.Over)
+		layers = append(layers, furnishedLayer{sp: scaled, footX: p.FootX, footY: p.FootY, anchorX: ax})
+	}
+	if zone == game.ZoneChapel {
+		if place, ok := ChapelBishopAt(tm); ok {
+			if sp := ChapelBishopStillRGBA(DirDown); sp != nil {
+				layers = append(layers, furnishedLayer{
+					sp:      scaleRGBA_NN(sp, ChapelBishopTargetH),
+					footX:   place.FootX,
+					footY:   place.GroundY,
+					anchorX: 0.5,
+				})
+			}
+		}
+	}
+	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
+	for _, l := range layers {
+		x0 := int(math.Round(l.footX - float64(l.sp.Bounds().Dx())*l.anchorX))
+		y0 := int(math.Round(l.footY - float64(l.sp.Bounds().Dy())))
+		draw.Draw(img, image.Rect(x0, y0, x0+l.sp.Bounds().Dx(), y0+l.sp.Bounds().Dy()), l.sp, image.Point{}, draw.Over)
 	}
 	return img
 }

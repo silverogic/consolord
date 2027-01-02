@@ -283,6 +283,49 @@ func P0ExampleNpcSpecs() []NpcSpec {
 	}
 }
 
+// ChapelBishopElevationPx lifts the chapel bishop actor onto the raised dais
+// (D tiles at rows 4..5). The feet rest on the dais top while the actor stays
+// Y-sorted behind the pulpit (share of the 12px riser documented in the chapel
+// redesign plan §2.6).
+const ChapelBishopElevationPx = 12
+
+// ChapelBishopSpec returns the shared chapel bishop actor definition. It reuses
+// the approved P0 "bishop" preset (tall build, light skin, silver hair/beard,
+// white bishop_robe + bishop_mitre) rather than duplicating the look. The actor
+// stands on the dais marker B (14,4), faces down toward the nave, and is lifted
+// by ChapelBishopElevationPx so its feet sit on the dais top.
+func ChapelBishopSpec() NpcSpec {
+	x, y := 14, 4
+	return NpcSpec{
+		ID:       "chapel_bishop",
+		Zone:     "chapel",
+		RoleKey:  "bishop",
+		Preset:   "bishop",
+		Seed:     515151,
+		Name:     LocalizedText{KO: "성당 주교", EN: "Chapel Bishop"},
+		Role:     LocalizedText{KO: "성당 강단의 주교", EN: "Bishop of the Chapel Pulpit"},
+		Placement: NpcPlacement{
+			Zone:        "chapel",
+			TileSymbol:  "B",
+			X:           &x,
+			Y:           &y,
+			PropID:      "chapel_pulpit",
+			ElevationPx: ChapelBishopElevationPx,
+		},
+		Facing:     "down",
+		IdleAnim:   "preach",
+		Services:   []NpcService{{Kind: "chapel"}},
+		PortraitID: "npc_bishop",
+		Portrait:   NpcPortraitSpec{Mode: "auto", Scale: 5, Crop: "bust"},
+	}
+}
+
+// ResolveChapelBishop resolves the shared chapel bishop through the same
+// preset/seed pipeline as the P0 NPC examples.
+func ResolveChapelBishop() (ResolvedNpcSpec, error) {
+	return ResolveNpcSpec(ChapelBishopSpec())
+}
+
 // LookupNpcPreset returns the preset registered under name (linear scan over
 // the fixed ordered table, no map iteration).
 func LookupNpcPreset(name string) (NpcPreset, bool) {

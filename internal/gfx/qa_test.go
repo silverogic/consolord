@@ -452,7 +452,7 @@ func TestAllHDBuildingsPropsAndPortraitsEmbedded(t *testing.T) {
 		checkSprite(fmt.Sprintf("assets/sprites/props/%s.png", id), true)
 	}
 	for _, id := range []string{
-		"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest",
+		"tavern_interior", "npc_innkeeper", "npc_merchant", "npc_guildmaster", "npc_coachman", "npc_priest", "npc_bishop",
 		"npc_miller", "npc_smith", "npc_captain", "npc_scholar",
 	} {
 		checkSprite(fmt.Sprintf("assets/sprites/portraits/%s.png", id), false)
