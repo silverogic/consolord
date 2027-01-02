@@ -858,6 +858,69 @@ pub fn render_outdoor(
     f
 }
 
+/// Flexible outdoor scene used by the playable integration UI: caller supplies
+/// player/NPC draw items in engine coordinates and the time-of-day mode.
+pub fn render_outdoor_ui(
+    mut store: consolord.render_assets.AssetStore,
+    rows: Vec<str>,
+    city: str,
+    display_city: str,
+    zone: u32,
+    view_w: u32,
+    view_h: u32,
+    cam_x: i64,
+    cam_y: i64,
+    time_mode: u32,
+    tick: i64,
+    extra_items: Vec<consolord.render_sprites.DrawItem>,
+) -> consolord.render.Frame {
+    let g = consolord.render_tiles.grid_from_rows(rows, zone)
+    let cave = zone == consolord.render_tiles.ZONE_WILDS && (city == "eisenberg" || city == "winchester")
+    let f = consolord.render.Frame.new(view_w, view_h)
+    consolord.render_tiles.render_outdoor_terrain(mut f, mut store, g, zone, cave, cam_x, cam_y, 0i64, true)
+    let tint = tint_for_time(time_mode)
+    f.mul_tint(tint.0, tint.1, tint.2)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_outdoor_items(mut items, g, display_city, zone)
+    for it in extra_items { items.push(it.clone()) }
+    consolord.render_sprites.draw_items(mut f, mut store, items, time_mode, cam_x, cam_y)
+    if zone == consolord.render_tiles.ZONE_TOWN || zone == consolord.render_tiles.ZONE_WILDS {
+        consolord.render_sprites.draw_motes(mut f, tick, time_mode == consolord.render_sprites.TIME_NIGHT)
+    }
+    f
+}
+
+/// Flexible tavern/chapel interior used by the playable integration UI.
+pub fn render_interior_ui(
+    mut store: consolord.render_assets.AssetStore,
+    zone: u32,
+    view_w: u32,
+    view_h: u32,
+    cam_x: i64,
+    cam_y: i64,
+    time_mode: u32,
+    tick: i64,
+    extra_items: Vec<consolord.render_sprites.DrawItem>,
+) -> consolord.render.Frame {
+    let g = if zone == consolord.render_tiles.ZONE_TAVERN {
+        consolord.render_tiles.grid_tavern()
+    } else {
+        consolord.render_tiles.grid_chapel()
+    }
+    let f = consolord.render.Frame.new(view_w, view_h)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_interior_items(mut items, g, zone)
+    for it in extra_items { items.push(it.clone()) }
+    if zone == consolord.render_tiles.ZONE_TAVERN {
+        render_tavern_shell(mut f, mut store, g, items, cam_x, cam_y)
+    } else {
+        render_chapel_shell(mut f, mut store, g, items, cam_x, cam_y)
+    }
+    consolord.render_sprites.draw_items(mut f, mut store, items, time_mode, cam_x, cam_y)
+    let _ = tick
+    f
+}
+
 pub fn render_alderbury_town(mut store: consolord.render_assets.AssetStore, rows: Vec<str>, view_w: u32, view_h: u32, cam_x: i64, cam_y: i64, time_mode: u32, tick: i64) -> consolord.render.Frame {
     render_outdoor(mut store, rows, "alderbury", consolord.render_tiles.ZONE_TOWN, view_w, view_h, cam_x, cam_y, time_mode, tick, true, true, true)
 }

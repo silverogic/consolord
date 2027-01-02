@@ -850,12 +850,89 @@ test "core save load roundtrip preserves mutable state" {
 // 7. Golden fixture harness (results JSON; full verifier run in proof/)
 // ---------------------------------------------------------------------------
 
-test "core golden fixtures produce results for every case" {
-    let (tavern, town, rules) = consolord.core_harness.run_all_golden()?
+fn json_nodes_equal(a: std.json.DocNode, b: std.json.DocNode) -> bool {
+    if a.is_object() && b.is_object() {
+        let count: u64 = 0u64
+        let it = a.fields()
+        while it.next(a) is .Some(f) {
+            let k = f.key_str()
+            let av = match a.get(k.clone()) { .Some(v) => v, .None => return false }
+            let bv = match b.get(k) { .Some(v) => v, .None => return false }
+            if !json_nodes_equal(av, bv) { return false }
+            count += 1u64
+        }
+        return count == b.len()
+    }
+    if a.is_array() && b.is_array() {
+        if a.len() != b.len() { return false }
+        let i: u64 = 0u64
+        while i < a.len() {
+            let av = match a.at(i) { .Some(v) => v, .None => return false }
+            let bv = match b.at(i) { .Some(v) => v, .None => return false }
+            if !json_nodes_equal(av, bv) { return false }
+            i += 1u64
+        }
+        return true
+    }
+    if a.is_number() && b.is_number() {
+        let af = a.as_f64() ?? 0.0
+        let bf = b.as_f64() ?? 0.0
+        let d = af - bf
+        let ad = if d < 0.0 { -d } else { d }
+        return ad < 0.000001
+    }
+    if a.is_str() && b.is_str() {
+        return a.as_str() == b.as_str()
+    }
+    if a.is_bool() && b.is_bool() {
+        return a.as_bool() == b.as_bool()
+    }
+    if a.is_null() && b.is_null() { return true }
+    false
+}
+
+fn verify_golden_results(fixture_json: str, results_json: str) -> u64 fails { std.Malformed } {
+    let fd = std.json.Doc.parse(fixture_json) catch { _ => fail std.Malformed { at: 0 } }
+    let rd = std.json.Doc.parse(results_json) catch { _ => fail std.Malformed { at: 0 } }
+    let froot = fd.root()
+    let rroot = rd.root()
+    let cases = match froot.get("cases") { .Some(c) => c, .None => fail std.Malformed { at: 0 } }
+    let results = match rroot.get("results") { .Some(r) => r, .None => fail std.Malformed { at: 0 } }
+    assert cases.len() == results.len()
+    let mut_matched: u64 = 0u64
+    let ri: u64 = 0u64
+    while ri < results.len() {
+        let entry = match results.at(ri) { .Some(v) => v, .None => fail std.Malformed { at: 0 } }
+        let cid = match entry.get("case_id") { .Some(v) => match v.as_str() { .Some(s) => s, .None => fail std.Malformed { at: 0 } }, .None => fail std.Malformed { at: 0 } }
+        let got = match entry.get("result") { .Some(v) => v, .None => fail std.Malformed { at: 0 } }
+        let found = false
+        let ci: u64 = 0u64
+        while ci < cases.len() {
+            if cases.at(ci) is .Some(fc) {
+                let fcid = match fc.get("case_id") { .Some(v) => match v.as_str() { .Some(s) => s, .None => "" }, .None => "" }
+                if fcid == cid {
+                    found = true
+                    let expected = match fc.get("expected") { .Some(v) => v, .None => fail std.Malformed { at: 0 } }
+                    if !json_nodes_equal(expected, got) {
+                        fail std.Malformed { at: 0 }
+                    }
+                    break
+                }
+            }
+            ci += 1u64
+        }
+        if !found { fail std.Malformed { at: 0 } }
+        mut_matched += 1u64
+        ri += 1u64
+    }
+    mut_matched
+}
+
+test "golden v1 tavern + town movement fixtures (12 cases)" {
+    let tavern = consolord.core_harness.run_movement_results(consolord.embedded.tavern_movement_json(), "tavern", "")?
+    let town = consolord.core_harness.run_movement_results(consolord.embedded.town_movement_json(), "town", "alderbury")?
     assert count_contains(tavern, "\"case_id\"") == 11
     assert count_contains(town, "\"case_id\"") == 1
-    assert count_contains(rules, "\"case_id\"") == 47
-    // Spot-check critical semantic outcomes against the committed expectations.
     assert tavern.contains("\"note\":\"dialogue:tavern_keeper_alderbury\"")
     assert tavern.contains("\"note\":\"sit:tavern:4,5\"")
     assert tavern.contains("\"note\":\"trigger:zone:town\"")
@@ -864,12 +941,34 @@ test "core golden fixtures produce results for every case" {
     assert town.contains("\"note\":\"trigger:zone:tavern\"")
     assert town.contains("\"note\":\"trigger:vitals\"")
     assert town.contains("\"hunger\":97")
+    assert verify_golden_results(consolord.embedded.tavern_movement_json(), tavern)? == 11u64
+    assert verify_golden_results(consolord.embedded.town_movement_json(), town)? == 1u64
+}
+
+test "golden v1 catalog_rules fixture (47 cases)" {
+    let rules = consolord.core_harness.run_catalog_rules_results(consolord.embedded.catalog_rules_json())?
+    assert count_contains(rules, "\"case_id\"") == 47
     assert rules.contains("\"case_id\":\"skill_mage_sword_blocked\"")
     assert rules.contains("\"block_reason\":\"magic_weapon_required\"")
     assert rules.contains("\"effect_mult\":0.74375")
     assert rules.contains("\"misfit_logged\":true")
-    // Ensure outputs are valid JSON documents.
-    let _d1 = std.json.Doc.parse(tavern) catch { _ => fail std.Malformed { at: 0 } }
-    let _d2 = std.json.Doc.parse(town) catch { _ => fail std.Malformed { at: 0 } }
-    let _d3 = std.json.Doc.parse(rules) catch { _ => fail std.Malformed { at: 0 } }
+    assert verify_golden_results(consolord.embedded.catalog_rules_json(), rules)? == 47u64
+}
+
+test "golden v2 town_interaction fixture (35 cases)" {
+    let ti = consolord.core_harness.run_town_interaction_results(consolord.embedded.town_interaction_json())?
+    assert count_contains(ti, "\"case_id\"") == 35
+    assert ti.contains("\"city\":\"alderbury\"")
+    assert ti.contains("\"note\":\"dialogue:tavern_keeper_alderbury\"")
+    assert ti.contains("\"note\":\"sit:chapel:4,9\"")
+    assert verify_golden_results(consolord.embedded.town_interaction_json(), ti)? == 35u64
+}
+
+test "golden v2 rules_extended fixture (17 cases)" {
+    let re = consolord.rules_extended.run_rules_extended_results(consolord.embedded.rules_extended_json())?
+    assert count_contains(re, "\"case_id\"") == 17
+    assert re.contains("\"case_id\":\"combat_grind_slime_level_up\"")
+    assert re.contains("\"case_id\":\"save_roundtrip_knight\"")
+    assert re.contains("\"case_id\":\"economy_prices_merchant\"")
+    assert verify_golden_results(consolord.embedded.rules_extended_json(), re)? == 17u64
 }

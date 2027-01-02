@@ -1,0 +1,12 @@
+﻿ok   tavern_spawn_walk_open_floor
+ok   tavern_table_chair_blocked
+ok   tavern_bar_counter_K_solid
+ok   tavern_keeper_dialogue_across_counter
+ok   tavern_counter_screen_via_K
+ok   tavern_sit_stand_chair
+ok   tavern_side_room_and_bed_rest
+ok   tavern_partition_wall_blocked
+ok   tavern_exit_return_town
+ok   tavern_planter_f_walkable
+ok   tavern_props_blocked
+tavern_movement_cases: 11 cases, 0 failures

@@ -26,6 +26,8 @@ const sources = [
   ['TOWN_MOVEMENT_JSON', 'docs/BLOOD_PORT_SPECS/golden/town_movement_cases.json'],
   ['CATALOG_RULES_JSON', 'docs/BLOOD_PORT_SPECS/golden/catalog_rules_cases.json'],
   ['CATALOG_EXPORT_JSON', 'docs/BLOOD_PORT_SPECS/golden/catalog_export.json'],
+  ['TOWN_INTERACTION_JSON', 'docs/BLOOD_PORT_SPECS/golden/town_interaction_cases.json'],
+  ['RULES_EXTENDED_JSON', 'docs/BLOOD_PORT_SPECS/golden/rules_cases_extended.json'],
 ];
 
 function escape(s) {

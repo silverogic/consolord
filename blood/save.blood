@@ -447,6 +447,15 @@ pub fn consolord.game.Engine.apply_save_json(mut e: consolord.game.Engine, text:
     }
 }
 
+pub fn load_save_opt(
+    move cat: consolord.data.Catalog,
+    move bundle: consolord.i18n.Bundle,
+    text: str,
+) -> Option<consolord.game.Engine> {
+    let loaded = consolord.save.load_save(cat, bundle, text) catch { _ => return .None }
+    .Some(loaded)
+}
+
 pub fn load_save(
     move cat: consolord.data.Catalog,
     move bundle: consolord.i18n.Bundle,

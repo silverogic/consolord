@@ -112,6 +112,65 @@ pub fn bd_text_input(handle: u64, cp: u32) -> u32 {
     if ok { 1u32 } else { 0u32 }
 }
 
+/// Debug/proof state inspection: 0 x, 1 y, 2 zone(0 town 1 wilds 2 tavern 3 chapel),
+/// 3 day, 4 day_minutes, 5 gold, 6 hp, 7 max_hp, 8 level, 9 exp, 10 stamina,
+/// 11 UI screen, 12 engine screen code (0 explore 1 dialogue 2 combat 3 tavern
+/// 4 market 5 chapel 6 board 7 other), 13 sitting, 14 has_save, 15 enemy_hp,
+/// 16 city idx, 17 facing (0 down 1 up 2 left 3 right), 18 class idx, 19 hunger.
+@export("bd_state_int")
+pub fn bd_state_int(handle: u64, field: u32) -> i64 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    let mut_v: i64 = 0
+    if field == 0u32 { mut_v = s.eng.map.player_x }
+    else if field == 1u32 { mut_v = s.eng.map.player_y }
+    else if field == 2u32 {
+        if s.eng.zone == "wilds" { mut_v = 1 } else if s.eng.zone == "tavern" { mut_v = 2 } else if s.eng.zone == "chapel" { mut_v = 3 }
+    } else if field == 3u32 { mut_v = s.eng.day }
+    else if field == 4u32 { mut_v = s.eng.day_minutes }
+    else if field == 5u32 { mut_v = s.eng.player.gold }
+    else if field == 6u32 { mut_v = s.eng.player.hp }
+    else if field == 7u32 { mut_v = s.eng.player.max_hp }
+    else if field == 8u32 { mut_v = s.eng.player.level }
+    else if field == 9u32 { mut_v = s.eng.player.exp }
+    else if field == 10u32 { mut_v = s.eng.player.stamina }
+    else if field == 11u32 { mut_v = s.screen }
+    else if field == 12u32 {
+        if s.eng.screen == "explore" { mut_v = 0 }
+        else if s.eng.screen == "dialogue" { mut_v = 1 }
+        else if s.eng.screen == "combat" { mut_v = 2 }
+        else if s.eng.screen == "tavern" { mut_v = 3 }
+        else if s.eng.screen == "market" { mut_v = 4 }
+        else if s.eng.screen == "chapel" { mut_v = 5 }
+        else if s.eng.screen == "board" { mut_v = 6 }
+        else { mut_v = 7 }
+    } else if field == 13u32 { mut_v = if s.eng.is_sitting() { 1 } else { 0 } }
+    else if field == 14u32 { mut_v = if s.has_save { 1 } else { 0 } }
+    else if field == 15u32 { mut_v = s.eng.combat.enemy_hp }
+    else if field == 16u32 { mut_v = s.city_idx }
+    else if field == 17u32 {
+        if s.eng.facing == "up" { mut_v = 1 } else if s.eng.facing == "left" { mut_v = 2 } else if s.eng.facing == "right" { mut_v = 3 }
+    } else if field == 18u32 { mut_v = s.class_idx }
+    else if field == 19u32 { mut_v = s.eng.player.hunger }
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    mut_v
+}
+
+@export("bd_save_now")
+pub fn bd_save_now(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.do_save()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    1u32
+}
+
+@export("bd_load_now")
+pub fn bd_load_now(handle: u64) -> u32 {
+    let s = std.hot.box_take<consolord.ui_screens.UiState>(handle)
+    s.do_load()
+    std.hot.box_put<consolord.ui_screens.UiState>(handle, move s)
+    1u32
+}
+
 // Keep-alive anchor: a cdylib rooted at one function keeps only what it reaches,
 // so every JS-facing export is referenced here behind an unlikely flag.
 @export("bd_root")
@@ -129,6 +188,9 @@ pub fn root(flag: u32) -> u32 {
             let _ = bd_audio_status(h)
             let _ = bd_status(h)
             let _ = bd_text_input(h, 65u32)
+            let _ = bd_state_int(h, 0u32)
+            let _ = bd_save_now(h)
+            let _ = bd_load_now(h)
         }
     }
     0x4244_5549u32
