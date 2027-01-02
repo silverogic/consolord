@@ -32,10 +32,12 @@ func (e *Engine) CurrentMonster() (data.MonsterDef, bool) {
 	return m, ok
 }
 
-func (e *Engine) CombatAttack() {
+// CombatAttack performs a normal attack. It reports false when no combat action
+// occurred so callers can skip attack motion/sound/FX.
+func (e *Engine) CombatAttack() bool {
 	mon, ok := e.CurrentMonster()
 	if !ok {
-		return
+		return false
 	}
 	e.Combat.Defending = false
 	e.Combat.TempDefBuff = 0
@@ -57,30 +59,36 @@ func (e *Engine) CombatAttack() {
 
 	if e.Combat.EnemyHP <= 0 {
 		e.handleCombatVictory(mon)
-		return
+		return true
 	}
 	e.enemyTurn(mon)
+	return true
 }
 
-func (e *Engine) CombatSkill() {
+// CombatSkill performs the class skill. It reports false when the skill was
+// blocked (no magic weapon for a magic skill, or not enough stamina) so callers
+// skip attack motion/sound/FX and only show the log message.
+func (e *Engine) CombatSkill() bool {
 	mon, ok := e.CurrentMonster()
 	if !ok {
-		return
+		return false
 	}
 	skill := e.CurrentClass().Skill
 	if skill.Magic && !e.EquippedWeaponMagicCapable() {
 		e.Log(e.I18n.T("msg.no_magic_weapon"))
-		return
+		return false
 	}
 	if e.Player.Stamina < skill.StaminaCost {
 		e.Log(e.I18n.T("msg.not_enough_stm", skill.StaminaCost))
-		return
+		return false
 	}
 	e.Player.Stamina -= skill.StaminaCost
 	e.Combat.Defending = false
-	e.Combat.TempDefBuff = skill.DefBoost
+	effectMult := e.SkillEffectMultiplier()
+	defBoost := int(math.Round(float64(skill.DefBoost) * effectMult))
+	e.Combat.TempDefBuff = defBoost
 
-	raw := int(math.Round(float64(e.PlayerATK()) * skill.Multiplier))
+	raw := int(math.Round(float64(e.PlayerATK()) * skill.Multiplier * effectMult))
 	def := mon.DEF
 	if skill.IgnoreDef {
 		def = 0
@@ -89,16 +97,20 @@ func (e *Engine) CombatSkill() {
 	e.Combat.EnemyHP = max(0, e.Combat.EnemyHP-dmg)
 
 	extra := ""
-	if skill.DefBoost > 0 {
+	if defBoost > 0 {
 		extra = e.I18n.Pick("(DEF 상승)", "(DEF UP)")
 	}
 	e.Log(e.I18n.T("msg.skill_hit", skill.Name.Get(e.I18n.Lang()), mon.Name.Get(e.I18n.Lang()), dmg, extra))
+	if effectMult < 1.0-1e-9 {
+		e.Log(e.I18n.T("msg.misfit_skill", skill.Name.Get(e.I18n.Lang()), int(math.Round(effectMult*100))))
+	}
 
 	if e.Combat.EnemyHP <= 0 {
 		e.handleCombatVictory(mon)
-		return
+		return true
 	}
 	e.enemyTurn(mon)
+	return true
 }
 
 func (e *Engine) CombatDefend() {

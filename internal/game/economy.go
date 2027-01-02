@@ -193,6 +193,7 @@ func (e *Engine) EquipItem(itemID string) {
 		e.RemoveItem(itemID, 1)
 		e.Player.ArmorID = itemID
 		e.Log(e.I18n.T("msg.equipped", it.Name.Get(e.I18n.Lang())))
+		e.logArmorFit(it)
 	case data.ItemBag:
 		e.RemoveItem(itemID, 1)
 		e.Player.BagID = itemID

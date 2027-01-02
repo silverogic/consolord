@@ -409,6 +409,12 @@ func (a *App) drawInventory(screen *ebiten.Image, x, y, w, h int) {
 				}
 				diffTxt += fmt.Sprintf("  |  %s %d%%%s",
 					a.i18n.Pick("직업 적성", "Class fit"), fit, magicTag)
+			} else if sel.Type == data.ItemArmor {
+				fit := int(math.Round(e.ArmorFitMultiplier(sel.ID) * 100))
+				diffTxt += fmt.Sprintf("  |  %s %s  %s %d%%",
+					armorClassLabel(sel.AClass, a.i18n.Lang() == "ko"),
+					a.i18n.Pick("방어구", "armor"),
+					a.i18n.Pick("직업 적성", "class fit"), fit)
 			}
 			diffCol := colGreen
 			if dATK+dDEF+dCarry < 0 {
@@ -452,6 +458,28 @@ func formatItemStats(it data.ItemDef) string {
 		s += fmt.Sprintf("FOOD+%d ", it.Hunger)
 	}
 	return s
+}
+
+func armorClassLabel(aclass string, ko bool) string {
+	switch aclass {
+	case "cloth":
+		if ko {
+			return "천"
+		}
+		return "Cloth"
+	case "light":
+		if ko {
+			return "가벼움"
+		}
+		return "Light"
+	case "heavy":
+		if ko {
+			return "중갑"
+		}
+		return "Heavy"
+	default:
+		return aclass
+	}
 }
 
 func itemTypeTag(t data.ItemType, ko bool) string {

@@ -67,6 +67,10 @@ type ClassDef struct {
 	// of that weapon's ATK this class can use effectively (1.0 = perfect fit).
 	WeaponFit        map[string]float64 `yaml:"weapon_fit"`
 	WeaponFitDefault float64            `yaml:"weapon_fit_default"` // fallback for unlisted weapon classes
+	// ArmorFit maps armor classes (cloth/light/heavy) to the fraction of that
+	// armor's DEF (and a mild skill-effect share) this class can use (1.0 = perfect).
+	ArmorFit        map[string]float64 `yaml:"armor_fit"`
+	ArmorFitDefault float64            `yaml:"armor_fit_default"` // fallback for unlisted armor classes
 }
 
 // WeaponFitFor returns the ATK multiplier this class gets from a weapon of the
@@ -81,6 +85,22 @@ func (c ClassDef) WeaponFitFor(wclass string) float64 {
 	}
 	if c.WeaponFitDefault > 0 {
 		return c.WeaponFitDefault
+	}
+	return 0.5
+}
+
+// ArmorFitFor returns the DEF/effect multiplier this class gets from an armor of
+// the given armor class. A class with no armor_fit table treats every armor as a
+// perfect fit (1.0); a missing entry inside a table uses ArmorFitDefault.
+func (c ClassDef) ArmorFitFor(aclass string) float64 {
+	if c.ArmorFit == nil {
+		return 1.0
+	}
+	if f, ok := c.ArmorFit[aclass]; ok {
+		return f
+	}
+	if c.ArmorFitDefault > 0 {
+		return c.ArmorFitDefault
 	}
 	return 0.5
 }
@@ -119,6 +139,7 @@ type ItemDef struct {
 	AvatarPart string        `yaml:"avatar_part"` // maps equipped item to Paper-Doll visual layer ID
 	WClass     string        `yaml:"wclass"`      // weapon class: sword/dagger/bow/staff (weapons only)
 	Magic      bool          `yaml:"magic"`       // weapon can channel magic (staff/wand-type)
+	AClass     string        `yaml:"aclass"`      // armor class: cloth/light/heavy (armor only)
 }
 
 type ExitDef struct {
