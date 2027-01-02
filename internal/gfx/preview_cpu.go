@@ -269,9 +269,14 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	// Hybrid Option B path: when YAML recipes exist for the 6 body-hugging slots
 	// (top/bottom/full_body/gloves/shoes/cape), render them directly on the body_pose
 	// skeleton and attach the 4 silhouette-distinct PNGs (hat/weapon/shield) via sockets.
-	if len(resolveEquippedRecipes(spec)) > 0 {
+	recipes := resolveEquippedRecipes(spec)
+	_, hasCapeRecipe := recipes[SlotCape]
+	if len(recipes) > 0 {
 		if dir == DirUp {
 			blit(weaponImg, image.Rectangle{}, weapDX+fit.WeaponX, weapDY+fit.WeaponY, color.RGBA{}, false)
+		} else if !hasCapeRecipe {
+			// Preserve legacy back/cape PNG layers when the hybrid path has no cape recipe.
+			blitScaled(backImg, image.Rectangle{}, backDX, backDY+fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, cx, float64(LegacyWearableSockets.NeckY), color.RGBA{}, false, false)
 		}
 		equippedBody := RenderEquippedBodyCPU(spec, pose, charSpec, headWear.HideHeadBase)
 		blit(equippedBody, image.Rectangle{}, 0, 0, color.RGBA{}, false)
@@ -358,7 +363,7 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	}
 
 	// 6. Legacy fallback cape in DirUp (procedural cape already rendered on top inside RenderEquippedBodyCPU)
-	if dir == DirUp && len(resolveEquippedRecipes(spec)) == 0 {
+	if dir == DirUp && !hasCapeRecipe {
 		blitScaled(backImg, image.Rectangle{}, backDX, backDY+fit.BackY, fit.OutfitScaleX, fit.OutfitScaleY, cx, float64(LegacyWearableSockets.NeckY), color.RGBA{}, false, true)
 	}
 

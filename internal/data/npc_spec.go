@@ -443,6 +443,9 @@ func mergeExplicitAvatar(dst *AvatarSpec, src AvatarSpec) {
 	if src.Weapon != "" {
 		dst.Weapon = src.Weapon
 	}
+	if src.Boots != "" {
+		dst.Boots = src.Boots
+	}
 }
 
 func canonicalAvatarString(a AvatarSpec) string {
@@ -464,6 +467,9 @@ func canonicalAvatarString(a AvatarSpec) string {
 		"head=" + a.Head,
 		"hair_color=" + a.HairColor,
 		"weapon=" + a.Weapon,
+	}
+	if a.Boots != "" {
+		fields = append(fields, "boots="+a.Boots)
 	}
 	return strings.Join(fields, "|")
 }

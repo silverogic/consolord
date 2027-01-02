@@ -382,6 +382,7 @@
   base_price: 30
   weight: 1
   def: 1
+  avatar_part: archer_boots
 
 - id: steel_greaves_gear
   aliases: [그리브, 강철부츠]
@@ -391,6 +392,7 @@
   base_price: 90
   weight: 1
   def: 4
+  avatar_part: knight_boots
 
 - id: silver_ring_gear
   aliases: [은반지, 반지]

@@ -536,13 +536,15 @@ func resolveEquippedRecipes(avatar data.AvatarSpec) map[EquipmentSlot]data.GearR
 	loadout := ResolveLoadoutFromAvatarSpec(avatar)
 	out := make(map[EquipmentSlot]data.GearRecipe)
 
-	lookup := func(slot EquipmentSlot, id string) {
+	lookup := func(slot EquipmentSlot, id string) bool {
 		if id == "" {
-			return
+			return false
 		}
 		if r, ok := book.ByID[id]; ok {
 			out[slot] = r
+			return true
 		}
+		return false
 	}
 
 	lookup(SlotCape, loadout.Get(SlotCape))
@@ -552,27 +554,14 @@ func resolveEquippedRecipes(avatar data.AvatarSpec) map[EquipmentSlot]data.GearR
 		lookup(SlotTop, loadout.Get(SlotTop))
 		lookup(SlotBottom, loadout.Get(SlotBottom))
 	}
-
-	// Class-matched gloves & shoes recipes
-	switch avatar.Outfit {
-	case "knight_plate":
-		lookup(SlotGloves, "knight_gauntlets")
-		lookup(SlotShoes, "knight_boots")
-	case "archer_tunic":
-		lookup(SlotGloves, "archer_gloves")
-		lookup(SlotShoes, "archer_boots")
-	case "merchant_coat":
-		lookup(SlotGloves, "merchant_gloves")
-		lookup(SlotShoes, "merchant_boots")
-	case "mage_robe", "scholar_robe":
-		lookup(SlotGloves, "mage_gloves")
-		lookup(SlotShoes, "mage_boots")
-	case "bishop_robe":
-		lookup(SlotGloves, "bishop_gloves")
-		lookup(SlotShoes, "bishop_boots")
-	case "tavern_overalls":
-		lookup(SlotShoes, "commoner_boots")
+	// Bindings drive gloves & shoes; explicit equipped boots override the default.
+	lookup(SlotGloves, loadout.Get(SlotGloves))
+	if avatar.Boots != "" {
+		if lookup(SlotShoes, avatar.Boots) {
+			return out
+		}
 	}
+	lookup(SlotShoes, loadout.Get(SlotShoes))
 	return out
 }
 

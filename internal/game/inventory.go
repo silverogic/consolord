@@ -149,6 +149,9 @@ func (e *Engine) syncAppearanceSlot(slot EquipSlot) {
 	if slot != SlotWeapon {
 		a.Weapon = old.Weapon
 	}
+	if slot != SlotBoots {
+		a.Boots = old.Boots
+	}
 }
 
 // SyncHeadSlotFromAvatar aligns Player.HeadID with the avatar's chosen headgear part
@@ -168,7 +171,7 @@ func (e *Engine) SyncHeadSlotFromAvatar() {
 	}
 }
 
-// SyncAvatarFromEquipment updates Player.Avatar visual layers (Head, Outfit, Weapon, Back)
+// SyncAvatarFromEquipment updates Player.Avatar visual layers (Head, Outfit, Weapon, Back, Boots)
 // to reflect all currently equipped wearable items in real time.
 func (e *Engine) SyncAvatarFromEquipment() {
 	e.Player.Avatar = e.Player.Avatar.Appearance()
@@ -205,6 +208,14 @@ func (e *Engine) SyncAvatarFromEquipment() {
 		}
 	} else {
 		e.Player.Avatar.Back = ""
+	}
+
+	if e.Player.BootsID != "" {
+		if it, ok := e.Cat.ItemByID[e.Player.BootsID]; ok && it.AvatarPart != "" {
+			e.Player.Avatar.Boots = it.AvatarPart
+		}
+	} else {
+		e.Player.Avatar.Boots = ""
 	}
 }
 
