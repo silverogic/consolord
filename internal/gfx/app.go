@@ -1590,14 +1590,13 @@ func hdBuildingHeight(id string) float64 {
 }
 
 // hdBuildingAnchorX returns the normalized horizontal doorway center (0..1) inside each
-// building sprite so the rendered wooden doorway always sits dead-center on its map trigger tile.
+// building sprite so the rendered doorway FX sits dead-center on its map trigger tile.
+// Values come from the building metadata table (internal/gfx/building_meta.go).
 func hdBuildingAnchorX(id string) float64 {
-	switch id {
-	case "tavern":
-		return 0.325 // tavern.png doorway center is at x=52 of 160px
-	default:
-		return 0.5
+	if m, ok := BuildingMetaFor(id); ok {
+		return m.DoorAnchorX
 	}
+	return 0.5
 }
 
 func hdPropHeight(id string) float64 {

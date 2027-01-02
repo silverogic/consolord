@@ -319,23 +319,14 @@ func meleeDisplacement(p float64) float64 {
 	}
 }
 func lightWindows(dst *ebiten.Image, id string, x, y, w, h float32, tick int) {
-	var lights [][2]float32
-	switch id {
-	case "tavern":
-		lights = [][2]float32{{.33, .48}, {.75, .47}, {.74, .22}}
-	case "market":
-		lights = [][2]float32{{.5, .32}}
-	case "chapel":
-		lights = [][2]float32{{.48, .53}}
-	case "smithy":
-		lights = [][2]float32{{.68, .27}}
-	case "cottage":
-		lights = [][2]float32{{.22, .26}, {.78, .26}}
-	default:
-		lights = [][2]float32{{.5, .36}}
+	// Window glow anchors live in the building metadata table so sprite
+	// swaps only require updating building_meta.go, not this function.
+	pts := []WindowPoint{{0.5, 0.36}}
+	if m, ok := BuildingMetaFor(id); ok && len(m.WindowPoints) > 0 {
+		pts = m.WindowPoints
 	}
-	for _, pt := range lights {
-		drawGlow(dst, x+w*pt[0], y-h*pt[1], tick, true)
+	for _, pt := range pts {
+		drawGlow(dst, x+w*float32(pt.U), y-h*float32(pt.V), tick, true)
 	}
 }
 

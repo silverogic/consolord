@@ -195,8 +195,8 @@ func main() {
 		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
 		cx := float64(40 + i*cellW + cellW/2)
 		anchorX := 0.5
-		if id == "tavern" {
-			anchorX = 0.325
+		if meta, ok := gfx.BuildingMetaFor(id); ok {
+			anchorX = meta.DoorAnchorX
 		}
 		// footX = cx + (0.5-anchorX)*scaledW so doorway anchor lands like the game
 		scaledW := sw * sc
@@ -213,6 +213,18 @@ func main() {
 
 		sprScaled := scaleNN(sp, int(math.Ceil(sw*sc)), int(math.Ceil(sh*sc)))
 		blit(bld, sprScaled, int(math.Round(footX-sw*anchorX*sc)), int(math.Round(float64(groundY)-sh*sc)))
+
+		// Mark the metadata door anchor: gold tick at the sprite point that
+		// aligns with the door tile (footX), plus a faint vertical guide.
+		if meta, ok := gfx.BuildingMetaFor(id); ok {
+			doorSpriteX := footX - sw*anchorX*sc + meta.DoorAnchorX*sw*sc
+			for gy := int(math.Round(float64(groundY) - sh*sc)); gy < groundY; gy += 4 {
+				bld.Set(int(math.Round(doorSpriteX)), gy, color.RGBA{0xF5, 0xC8, 0x5A, 0x90})
+			}
+			for mx := -4; mx <= 4; mx++ {
+				bld.Set(int(math.Round(footX))+mx, groundY-1, color.RGBA{0xF5, 0xC8, 0x5A, 0xFF})
+			}
+		}
 	}
 	savePNG(filepath.Join(outDir, "buildings_grounding.png"), bld)
 

@@ -153,6 +153,13 @@ PNG 자체 제작은 별도 외주/생성 파이프라인 소요).
 | **P4** | 지역/도시별 파사드 변형 (브뤼헤 벽돌, 아이젠베르크 목조, 윈체스터 고딕) — 변형 규칙을 메타에 추가 | **M~L** | P2 |
 | **P5** | 건물 상태 비주얼: 밤 창문 베이크/점등 패턴, 대장간 연기, 여관 간판 — 기존 `glow`/`drawGlow`/`combatFX` 패턴 재사용 | **M** | P1 |
 
+**진행 상황**: P0 완료 — `internal/gfx/building_meta.go`에 `BuildingMeta` 테이블 도입.
+문 앵커는 스프라이트 실측값 반영(tavern 0.325 유지, chapel 0.491, cottage 0.497,
+watchtower 0.488, smithy/market/dock_warehouse 0.5). `hdBuildingAnchorX`·`lightWindows`가
+메타를 읽도록 리팩터링됐고, 충돌 발자국과 실루엣의 관계는 `building_meta.go` 및
+`tilemap.go` 주석에 문서화. 정합 테스트 `internal/gfx/building_meta_test.go`,
+proofgen 건물 시트에 문 앵커 마커 추가(`proof/buildings_grounding.png`).
+
 **권장 순서**: P0 → P3(병렬 가능) → P1 → P2 → P4 → P5.
 P0은 다른 모든 단계의 좌표계 기반이므로 최우선. P3는 에셋과 무관해 바로 착수 가능.
 

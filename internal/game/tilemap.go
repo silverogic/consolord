@@ -121,6 +121,10 @@ func isSolidTile(ch rune) bool {
 // building silhouette so the player never clips through building walls or roofs, while leaving
 // ONLY the front doorway (bx, by) open for natural south-side entry.
 // Tavern ('T') has its doorway at 32.5% from the left edge, so its footprint spans [-1..+3] around T.
+// This invisible 5x3 box is the *collision* footprint only — the visible sprite silhouette is
+// wider/taller (2.5D facade). The sprite-side door anchor and window points live in
+// internal/gfx/building_meta.go (BuildingMeta.FootprintW/D mirror this box); keep them in sync
+// when redrawing building art, but do not derive collision from sprite alpha.
 func (e *Engine) isBlockedByBuildingWall(nx, ny int) bool {
 	if e.Zone != ZoneTown || e.Map == nil {
 		return false
