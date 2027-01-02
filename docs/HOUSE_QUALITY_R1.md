@@ -156,10 +156,9 @@ go run ./cmd/proofgen -bench proof/house-quality-r1/bench
 
 ## 6. 남은 과제 (R2/R3/R4)
 
-- **R2**: `smithy`, `market`, `dock_warehouse`, `watchtower` 4종은 여전히 레거시 렌더러/구 캔버스(비정수 NN
-  축소 0.75~0.94)다. 동일 파이프라인으로 이식 + `WoodShingle`/`CopperPatina` 주 지붕 활용, 도시별 시그니처
-  (브뤼허 계단식 박공, 윈체스터 첨탑, 아이젠베르크 갱도 지붕) 전면 확산 + 변형 2종 PNG 베이크가 필요하다.
-  `building_meta.go`의 레거시 4종 메타는 아직 수동 표.
+- **R2**: (R2에서 구현 완료 — `docs/HOUSE_QUALITY_R2.md` 참조) `smithy`, `market`, `dock_warehouse`,
+  `watchtower` 4종을 동일 파이프라인으로 이식하고 `WoodShingle`/`CopperPatina` 주 지붕, 도시별 시그니처
+  전면 확산 + 변형 2종 PNG 56장 베이크, `building_proto_meta.go` 자동 생성 메타로 전환했다.
 - **R3**: 야간 `lightWindows`는 여전히 메타 창 영역에 단색 사각 발광을 덮어 창살을 가린다(현재 유리
   영역 크기로 축소했고 장미창은 내부 트레이서리 안쪽으로 제한). 유리 마스크 기반 발광, 상태 FX(연기/불빛/
   간판) 픽셀 스타일 정합, HD 벽/대각 성벽과의 8px 코스·잉크 정밀 비교는 R3 범위.

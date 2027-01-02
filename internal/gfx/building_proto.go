@@ -9,18 +9,30 @@ import (
 // engine and material/stamp atlas through PaintCtx (no global palette state).
 
 const (
-	protoCottageW, protoCottageH = 256, 156
-	protoTavernW, protoTavernH   = 280, 188
-	protoChapelW, protoChapelH   = 256, 204
+	protoCottageW, protoCottageH         = 256, 156
+	protoTavernW, protoTavernH           = 280, 188
+	protoChapelW, protoChapelH           = 256, 204
+	protoSmithyW, protoSmithyH           = 272, 188
+	protoMarketW, protoMarketH           = 288, 112
+	protoDockW, protoDockH               = 320, 188
+	protoWatchtowerW, protoWatchtowerH   = 150, 204
 )
 
+// isProtoBuilding reports whether a building ID is rendered by the curated
+// PaintCtx pipeline (R1: cottage/tavern/chapel, R2: + smithy/market/
+// dock_warehouse/watchtower => all 7 building types).
 func isProtoBuilding(id string) bool {
-	return id == "cottage" || id == "tavern" || id == "chapel"
+	switch id {
+	case "cottage", "tavern", "chapel", "smithy", "market", "dock_warehouse", "watchtower":
+		return true
+	}
+	return false
 }
 
-// ProtoBuildingIDs lists the R1 prototype buildings.
+// ProtoBuildingIDs lists the buildings rendered by the curated pipeline
+// (all 7 types since R2).
 func ProtoBuildingIDs() []string {
-	return []string{"cottage", "tavern", "chapel"}
+	return []string{"cottage", "tavern", "chapel", "smithy", "market", "dock_warehouse", "watchtower"}
 }
 
 // ProtoBuildingCities lists the cities with prototype variants (including the
@@ -66,6 +78,14 @@ func protoSeed(id, city string, variant int) int {
 		base = 2300
 	case "chapel":
 		base = 3700
+	case "smithy":
+		base = 5100
+	case "market":
+		base = 6200
+	case "dock_warehouse":
+		base = 7300
+	case "watchtower":
+		base = 8400
 	}
 	return base + variant*137 + cityIndex(city)*53
 }
@@ -90,6 +110,14 @@ func RenderProtoBuilding(id, city string, variant int) (img *image.RGBA, meta Bu
 		w, h, style = protoTavernW, protoTavernH, DoorStyleTavern
 	case "chapel":
 		w, h, style = protoChapelW, protoChapelH, DoorStyleChapel
+	case "smithy":
+		w, h, style = protoSmithyW, protoSmithyH, DoorStyleTavern
+	case "market":
+		w, h, style = protoMarketW, protoMarketH, DoorStyleTavern
+	case "dock_warehouse":
+		w, h, style = protoDockW, protoDockH, DoorStyleArch
+	case "watchtower":
+		w, h, style = protoWatchtowerW, protoWatchtowerH, DoorStyleArch
 	}
 	p := newPaintBuf(w, h, ctx)
 	switch id {
@@ -99,6 +127,14 @@ func RenderProtoBuilding(id, city string, variant int) (img *image.RGBA, meta Bu
 		paintTavernDesign(p, city, variant)
 	case "chapel":
 		paintChapelDesign(p, city, variant)
+	case "smithy":
+		paintSmithyDesign(p, city, variant)
+	case "market":
+		paintMarketDesign(p, city, variant)
+	case "dock_warehouse":
+		paintDockDesign(p, city, variant)
+	case "watchtower":
+		paintWatchtowerDesign(p, city, variant)
 	}
 	meta = p.buildMeta(id, string(style))
 	return p.finish(), meta, true
@@ -136,6 +172,39 @@ var protoRoofInfoTable = map[string]protoRoofInfoTableEntry{
 	"chapel/eisenberg/1":   {"GableFront", "Slate"},
 	"chapel/winchester/0":  {"GableFront", "Slate"},
 	"chapel/winchester/1":  {"GableSide", "Slate"},
+	// R2 ported buildings (smithy/market/dock_warehouse/watchtower).
+	"smithy/alderbury/0":   {"GableSide", "WoodShingle"},
+	"smithy/alderbury/1":   {"CrossGable", "ClayTile"},
+	"smithy/bruges/0":      {"SteppedGable", "ClayTile"},
+	"smithy/bruges/1":      {"Mansard", "ClayTile"},
+	"smithy/eisenberg/0":   {"GableSide", "Slate"},
+	"smithy/eisenberg/1":   {"HalfHip", "WoodShingle"},
+	"smithy/winchester/0":  {"GableFront", "Slate"},
+	"smithy/winchester/1":  {"GableSide", "Slate"},
+	"market/alderbury/0":   {"GableSide", "ClayTile"},
+	"market/alderbury/1":   {"Hip", "ClayTile"},
+	"market/bruges/0":      {"SteppedGable", "ClayTile"},
+	"market/bruges/1":      {"Mansard", "ClayTile"},
+	"market/eisenberg/0":   {"GableSide", "Slate"},
+	"market/eisenberg/1":   {"HalfHip", "WoodShingle"},
+	"market/winchester/0":  {"GableFront", "Slate"},
+	"market/winchester/1":  {"Hip", "Slate"},
+	"dock_warehouse/alderbury/0":  {"GableSide", "WoodShingle"},
+	"dock_warehouse/alderbury/1":  {"HalfHip", "WoodShingle"},
+	"dock_warehouse/bruges/0":     {"SteppedGable", "ClayTile"},
+	"dock_warehouse/bruges/1":     {"Mansard", "ClayTile"},
+	"dock_warehouse/eisenberg/0":  {"HalfHip", "WoodShingle"},
+	"dock_warehouse/eisenberg/1":  {"GableSide", "Slate"},
+	"dock_warehouse/winchester/0": {"GableSide", "Slate"},
+	"dock_warehouse/winchester/1": {"GableFront", "Slate"},
+	"watchtower/alderbury/0":  {"Pyramid", "WoodShingle"},
+	"watchtower/alderbury/1":  {"GableSide", "ClayTile"},
+	"watchtower/bruges/0":     {"SteppedGable", "ClayTile"},
+	"watchtower/bruges/1":     {"Mansard", "ClayTile"},
+	"watchtower/eisenberg/0":  {"Pyramid", "Slate"},
+	"watchtower/eisenberg/1":  {"GableSide", "Slate"},
+	"watchtower/winchester/0": {"Pyramid", "CopperPatina"},
+	"watchtower/winchester/1": {"Pyramid", "CopperPatina"},
 }
 
 // ProtoRoofInfo reports the primary roof shape and material of a prototype

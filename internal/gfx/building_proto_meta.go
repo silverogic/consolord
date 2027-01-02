@@ -2,8 +2,8 @@
 
 package gfx
 
-// protoBuildingMetaTable holds the measured anchors of every R1 prototype
-// design (cottage/tavern/chapel x 4 cities x 2 variants).
+// protoBuildingMetaTable holds the measured anchors of every curated
+// design (7 building types x 4 cities x 2 variants).
 var protoBuildingMetaTable = map[protoMetaKey]BuildingMeta{
 	{id: "cottage", city: "alderbury", variant: 0}: {
 		ID: "cottage", DoorAnchorX: 0.500000, DoorAnchorY: 0.807692, DoorStyle: "arch",
@@ -342,10 +342,355 @@ var protoBuildingMetaTable = map[protoMetaKey]BuildingMeta{
 			{0.500000, 0.607843, 0.062500, 0.078431},
 		},
 	},
+	{id: "smithy", city: "alderbury", variant: 0}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.823529, 0.787234, 0.036765, 0.063830},
+			{0.272059, 0.595745, 0.036765, 0.063830},
+			{0.647059, 0.595745, 0.036765, 0.063830},
+			{0.375000, 0.414894, 0.014706, 0.031915},
+		},
+		SmokePoints: []WindowPoint{{0.194853, 0.026596, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "alderbury", variant: 1}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.147059, 0.750000, 0.014706, 0.031915},
+			{0.294118, 0.617021, 0.036765, 0.063830},
+			{0.713235, 0.617021, 0.036765, 0.063830},
+			{0.742647, 0.840426, 0.036765, 0.063830},
+			{0.500000, 0.409574, 0.029412, 0.058511},
+		},
+		SmokePoints: []WindowPoint{{0.757353, 0.079787, 0.000000, 0.000000}, {0.283088, 0.101064, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "bruges", variant: 0}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.272059, 0.531915, 0.029412, 0.058511},
+			{0.397059, 0.531915, 0.029412, 0.058511},
+			{0.625000, 0.531915, 0.029412, 0.058511},
+			{0.742647, 0.531915, 0.029412, 0.058511},
+			{0.257353, 0.691489, 0.036765, 0.063830},
+			{0.360294, 0.691489, 0.036765, 0.063830},
+			{0.639706, 0.691489, 0.036765, 0.063830},
+			{0.742647, 0.691489, 0.036765, 0.063830},
+		},
+		SmokePoints: []WindowPoint{{0.569853, 0.015957, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "bruges", variant: 1}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.264706, 0.627660, 0.036765, 0.063830},
+			{0.382353, 0.627660, 0.036765, 0.063830},
+			{0.617647, 0.627660, 0.036765, 0.063830},
+			{0.735294, 0.627660, 0.036765, 0.063830},
+			{0.757353, 0.829787, 0.036765, 0.063830},
+			{0.352941, 0.430851, 0.036765, 0.063830},
+			{0.647059, 0.430851, 0.036765, 0.063830},
+		},
+		SmokePoints: []WindowPoint{{0.235294, 0.058511, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "eisenberg", variant: 0}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.838235, 0.750000, 0.014706, 0.031915},
+			{0.272059, 0.579787, 0.014706, 0.031915},
+			{0.647059, 0.579787, 0.014706, 0.031915},
+		},
+		SmokePoints: []WindowPoint{{0.205882, 0.015957, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "eisenberg", variant: 1}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.147059, 0.765957, 0.036765, 0.063830},
+			{0.301471, 0.601064, 0.014706, 0.031915},
+			{0.713235, 0.601064, 0.014706, 0.031915},
+			{0.727941, 0.819149, 0.036765, 0.063830},
+		},
+		SmokePoints: []WindowPoint{{0.665441, 0.026596, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "winchester", variant: 0}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.691176, 0.781915, 0.022059, 0.069149},
+			{0.308824, 0.622340, 0.022059, 0.069149},
+			{0.691176, 0.622340, 0.022059, 0.069149},
+			{0.500000, 0.393617, 0.022059, 0.069149},
+		},
+		SmokePoints: []WindowPoint{{0.408088, 0.026596, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "smithy", city: "winchester", variant: 1}: {
+		ID: "smithy", DoorAnchorX: 0.500000, DoorAnchorY: 0.829787, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.893382, 0.792553, 0.022059, 0.069149},
+			{0.205882, 0.611702, 0.022059, 0.069149},
+			{0.205882, 0.835106, 0.022059, 0.069149},
+			{0.750000, 0.611702, 0.022059, 0.069149},
+			{0.750000, 0.835106, 0.022059, 0.069149},
+			{0.191176, 0.728723, 0.022059, 0.031915},
+			{0.794118, 0.728723, 0.022059, 0.031915},
+			{0.338235, 0.404255, 0.022059, 0.069149},
+			{0.647059, 0.404255, 0.022059, 0.069149},
+		},
+		SmokePoints: []WindowPoint{{0.764706, 0.047872, 0.000000, 0.000000}, },
+		ForgeGlow: &WindowPoint{0.301471, 0.877660, 0.095588, 0.074468},
+	},
+	{id: "market", city: "alderbury", variant: 0}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.291667, 0.616071, 0.020833, 0.053571},
+			{0.708333, 0.616071, 0.020833, 0.053571},
+			{0.500000, 0.410714, 0.013889, 0.053571},
+		},
+	},
+	{id: "market", city: "alderbury", variant: 1}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.111111, 0.758929, 0.013889, 0.053571},
+			{0.291667, 0.616071, 0.020833, 0.053571},
+			{0.708333, 0.616071, 0.020833, 0.053571},
+		},
+	},
+	{id: "market", city: "bruges", variant: 0}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.298611, 0.616071, 0.020833, 0.053571},
+			{0.701389, 0.616071, 0.020833, 0.053571},
+		},
+	},
+	{id: "market", city: "bruges", variant: 1}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.305556, 0.616071, 0.020833, 0.053571},
+			{0.694444, 0.616071, 0.020833, 0.053571},
+			{0.333333, 0.392857, 0.034722, 0.107143},
+			{0.666667, 0.392857, 0.034722, 0.107143},
+		},
+	},
+	{id: "market", city: "eisenberg", variant: 0}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.298611, 0.616071, 0.020833, 0.053571},
+			{0.701389, 0.616071, 0.020833, 0.053571},
+		},
+	},
+	{id: "market", city: "eisenberg", variant: 1}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.100694, 0.776786, 0.013889, 0.053571},
+			{0.319444, 0.616071, 0.020833, 0.053571},
+			{0.680556, 0.616071, 0.020833, 0.053571},
+		},
+	},
+	{id: "market", city: "winchester", variant: 0}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.305556, 0.616071, 0.020833, 0.053571},
+			{0.694444, 0.616071, 0.020833, 0.053571},
+			{0.500000, 0.357143, 0.020833, 0.116071},
+		},
+	},
+	{id: "market", city: "winchester", variant: 1}: {
+		ID: "market", DoorAnchorX: 0.500000, DoorAnchorY: 0.732143, DoorStyle: "tavern",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.298611, 0.616071, 0.020833, 0.053571},
+			{0.701389, 0.616071, 0.020833, 0.053571},
+			{0.305556, 0.375000, 0.020833, 0.116071},
+			{0.694444, 0.375000, 0.020833, 0.116071},
+		},
+	},
+	{id: "dock_warehouse", city: "alderbury", variant: 0}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.231250, 0.606383, 0.031250, 0.063830},
+			{0.743750, 0.606383, 0.031250, 0.063830},
+			{0.500000, 0.579787, 0.018750, 0.031915},
+			{0.337500, 0.478723, 0.012500, 0.026596},
+			{0.668750, 0.478723, 0.012500, 0.026596},
+		},
+	},
+	{id: "dock_warehouse", city: "alderbury", variant: 1}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.118750, 0.765957, 0.031250, 0.063830},
+			{0.262500, 0.617021, 0.031250, 0.063830},
+			{0.768750, 0.617021, 0.031250, 0.063830},
+			{0.500000, 0.590426, 0.018750, 0.031915},
+			{0.362500, 0.489362, 0.012500, 0.026596},
+			{0.693750, 0.489362, 0.012500, 0.026596},
+		},
+	},
+	{id: "dock_warehouse", city: "bruges", variant: 0}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.237500, 0.617021, 0.025000, 0.058511},
+			{0.762500, 0.617021, 0.025000, 0.058511},
+			{0.500000, 0.590426, 0.018750, 0.031915},
+			{0.231250, 0.819149, 0.031250, 0.063830},
+			{0.768750, 0.819149, 0.031250, 0.063830},
+		},
+	},
+	{id: "dock_warehouse", city: "bruges", variant: 1}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.081250, 0.771277, 0.012500, 0.031915},
+			{0.225000, 0.638298, 0.025000, 0.058511},
+			{0.775000, 0.638298, 0.025000, 0.058511},
+			{0.225000, 0.829787, 0.031250, 0.063830},
+			{0.775000, 0.829787, 0.031250, 0.063830},
+			{0.325000, 0.494681, 0.031250, 0.063830},
+			{0.675000, 0.494681, 0.031250, 0.063830},
+		},
+	},
+	{id: "dock_warehouse", city: "eisenberg", variant: 0}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.243750, 0.617021, 0.031250, 0.063830},
+			{0.756250, 0.617021, 0.031250, 0.063830},
+			{0.500000, 0.590426, 0.018750, 0.031915},
+			{0.368750, 0.489362, 0.012500, 0.026596},
+		},
+	},
+	{id: "dock_warehouse", city: "eisenberg", variant: 1}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.106250, 0.760638, 0.012500, 0.031915},
+			{0.262500, 0.627660, 0.031250, 0.063830},
+			{0.775000, 0.627660, 0.031250, 0.063830},
+			{0.500000, 0.601064, 0.018750, 0.031915},
+			{0.350000, 0.500000, 0.012500, 0.026596},
+			{0.681250, 0.500000, 0.012500, 0.026596},
+		},
+	},
+	{id: "dock_warehouse", city: "winchester", variant: 0}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.231250, 0.643617, 0.018750, 0.069149},
+			{0.231250, 0.835106, 0.018750, 0.069149},
+			{0.768750, 0.643617, 0.018750, 0.069149},
+			{0.768750, 0.835106, 0.018750, 0.069149},
+			{0.500000, 0.611702, 0.018750, 0.031915},
+			{0.312500, 0.446809, 0.018750, 0.069149},
+			{0.687500, 0.446809, 0.018750, 0.069149},
+		},
+	},
+	{id: "dock_warehouse", city: "winchester", variant: 1}: {
+		ID: "dock_warehouse", DoorAnchorX: 0.500000, DoorAnchorY: 0.840426, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.256250, 0.654255, 0.018750, 0.069149},
+			{0.256250, 0.835106, 0.018750, 0.069149},
+			{0.743750, 0.654255, 0.018750, 0.069149},
+			{0.743750, 0.835106, 0.018750, 0.069149},
+			{0.500000, 0.611702, 0.018750, 0.031915},
+			{0.500000, 0.478723, 0.018750, 0.069149},
+		},
+	},
+	{id: "watchtower", city: "alderbury", variant: 0}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.500000, 0.020000, 0.058824},
+			{0.500000, 0.676471, 0.020000, 0.058824},
+			{0.500000, 0.357843, 0.026667, 0.029412},
+		},
+	},
+	{id: "watchtower", city: "alderbury", variant: 1}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.780000, 0.691176, 0.020000, 0.049020},
+			{0.780000, 0.799020, 0.026667, 0.029412},
+			{0.466667, 0.500000, 0.020000, 0.058824},
+			{0.466667, 0.666667, 0.020000, 0.058824},
+		},
+	},
+	{id: "watchtower", city: "bruges", variant: 0}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.490196, 0.020000, 0.058824},
+			{0.500000, 0.666667, 0.020000, 0.058824},
+		},
+	},
+	{id: "watchtower", city: "bruges", variant: 1}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.495098, 0.020000, 0.049020},
+			{0.500000, 0.661765, 0.020000, 0.049020},
+			{0.500000, 0.264706, 0.026667, 0.029412},
+		},
+	},
+	{id: "watchtower", city: "eisenberg", variant: 0}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.504902, 0.020000, 0.049020},
+			{0.500000, 0.681373, 0.020000, 0.049020},
+			{0.500000, 0.357843, 0.026667, 0.029412},
+		},
+	},
+	{id: "watchtower", city: "eisenberg", variant: 1}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.593137, 0.020000, 0.049020},
+			{0.426667, 0.382353, 0.066667, 0.058824},
+			{0.586667, 0.382353, 0.066667, 0.058824},
+		},
+	},
+	{id: "watchtower", city: "winchester", variant: 0}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.421569, 0.053333, 0.039216},
+			{0.500000, 0.544118, 0.040000, 0.078431},
+		},
+	},
+	{id: "watchtower", city: "winchester", variant: 1}: {
+		ID: "watchtower", DoorAnchorX: 0.500000, DoorAnchorY: 0.852941, DoorStyle: "arch",
+		FootprintW: 5, FootprintD: 3,
+		WindowPoints: []WindowPoint{
+			{0.500000, 0.612745, 0.040000, 0.063725},
+			{0.500000, 0.681373, 0.040000, 0.029412},
+			{0.500000, 0.397059, 0.040000, 0.078431},
+		},
+	},
 }
 
 func init() {
-	for _, id := range []string{"cottage", "tavern", "chapel"} {
+	for _, id := range []string{"cottage", "tavern", "chapel", "smithy", "market", "dock_warehouse", "watchtower"} {
 		base := protoBuildingMetaTable[protoMetaKey{id: id, city: "alderbury", variant: 0}]
 		base.ID = id
 		for v := 0; v < 2; v++ {

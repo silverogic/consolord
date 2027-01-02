@@ -96,54 +96,11 @@ type WindowPoint struct {
 	W, H float64
 }
 
-// buildingMetaTable holds the static metadata for legacy buildings and the
-// base (Alderbury v0) metadata for the R1 prototypes, which is populated from
-// the generated building_proto_meta.go table in init() below.
-var buildingMetaTable = map[string]BuildingMeta{
-	"smithy": {
-		ID: "smithy",
-		// P2 redraw (272x216): forge mouth centre x=136 -> 0.5, y=163 -> 0.755.
-		// Timber surround -> tavern-style oak door FX.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.755, DoorStyle: DoorStyleTavern,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.228, 0.532, 0.074, 0.083}, {0.757, 0.532, 0.074, 0.083},
-		},
-		// Forge mouth glow (smithyDoorSpec cx=136, lower third) and the big
-		// forge chimney crown (chimney(52,30,100,24)).
-		SmokePoints: []WindowPoint{{0.232, 0.120, 0, 0}},
-		ForgeGlow:   &WindowPoint{0.5, 0.778, 0.16, 0.19},
-	},
-	"market": {
-		ID: "market",
-		// P2 redraw (288x150): doorway centre x=144 -> 0.5, y=114 -> 0.76.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.76, DoorStyle: DoorStyleTavern,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.212, 0.613, 0.063, 0.107}, {0.788, 0.613, 0.063, 0.107},
-			{0.5, 0.607, 0.056, 0.067},
-		},
-	},
-	"dock_warehouse": {
-		ID: "dock_warehouse",
-		// P2 redraw (320x200): cargo doors centre x=160 -> 0.5, y=149 -> 0.745.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.745, DoorStyle: DoorStyleArch,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.178, 0.6, 0.056, 0.08}, {0.822, 0.6, 0.056, 0.08},
-		},
-	},
-	"watchtower": {
-		ID: "watchtower",
-		// P2 redraw (150x240): shaft doorway centre x=75 -> 0.5, y=204 -> 0.85.
-		DoorAnchorX: 0.5, DoorAnchorY: 0.85, DoorStyle: DoorStyleArch,
-		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{
-			{0.467, 0.371, 0.107, 0.075}, {0.64, 0.371, 0.107, 0.075},
-			{0.5, 0.621, 0.02, 0.083}, {0.5, 0.775, 0.02, 0.083}, // arrow slits
-		},
-	},
-}
+// buildingMetaTable holds the static metadata for every curated building:
+// base (Alderbury v0) anchors plus the per-variant Variants list. It is
+// populated from the generated building_proto_meta.go table in init()
+// (R2: all 7 building types x 4 cities x 2 variants).
+var buildingMetaTable = map[string]BuildingMeta{}
 
 // BuildingMetaFor returns the metadata for a building sprite ID.
 func BuildingMetaFor(id string) (BuildingMeta, bool) {
