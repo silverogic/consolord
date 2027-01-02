@@ -27,8 +27,10 @@ func TestStyleEquipmentAndSave(t *testing.T) {
 	if err := e.LoadFromFile(path); err != nil {
 		t.Fatal(err)
 	}
-	if !e.UnequipSlot(SlotHead) || e.Player.Avatar != s {
-		t.Fatalf("lost style %+v", e.Player.Avatar)
+	wantAfterHead := s
+	wantAfterHead.Boots = "archer_boots" // boots visual is now synced from SlotBoots
+	if !e.UnequipSlot(SlotHead) || e.Player.Avatar != wantAfterHead {
+		t.Fatalf("lost style %+v, want %+v", e.Player.Avatar, wantAfterHead)
 	}
 	if !e.UnequipSlot(SlotWeapon) || e.Player.Avatar.Weapon != "" {
 		t.Fatal("weapon remained visible")

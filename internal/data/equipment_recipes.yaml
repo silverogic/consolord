@@ -7,200 +7,210 @@ recipes:
   # --- Knight (Split Top + Bottom + Plate Gauntlets + Plate Boots + Crimson Cloak) ---
   - id: knight_plate
     slot: top
+    version: 2
     thickness: 1.4
     collar: high
     sleeve: full
     hem: tunic
     belt: true
     pauldrons: true
-    primary_ramp: [0x3C394E, 0x6F7694, 0xC6D2E2]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-    accent_ramp: [0x1F3560, 0x355C96, 0x5E88C4]
-
+    primary_token: steel_plate
+    trim_token: brass
+    accent_token: cloth_royal_blue
   - id: knight_plate_bottom
     slot: bottom
+    version: 2
     thickness: 1.2
     hem: waist
-    primary_ramp: [0x2C2B3B, 0x4E536B, 0x8891AD]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: steel_plate_dark
+    trim_token: brass
   - id: knight_gauntlets
     slot: gloves
+    version: 2
     thickness: 1.0
-    primary_ramp: [0x414058, 0x858AA3, 0xDAE5ED]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: steel_gauntlet
+    trim_token: brass
   - id: knight_boots
     slot: shoes
+    version: 2
     thickness: 1.1
-    primary_ramp: [0x3C394E, 0x646783, 0xB9C1D1]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: steel_boot
+    trim_token: brass
   - id: crimson_cloak
     slot: cape
+    version: 2
     thickness: 1.0
     hem: coat
-    primary_ramp: [0x5A1C22, 0x9B2D30, 0xD14E4A]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
-  # --- Archer (Split Top + Bottom + Leather Gloves + Leather Boots + Green Cloak) ---
+    primary_token: cloth_crimson
+    trim_token: brass  # --- Archer (Split Top + Bottom + Leather Gloves + Leather Boots + Green Cloak) ---
   - id: archer_tunic
     slot: top
+    version: 2
     thickness: 1.1
     collar: vneck
     sleeve: three_quarter
     hem: tunic
     belt: true
     pauldrons: false
-    primary_ramp: [0x234227, 0x3E6E3C, 0x6BA05B]
-    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
-    accent_ramp: [0x3B261C, 0x65412E, 0x946444]
-
+    primary_token: cloth_forest
+    trim_token: leather
+    accent_token: leather_dark
   - id: archer_tunic_bottom
     slot: bottom
+    version: 2
     thickness: 1.0
     hem: waist
-    primary_ramp: [0x382820, 0x5E4434, 0x8A684E]
-    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
-
+    primary_token: cloth_earth
+    trim_token: leather
   - id: archer_gloves
     slot: gloves
+    version: 2
     thickness: 0.9
-    primary_ramp: [0x583327, 0x9D5B32, 0xE29950]
-    trim_ramp: [0x3B261C, 0x65412E, 0x946444]
-
+    primary_token: leather_glove
+    trim_token: leather_dark
   - id: archer_boots
     slot: shoes
+    version: 2
     thickness: 1.0
-    primary_ramp: [0x512D29, 0x915339, 0xCD8050]
-    trim_ramp: [0x3B261C, 0x65412E, 0x946444]
-
+    primary_token: leather_boot
+    trim_token: leather_dark
   - id: green_cloak
     slot: cape
+    version: 2
     thickness: 1.0
     hem: tunic
-    primary_ramp: [0x1D3822, 0x325E35, 0x578A52]
-    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
-
-  # --- Merchant (Split Coat Top + Trousers + Leather Gloves + Leather Boots + Pack) ---
+    primary_token: cloth_green
+    trim_token: leather  # --- Merchant (Split Coat Top + Trousers + Leather Gloves + Leather Boots + Pack) ---
   - id: merchant_coat
     slot: top
+    version: 2
     thickness: 1.2
     collar: round
     sleeve: full
     hem: coat
     belt: true
     pauldrons: false
-    primary_ramp: [0x5C2228, 0x94363C, 0xC45958]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-    accent_ramp: [0x3E2E26, 0x6B5242, 0x9C7C62]
-
+    primary_token: cloth_merchant
+    trim_token: brass
+    accent_token: cloth_taupe
   - id: merchant_coat_bottom
     slot: bottom
+    version: 2
     thickness: 1.0
     hem: waist
-    primary_ramp: [0x2F2932, 0x504754, 0x7A7080]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: cloth_charcoal
+    trim_token: brass
   - id: merchant_gloves
     slot: gloves
+    version: 2
     thickness: 0.9
-    primary_ramp: [0x583327, 0x9D5B32, 0xE29950]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: leather_glove
+    trim_token: brass
   - id: merchant_boots
     slot: shoes
+    version: 2
     thickness: 1.0
-    primary_ramp: [0x452A22, 0x784835, 0xAD7050]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: leather_brown
+    trim_token: brass
   - id: pack
     slot: cape
+    version: 2
     thickness: 1.2
     hem: waist
-    primary_ramp: [0x512D29, 0x8C5234, 0xC4814E]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
-  # --- Mage (Full-Body Robe Slot + Gloves + Boots + Blue Cloak) ---
+    primary_token: leather_pack
+    trim_token: brass  # --- Mage (Full-Body Robe Slot + Gloves + Boots + Blue Cloak) ---
   - id: mage_robe
     slot: full_body
+    version: 2
     thickness: 1.2
     collar: high
     sleeve: full
     hem: robe
     belt: true
     pauldrons: false
-    primary_ramp: [0x202D56, 0x354F8C, 0x5D82C4]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-    accent_ramp: [0x1A2140, 0x2A386B, 0x4761A3]
-
+    primary_token: cloth_mage
+    trim_token: brass
+    accent_token: cloth_arcane
   - id: mage_gloves
     slot: gloves
+    version: 2
     thickness: 0.8
-    primary_ramp: [0x202D56, 0x3E5CA0, 0x6F94D4]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: cloth_mage_glove
+    trim_token: brass
   - id: mage_boots
     slot: shoes
+    version: 2
     thickness: 0.9
-    primary_ramp: [0x26243A, 0x444066, 0x6F6B99]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: cloth_mage_boot
+    trim_token: brass
   - id: blue_cloak
     slot: cape
+    version: 2
     thickness: 1.0
     hem: robe
-    primary_ramp: [0x18254A, 0x2B4482, 0x4C70B8]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
-  # --- NPC / Extra Outfits ---
+    primary_token: cloth_blue
+    trim_token: brass  # --- NPC / Extra Outfits ---
   - id: scholar_robe
     slot: full_body
+    version: 2
     thickness: 1.2
     collar: round
     sleeve: full
     hem: robe
     belt: true
     pauldrons: false
-    primary_ramp: [0x4A2B26, 0x7A473C, 0xAC6E5C]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: cloth_brown
+    trim_token: brass
   - id: miller_tunic
     slot: top
+    version: 2
     thickness: 1.1
     collar: round
     sleeve: three_quarter
     hem: tunic
     belt: true
     pauldrons: false
-    primary_ramp: [0x6E604B, 0xA89578, 0xD9C7A8]
-    trim_ramp: [0x512D29, 0x8E5132, 0xC9824D]
-
+    primary_token: cloth_miller
+    trim_token: leather
+  - id: miller_tunic_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: cloth_miller
+    trim_token: leather
   - id: smith_apron
     slot: top
+    version: 2
     thickness: 1.3
     collar: round
     sleeve: short
     hem: coat
     belt: true
     pauldrons: false
-    primary_ramp: [0x44322A, 0x6E5042, 0x9C7560]
-    trim_ramp: [0x3C394E, 0x646783, 0xB9C1D1]
-
+    primary_token: leather_smith
+    trim_token: steel_boot
+  - id: smith_apron_bottom
+    slot: bottom
+    version: 2
+    thickness: 1.0
+    hem: waist
+    primary_token: leather_smith
+    trim_token: steel_boot
   - id: captain_coat
     slot: full_body
+    version: 2
     thickness: 1.3
     collar: high
     sleeve: full
     hem: coat
     belt: true
     pauldrons: true
-    primary_ramp: [0x22334A, 0x3A557A, 0x6283AD]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
-  # --- P0 NPC: Tavern Keeper beige bib overalls ---
+    primary_token: cloth_captain
+    trim_token: brass  # --- P0 NPC: Tavern Keeper beige bib overalls ---
   - id: tavern_overalls
     slot: top
+    version: 2
     thickness: 1.15
     collar: round
     sleeve: short
@@ -209,26 +219,26 @@ recipes:
     pauldrons: false
     bib: true
     straps: true
-    primary_ramp: [0x8A745C, 0xC2A980, 0xEAD7B2]   # beige overalls
-    trim_ramp: [0x3A2A1E, 0x5C4028, 0x9A7340]      # dark brown leather belt
-    accent_ramp: [0xC9C0AE, 0xF1E9D6, 0xFFFDF5]    # cream linen shirt
+    primary_token: cloth_linen_beige  # beige overalls
+    trim_token: leather_overalls  # dark brown leather belt
+    accent_token: cloth_cream  # cream linen shirt
 
   - id: tavern_overalls_bottom
     slot: bottom
+    version: 2
     thickness: 1.0
     hem: waist
-    primary_ramp: [0x7E6A54, 0xB8A17B, 0xDECBA5]
-    trim_ramp: [0x3A2A1E, 0x5C4028, 0x9A7340]
-
+    primary_token: cloth_linen_beige_dark
+    trim_token: leather_overalls
   - id: commoner_boots
     slot: shoes
+    version: 2
     thickness: 1.0
-    primary_ramp: [0x3A251B, 0x5E3D28, 0x8C5C3C]
-    trim_ramp: [0x2A1912, 0x452A1C, 0x6B4630]
-
-  # --- P0 NPC: Bishop white/ivory alb robe + gold stole ---
+    primary_token: leather_commoner
+    trim_token: leather_deep  # --- P0 NPC: Bishop white/ivory alb robe + gold stole ---
   - id: bishop_robe
     slot: full_body
+    version: 2
     thickness: 1.25
     collar: high
     sleeve: full
@@ -236,17 +246,18 @@ recipes:
     belt: true
     pauldrons: false
     stole: true
-    primary_ramp: [0xB7B1A4, 0xE6E1D6, 0xFAF7F0]   # white/ivory alb
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]      # gold stole/collar/hem
+    primary_token: cloth_ivory  # white/ivory alb
+    trim_token: brass  # gold stole/collar/hem
 
   - id: bishop_boots
     slot: shoes
+    version: 2
     thickness: 1.0
-    primary_ramp: [0x8F877A, 0xC7BFB0, 0xEDE6D8]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
-
+    primary_token: cloth_bone
+    trim_token: brass
   - id: bishop_gloves
     slot: gloves
+    version: 2
     thickness: 0.8
-    primary_ramp: [0xB7B1A4, 0xE6E1D6, 0xFAF7F0]
-    trim_ramp: [0x8A5C24, 0xD4A042, 0xFFE38A]
+    primary_token: cloth_ivory
+    trim_token: brass

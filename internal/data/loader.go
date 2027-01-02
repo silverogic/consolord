@@ -173,13 +173,14 @@ type AvatarSpec struct {
 	Eyewear    string `yaml:"eyewear,omitempty" json:"eyewear,omitempty"`
 	HairStyle  string `yaml:"hair_style,omitempty" json:"hair_style,omitempty"`
 	Headgear   string `yaml:"headgear,omitempty" json:"headgear,omitempty"`
-	Skin       string `yaml:"skin" json:"skin"`             // "light", "warm", "tan", "bronze"
-	Back       string `yaml:"back" json:"back"`             // optional cloak/pack
-	Outfit     string `yaml:"outfit" json:"outfit"`         // class armor or town NPC outfit
-	Face       string `yaml:"face" json:"face"`             // "calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"
-	Head       string `yaml:"head" json:"head"`             // hairstyle or medieval headgear
-	HairColor  string `yaml:"hair_color" json:"hair_color"` // "brown", "black", "blonde", "silver", "auburn"
-	Weapon     string `yaml:"weapon" json:"weapon"`         // equipped weapon or held prop
+	Skin       string `yaml:"skin" json:"skin"`                       // "light", "warm", "tan", "bronze"
+	Back       string `yaml:"back" json:"back"`                       // optional cloak/pack
+	Outfit     string `yaml:"outfit" json:"outfit"`                   // class armor or town NPC outfit
+	Face       string `yaml:"face" json:"face"`                       // "calm", "determined", "cheerful", "white_beard", "brown_beard", "mustache", "spectacles"
+	Head       string `yaml:"head" json:"head"`                       // hairstyle or medieval headgear
+	HairColor  string `yaml:"hair_color" json:"hair_color"`           // "brown", "black", "blonde", "silver", "auburn"
+	Weapon     string `yaml:"weapon" json:"weapon"`                   // equipped weapon or held prop
+	Boots      string `yaml:"boots,omitempty" json:"boots,omitempty"` // equipped boots visual recipe ID (empty = outfit default)
 }
 
 // NPCDef is kept as an alias of NpcSpec so existing npcs.yaml entries and

@@ -74,19 +74,33 @@ func (l EquipmentLoadout) Get(slot EquipmentSlot) string {
 	return l.Slots[slot]
 }
 
-// LookupOutfitSlot maps an outfit ID to its canonical body slot.
-// Robes and long coats (including Mage default "mage_robe") use SlotFullBody.
-func LookupOutfitSlot(outfitID string) EquipmentSlot {
-	switch outfitID {
-	case "mage_robe", "scholar_robe", "captain_coat", "bishop_robe":
-		return SlotFullBody
-	case "tavern_overalls":
-		return SlotTop
-	case "":
-		return ""
-	default:
-		return SlotTop
+func lookupOutfitBinding(id string) (data.GearBinding, bool) {
+	if id == "" {
+		return data.GearBinding{}, false
 	}
+	b, err := data.LoadGearBindings()
+	if err != nil || b == nil {
+		return data.GearBinding{}, false
+	}
+	return b.LookupOutfitBinding(id)
+}
+
+// LookupOutfitSlot maps an outfit ID to its canonical body slot.
+// Slots come from equipment_bindings.yaml, falling back to the recipe's own
+// slot field so the recipe YAML remains the single source of truth.
+func LookupOutfitSlot(outfitID string) EquipmentSlot {
+	if outfitID == "" {
+		return ""
+	}
+	if b, ok := lookupOutfitBinding(outfitID); ok && b.Slot != "" {
+		return EquipmentSlot(b.Slot)
+	}
+	if book, err := data.LoadGearRecipes(); err == nil && book != nil {
+		if r, ok := book.ByID[outfitID]; ok && r.Slot != "" {
+			return EquipmentSlot(r.Slot)
+		}
+	}
+	return SlotTop
 }
 
 // LookupWeaponSlot maps a weapon ID to SlotOneHandWeapon or SlotTwoHandWeapon.
@@ -106,15 +120,32 @@ func LookupWeaponSlot(weaponID string) EquipmentSlot {
 func ResolveLoadoutFromAvatarSpec(spec data.AvatarSpec) EquipmentLoadout {
 	l := NewEquipmentLoadout()
 	if spec.Back != "" {
-		l.Equip(SlotCape, spec.Back)
+		backID := spec.Back
+		if b, err := data.LoadGearBindings(); err == nil && b != nil {
+			backID = b.NormalizeBackID(backID)
+		}
+		l.Equip(SlotCape, backID)
 	}
 	if spec.Outfit != "" {
 		slot := LookupOutfitSlot(spec.Outfit)
 		l.Equip(slot, spec.Outfit)
-		if slot == SlotTop {
-			// Split-piece outfits imply matching trousers/boots in the bottom/shoes slots
+		if b, ok := lookupOutfitBinding(spec.Outfit); ok {
+			if b.Bottom != "" {
+				l.Equip(SlotBottom, b.Bottom)
+			}
+			if b.Gloves != "" {
+				l.Equip(SlotGloves, b.Gloves)
+			}
+			if b.Shoes != "" {
+				l.Equip(SlotShoes, b.Shoes)
+			}
+		} else if slot == SlotTop {
+			// Split-piece outfits imply matching trousers in the bottom slot
 			l.Equip(SlotBottom, spec.Outfit+"_bottom")
 		}
+	}
+	if spec.Boots != "" {
+		l.Equip(SlotShoes, spec.Boots)
 	}
 	headID := spec.Head
 	if headID == "" && spec.Headgear != "" && spec.Headgear != "none" {
@@ -130,11 +161,6 @@ func ResolveLoadoutFromAvatarSpec(spec data.AvatarSpec) EquipmentLoadout {
 		if l.Get(SlotHat) == "" {
 			l.Equip(SlotHat, "iron_helm")
 		}
-		l.Equip(SlotGloves, "grip_steel")
-		l.Equip(SlotShoes, "plate_boots")
-	} else if spec.Outfit == "archer_tunic" || spec.Outfit == "merchant_coat" {
-		l.Equip(SlotGloves, "grip_leather")
-		l.Equip(SlotShoes, "leather_boots")
 	}
 	return l
 }
@@ -370,12 +396,14 @@ func LookupHeadWearable(id string) WearableDef {
 
 // LookupOutfitWearable returns the wearing specification for any outfit/armor part ID.
 func LookupOutfitWearable(id string) WearableDef {
-	switch id {
-	case "mage_robe", "scholar_robe", "captain_coat", "bishop_robe":
-		return WearableDef{ID: id, Mode: WearModeRobe, HideUnderwear: true}
-	case "":
+	if id == "" {
 		return WearableDef{ID: id, Mode: WearModeTunic, HideUnderwear: false}
-	default:
+	}
+	if b, ok := lookupOutfitBinding(id); ok {
+		if b.Wearable == "robe" {
+			return WearableDef{ID: id, Mode: WearModeRobe, HideUnderwear: true}
+		}
 		return WearableDef{ID: id, Mode: WearModeTunic, HideUnderwear: true}
 	}
+	return WearableDef{ID: id, Mode: WearModeTunic, HideUnderwear: true}
 }
