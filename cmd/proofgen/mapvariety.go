@@ -426,6 +426,14 @@ func renderMapVarietyFull(outDir string) error {
 			}
 			name := fmt.Sprintf("%s_%s_full_%dx%d.png", cityID, zname, e.Map.Width, e.Map.Height)
 			savePNG(filepath.Join(outDir, name), img)
+			// Owner rule: every proof sheet also includes a bald character so
+			// silhouette/face visibility is checked without hair or headgear.
+			e.Player.ClassID = "base"
+			e.Player.Avatar = data.AvatarSpec{Skin: "warm", Face: "calm", Expression: "calm", HairStyle: "bald", Head: "bald", Headgear: "none"}
+			if baldImg, err := renderFullMapProof(e, 1); err == nil && baldImg != nil {
+				baldName := fmt.Sprintf("%s_%s_full_%dx%d_bald.png", cityID, zname, e.Map.Width, e.Map.Height)
+				savePNG(filepath.Join(outDir, baldName), baldImg)
+			}
 		}
 	}
 	return nil
