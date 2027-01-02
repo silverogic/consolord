@@ -479,6 +479,29 @@ func DrawBench(fb *Framebuffer, px, py int) {
 	fb.FillRect(px+12, py+5, 1, 2, ColWoodMid)
 }
 
+// DrawAnvil renders the 16-bit fallback for the smithy yard anvil: a squat
+// dark-iron anvil on a heavy wooden stump, ground contact on py+7.
+func DrawAnvil(fb *Framebuffer, px, py int) {
+	fb.DrawContactShadow(px+4, py+7, 3, 1)
+	// Wooden stump.
+	fb.FillRect(px+1, py+4, 6, 3, ColInk)
+	fb.FillRect(px+2, py+4, 4, 2, ColWoodMid)
+	fb.FillRect(px+2, py+4, 1, 2, ColWoodHi)
+	fb.FillRect(px+3, py+4, 3, 1, ColWoodLight)
+	fb.FillRect(px+4, py+5, 2, 1, ColWoodDark)
+	// Iron anvil: face, horn, waist and foot.
+	fb.FillRect(px, py+1, 7, 1, ColInk)
+	fb.FillRect(px+1, py+1, 5, 1, ColStoneLight)
+	fb.FillRect(px, py+2, 8, 1, ColInk)
+	fb.FillRect(px+1, py+2, 5, 1, ColStoneMid)
+	fb.SetPixel(px+7, py+2, ColStoneMid) // horn tip
+	fb.FillRect(px+1, py+3, 6, 1, ColInk)
+	fb.FillRect(px+2, py+3, 4, 1, ColStoneDark)
+	fb.FillRect(px+3, py+2, 1, 1, ColInk) // hardy hole
+	fb.FillRect(px+1, py+4, 5, 1, ColInk)
+	fb.FillRect(px+2, py+4, 3, 1, ColStoneMid)
+}
+
 // DrawFlowerBox renders a medieval wooden flower planter.
 func DrawFlowerBox(fb *Framebuffer, px, py int) {
 	fb.DrawContactShadow(px+4, py+7, 3, 1)

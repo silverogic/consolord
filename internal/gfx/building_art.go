@@ -573,8 +573,8 @@ func renderTavernArt() *image.RGBA {
 }
 
 // ---------------------------------------------------------------------------
-// P2 helpers: round windows, rose window, arrow slits, awning, crane, flag,
-// anvil and forge glow.
+// P2 helpers: round windows, rose window, arrow slits, awning, crane, flag
+// and forge glow.
 // ---------------------------------------------------------------------------
 
 // disc fills a solid circle.
@@ -715,15 +715,6 @@ func (c *bldCanvas) flagPole(cx, topY, botY int) {
 	}
 }
 
-// anvil paints a small anvil silhouette (smithy foreground detail).
-func (c *bldCanvas) anvil(cx, baseY int) {
-	c.rect(cx-8, baseY-3, 16, 3, colIronDark)
-	c.rect(cx-5, baseY-9, 10, 6, colIronMid)
-	c.rect(cx-8, baseY-12, 16, 3, colIronDark)
-	c.rect(cx-8, baseY-12, 16, 1, colIronHi)
-	c.rect(cx-2, baseY-9, 4, 6, colIronDark) // waist
-}
-
 // forgeInterior repaints an arch doorway's void as a glowing forge mouth:
 // hot gradient with ember pixels (smithy).
 func (c *bldCanvas) forgeInterior(sp archSpec) {
@@ -801,7 +792,7 @@ func renderChapelArt() *image.RGBA {
 	return c.img
 }
 
-// Smithy: forge-fronted workshop, 272x216, glowing forge mouth + anvil.
+// Smithy: forge-fronted workshop, 272x216, glowing forge mouth.
 var smithyDoorSpec = archSpec{cx: 136, topY: 138, botY: 188, ow: 34, archH: 16}
 
 func renderSmithyArt() *image.RGBA {
@@ -825,10 +816,11 @@ func renderSmithyArt() *image.RGBA {
 	c.window(52, 106, 20, 18, false, false)
 	c.window(196, 106, 20, 18, false, false)
 
-	// Wide forge mouth + glowing interior + anvil.
+	// Wide forge mouth + glowing interior. The standalone yard anvil prop
+	// (assets/sprites/props/anvil.png, tile marker 'a') replaces the old baked
+	// foreground silhouette so the smithy yard does not show two anvils.
 	c.archDoorway(smithyDoorSpec, true)
 	c.forgeInterior(smithyDoorSpec)
-	c.anvil(196, 190)
 
 	// Big forge chimney with smoke slot.
 	c.chimney(52, 30, 100, 24)

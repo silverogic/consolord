@@ -2119,6 +2119,8 @@ func hdPropHeight(id string) float64 {
 		return 20
 	case "barrel", "planter", "stump":
 		return 30
+	case "anvil":
+		return 36
 	case "banner":
 		return 66
 	case "fountain":
