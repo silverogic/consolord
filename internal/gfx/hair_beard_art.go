@@ -73,6 +73,20 @@ func (a *logicalArt) draw(out *image.NRGBA, cx, cy int, ramp [4]color.NRGBA) {
 	outlineMaskLogical(out, ramp[0])
 }
 
+// drawFlat plots fill tones without overwriting silhouette edge cells with ink.
+// Used for hat-clipped hair: the fringe is only 1-2 cells thick, so ink-edge
+// outlining would turn the entire hairline into a dark band above the eyes.
+func (a *logicalArt) drawFlat(out *image.NRGBA, cx, cy int, ramp [4]color.NRGBA) {
+	lw, lh := out.Rect.Dx()/2, out.Rect.Dy()/2
+	for k, t := range a.cells {
+		lx, ly := cx+k[0], cy+k[1]
+		if lx < 0 || ly < 0 || lx >= lw || ly >= lh {
+			continue
+		}
+		setLogical2(out, lx, ly, ramp[t])
+	}
+}
+
 // drawOuterOutline plots all fill tones and adds a 1-cell ink outline around the outside
 // of the silhouette (instead of overwriting fill edge cells). This keeps thin features such
 // as mustaches and sideburn strips fully coloured and shaded. Target cells matching block
@@ -1490,7 +1504,12 @@ func renderHairArt(styleID string, out *image.NRGBA, ramp [4]color.NRGBA, cx, cy
 		a.clip(func(ox, oy int) bool { return oy < -1 })
 		addHatFringe(a, styleID, facing)
 	}
-	a.draw(out, cx, cy, ramp)
+	if clipForHat && !rear {
+		// Keep fringe/temple cells in hair colors instead of ink-outlining the thin band.
+		a.drawFlat(out, cx, cy, ramp)
+	} else {
+		a.draw(out, cx, cy, ramp)
+	}
 }
 
 // addHatFringe paints a clean fringe + temple hairline just below the hat brim (rows 0..1)
@@ -1502,6 +1521,7 @@ func addHatFringe(a *logicalArt, styleID string, facing FacingDir) {
 	side := facing == DirRight || facing == DirLeft
 	if side {
 		for ox := 1; ox <= 10; ox++ {
+			a.put(ox, -1, hairShade(ox, -1))
 			a.put(ox, 0, hairShade(ox, 0))
 		}
 		tips := []int{}
@@ -1523,17 +1543,19 @@ func addHatFringe(a *logicalArt, styleID string, facing FacingDir) {
 			a.put(ox, 1, hairShade(ox, 1))
 		}
 		// Sideburn strip stays visible under the cap
-		for oy := 0; oy <= 4; oy++ {
+		for oy := -1; oy <= 4; oy++ {
 			a.put(0, oy, hairShade(0, oy))
 			a.put(1, oy, hairShade(1, oy))
 		}
 		return
 	}
-	// Front hairline band across the forehead
+	// Front hairline band across the forehead: fill the row directly under the brim
+	// too, so no bare forehead strip shows between the hat edge and the fringe.
 	for ox := -10; ox <= 10; ox++ {
 		if styleID == "parted" && ox == -4 {
 			continue
 		}
+		a.put(ox, -1, hairShade(ox, -1))
 		a.put(ox, 0, hairShade(ox, 0))
 	}
 	if styleID == "parted" {
@@ -1569,7 +1591,7 @@ func addHatFringe(a *logicalArt, styleID string, facing FacingDir) {
 	}
 	// Ensure sideburns connect under the cap
 	for _, s := range []int{-1, 1} {
-		for oy := 0; oy <= 2; oy++ {
+		for oy := -1; oy <= 2; oy++ {
 			a.put(s*11, oy, hairShade(s*11, oy))
 			a.put(s*12, oy, hairShade(s*12, oy))
 		}
