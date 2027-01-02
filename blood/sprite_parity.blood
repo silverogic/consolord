@@ -1,0 +1,219 @@
+// Native proof-side parity verification for the wave-2 character renderer:
+// renders the Go-oracle sample poses / appearances and compares FNV-1a
+// hashes against the committed oracle constants (sprite_parity_data.blood).
+// Called by `blood run -- --proof-sprites <dir>` so the default VM test
+// suite stays lightweight.
+namespace consolord.sprite_parity
+
+pub struct Report {
+    pub passed: i64,
+    pub failed: i64,
+    pub log: str,
+}
+
+pub fn check(mut r: Report, name: str, got: u64, want: u64) {
+    if got == want {
+        r.passed += 1i64
+    } else {
+        r.failed += 1i64
+        r.log.push("FAIL ${name} got=${got} want=${want}\n")
+    }
+}
+
+pub fn hash_canvas(im: consolord.body_pose.Canvas) -> u64 {
+    let h: u64 = 2166136261u64
+    for b in im.pixels {
+        h = (h ^ b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    h
+}
+
+pub fn avatar_hash(spec: consolord.render_char.AvatarSpec, pose: consolord.char_core.MotionPose, mut ca: consolord.render_char.CharAssets) -> u64 {
+    let im = consolord.render_char.render_avatar(spec, pose, mut ca)
+    hash_canvas(im)
+}
+
+pub fn base_spec() -> consolord.render_char.AvatarSpec {
+    let s = consolord.render_char.AvatarSpec.blank()
+    s.body_type = "balanced".clone()
+    s.skin = "warm".clone()
+    s.face = "calm".clone()
+    s.expression = "calm".clone()
+    s.eyewear = "none".clone()
+    s.hair_style = "bald".clone()
+    s.hair_color = "brown".clone()
+    s.head = "bald".clone()
+    s.headgear = "none".clone()
+    s.beard = "none".clone()
+    s
+}
+
+pub fn bald_spec_of(body: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.body_type = body.clone()
+    s
+}
+
+pub fn spec_hair(style: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.hair_style = style.clone()
+    s.head = "".clone()
+    s
+}
+
+pub fn spec_hair_color(style: str, color: str) -> consolord.render_char.AvatarSpec {
+    let s = spec_hair(style)
+    s.hair_color = color.clone()
+    s
+}
+
+pub fn spec_beard(b: str, color: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.beard = b.clone()
+    s.beard_color = color.clone()
+    s
+}
+
+pub fn spec_face(expr: str, ew: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.expression = expr.clone()
+    s.face = expr.clone()
+    s.eyewear = ew.clone()
+    s
+}
+
+pub fn spec_hat(hair_style: str, id: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.hair_style = hair_style.clone()
+    s.head = id.clone()
+    s.headgear = id.clone()
+    s
+}
+
+pub fn spec_weapon(w: str) -> consolord.render_char.AvatarSpec {
+    let s = base_spec()
+    s.weapon = w.clone()
+    s
+}
+
+pub fn spec_skin_hair(sk: str) -> consolord.render_char.AvatarSpec {
+    let s = spec_hair("short")
+    s.skin = sk.clone()
+    s
+}
+
+pub fn pose_idle_tick(f: u32, tick: i64) -> consolord.char_core.MotionPose {
+    let m = consolord.motion.HumanoidMotion.new(0.0)
+    m.set_facing(f)
+    m.pose(tick)
+}
+
+pub fn pose_walk_stride(f: u32, wanted: i64) -> consolord.char_core.MotionPose {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(f)
+    hm.trigger(consolord.char_core.ACT_WALK, dv.1, dv.2)
+    for _i in 0..14i64 { hm.update() }
+    let idx: i64 = 0i64
+    for _step in 0..2i64 {
+        hm.trigger(consolord.char_core.ACT_WALK, dv.1, dv.2)
+        let last = "".clone()
+        while hm.timer > 0i64 {
+            let elapsed = hm.max_time - hm.timer
+            let pose = hm.pose(elapsed)
+            if pose.frame != last {
+                if idx == wanted { return pose }
+                idx += 1i64
+                last = pose.frame.clone()
+            }
+            hm.update()
+        }
+    }
+    pose_idle_tick(f, 0i64)
+}
+
+pub fn pose_run_sample(f: u32, wanted: i64) -> consolord.char_core.MotionPose {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(f)
+    hm.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+    let sample: i64 = 0i64
+    for t in 0..18i64 {
+        if t > 0i64 && t % 9i64 == 0i64 {
+            hm.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+        }
+        let m9 = t % 9i64
+        if m9 == 0i64 || m9 == 2i64 || m9 == 4i64 || m9 == 6i64 {
+            if sample == wanted { return hm.pose(t) }
+            sample += 1i64
+        }
+        hm.update()
+    }
+    pose_idle_tick(f, 0i64)
+}
+
+pub fn pose_run_trigger(f: u32, sample: i64) -> consolord.char_core.MotionPose {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let m = consolord.motion.HumanoidMotion.new(0.0)
+    m.set_facing(f)
+    m.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+    for _i in 0..sample { m.update() }
+    m.pose(sample)
+}
+
+pub fn pose_runpose0(f: u32) -> consolord.char_core.MotionPose {
+    let dv = consolord.char_core.dir_pair(f, 0.0, 0.0)
+    let m = consolord.motion.HumanoidMotion.new(0.0)
+    m.set_facing(f)
+    m.trigger(consolord.char_core.ACT_RUN, dv.1, dv.2)
+    m.pose(0i64)
+}
+
+pub fn pose_body_walk() -> consolord.char_core.MotionPose {
+    let m = consolord.motion.HumanoidMotion.new(0.0)
+    m.set_facing(consolord.char_core.DIR_RIGHT)
+    m.trigger(consolord.char_core.ACT_WALK, 1.0, 0.0)
+    m.pose(1i64)
+}
+
+pub fn pose_sit_idx(f: u32, wanted: i64) -> consolord.char_core.MotionPose {
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(f)
+    hm.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+    let idx: i64 = 0i64
+    for i in 0..6i64 {
+        if idx == wanted { return hm.pose(i) }
+        idx += 1i64
+        hm.update()
+    }
+    if wanted == 6i64 { return hm.pose(0i64) }
+    if wanted == 7i64 { return hm.pose(30i64) }
+    hm.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
+    let sidx: i64 = 8i64
+    let idx2: i64 = 8i64
+    for i in 0..6i64 {
+        if idx2 == wanted { return hm.pose(i) }
+        idx2 += 1i64
+        hm.update()
+    }
+    let _ = sidx
+    pose_idle_tick(f, 0i64)
+}
+
+pub fn pose_talk_step(step: i64) -> consolord.char_core.MotionPose {
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(consolord.char_core.DIR_DOWN)
+    hm.trigger(consolord.char_core.ACT_TALK, 0.0, 0.0)
+    for _i in 0..step { hm.update() }
+    hm.pose(step)
+}
+
+pub fn pose_hurt_render(i: i64) -> consolord.char_core.MotionPose {
+    let hm = consolord.motion.HumanoidMotion.new(0.0)
+    hm.set_facing(consolord.char_core.DIR_DOWN)
+    hm.trigger(consolord.char_core.ACT_HURT, 0.0, 0.0)
+    let steps = consolord.char_core.idiv(i, 3i64)
+    for _s in 0..steps { hm.update() }
+    hm.pose(i)
+}

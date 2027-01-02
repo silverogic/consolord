@@ -109,6 +109,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
     let bench: i64 = 0i64
     let width_override: u32 = 0u32
     let height_override: u32 = 0u32
+    let proof_sprites: str = "".clone()
     let i: u64 = 0
     while i < args.len() {
         let a = args[i]
@@ -136,6 +137,8 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
             width_override = (std.num.parse_i64(args[i + 1].trim()) ?? 0).to_u32()
         } else if a == "--height" && i + 1 < args.len() {
             height_override = (std.num.parse_i64(args[i + 1].trim()) ?? 0).to_u32()
+        } else if a == "--proof-sprites" && i + 1 < args.len() {
+            proof_sprites = args[i + 1].clone()
         }
         i += 1
     }
@@ -156,6 +159,12 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
         std.sys.write_text("${golden_out}/blood_rules_extended_results.json", rules_ext)?
         let msg = "wrote golden results to ${golden_out} (tavern/town/catalog/town_interaction/rules_extended)\n"
         std.sys.Stdio.write_out(msg)?
+    }
+    if !proof_sprites.is_empty() {
+        let n = consolord.sprite_proof.run_dir(proof_sprites)?
+        let pmsg = "wrote ${n} sprite proof strips to ${proof_sprites}\n"
+        std.sys.Stdio.write_out(pmsg)?
+        return
     }
     if !scene.is_empty() {
         let store = consolord.render_assets.AssetStore.new()

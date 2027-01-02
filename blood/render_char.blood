@@ -1,0 +1,1482 @@
+// Character composition layer: AvatarSpec, paper-doll fitting, procedural
+// hair/beard/face layers, class outfit approximation, weapon rig, and the
+// public draw_character / render_avatar API. Ported from
+// internal/gfx/{preview_cpu.go,paperdoll.go,wearable.go,weapon_rig.go,
+// hair_beard_generator.go} with wave-2 approximations documented in
+// docs/BLOOD_SPRITES_WAVE2.md.
+namespace consolord.render_char
+
+pub struct AvatarSpec {
+    pub body_type: str,
+    pub face_shape: str,
+    pub eyes: str,
+    pub brows: str,
+    pub expression: str,
+    pub beard: str,
+    pub beard_color: str,
+    pub eyewear: str,
+    pub hair_style: str,
+    pub headgear: str,
+    pub skin: str,
+    pub back: str,
+    pub outfit: str,
+    pub face: str,
+    pub head: str,
+    pub hair_color: str,
+    pub weapon: str,
+    pub boots: str,
+}
+
+pub fn AvatarSpec.blank() -> AvatarSpec {
+    AvatarSpec {
+        body_type: "".clone(), face_shape: "".clone(), eyes: "".clone(), brows: "".clone(),
+        expression: "".clone(), beard: "".clone(), beard_color: "".clone(), eyewear: "".clone(),
+        hair_style: "".clone(), headgear: "".clone(), skin: "".clone(), back: "".clone(),
+        outfit: "".clone(), face: "".clone(), head: "".clone(), hair_color: "".clone(),
+        weapon: "".clone(), boots: "".clone(),
+    }
+}
+
+pub fn AvatarSpec.bald() -> AvatarSpec {
+    AvatarSpec {
+        body_type: "balanced".clone(), face_shape: "".clone(), eyes: "".clone(), brows: "".clone(),
+        expression: "calm".clone(), beard: "none".clone(), beard_color: "".clone(), eyewear: "none".clone(),
+        hair_style: "bald".clone(), headgear: "none".clone(), skin: "warm".clone(), back: "".clone(),
+        outfit: "".clone(), face: "calm".clone(), head: "bald".clone(), hair_color: "brown".clone(),
+        weapon: "".clone(), boots: "".clone(),
+    }
+}
+
+pub fn default_class_avatar(class_id: str, skin: str, face: str, head: str, hair_color: str) -> AvatarSpec {
+    let spec = AvatarSpec.blank()
+    spec.skin = skin.clone()
+    spec.face = face.clone()
+    spec.head = head.clone()
+    spec.hair_color = hair_color.clone()
+    if spec.skin == "" { spec.skin = "warm".clone() }
+    if spec.face == "" { spec.face = "calm".clone() }
+    if spec.hair_color == "" { spec.hair_color = "brown".clone() }
+    if class_id == "knight" {
+        spec.back = "crimson_cloak".clone()
+        spec.outfit = "knight_plate".clone()
+        spec.weapon = "knight_sword".clone()
+        if spec.head == "" { spec.head = "iron_helm".clone() }
+    } else if class_id == "archer" {
+        spec.back = "green_cloak".clone()
+        spec.outfit = "archer_tunic".clone()
+        spec.weapon = "archer_bow".clone()
+        if spec.head == "" { spec.head = "ranger_hood".clone() }
+    } else if class_id == "merchant" {
+        spec.back = "pack".clone()
+        spec.outfit = "merchant_coat".clone()
+        spec.weapon = "merchant_dagger".clone()
+        if spec.head == "" { spec.head = "tricorn_hat".clone() }
+    } else if class_id == "mage" {
+        spec.back = "blue_cloak".clone()
+        spec.outfit = "mage_robe".clone()
+        spec.weapon = "mage_staff".clone()
+        if spec.head == "" { spec.head = "wizard_hat".clone() }
+    } else if class_id == "base" {
+        spec.outfit = "".clone()
+        spec.back = "".clone()
+        spec.weapon = "".clone()
+        if spec.head == "" { spec.head = "bald".clone() }
+    } else {
+        spec.outfit = "archer_tunic".clone()
+        spec.weapon = "knight_sword".clone()
+    }
+    spec
+}
+
+// Appearance() normalization (internal/data/appearance.go).
+pub fn AvatarSpec.appearance(s: AvatarSpec) -> AvatarSpec {
+    let o = s.clone()
+    if o.body_type == "" { o.body_type = "balanced".clone() }
+    if o.face_shape == "" { o.face_shape = "oval".clone() }
+    if o.expression == "" {
+        o.expression = "calm".clone()
+        if o.face == "determined" || o.face == "cheerful" || o.face == "hurt" || o.face == "blink" {
+            o.expression = o.face.clone()
+        }
+    }
+    if o.beard == "" {
+        if o.face == "white_beard" || o.face == "brown_beard" {
+            o.beard = "full".clone()
+            if o.beard_color == "" {
+                o.beard_color = if o.face == "white_beard" { "silver" } else { "brown" }.clone()
+            }
+        } else if o.face == "mustache" {
+            o.beard = "mustache".clone()
+        } else {
+            o.beard = "none".clone()
+        }
+    }
+    if o.eyewear == "" && o.face == "spectacles" {
+        o.eyewear = "spectacles".clone()
+    }
+    if o.hair_style == "" {
+        o.hair_style = "short_spiky".clone()
+        if o.head == "long_wavy" || o.head == "curly_messy" || o.head == "bald" || o.head == "slicked_back" || o.head == "short_spiky" || o.head == "ponytail" || o.head == "parted" || o.head == "short" {
+            o.hair_style = o.head.clone()
+        } else if o.head == "long_wave" {
+            o.hair_style = "long_wavy".clone()
+        } else if o.head == "curly" {
+            o.hair_style = "curly_messy".clone()
+        } else if o.head == "short_cut" || o.head == "short_brown" {
+            o.hair_style = "short".clone()
+        }
+    }
+    if o.headgear == "" {
+        if o.head == "iron_helm" || o.head == "ranger_hood" || o.head == "tricorn_hat" || o.head == "wizard_hat" || o.head == "straw_hat" || o.head == "scholar_cap" || o.head == "bishop_mitre" {
+            o.headgear = o.head.clone()
+        } else {
+            o.headgear = "none".clone()
+        }
+    }
+    o
+}
+
+fn split_pipe(s: str) -> Vec<str> {
+    let out: Vec<str> = Vec.new()
+    let cur = "".clone()
+    let n = s.len()
+    let i: u64 = 0u64
+    while i < n {
+        let b = s.byte(i)
+        if b == 124u8 {
+            out.push(cur.clone())
+            cur = "".clone()
+        } else {
+            cur.push(byte_str(b))
+        }
+        i += 1u64
+    }
+    out.push(cur)
+    out
+}
+
+fn byte_str(b: u8) -> str {
+    // ASCII subset only (appearance fields).
+    if b == 65u8 { return "A".clone() }
+    if b == 66u8 { return "B".clone() }
+    if b == 67u8 { return "C".clone() }
+    if b == 68u8 { return "D".clone() }
+    let v: Vec<u8> = Vec.new()
+    v.push(b)
+    let s = try { std.text.from_utf8(v)? } catch { std.Malformed { .. } => "".clone() }
+    s
+}
+
+/// Parses the pipe-separated AvatarSpec field export (npc_avatars_data.blood).
+pub fn avatar_from_pipe(p: str) -> Option<AvatarSpec> {
+    if p.is_empty() { return .None }
+    let f = split_pipe(p)
+    if f.len() < 18u64 { return .None }
+    .Some(AvatarSpec {
+        body_type: f[0].clone(), face_shape: f[1].clone(), eyes: f[2].clone(), brows: f[3].clone(),
+        expression: f[4].clone(), beard: f[5].clone(), beard_color: f[6].clone(), eyewear: f[7].clone(),
+        hair_style: f[8].clone(), headgear: f[9].clone(), skin: f[10].clone(), back: f[11].clone(),
+        outfit: f[12].clone(), face: f[13].clone(), head: f[14].clone(), hair_color: f[15].clone(),
+        weapon: f[16].clone(), boots: f[17].clone(),
+    })
+}
+
+/// Deterministic NPC avatar lookup from the wave-2 oracle data: roster id,
+/// then preset name, then legacy id; falls back to the balanced bald base.
+pub fn npc_avatar(id: str, preset: str) -> AvatarSpec {
+    let r = consolord.npc_appearance.roster(id)
+    if !r.is_empty() {
+        match avatar_from_pipe(r) {
+            .Some(a) => return a.appearance(),
+            .None => (),
+        }
+    }
+    let p = consolord.npc_appearance.presets(preset)
+    if !p.is_empty() {
+        match avatar_from_pipe(p) {
+            .Some(a) => return a.appearance(),
+            .None => (),
+        }
+    }
+    let l = consolord.npc_appearance.legacy(id)
+    if !l.is_empty() {
+        match avatar_from_pipe(l) {
+            .Some(a) => return a.appearance(),
+            .None => (),
+        }
+    }
+    AvatarSpec.bald()
+}
+
+pub fn preset_avatar(name: str) -> Option<AvatarSpec> {
+    let p = consolord.npc_appearance.presets(name)
+    if p.is_empty() { return .None }
+    match avatar_from_pipe(p) {
+        .Some(a) => .Some(a.appearance()),
+        .None => .None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Decoded assets cache (head atlas + paperdoll PNGs)
+// ---------------------------------------------------------------------------
+
+pub struct CharAssets {
+    pub store: consolord.render_assets.AssetStore,
+    pub atlas: consolord.body_pose.HeadAtlas,
+}
+
+pub fn CharAssets.new() -> Option<CharAssets> {
+    match consolord.body_pose.HeadAtlas.load() {
+        .Some(a) => .Some(CharAssets { store: consolord.render_assets.AssetStore.new(), atlas: a }),
+        .None => .None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Fitting offsets (wearable.go)
+// ---------------------------------------------------------------------------
+
+pub struct FitOffsets {
+    pub head_y: i64,
+    pub head_scale_x: f64,
+    pub head_scale_y: f64,
+    pub cap_y: i64,
+    pub cap_scale_x: f64,
+    pub cap_scale_y: f64,
+    pub hood_y: i64,
+    pub hood_scale_x: f64,
+    pub hood_scale_y: f64,
+    pub helm_y: i64,
+    pub helm_scale_x: f64,
+    pub helm_scale_y: f64,
+    pub face_y: i64,
+    pub outfit_y: i64,
+    pub outfit_scale_x: f64,
+    pub outfit_scale_y: f64,
+    pub back_y: i64,
+    pub weapon_x: i64,
+    pub weapon_y: i64,
+}
+
+const LEG_TOP_Y: i64 = 22i64
+const LEG_BROW_Y: i64 = 32i64
+const LEG_NECK_Y: i64 = 61i64
+const LEG_HAND_X: i64 = 85i64
+const LEG_HAND_Y: i64 = 98i64
+
+fn fitting_offsets(spec: consolord.body_pose.CharSpec, dir: u32) -> FitOffsets {
+    let s = spec.sockets
+    let head_sc = spec.head_scale
+    if head_sc <= 0.0 { head_sc = 1.0 }
+    let torso_w = spec.torso_width_scale
+    if torso_w <= 0.0 { torso_w = 1.0 }
+    let torso_l = spec.torso_length_scale
+    if torso_l <= 0.0 { torso_l = 1.0 }
+    let hand_x = s.hand_x
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    if side { hand_x = spec.canvas_width / 2i64 + 4i64 }
+    let cap_sx: f64 = if side { 1.0 } else { 1.14 }
+    let hood_sx: f64 = if side { 1.0 } else { 1.18 }
+    let helm_sx: f64 = if side { 1.0 } else { 1.12 }
+    FitOffsets {
+        head_y: (s.top_y - LEG_TOP_Y) + 8i64,
+        head_scale_x: 1.24 * head_sc,
+        head_scale_y: 1.20 * head_sc,
+        cap_y: (s.brow_line_y - LEG_BROW_Y) - 3i64,
+        cap_scale_x: cap_sx * head_sc,
+        cap_scale_y: 1.10 * head_sc,
+        hood_y: (s.top_y - LEG_TOP_Y) + 8i64,
+        hood_scale_x: hood_sx * head_sc,
+        hood_scale_y: 1.12 * head_sc,
+        helm_y: (s.top_y - LEG_TOP_Y),
+        helm_scale_x: helm_sx * head_sc,
+        helm_scale_y: 1.06 * head_sc,
+        face_y: s.brow_line_y - LEG_BROW_Y,
+        outfit_y: (s.neck_y - LEG_NECK_Y) - 1i64,
+        outfit_scale_x: 1.08 * torso_w,
+        outfit_scale_y: 1.04 * torso_l,
+        back_y: (s.neck_y - LEG_NECK_Y) - 1i64,
+        weapon_x: hand_x - LEG_HAND_X,
+        weapon_y: s.hand_y - LEG_HAND_Y,
+    }
+}
+
+// Wear modes: 0 hair, 1 cap, 2 hood, 3 full helm.
+fn head_wearable_mode(id: str) -> u32 {
+    if id == "iron_helm" { return 3u32 }
+    if id == "ranger_hood" { return 2u32 }
+    if id == "wizard_hat" || id == "straw_hat" || id == "tricorn_hat" || id == "scholar_cap" || id == "bishop_mitre" { return 1u32 }
+    0u32
+}
+
+fn skin_color_scale(skin: str) -> (u8, u8, u8, bool) {
+    if skin == "light" { return (255u8, 250u8, 245u8, true) }
+    if skin == "tan" { return (232u8, 210u8, 190u8, true) }
+    if skin == "bronze" { return (206u8, 176u8, 152u8, true) }
+    (255u8, 255u8, 255u8, false)
+}
+
+// ---------------------------------------------------------------------------
+// Colour ramps
+// ---------------------------------------------------------------------------
+
+fn col_ink() -> consolord.char_core.Col { consolord.char_core.col_hex(0x311f27) }
+
+fn hair_tone_ramp(name: str) -> [consolord.char_core.Col; 4] {
+    let o = col_ink()
+    if name == "black" {
+        return [o, consolord.char_core.col_hex(0x342938), consolord.char_core.col_hex(0x493940), consolord.char_core.col_hex(0x715860)]
+    }
+    if name == "silver" {
+        return [o, consolord.char_core.col_hex(0x817987), consolord.char_core.col_hex(0xd1c9c1), consolord.char_core.col_hex(0xfff4df)]
+    }
+    if name == "blonde" {
+        return [o, consolord.char_core.col_hex(0xa46127), consolord.char_core.col_hex(0xeaa141), consolord.char_core.col_hex(0xffdf80)]
+    }
+    if name == "auburn" {
+        return [o, consolord.char_core.col_hex(0x70262a), consolord.char_core.col_hex(0xb34728), consolord.char_core.col_hex(0xe98043)]
+    }
+    [o, consolord.char_core.col_hex(0x622e21), consolord.char_core.col_hex(0x9b4f2e), consolord.char_core.col_hex(0xd4854f)]
+}
+
+fn palette(shadow: u32, mid: u32, hi: u32) -> [consolord.char_core.Col; 4] {
+    [col_ink(), consolord.char_core.col_hex(shadow), consolord.char_core.col_hex(mid), consolord.char_core.col_hex(hi)]
+}
+
+fn canonical_hair(id: str) -> str {
+    if id == "short" || id == "short_cut" || id == "short_brown" { return "short" }
+    if id == "long_wave" { return "long_wavy" }
+    if id == "curly" { return "curly_messy" }
+    if id == "short_spiky" || id == "long_wavy" || id == "curly_messy" || id == "slicked_back" || id == "parted" || id == "ponytail" || id == "short" {
+        return id.clone()
+    }
+    "short"
+}
+
+fn canonical_beard(id: str) -> str {
+    if id == "mustache" || id == "white_beard" || id == "full" || id == "long" || id == "sideburns" || id == "brown_beard" || id == "short" || id == "short_beard" {
+        if id == "short" || id == "short_beard" { return "brown_beard" }
+        return id.clone()
+    }
+    "brown_beard"
+}
+
+// base64 char -> 0..63 (returns 0 for invalid)
+fn b64_val(b: u8) -> i64 {
+    if b >= 65u8 && b <= 90u8 { return (b - 65u8).to_i64() }
+    if b >= 97u8 && b <= 122u8 { return (b - 97u8 + 26u8).to_i64() }
+    if b >= 48u8 && b <= 57u8 { return (b - 48u8 + 52u8).to_i64() }
+    if b == 43u8 { return 62i64 }
+    if b == 47u8 { return 63i64 }
+    0i64
+}
+
+/// Draws a packed logical-cell art table on a 128x160 layer canvas at the
+/// logical head center (cx, cy).
+fn draw_cell_table(mut layer: consolord.body_pose.Canvas, packed: str, cx: i64, cy: i64, ramp: [consolord.char_core.Col; 4]) {
+    let n = packed.len()
+    let i: u64 = 0u64
+    while i + 4u64 < n {
+        let ox = (b64_val(packed.byte(i)) * 64i64 + b64_val(packed.byte(i + 1u64))) - 64i64
+        let oy = (b64_val(packed.byte(i + 2u64)) * 64i64 + b64_val(packed.byte(i + 3u64))) - 64i64
+        let tone = (packed.byte(i + 4u64) - 48u8).to_i64()
+        if tone >= 0i64 && tone <= 3i64 {
+            layer.set_logical(cx + ox, cy + oy, ramp[tone.to_u64()])
+        }
+        i += 5u64
+    }
+}
+
+fn render_hair_layer_canvas(style_id: str, hair_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec, clip_for_hat: bool) -> consolord.body_pose.Canvas {
+    let layer = consolord.body_pose.Canvas.new(128i64, 160i64)
+    if style_id == "" || style_id == "bald" { return layer }
+    let style = canonical_hair(style_id)
+    let ramp = hair_tone_ramp(if hair_color == "" { "brown" } else { hair_color })
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    let dir_code = dir_code_for(pose.facing)
+    let packed = consolord.hair_art.hair_cells(style, dir_code, clip_for_hat)
+    draw_cell_table(mut layer, packed, hc.x / 2i64, hc.y / 2i64, ramp)
+    layer
+}
+
+fn render_beard_layer_canvas(beard_id: str, beard_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
+    let layer = consolord.body_pose.Canvas.new(128i64, 160i64)
+    if beard_id == "" || beard_id == "none" || pose.facing == consolord.char_core.DIR_UP { return layer }
+    let col = if beard_color == "" || beard_color == "match" {
+        if beard_id == "white_beard" { "silver".clone() } else { "brown".clone() }
+    } else { beard_color.clone() }
+    let ramp = hair_tone_ramp(col)
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    let style = canonical_beard(beard_id)
+    let packed = consolord.hair_art.beard_cells(style, dir_code_for(pose.facing))
+    draw_cell_table(mut layer, packed, hc.x / 2i64, hc.y / 2i64, ramp)
+    layer
+}
+
+fn dir_code_for(dir: u32) -> u32 {
+    if dir == consolord.char_core.DIR_UP { return 2u32 }
+    if dir == consolord.char_core.DIR_DOWN { return 1u32 }
+    0u32
+}
+
+// RenderFaceLayerCPU (hair_beard_generator.go): eyebrows, mouth, spectacles.
+fn render_face_layer_canvas(face_id: str, eyewear: str, hair_color: str, pose: consolord.char_core.MotionPose, spec: consolord.body_pose.CharSpec) -> consolord.body_pose.Canvas {
+    let out = consolord.body_pose.Canvas.new(128i64, 160i64)
+    if pose.facing == consolord.char_core.DIR_UP { return out }
+    let side = pose.facing == consolord.char_core.DIR_RIGHT || pose.facing == consolord.char_core.DIR_LEFT
+    let hc = consolord.body_pose.head_center_for_pose(pose, spec)
+    let cx = hc.x / 2i64
+    let cy = hc.y / 2i64
+    let brow_col = hair_tone_ramp(if hair_color == "" { "brown" } else { hair_color })[1]
+    let ink = col_ink()
+    if face_id == "determined" {
+        if side {
+            let sx = cx + 5i64
+            out.set_logical(sx - 1i64, cy + 1i64, brow_col)
+            out.set_logical(sx, cy + 1i64, brow_col)
+            out.set_logical(sx + 1i64, cy + 2i64, brow_col)
+            out.set_logical(sx, cy + 9i64, ink)
+            out.set_logical(sx + 1i64, cy + 9i64, ink)
+        } else {
+            out.set_logical(cx - 7i64, cy, brow_col)
+            out.set_logical(cx - 6i64, cy, brow_col)
+            out.set_logical(cx - 5i64, cy + 1i64, brow_col)
+            out.set_logical(cx - 4i64, cy + 1i64, brow_col)
+            out.set_logical(cx + 4i64, cy + 1i64, brow_col)
+            out.set_logical(cx + 5i64, cy + 1i64, brow_col)
+            out.set_logical(cx + 6i64, cy, brow_col)
+            out.set_logical(cx + 7i64, cy, brow_col)
+            let lx = cx - 2i64
+            while lx <= cx + 2i64 {
+                out.set_logical(lx, cy + 9i64, ink)
+                lx += 1i64
+            }
+        }
+    } else if face_id == "cheerful" {
+        if !side {
+            for sign in [-1i64, 1i64] {
+                out.set_logical(cx + sign * 6i64, cy, brow_col)
+                out.set_logical(cx + sign * 5i64, cy, brow_col)
+                out.set_logical(cx + sign * 4i64, cy, brow_col)
+            }
+            out.set_logical(cx - 2i64, cy + 8i64, ink)
+            out.set_logical(cx - 1i64, cy + 9i64, ink)
+            out.set_logical(cx, cy + 9i64, ink)
+            out.set_logical(cx + 1i64, cy + 9i64, ink)
+            out.set_logical(cx + 2i64, cy + 8i64, ink)
+        }
+    }
+    if eyewear == "spectacles" || face_id == "spectacles" {
+        let rim = consolord.char_core.col_hex(0x63392b)
+        let glint = consolord.char_core.col_hex(0xfff4cf)
+        if side {
+            draw_spectacle_lens(mut out, cx + 5i64, cy + 4i64, rim, glint)
+        } else {
+            draw_spectacle_lens(mut out, cx - 5i64, cy + 4i64, rim, glint)
+            draw_spectacle_lens(mut out, cx + 5i64, cy + 4i64, rim, glint)
+            let x = cx - 2i64
+            while x <= cx + 2i64 {
+                out.set_logical(x, cy + 4i64, rim)
+                x += 1i64
+            }
+        }
+    }
+    out
+}
+
+fn draw_spectacle_lens(mut out: consolord.body_pose.Canvas, lx: i64, ly: i64, rim: consolord.char_core.Col, glint: consolord.char_core.Col) {
+    let x = lx - 2i64
+    while x <= lx + 2i64 {
+        out.set_logical(x, ly - 2i64, rim)
+        out.set_logical(x, ly + 2i64, rim)
+        x += 1i64
+    }
+    let y = ly - 1i64
+    while y <= ly + 1i64 {
+        out.set_logical(lx - 2i64, y, rim)
+        out.set_logical(lx + 2i64, y, rim)
+        y += 1i64
+    }
+    out.set_logical(lx - 1i64, ly - 1i64, glint)
+}
+
+// ---------------------------------------------------------------------------
+// Canvas blitting helpers
+// ---------------------------------------------------------------------------
+
+fn sprite_px(sp: consolord.render.Sprite, x: i64, y: i64) -> consolord.char_core.Col {
+    if x < 0i64 || y < 0i64 || x >= sp.w.to_i64() || y >= sp.h.to_i64() { return consolord.char_core.col_transparent() }
+    let i = (y.to_u64() * sp.w.to_u64() + x.to_u64()) * 4u64
+    consolord.char_core.Col { r: sp.pixels[i], g: sp.pixels[i + 1u64], b: sp.pixels[i + 2u64], a: sp.pixels[i + 3u64] }
+}
+
+fn canvas_px(c: consolord.body_pose.Canvas, x: i64, y: i64) -> consolord.char_core.Col {
+    c.get_rgba(x, y)
+}
+
+/// Matches preview_cpu.go blitScaled (nearest scaled layer blit with optional
+/// tint and 2px contact occlusion shadow onto existing opaque pixels).
+fn blit_layer_scaled(
+    mut out: consolord.body_pose.Canvas,
+    src: consolord.render.Sprite,
+    clip_x0: i64, clip_y0: i64, clip_x1: i64, clip_y1: i64,
+    dx: i64, dy: i64, sx_in: f64, sy_in: f64, pivot_x: f64, pivot_y: f64,
+    tint_r: u8, tint_g: u8, tint_b: u8, has_tint: bool, contact_shadow: bool,
+) {
+    let sw = src.w.to_i64()
+    let sh = src.h.to_i64()
+    let cx0 = consolord.char_core.imax(clip_x0, 0i64)
+    let cy0 = consolord.char_core.imax(clip_y0, 0i64)
+    let cx1 = consolord.char_core.imin(clip_x1, sw)
+    let cy1 = consolord.char_core.imin(clip_y1, sh)
+    let sx = if sx_in <= 0.0 { 1.0 } else { sx_in }
+    let sy = if sy_in <= 0.0 { 1.0 } else { sy_in }
+    let cw = out.w
+    let ch = out.h
+    if sx == 1.0 && sy == 1.0 && pivot_x == 0.0 && pivot_y == 0.0 {
+        // 1:1 fast path (face/beard/hair/weapon layers): direct offset copy.
+        let tx0 = consolord.char_core.imax(0i64, dx + cx0)
+        let tx1 = consolord.char_core.imin(cw, dx + cx1)
+        let ty0 = consolord.char_core.imax(0i64, dy + cy0)
+        let ty1 = consolord.char_core.imin(ch, dy + cy1)
+        if contact_shadow {
+            let sy_lim = consolord.char_core.imin(ch, ty1 + 2i64)
+            let yy = ty0
+            while yy < sy_lim {
+                let syy = yy - dy - 2i64
+                if syy >= cy0 && syy < cy1 {
+                    let dst_row = yy.to_u64() * cw.to_u64() * 4u64
+                    let src_row = syy.to_u64() * sw.to_u64() * 4u64
+                    let xx = tx0
+                    while xx < tx1 {
+                        let di = dst_row + xx.to_u64() * 4u64
+                        if out.pixels[di + 3u64] != 0u8 {
+                            let si = src_row + (xx - dx).to_u64() * 4u64
+                            if src.pixels[si + 3u64] != 0u8 {
+                                out.pixels[di] = ((out.pixels[di].to_u64() * 58u64) / 100u64).to_u8()
+                                out.pixels[di + 1u64] = ((out.pixels[di + 1u64].to_u64() * 52u64) / 100u64).to_u8()
+                                out.pixels[di + 2u64] = ((out.pixels[di + 2u64].to_u64() * 50u64) / 100u64).to_u8()
+                            }
+                        }
+                        xx += 1i64
+                    }
+                }
+                yy += 1i64
+            }
+        }
+        let yy = ty0
+        while yy < ty1 {
+            let dst_row = yy.to_u64() * cw.to_u64() * 4u64
+            let src_row = (yy - dy).to_u64() * sw.to_u64() * 4u64
+            let xx = tx0
+            while xx < tx1 {
+                let si = src_row + (xx - dx).to_u64() * 4u64
+                let sa = src.pixels[si + 3u64]
+                if sa != 0u8 {
+                    let di = dst_row + xx.to_u64() * 4u64
+                    let cr0 = src.pixels[si]
+                    let cg0 = src.pixels[si + 1u64]
+                    let cb0 = src.pixels[si + 2u64]
+                    let cr = if has_tint { ((cr0.to_u64() * tint_r.to_u64()) / 255u64).to_u8() } else { cr0 }
+                    let cg = if has_tint { ((cg0.to_u64() * tint_g.to_u64()) / 255u64).to_u8() } else { cg0 }
+                    let cb = if has_tint { ((cb0.to_u64() * tint_b.to_u64()) / 255u64).to_u8() } else { cb0 }
+                    if sa == 255u8 {
+                        out.pixels[di] = cr
+                        out.pixels[di + 1u64] = cg
+                        out.pixels[di + 2u64] = cb
+                        out.pixels[di + 3u64] = 255u8
+                    } else {
+                        let a = sa.to_u64()
+                        let inv = 255u64 - a
+                        out.pixels[di] = ((cr.to_u64() * a + out.pixels[di].to_u64() * inv) / 255u64).to_u8()
+                        out.pixels[di + 1u64] = ((cg.to_u64() * a + out.pixels[di + 1u64].to_u64() * inv) / 255u64).to_u8()
+                        out.pixels[di + 2u64] = ((cb.to_u64() * a + out.pixels[di + 2u64].to_u64() * inv) / 255u64).to_u8()
+                        let at = a + (out.pixels[di + 3u64].to_u64() * inv) / 255u64
+                        out.pixels[di + 3u64] = if at > 255u64 { 255u8 } else { at.to_u8() }
+                    }
+                }
+                xx += 1i64
+            }
+            yy += 1i64
+        }
+        return
+    }
+    // Scaled path: restrict iteration to the transformed clip bounding box.
+    let bx0 = (((cx0.to_f64() - pivot_x) * sx + pivot_x) + dx.to_f64()).floor().to_i64() - 1i64
+    let bx1 = ((((cx1 - 1i64).to_f64() - pivot_x) * sx + pivot_x) + dx.to_f64()).ceil().to_i64() + 2i64
+    let by0 = (((cy0.to_f64() - pivot_y) * sy + pivot_y) + dy.to_f64()).floor().to_i64() - 1i64
+    let by1 = ((((cy1 - 1i64).to_f64() - pivot_y) * sy + pivot_y) + dy.to_f64()).ceil().to_i64() + 3i64
+    let start_x = consolord.char_core.imax(0i64, bx0)
+    let end_x = consolord.char_core.imin(cw, bx1)
+    let start_y = consolord.char_core.imax(0i64, by0)
+    let end_y = consolord.char_core.imin(ch, by1)
+    let ty = start_y
+    while ty < end_y {
+        let tx = start_x
+        while tx < end_x {
+            if contact_shadow {
+                let dst = out.get_rgba(tx, ty)
+                if dst.a != 0u8 {
+                    let fx = ((tx - dx).to_f64() - pivot_x) / sx + pivot_x
+                    let fy = ((ty - dy - 2i64).to_f64() - pivot_y) / sy + pivot_y
+                    let rx = fx.floor().to_i64()
+                    let ry = fy.floor().to_i64()
+                    if rx >= cx0 && rx < cx1 && ry >= cy0 && ry < cy1 {
+                        let sc = sprite_px(src, rx, ry)
+                        if sc.a != 0u8 {
+                            let nr = ((dst.r.to_u64() * 58u64) / 100u64).to_u8()
+                            let ng = ((dst.g.to_u64() * 52u64) / 100u64).to_u8()
+                            let nb = ((dst.b.to_u64() * 50u64) / 100u64).to_u8()
+                            out.set_rgba(tx, ty, consolord.char_core.Col { r: nr, g: ng, b: nb, a: dst.a })
+                        }
+                    }
+                }
+            }
+            tx += 1i64
+        }
+        ty += 1i64
+    }
+    ty = start_y
+    while ty < end_y {
+        let tx = start_x
+        while tx < end_x {
+            let fx = ((tx - dx).to_f64() - pivot_x) / sx + pivot_x
+            let fy = ((ty - dy).to_f64() - pivot_y) / sy + pivot_y
+            let rx = fx.floor().to_i64()
+            let ry = fy.floor().to_i64()
+            if rx >= cx0 && rx < cx1 && ry >= cy0 && ry < cy1 {
+                let c = sprite_px(src, rx, ry)
+                if c.a != 0u8 {
+                    if has_tint {
+                        c.r = ((c.r.to_u64() * tint_r.to_u64()) / 255u64).to_u8()
+                        c.g = ((c.g.to_u64() * tint_g.to_u64()) / 255u64).to_u8()
+                        c.b = ((c.b.to_u64() * tint_b.to_u64()) / 255u64).to_u8()
+                    }
+                    if c.a == 255u8 {
+                        out.set_rgba(tx, ty, c)
+                    } else {
+                        let d = out.get_rgba(tx, ty)
+                        let a = c.a.to_u64()
+                        let inv = 255u64 - a
+                        let nr = ((c.r.to_u64() * a + d.r.to_u64() * inv) / 255u64).to_u8()
+                        let ng = ((c.g.to_u64() * a + d.g.to_u64() * inv) / 255u64).to_u8()
+                        let nb = ((c.b.to_u64() * a + d.b.to_u64() * inv) / 255u64).to_u8()
+                        let at = a + (d.a.to_u64() * inv) / 255u64
+                        let na = if at > 255u64 { 255u8 } else { at.to_u8() }
+                        out.set_rgba(tx, ty, consolord.char_core.Col { r: nr, g: ng, b: nb, a: na })
+                    }
+                }
+            }
+            tx += 1i64
+        }
+        ty += 1i64
+    }
+}
+
+/// Copies opaque pixels of src over dst (used for body raster onto composition).
+fn blit_canvas_over(mut dst: consolord.body_pose.Canvas, src: consolord.body_pose.Canvas, clip_min_y: i64, tint_r: u8, tint_g: u8, tint_b: u8, has_tint: bool) {
+    let w = dst.w
+    let h = dst.h
+    let y = consolord.char_core.imax(clip_min_y, 0i64)
+    while y < h {
+        let row = y.to_u64() * w.to_u64() * 4u64
+        let x = 0i64
+        while x < w {
+            let i = row + x.to_u64() * 4u64
+            let sa = src.pixels[i + 3u64]
+            if sa != 0u8 {
+                let cr0 = src.pixels[i]
+                let cg0 = src.pixels[i + 1u64]
+                let cb0 = src.pixels[i + 2u64]
+                let cr = if has_tint { ((cr0.to_u64() * tint_r.to_u64()) / 255u64).to_u8() } else { cr0 }
+                let cg = if has_tint { ((cg0.to_u64() * tint_g.to_u64()) / 255u64).to_u8() } else { cg0 }
+                let cb = if has_tint { ((cb0.to_u64() * tint_b.to_u64()) / 255u64).to_u8() } else { cb0 }
+                if sa == 255u8 {
+                    dst.pixels[i] = cr
+                    dst.pixels[i + 1u64] = cg
+                    dst.pixels[i + 2u64] = cb
+                    dst.pixels[i + 3u64] = 255u8
+                } else {
+                    let a = sa.to_u64()
+                    let inv = 255u64 - a
+                    dst.pixels[i] = ((cr.to_u64() * a + dst.pixels[i].to_u64() * inv) / 255u64).to_u8()
+                    dst.pixels[i + 1u64] = ((cg.to_u64() * a + dst.pixels[i + 1u64].to_u64() * inv) / 255u64).to_u8()
+                    dst.pixels[i + 2u64] = ((cb.to_u64() * a + dst.pixels[i + 2u64].to_u64() * inv) / 255u64).to_u8()
+                    let at = a + (dst.pixels[i + 3u64].to_u64() * inv) / 255u64
+                    dst.pixels[i + 3u64] = if at > 255u64 { 255u8 } else { at.to_u8() }
+                }
+            }
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+fn blit_layer_1to1(mut out: consolord.body_pose.Canvas, src: consolord.render.Sprite, dx: i64, dy: i64, tint_r: u8, tint_g: u8, tint_b: u8, has_tint: bool) {
+    let sw = src.w.to_i64()
+    let sh = src.h.to_i64()
+    blit_layer_scaled(mut out, src, 0i64, 0i64, sw, sh, dx, dy, 1.0, 1.0, 0.0, 0.0, tint_r, tint_g, tint_b, has_tint, false)
+}
+
+/// Rotate/scale weapon layer around grip source -> destination (weapon_rig.go).
+fn blit_weapon_layer(mut out: consolord.body_pose.Canvas, src: consolord.render.Sprite, grip_sx: i64, grip_sy: i64, grip_dx: i64, grip_dy: i64, rot: f64, scale_in: f64, tint_r: u8, tint_g: u8, tint_b: u8, has_tint: bool) {
+    let scale = if scale_in <= 0.0 { 1.0 } else { scale_in }
+    let sw = src.w.to_i64()
+    let sh = src.h.to_i64()
+    let co = rot.cos()
+    let si = rot.sin()
+    // destination bbox from source corners
+    let min_x = 2147483647i64
+    let min_y = 2147483647i64
+    let max_x = -2147483648i64
+    let max_y = -2147483648i64
+    let cxs: [i64; 4] = [0i64, sw, sw, 0i64]
+    let cys: [i64; 4] = [0i64, 0i64, sh, sh]
+    for ci in 0..4u64 {
+        let ux = (cxs[ci] - grip_sx).to_f64() * scale
+        let uy = (cys[ci] - grip_sy).to_f64() * scale
+        let px = grip_dx + consolord.char_core.round_i(co * ux - si * uy)
+        let py = grip_dy + consolord.char_core.round_i(si * ux + co * uy)
+        if px < min_x { min_x = px }
+        if px > max_x { max_x = px }
+        if py < min_y { min_y = py }
+        if py > max_y { max_y = py }
+    }
+    let x0 = consolord.char_core.imax(min_x, 0i64)
+    let x1 = consolord.char_core.imin(max_x + 1i64, out.w)
+    let y0 = consolord.char_core.imax(min_y, 0i64)
+    let y1 = consolord.char_core.imin(max_y + 1i64, out.h)
+    let dy = y0
+    while dy < y1 {
+        let dx = x0
+        while dx < x1 {
+            let rx = (dx - grip_dx).to_f64() / scale
+            let ry = (dy - grip_dy).to_f64() / scale
+            let sx = grip_sx + consolord.char_core.round_i(co * rx + si * ry)
+            let sy = grip_sy + consolord.char_core.round_i(-si * rx + co * ry)
+            if sx >= 0i64 && sx < sw && sy >= 0i64 && sy < sh {
+                let c = sprite_px(src, sx, sy)
+                if c.a != 0u8 {
+                    if has_tint {
+                        c.r = ((c.r.to_u64() * tint_r.to_u64()) / 255u64).to_u8()
+                        c.g = ((c.g.to_u64() * tint_g.to_u64()) / 255u64).to_u8()
+                        c.b = ((c.b.to_u64() * tint_b.to_u64()) / 255u64).to_u8()
+                    }
+                    if c.a == 255u8 {
+                        out.set_rgba(dx, dy, c)
+                    } else {
+                        let d = out.get_rgba(dx, dy)
+                        let a = c.a.to_u64()
+                        let inv = 255u64 - a
+                        let nr = ((c.r.to_u64() * a + d.r.to_u64() * inv) / 255u64).to_u8()
+                        let ng = ((c.g.to_u64() * a + d.g.to_u64() * inv) / 255u64).to_u8()
+                        let nb = ((c.b.to_u64() * a + d.b.to_u64() * inv) / 255u64).to_u8()
+                        let at = a + (d.a.to_u64() * inv) / 255u64
+                        let na = if at > 255u64 { 255u8 } else { at.to_u8() }
+                        out.set_rgba(dx, dy, consolord.char_core.Col { r: nr, g: ng, b: nb, a: na })
+                    }
+                }
+            }
+            dx += 1i64
+        }
+        dy += 1i64
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Weapon rig helpers
+// ---------------------------------------------------------------------------
+
+fn weapon_is_swing(id: str) -> bool {
+    id == "knight_sword" || id == "merchant_dagger" || id == "forge_hammer"
+}
+
+fn is_long_seated_weapon(id: str) -> bool {
+    id == "mage_staff" || id == "archer_bow" || id == "walking_cane"
+}
+
+fn attack_rest_grip_anchor(spec: consolord.body_pose.CharSpec, dir: u32) -> (i64, i64) {
+    let hand_x = spec.sockets.hand_x
+    if dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT {
+        hand_x = spec.canvas_width / 2i64 + 4i64
+    }
+    (hand_x, spec.sockets.hand_y)
+}
+
+fn attack_weapon_grip(t: f64, spec: consolord.body_pose.CharSpec, dir: u32) -> (i64, i64) {
+    let sc = consolord.char_core.imax(1i64, spec.canvas_width / 64i64)
+    let b = consolord.body_pose.solve_body_for_spec(consolord.char_core.ACT_ATTACK, t, spec)
+    let b0 = consolord.body_pose.solve_body_for_spec(consolord.char_core.ACT_ATTACK, 0.0, spec)
+    let fist = b.fist[1]
+    let fist0 = b0.fist[1]
+    if dir == consolord.char_core.DIR_UP {
+        fist.x = -fist.x
+        fist0.x = -fist0.x
+    }
+    let g = consolord.body_pose.project(b, fist, dir)
+    let g0 = consolord.body_pose.project(b0, fist0, dir)
+    let anchor = attack_rest_grip_anchor(spec, dir)
+    let cal_x = anchor.0 - g0.x * sc
+    let cal_y = anchor.1 - g0.y * sc
+    (g.x * sc + cal_x, g.y * sc + cal_y)
+}
+
+// ---------------------------------------------------------------------------
+// Outfit approximation palettes + drawing
+// ---------------------------------------------------------------------------
+
+struct OutfitLook {
+    pub cloth: [consolord.char_core.Col; 4],
+    pub trim: [consolord.char_core.Col; 4],
+    pub pants: [consolord.char_core.Col; 4],
+    pub boots: [consolord.char_core.Col; 4],
+    pub cape: [consolord.char_core.Col; 4],
+    pub gloves: [consolord.char_core.Col; 4],
+    pub robe: bool,
+    pub plate: bool,
+    pub tabard: bool,
+}
+
+fn outfit_look(outfit: str) -> OutfitLook {
+    let plate = palette(0x3a4055, 0x7f8ba3, 0xc9d3e0)
+    let gold = palette(0x8a6a2a, 0xd9a63a, 0xf7d977)
+    let crimson = palette(0x7c1f24, 0xb3343b, 0xe0655a)
+    let redcoat = palette(0x6e1f28, 0xa8353e, 0xd95f60)
+    let green = palette(0x2f4a2c, 0x4f7a3c, 0x7fae55)
+    let leather = palette(0x4a2f1e, 0x7a4f30, 0xb07a46)
+    let brown = palette(0x3d2a22, 0x6b4a36, 0x9a6f4d)
+    let darkboot = palette(0x2a1d18, 0x4a3226, 0x76523c)
+    let blue = palette(0x1f2e5c, 0x3a56a0, 0x6b8bd8)
+    let ivory = palette(0x9a9384, 0xd8d2c2, 0xf7f3e6)
+    let navy = palette(0x1f2a4a, 0x37508a, 0x6484c0)
+    let cream = palette(0x8a7a60, 0xc9b78e, 0xefe0b8)
+    let grey = palette(0x4a4a52, 0x7a7a86, 0xb2b2be)
+    if outfit == "knight_plate" {
+        return OutfitLook { cloth: plate, trim: gold, pants: plate, boots: darkboot, cape: crimson, gloves: plate, robe: false, plate: true, tabard: true }
+    }
+    if outfit == "merchant_coat" {
+        return OutfitLook { cloth: redcoat, trim: gold, pants: brown, boots: darkboot, cape: brown, gloves: leather, robe: false, plate: false, tabard: false }
+    }
+    if outfit == "archer_tunic" {
+        return OutfitLook { cloth: green, trim: leather, pants: brown, boots: darkboot, cape: green, gloves: leather, robe: false, plate: false, tabard: false }
+    }
+    if outfit == "mage_robe" {
+        return OutfitLook { cloth: blue, trim: gold, pants: blue, boots: darkboot, cape: blue, gloves: blue, robe: true, plate: false, tabard: false }
+    }
+    if outfit == "tavern_overalls" {
+        return OutfitLook { cloth: cream, trim: leather, pants: brown, boots: darkboot, cape: leather, gloves: leather, robe: false, plate: false, tabard: false }
+    }
+    if outfit == "bishop_robe" {
+        return OutfitLook { cloth: ivory, trim: gold, pants: ivory, boots: ivory, cape: ivory, gloves: ivory, robe: true, plate: false, tabard: false }
+    }
+    if outfit == "guard_uniform" {
+        return OutfitLook { cloth: plate, trim: gold, pants: plate, boots: darkboot, cape: crimson, gloves: plate, robe: false, plate: true, tabard: true }
+    }
+    if outfit == "smith_apron" {
+        return OutfitLook { cloth: leather, trim: cream, pants: brown, boots: darkboot, cape: leather, gloves: leather, robe: false, plate: false, tabard: false }
+    }
+    if outfit == "captain_coat" {
+        return OutfitLook { cloth: navy, trim: gold, pants: navy, boots: darkboot, cape: navy, gloves: leather, robe: false, plate: false, tabard: false }
+    }
+    OutfitLook { cloth: grey, trim: leather, pants: brown, boots: darkboot, cape: grey, gloves: leather, robe: false, plate: false, tabard: false }
+}
+
+fn outfit_is_empty(o: str) -> bool { o == "" || o == "none" }
+
+fn draw_back_item(mut c: consolord.body_pose.Canvas, back: str, b: consolord.body_pose.BodyPose, dir: u32, spec: consolord.body_pose.CharSpec, look: OutfitLook) {
+    if back == "" || back == "none" { return }
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let neck = consolord.body_pose.project(b, consolord.body_pose.j_blend(b.chest, b.head, 0.35), dir)
+    let hip = consolord.body_pose.project(b, b.hip, dir)
+    if back == "pack" {
+        // Merchant backpack behind the torso.
+        let cx = neck.x + (if side { -4i64 } else { 1i64 })
+        let top = neck.y + 2i64
+        let bot = hip.y - 4i64
+        let y = top
+        while y <= bot {
+            let x = cx - 4i64
+            while x <= cx + 4i64 {
+                c.set_logical(x, y, if x == cx - 4i64 || x == cx + 4i64 || y == top || y == bot { look.trim[1] } else { look.cape[2] })
+                x += 1i64
+            }
+            y += 1i64
+        }
+        return
+    }
+    // Cloak / cape: trapezoid from shoulders to below the hip.
+    let hw_top: i64 = if side { 5i64 } else { 9i64 }
+    let hw_bot: i64 = if side { 8i64 } else { 12i64 }
+    let top = neck.y + 1i64
+    let bot = hip.y + 9i64
+    let height = consolord.char_core.imax(bot - top, 1i64)
+    let cx = if side { neck.x - 2i64 } else { neck.x }
+    let y = top
+    while y <= bot {
+        let t = (y - top).to_f64() / height.to_f64()
+        let hw = hw_top + ((hw_bot - hw_top).to_f64() * t).to_i64()
+        let x = cx - hw
+        while x <= cx + hw {
+            let col = look.cape[2]
+            let u = (x - cx).to_f64() / hw.to_f64()
+            if x == cx - hw || x == cx + hw || y == bot {
+                col = look.cape[1]
+            } else if -u * 0.7 + (0.3 - t * 0.35) > 0.32 {
+                col = look.cape[3]
+            } else if -u * 0.7 + (0.3 - t * 0.35) < -0.25 {
+                col = look.cape[1]
+            }
+            if x <= cx - hw + 1i64 || x >= cx + hw - 1i64 || y >= bot - 1i64 {
+                col = col_ink()
+            }
+            c.set_logical(x, y, col)
+            x += 1i64
+        }
+        y += 1i64
+    }
+}
+
+fn draw_outfit_clothes(mut c: consolord.body_pose.Canvas, look: OutfitLook, b: consolord.body_pose.BodyPose, dir: u32, spec: consolord.body_pose.CharSpec, p: consolord.char_core.MotionPose) {
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let r_delta = spec.limb_radius_delta
+    // Legs: trousers + boots.
+    for li in 0..2i64 {
+        let a0 = consolord.body_pose.project(b, b.pelvis[li.to_u64()], dir)
+        let k = consolord.body_pose.project(b, b.knee[li.to_u64()], dir)
+        let f = consolord.body_pose.project(b, b.ankle[li.to_u64()], dir)
+        k = consolord.body_pose.p_add(k, consolord.body_pose.knee_nudge(p, li, side))
+        f = consolord.body_pose.p_add(f, consolord.body_pose.step_nudge(p, li, side))
+        c.draw_rounded_limb(a0, k, consolord.char_core.fmax(2.3f64, 3.4 + r_delta), consolord.char_core.fmax(2.2f64, 3.2 + r_delta), look.pants, look.pants[1])
+        c.draw_rounded_limb(k, f, consolord.char_core.fmax(2.2f64, 3.2 + r_delta), consolord.char_core.fmax(2.0f64, 3.0 + r_delta), look.pants, look.pants[1])
+        // Boots: lower shin to toe.
+        let boot_top = consolord.body_pose.pt(
+            consolord.char_core.idiv(k.x + f.x, 2i64),
+            consolord.char_core.idiv(k.y + f.y, 2i64),
+        )
+        c.draw_rounded_limb(boot_top, f, consolord.char_core.fmax(2.2f64, 3.2 + r_delta), consolord.char_core.fmax(2.1f64, 3.1 + r_delta), look.boots, col_ink())
+        let toe = if side { consolord.body_pose.pt(2, 0) } else { consolord.body_pose.pt(0, 1) }
+        c.draw_rounded_limb(f, consolord.body_pose.p_add(f, toe), consolord.char_core.fmax(2.1f64, 3.1 + r_delta), consolord.char_core.fmax(2.0f64, 3.0 + r_delta), look.boots, col_ink())
+    }
+    // Torso garment.
+    let neck_pt = consolord.body_pose.project(b, consolord.body_pose.j_blend(b.chest, b.head, 0.35), dir)
+    let chest = consolord.body_pose.project(b, b.chest, dir)
+    let hip_pt = consolord.body_pose.project(b, b.hip, dir)
+    c.draw_organic_torso(neck_pt, chest, hip_pt, side, dir, spec.torso_width_scale, look.cloth)
+    if look.robe {
+        // Long skirt from hip to ankle height.
+        let ankle_pt = consolord.body_pose.project(b, b.ankle[0], dir)
+        let bottom = consolord.body_pose.pt(hip_pt.x, consolord.char_core.imax(hip_pt.y + 8i64, ankle_pt.y - 1i64))
+        draw_skirt(mut c, hip_pt, bottom, side, spec.torso_width_scale, look.cloth, look.trim)
+    } else {
+        // Short coat skirt / tabard hem at hip.
+        if look.tabard {
+            let y = chest.y + 1i64
+            let hw: i64 = if side { 2i64 } else { 3i64 }
+            while y <= hip_pt.y + 4i64 {
+                let x = -hw
+                while x <= hw {
+                    let col = if x == -hw || x == hw || y == hip_pt.y + 4i64 { look.trim[2] } else { look.cloth[3] }
+                    c.set_logical(hip_pt.x + x, y, col)
+                    x += 1i64
+                }
+                y += 1i64
+            }
+        }
+        // Belt row
+        let bx = -5i64
+        while bx <= 5i64 {
+            c.set_logical(hip_pt.x + bx, hip_pt.y - 2i64, look.trim[1])
+            c.set_logical(hip_pt.x + bx, hip_pt.y - 1i64, look.trim[2])
+            bx += 1i64
+        }
+    }
+    // Sleeves + gloves/pauldrons (back arm then front arm, same order as body).
+    draw_outfit_arm(mut c, look, b, dir, side, spec, p, 0i64, false)
+    if dir == consolord.char_core.DIR_UP {
+        draw_outfit_arm(mut c, look, b, dir, side, spec, p, 1i64, dir == consolord.char_core.DIR_UP)
+    }
+    if dir == consolord.char_core.DIR_DOWN {
+        draw_outfit_arm(mut c, look, b, dir, side, spec, p, 0i64, false)
+    }
+    if dir != consolord.char_core.DIR_UP {
+        draw_outfit_arm(mut c, look, b, dir, side, spec, p, 1i64, false)
+    }
+}
+
+fn draw_skirt(mut c: consolord.body_pose.Canvas, hip: consolord.body_pose.Pt, bottom: consolord.body_pose.Pt, side: bool, width_scale_in: f64, cloth: [consolord.char_core.Col; 4], trim: [consolord.char_core.Col; 4]) {
+    let width_scale = if width_scale_in <= 0.0 { 1.0 } else { width_scale_in }
+    let top = hip.y - 1i64
+    let bot = bottom.y
+    let height = consolord.char_core.imax(bot - top, 1i64)
+    let base_hw: f64 = if side { 5.0 } else { 7.6 }
+    let y = top
+    while y <= bot {
+        let t = (y - top).to_f64() / height.to_f64()
+        let hw = (base_hw + t * 2.0) * width_scale
+        let start = -hw.ceil().to_i64()
+        let end = hw.ceil().to_i64()
+        let s = start
+        while s <= end {
+            let sf = s.to_f64()
+            if sf >= -hw && sf <= hw {
+                let u = (sf + hw) / (hw * 2.0) * 2.0 - 1.0
+                let lit = -u * 0.65 + (0.25 - t * 0.35)
+                let col = cloth[2]
+                if y >= bot - 1i64 {
+                    col = trim[2]
+                } else if y == bot || sf < -hw + 1.0 || sf > hw - 1.0 {
+                    col = col_ink()
+                } else if lit > 0.30 {
+                    col = cloth[3]
+                } else if lit < -0.28 {
+                    col = cloth[1]
+                }
+                c.set_logical(hip.x + s, y, col)
+            }
+            s += 1i64
+        }
+        y += 1i64
+    }
+}
+
+fn draw_outfit_arm(mut c: consolord.body_pose.Canvas, look: OutfitLook, b: consolord.body_pose.BodyPose, dir: u32, side: bool, spec: consolord.body_pose.CharSpec, p: consolord.char_core.MotionPose, i: i64, back_up: bool) {
+    let r_delta = spec.limb_radius_delta
+    let a0 = consolord.body_pose.project(b, b.shoulder[i.to_u64()], dir)
+    let e = consolord.body_pose.project(b, b.elbow[i.to_u64()], dir)
+    let h = consolord.body_pose.project(b, b.fist[i.to_u64()], dir)
+    let nudge = consolord.body_pose.arm_nudge(p, i, side)
+    h = consolord.body_pose.p_add(h, nudge)
+    if p.action == consolord.char_core.ACT_RUN {
+        e = consolord.body_pose.p_add(e, consolord.body_pose.pt(consolord.char_core.idiv(nudge.x, 3i64), consolord.char_core.idiv(nudge.y, 3i64)))
+        c.draw_rounded_limb(a0, e, consolord.char_core.fmax(2.4f64, 3.4 + r_delta), consolord.char_core.fmax(2.3f64, 3.2 + r_delta), look.cloth, look.cloth[1])
+        c.draw_rounded_limb(e, h, consolord.char_core.fmax(2.3f64, 3.0 + r_delta), consolord.char_core.fmax(2.1f64, 2.8 + r_delta), look.cloth, look.cloth[1])
+    } else {
+        c.draw_rounded_limb(a0, h, consolord.char_core.fmax(2.4f64, 3.4 + r_delta), consolord.char_core.fmax(2.2f64, 3.0 + r_delta), look.cloth, look.cloth[1])
+    }
+    if look.plate {
+        // Pauldron cap at shoulder.
+        c.draw_disc(a0.x, a0.y - 1i64, 2.4, look.cloth[3])
+        c.draw_disc(a0.x, a0.y - 1i64, 1.6, look.cloth[2])
+        if !back_up { c.set_logical(a0.x, a0.y - 2i64, look.trim[2]) }
+    }
+    // Glove / gauntlet at the hand.
+    c.draw_disc(h.x, h.y, 2.4, look.gloves[1])
+    c.draw_disc(h.x, h.y, 1.7, look.gloves[2])
+}
+
+// ---------------------------------------------------------------------------
+// Compose + render entry points
+// ---------------------------------------------------------------------------
+
+fn resolve_head_key(mut ca: CharAssets, head_id: str, dir: u32) -> Option<u64> {
+    if head_id == "" || head_id == "none" { return .None }
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    if side {
+        let k = "paperdoll/head/${head_id}_side"
+        match ca.store.ensure(k) { .Some(i) => return .Some(i), .None => () }
+    }
+    let suf = consolord.char_core.dir_suffix(dir)
+    if !suf.is_empty() {
+        let k2 = "paperdoll/head/${head_id}${suf}"
+        match ca.store.ensure(k2) { .Some(i) => return .Some(i), .None => () }
+    }
+    let k3 = "paperdoll/head/${head_id}"
+    ca.store.ensure(k3)
+}
+
+fn resolve_weapon_key(mut ca: CharAssets, weapon: str, dir: u32) -> Option<u64> {
+    if weapon == "" || weapon == "none" { return .None }
+    let suf = consolord.char_core.dir_suffix(dir)
+    if !suf.is_empty() {
+        let k = "paperdoll/weapon/${weapon}${suf}"
+        match ca.store.ensure(k) { .Some(i) => return .Some(i), .None => () }
+    }
+    let k2 = "paperdoll/weapon/${weapon}"
+    ca.store.ensure(k2)
+}
+
+fn compose_paper_doll(spec: AvatarSpec, pose: consolord.char_core.MotionPose, mut ca: CharAssets) -> consolord.body_pose.Canvas {
+    let char_spec = consolord.body_pose.spec_for_body_type(spec.body_type)
+    let cw = char_spec.canvas_width
+    let ch = char_spec.canvas_height
+    let sockets = char_spec.sockets
+    let dir = pose.facing
+    let fit = fitting_offsets(char_spec, dir)
+    let out = consolord.body_pose.Canvas.new(cw, ch)
+
+    let head_id = {
+        let hid = spec.head.clone()
+        if hid == "" && spec.headgear != "" && spec.headgear != "none" { hid = spec.headgear.clone() }
+        if hid == "" && spec.hair_style != "" && spec.hair_style != "bald" { hid = spec.hair_style.clone() }
+        hid
+    }
+    let head_mode = head_wearable_mode(head_id)
+    let hide_head_base = head_mode == 3u32
+    let (skin_r, skin_g, skin_b, has_skin) = skin_color_scale(spec.skin)
+
+    let head_idx = resolve_head_key(mut ca, head_id, dir)
+    let weapon_idx = resolve_weapon_key(mut ca, spec.weapon, dir)
+    let grip = "grip".clone()
+    if spec.outfit == "knight_plate" { grip = "grip_steel".clone() }
+    else if spec.outfit == "archer_tunic" || spec.outfit == "merchant_coat" { grip = "grip_leather".clone() }
+    let grip_idx = ca.store.ensure("paperdoll/weapon/${grip}")
+
+    let head_dx = consolord.char_core.round_i(pose.rig.head.dx * 2.0)
+    let head_dy = consolord.char_core.round_i(pose.rig.head.dy * 2.0)
+    let weap_dx = consolord.char_core.round_i(pose.rig.weapon.dx * 2.0)
+    let weap_dy = consolord.char_core.round_i(pose.rig.weapon.dy * 2.0)
+    let side = dir == consolord.char_core.DIR_RIGHT || dir == consolord.char_core.DIR_LEFT
+    let seat_long = false
+    if (pose.action == consolord.char_core.ACT_SIT || pose.action == consolord.char_core.ACT_STAND) && pose.sit > 0.25 && is_long_seated_weapon(spec.weapon) {
+        seat_long = true
+    }
+    if pose.action == consolord.char_core.ACT_SIT || pose.action == consolord.char_core.ACT_STAND {
+        weap_dy += consolord.char_core.round_i(10.0 * pose.sit)
+        if side { weap_dx += consolord.char_core.round_i(4.0 * pose.sit) }
+    }
+    let look = outfit_look(spec.outfit)
+    let has_outfit = !outfit_is_empty(spec.outfit)
+    let b = consolord.body_pose.solve_body_for_pose(pose, char_spec)
+
+    // 1. Back-view static weapon goes behind the body.
+    if dir == consolord.char_core.DIR_UP && pose.action != consolord.char_core.ACT_ATTACK {
+        if weapon_idx is .Some(widx) {
+            let sp = ca.store.sprites[widx]
+            let sp_copy = copy_sprite(sp)
+            blit_layer_1to1(mut out, sp_copy, weap_dx + fit.weapon_x, weap_dy + fit.weapon_y, 255u8, 255u8, 255u8, false)
+        }
+    }
+    // 2. Non-back cape / pack sits behind the body.
+    if dir != consolord.char_core.DIR_UP && spec.back != "" && spec.back != "none" {
+        draw_back_item(mut out, spec.back, b, dir, char_spec, look)
+    }
+    // 3. Base body raster (optionally head-clipped for full helms + skin tint).
+    let body_img = consolord.body_pose.base_frame_for_spec(pose, char_spec, ca.atlas)
+    let clip_min_y = if hide_head_base { sockets.neck_y } else { 0i64 }
+    blit_canvas_over(mut out, body_img, clip_min_y, skin_r, skin_g, skin_b, has_skin)
+    // 4. Back-view cape / pack draws over the body.
+    if dir == consolord.char_core.DIR_UP && spec.back != "" && spec.back != "none" {
+        draw_back_item(mut out, spec.back, b, dir, char_spec, look)
+    }
+    // 5. Class outfit approximation overlays torso/arms/legs.
+    if has_outfit {
+        draw_outfit_clothes(mut out, look, b, dir, char_spec, pose)
+    }
+    // 6. Face layer (expressions, brows, mouth, spectacles).
+    if dir != consolord.char_core.DIR_UP && !hide_head_base {
+        let expr = spec.expression.clone()
+        if expr == "" { expr = spec.face.clone() }
+        let face_layer = render_face_layer_canvas(expr, spec.eyewear, spec.hair_color, pose, char_spec)
+        blit_layer_scaled(mut out, consolord.render.Sprite { w: 128u32, h: 160u32, pixels: face_layer.pixels.clone() }, 0i64, 0i64, 128i64, 160i64, head_dx, head_dy, 1.0, 1.0, 0.0, 0.0, 255u8, 255u8, 255u8, false, false)
+    }
+    // 7. Beard layer.
+    if dir != consolord.char_core.DIR_UP && !hide_head_base {
+        let beard_id = spec.beard.clone()
+        if beard_id == "" || beard_id == "none" {
+            if spec.face == "white_beard" || spec.face == "brown_beard" || spec.face == "mustache" {
+                beard_id = spec.face.clone()
+            }
+        }
+        if beard_id != "" && beard_id != "none" {
+            let bcol = spec.beard_color.clone()
+            if bcol == "" || bcol == "match" {
+                bcol = if beard_id == "white_beard" { "silver".clone() } else { spec.hair_color.clone() }
+            }
+            let beard_layer = render_beard_layer_canvas(beard_id, bcol, pose, char_spec)
+            blit_layer_scaled(mut out, consolord.render.Sprite { w: 128u32, h: 160u32, pixels: beard_layer.pixels.clone() }, 0i64, 0i64, 128i64, 160i64, head_dx, head_dy, 1.0, 1.0, 0.0, 0.0, 255u8, 255u8, 255u8, false, true)
+        }
+    }
+    // 8. Hair + headgear.
+    let base_hair = spec.hair_style.clone()
+    if base_hair == "" || base_hair == "bald" { base_hair = "short_spiky".clone() }
+    let anchor_delta = consolord.body_pose.head_anchor_delta(pose, char_spec)
+    let anchor_dx = head_dx + anchor_delta.x
+    let anchor_dy = head_dy + anchor_delta.y
+    if head_mode == 1u32 {
+        if spec.hair_style != "bald" {
+            let hair_layer = render_hair_layer_canvas(base_hair, spec.hair_color, pose, char_spec, true)
+            blit_layer_scaled(mut out, consolord.render.Sprite { w: 128u32, h: 160u32, pixels: hair_layer.pixels.clone() }, 0i64, 0i64, 128i64, 160i64, head_dx, head_dy, 1.0, 1.0, 0.0, 0.0, 255u8, 255u8, 255u8, false, false)
+        }
+        if head_idx is .Some(hidx) {
+            let sp = copy_sprite(ca.store.sprites[hidx])
+            blit_layer_scaled(mut out, sp, 0i64, 0i64, sp.w.to_i64(), sp.h.to_i64(), anchor_dx, anchor_dy + fit.cap_y, fit.cap_scale_x, fit.cap_scale_y, cw.to_f64() / 2.0, LEG_BROW_Y.to_f64(), 255u8, 255u8, 255u8, false, false)
+        }
+    } else if head_mode == 3u32 {
+        if head_idx is .Some(hidx) {
+            let sp = copy_sprite(ca.store.sprites[hidx])
+            blit_layer_scaled(mut out, sp, 0i64, 0i64, sp.w.to_i64(), sp.h.to_i64(), anchor_dx, anchor_dy + fit.helm_y, fit.helm_scale_x, fit.helm_scale_y, cw.to_f64() / 2.0, (LEG_NECK_Y / 2i64).to_f64(), 255u8, 255u8, 255u8, false, false)
+        }
+    } else if head_mode == 2u32 {
+        if head_idx is .Some(hidx) {
+            let sp = copy_sprite(ca.store.sprites[hidx])
+            blit_layer_scaled(mut out, sp, 0i64, 0i64, sp.w.to_i64(), sp.h.to_i64(), anchor_dx, anchor_dy + fit.hood_y, fit.hood_scale_x, fit.hood_scale_y, cw.to_f64() / 2.0, LEG_TOP_Y.to_f64(), 255u8, 255u8, 255u8, false, false)
+        }
+    } else {
+        let style = head_id.clone()
+        if style == "" { style = spec.hair_style.clone() }
+        if style != "" && style != "bald" {
+            let hair_layer = render_hair_layer_canvas(style, spec.hair_color, pose, char_spec, false)
+            blit_layer_scaled(mut out, consolord.render.Sprite { w: 128u32, h: 160u32, pixels: hair_layer.pixels.clone() }, 0i64, 0i64, 128i64, 160i64, head_dx, head_dy, 1.0, 1.0, 0.0, 0.0, 255u8, 255u8, 255u8, false, true)
+        }
+    }
+    // 9. Front weapon (attack swings track the solved fist).
+    if dir != consolord.char_core.DIR_UP || pose.action == consolord.char_core.ACT_ATTACK {
+        if !seat_long {
+            if pose.action == consolord.char_core.ACT_ATTACK && weapon_is_swing(spec.weapon) {
+                if weapon_idx is .Some(widx) {
+                    let t = pose.phase.to_f64() / 1000.0
+                    let gp = attack_weapon_grip(t, char_spec, dir)
+                    let rot = consolord.char_core.attack_blade_angle(t, dir)
+                    let ws = consolord.char_core.attack_weapon_scale_at(t, dir)
+                    let sp = copy_sprite(ca.store.sprites[widx])
+                    blit_weapon_layer(mut out, sp, LEG_HAND_X, LEG_HAND_Y, gp.0, gp.1, rot, ws, 255u8, 255u8, 255u8, false)
+                    if grip_idx is .Some(gidx) {
+                        let gsp = copy_sprite(ca.store.sprites[gidx])
+                        let tint_grip = has_skin && grip == "grip"
+                        blit_weapon_layer(mut out, gsp, LEG_HAND_X, LEG_HAND_Y, gp.0, gp.1, rot, ws, skin_r, skin_g, skin_b, tint_grip)
+                    }
+                }
+            } else if weapon_idx is .Some(widx) {
+                let sp = copy_sprite(ca.store.sprites[widx])
+                blit_layer_1to1(mut out, sp, weap_dx + fit.weapon_x, weap_dy + fit.weapon_y, 255u8, 255u8, 255u8, false)
+                if grip_idx is .Some(gidx) {
+                    let gsp = copy_sprite(ca.store.sprites[gidx])
+                    let tint_grip = has_skin && grip == "grip"
+                    blit_layer_1to1(mut out, gsp, weap_dx + fit.weapon_x, weap_dy + fit.weapon_y, skin_r, skin_g, skin_b, tint_grip)
+                }
+            }
+        }
+    }
+    out
+}
+
+fn copy_sprite(sp: consolord.render.Sprite) -> consolord.render.Sprite {
+    consolord.render.Sprite { w: sp.w, h: sp.h, pixels: sp.pixels.clone() }
+}
+
+fn flip_canvas_h(mut c: consolord.body_pose.Canvas) -> consolord.body_pose.Canvas {
+    let out = consolord.body_pose.Canvas.new(c.w, c.h)
+    let y = 0i64
+    while y < c.h {
+        let x = 0i64
+        while x < c.w {
+            out.set_rgba(c.w - 1i64 - x, y, c.get_rgba(x, y))
+            x += 1i64
+        }
+        y += 1i64
+    }
+    out
+}
+
+/// Full avatar render matching RenderAvatarCPU (128x160 RGBA, DirLeft is
+/// mirrored horizontally).
+pub fn render_avatar(spec: AvatarSpec, pose_in: consolord.char_core.MotionPose, mut ca: CharAssets) -> consolord.body_pose.Canvas {
+    let pose = pose_in.clone()
+    if pose.frame == "" { pose.frame = "idle".clone() }
+    if pose.scale_y == 0.0 { pose.scale_y = 1.0 }
+    let dir = pose.facing
+    let base_pose = pose.clone()
+    if base_pose.action == consolord.char_core.ACT_IDLE {
+        if base_pose.frame.starts_with("stride") || base_pose.frame.starts_with("walk") {
+            base_pose.action = consolord.char_core.ACT_WALK
+            base_pose.phase = 250i64
+        } else if base_pose.frame.starts_with("run") {
+            base_pose.action = consolord.char_core.ACT_RUN
+            base_pose.phase = 250i64
+        } else if base_pose.frame.starts_with("sit") {
+            base_pose.action = consolord.char_core.ACT_SIT
+            base_pose.phase = 500i64
+            base_pose.sit = 1.0
+        } else if base_pose.frame == "attack" {
+            base_pose.action = consolord.char_core.ACT_ATTACK
+            base_pose.phase = 480i64
+        } else {
+            base_pose.action = consolord.char_core.ACT_IDLE
+        }
+    }
+    let mirror_left = dir == consolord.char_core.DIR_LEFT || pose.facing_left
+    if mirror_left {
+        base_pose.facing = consolord.char_core.DIR_RIGHT
+        base_pose.facing_left = false
+    }
+    let is_bare_base = spec.outfit == "" && spec.back == "" && spec.weapon == ""
+        && (spec.head == "" || spec.head == "bald")
+        && (spec.headgear == "" || spec.headgear == "none")
+        && (spec.hair_style == "" || spec.hair_style == "bald")
+        && (spec.beard == "" || spec.beard == "none")
+        && (spec.eyewear == "" || spec.eyewear == "none")
+        && (spec.face == "" || spec.face == "calm")
+        && (spec.expression == "" || spec.expression == "calm")
+    let out = if is_bare_base {
+        consolord.body_pose.base_frame_for_spec(base_pose, consolord.body_pose.spec_for_body_type(spec.body_type), ca.atlas)
+    } else {
+        compose_paper_doll(spec, base_pose, mut ca)
+    }
+    if mirror_left {
+        out = flip_canvas_h(mut out)
+    }
+    out
+}
+
+pub fn scale_nearest(src: consolord.body_pose.Canvas, dw: i64, dh: i64) -> consolord.body_pose.Canvas {
+    let dst = consolord.body_pose.Canvas.new(dw, dh)
+    if src.w <= 0 || src.h <= 0 || dw <= 0 || dh <= 0 { return dst }
+    let y = 0i64
+    while y < dh {
+        let sy = consolord.char_core.idiv(y * src.h, dh)
+        let x = 0i64
+        while x < dw {
+            let sx = consolord.char_core.idiv(x * src.w, dw)
+            dst.set_rgba(x, y, src.get_rgba(sx, sy))
+            x += 1i64
+        }
+        y += 1i64
+    }
+    dst
+}
+
+/// Render the avatar at a named target height (mirrors renderCharacter in
+/// cmd/motionrefs: 240 -> 192x240, 72 -> 58x72 nearest, else native).
+pub fn render_avatar_target(spec: AvatarSpec, pose: consolord.char_core.MotionPose, target_h: i64, mut ca: CharAssets) -> consolord.body_pose.Canvas {
+    let im = render_avatar(spec, pose, mut ca)
+    if target_h == 240i64 { return scale_nearest(im, 192i64, 240i64) }
+    if target_h == 72i64 { return scale_nearest(im, 58i64, 72i64) }
+    im
+}
+
+// ---------------------------------------------------------------------------
+// Deterministic action pose helper + public draw_character API
+// ---------------------------------------------------------------------------
+
+/// Deterministic pose for (action, dir, tick) used by draw_character and
+/// scene integration. Walk/run/attack loop at their canonical tick lengths.
+pub fn pose_for_action(dir: u32, action: u32, tick: i64, phase_shift: f64) -> consolord.char_core.MotionPose {
+    if action == consolord.char_core.ACT_WALK {
+        // 28-tick full L+R gait cycle (2 x 14-tick steps).
+        let ph = consolord.char_core.imax(0i64, tick % consolord.char_core.WALK_CYCLE_TICKS) * 1000i64 / 28i64
+        let frame_phase = consolord.char_core.imin(3i64, (ph * 4i64) / 1000i64) + (if (tick % 28i64) >= 14i64 { 4i64 } else { 0i64 })
+        let p = consolord.char_core.MotionPose.at(consolord.char_core.ACT_WALK, ph, stride_name(frame_phase), dir)
+        p
+    } else if action == consolord.char_core.ACT_RUN {
+        let ph = consolord.char_core.imax(0i64, tick % consolord.char_core.RUN_CYCLE_TICKS) * 1000i64 / 18i64
+        consolord.char_core.MotionPose.at(consolord.char_core.ACT_RUN, ph, "stride0", dir)
+    } else if action == consolord.char_core.ACT_ATTACK {
+        let ph = consolord.char_core.imax(0i64, tick % consolord.char_core.ATTACK_TICKS) * 50i64
+        return consolord.motion.attack_pose_at(dir, ph)
+    } else if action == consolord.char_core.ACT_TALK {
+        let hm = consolord.motion.HumanoidMotion.new(phase_shift)
+        hm.set_facing(dir)
+        hm.trigger(consolord.char_core.ACT_TALK, 0.0, 0.0)
+        let n = consolord.char_core.imax(0i64, tick % consolord.char_core.TALK_TICKS)
+        for _i in 0..n { hm.update() }
+        hm.pose(tick)
+    } else if action == consolord.char_core.ACT_HURT {
+        let hm = consolord.motion.HumanoidMotion.new(phase_shift)
+        hm.set_facing(dir)
+        hm.trigger(consolord.char_core.ACT_HURT, 0.0, 0.0)
+        let n = consolord.char_core.imax(0i64, tick % consolord.char_core.HURT_TICKS)
+        for _i in 0..n { hm.update() }
+        hm.pose(tick)
+    } else if action == consolord.char_core.ACT_SIT || action == consolord.char_core.ACT_STAND {
+        let hm = consolord.motion.HumanoidMotion.new(phase_shift)
+        hm.set_facing(dir)
+        if action == consolord.char_core.ACT_SIT {
+            hm.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+            let n = consolord.char_core.imin(6i64, consolord.char_core.imax(0i64, tick))
+            for _i in 0..n { hm.update() }
+            hm.pose(tick)
+        } else {
+            hm.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+            for _i in 0..6i64 { hm.update() }
+            hm.trigger(consolord.char_core.ACT_STAND, 0.0, 0.0)
+            let n = consolord.char_core.imin(6i64, consolord.char_core.imax(0i64, tick))
+            for _i in 0..n { hm.update() }
+            hm.pose(tick)
+        }
+    } else {
+        let hm = consolord.motion.HumanoidMotion.new(phase_shift)
+        hm.set_facing(dir)
+        hm.pose(tick)
+    }
+}
+
+fn stride_name(phase: i64) -> str {
+    if phase == 0i64 { return "stride0" }
+    if phase == 1i64 { return "stride1" }
+    if phase == 2i64 { return "stride2" }
+    if phase == 3i64 { return "stride3" }
+    if phase == 4i64 { return "stride4" }
+    if phase == 5i64 { return "stride5" }
+    if phase == 6i64 { return "stride6" }
+    "stride7"
+}
+
+/// Draws a character onto a render Frame anchored bottom-centre at (x, y)
+/// (foot baseline) with nearest-neighbour scaling to target_h pixels.
+/// `dir` uses char_core DIR_* constants; `action` uses ACT_* constants; `tick`
+/// drives deterministic looping animation.
+pub fn draw_character(
+    mut f: consolord.render.Frame,
+    mut ca: CharAssets,
+    spec: AvatarSpec,
+    dir: u32,
+    action: u32,
+    tick: i64,
+    x: i64,
+    y: i64,
+    target_h: f64,
+) {
+    let pose = pose_for_action(dir, action, tick, 0.0)
+    let im = render_avatar(spec, pose, mut ca)
+    let sc = consolord.render_tiles.snap_pixel_scale(target_h, 160.0)
+    let dw = (128.0 * sc).round().to_i64()
+    let dh = (160.0 * sc).round().to_i64()
+    if dw <= 0i64 || dh <= 0i64 { return }
+    let x0 = x - dw / 2i64
+    let y0 = y - dh
+    f.blit_scaled(im.pixels, 128u32, 160u32, x0, y0, dw, dh, false, 255u8, 255u8, 255u8, 255u8)
+}
+
+/// Wear mode classification for a head/hair/headgear id:
+/// 0 = hair, 1 = cap (clips hair above brim), 2 = hood (hides hair), 3 = full helm.
+pub fn headgear_wear_mode(id: str) -> u32 { head_wearable_mode(id) }
+
+/// True when the weapon follows the WP-7 attack swing arc.
+pub fn weapon_swing_public(id: str) -> bool { weapon_is_swing(id) }
+
+/// True for long weapons sheathed while seated.
+pub fn weapon_long_seated_public(id: str) -> bool { is_long_seated_weapon(id) }
+
+pub fn hair_canonical_public(id: str) -> str { canonical_hair(id) }
+pub fn beard_canonical_public(id: str) -> str { canonical_beard(id) }
+
+/// Palette signature for the class outfit approximation (distinct per outfit).
+pub fn outfit_signature(outfit: str) -> u64 {
+    let lk = outfit_look(outfit)
+    let h: u64 = 2166136261u64
+    for c in lk.cloth {
+        h = (h ^ c.r.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+        h = (h ^ c.g.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+        h = (h ^ c.b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    if lk.robe { h = (h ^ 1u64) & 0xffffffffu64 }
+    if lk.plate { h = (h ^ 2u64) & 0xffffffffu64 }
+    if lk.tabard { h = (h ^ 4u64) & 0xffffffffu64 }
+    h
+}
+
+/// Draws an already-rendered 128x160 Canvas (e.g. from render_avatar) scaled
+/// onto a Frame with bottom-centre anchor.
+pub fn blit_avatar_to_frame(mut f: consolord.render.Frame, im: consolord.body_pose.Canvas, x: i64, y: i64, target_h: f64) {
+    let sc = consolord.render_tiles.snap_pixel_scale(target_h, 160.0)
+    let dw = (128.0 * sc).round().to_i64()
+    let dh = (160.0 * sc).round().to_i64()
+    if dw <= 0i64 || dh <= 0i64 { return }
+    let x0 = x - dw / 2i64
+    let y0 = y - dh
+    f.blit_scaled(im.pixels, 128u32, 160u32, x0, y0, dw, dh, false, 255u8, 255u8, 255u8, 255u8)
+}

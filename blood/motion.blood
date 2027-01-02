@@ -1,0 +1,505 @@
+// Motion state machines ported from internal/gfx/{motion.go, app.go,
+// npc_render.go, wall_door.go}: HumanoidMotion, MonsterMotion, attack pose
+// sampling, NPC patrol/idle helpers and the 36-tick door transition.
+namespace consolord.motion
+
+pub const WALK_DURATION: i64 = 14i64
+pub const MON_WALK_DURATION: i64 = 14i64
+
+// ---------------------------------------------------------------------------
+// HumanoidMotion (motion.go HumanoidMotion)
+// ---------------------------------------------------------------------------
+
+pub struct HumanoidMotion {
+    pub state: u32,
+    pub timer: i64,
+    pub max_time: i64,
+    pub steps: i64,
+    pub dx: f64,
+    pub dy: f64,
+    pub facing: u32,
+    pub phase_shift: f64,
+    pub run: bool,
+}
+
+pub fn HumanoidMotion.new(phase_shift: f64) -> HumanoidMotion {
+    HumanoidMotion {
+        state: consolord.char_core.ACT_IDLE, timer: 0i64, max_time: 0i64, steps: 0i64,
+        dx: 0.0, dy: 0.0, facing: consolord.char_core.DIR_DOWN, phase_shift, run: false,
+    }
+}
+
+pub fn HumanoidMotion.is_moving(m: HumanoidMotion) -> bool {
+    (m.state == consolord.char_core.ACT_WALK || m.state == consolord.char_core.ACT_RUN) && m.timer > 0i64
+}
+
+pub fn HumanoidMotion.step_count(m: HumanoidMotion) -> i64 { m.steps }
+pub fn HumanoidMotion.set_facing(mut m: HumanoidMotion, d: u32) { m.facing = d }
+pub fn HumanoidMotion.facing_left(m: HumanoidMotion) -> bool { m.facing == consolord.char_core.DIR_LEFT }
+
+pub fn HumanoidMotion.set_facing_left(mut m: HumanoidMotion, l: bool) {
+    if l { m.facing = consolord.char_core.DIR_LEFT } else { m.facing = consolord.char_core.DIR_RIGHT }
+}
+
+pub fn HumanoidMotion.reset(mut m: HumanoidMotion) {
+    m.state = consolord.char_core.ACT_IDLE
+    m.timer = 0i64
+    m.dx = 0.0
+    m.dy = 0.0
+}
+
+pub fn HumanoidMotion.update(mut m: HumanoidMotion) {
+    if m.timer > 0i64 {
+        m.timer -= 1i64
+        if m.timer == 0i64 {
+            if m.state == consolord.char_core.ACT_SIT {
+                // Seated idle loop persists until StandUp/Trigger(MotionStand).
+                m.dx = 0.0
+                m.dy = 0.0
+                return
+            }
+            m.state = consolord.char_core.ACT_IDLE
+            m.dx = 0.0
+            m.dy = 0.0
+        }
+    }
+}
+
+pub fn HumanoidMotion.trigger(mut m: HumanoidMotion, state: u32, dx: f64, dy: f64) {
+    if dx < 0.0 {
+        m.facing = consolord.char_core.DIR_LEFT
+    } else if dx > 0.0 {
+        m.facing = consolord.char_core.DIR_RIGHT
+    } else if dy < 0.0 {
+        m.facing = consolord.char_core.DIR_UP
+    } else if dy > 0.0 {
+        m.facing = consolord.char_core.DIR_DOWN
+    }
+    m.state = state
+    m.dx = dx
+    m.dy = dy
+    let dur = consolord.char_core.clip_duration(state)
+    if state == consolord.char_core.ACT_WALK || state == consolord.char_core.ACT_RUN {
+        if state == consolord.char_core.ACT_RUN { dur = consolord.char_core.RUN_TICKS }
+        m.steps += 1i64
+        m.max_time = dur
+        // Start immediately at frame 1 of stride (dur-1) for zero 1-frame freeze.
+        m.timer = consolord.char_core.imax(1i64, dur - 1i64)
+    } else if state == consolord.char_core.ACT_SIT {
+        m.max_time = consolord.char_core.SIT_DOWN_TICKS
+        m.timer = consolord.char_core.SIT_DOWN_TICKS
+    } else if state == consolord.char_core.ACT_STAND {
+        m.max_time = consolord.char_core.STAND_TICKS
+        m.timer = consolord.char_core.STAND_TICKS
+    } else if state == consolord.char_core.ACT_SUPINE || state == consolord.char_core.ACT_BOW || state == consolord.char_core.ACT_PULL {
+        m.max_time = consolord.char_core.LONG_CLIP_TICKS
+        m.timer = consolord.char_core.LONG_CLIP_TICKS
+    } else if state == consolord.char_core.ACT_ATTACK || state == consolord.char_core.ACT_TALK || state == consolord.char_core.ACT_HURT {
+        m.max_time = dur
+        m.timer = dur
+    } else {
+        m.max_time = dur
+        m.timer = 0i64
+    }
+}
+
+pub fn stride_phase(elapsed: i64, steps: i64) -> i64 {
+    // steps%2*4 + min(3, max(0, elapsed)*4/walkDuration)
+    let s = steps % 2i64
+    let e = consolord.char_core.imin(3i64, consolord.char_core.idiv(consolord.char_core.imax(0i64, elapsed) * 4i64, WALK_DURATION))
+    s * 4i64 + e
+}
+
+pub fn foot_shift(elapsed: i64, dir: u32, bob: f64) -> consolord.char_core.PartOffset {
+    let phase = stride_phase(elapsed, 0i64)
+    let mids: [f64; 4] = [2.0, 5.0, 8.5, 12.0]
+    let mid = mids[phase.to_u64()]
+    let travel = (mid - elapsed.to_f64()) * 32.0 * 160.0 / (WALK_DURATION.to_f64() * 72.0)
+    let p = consolord.char_core.PartOffset.of(0.0, bob * 4.0 * 160.0 / 72.0 - 6.0, 0.0)
+    if dir == consolord.char_core.DIR_UP {
+        p.dy -= travel
+    } else if dir == consolord.char_core.DIR_DOWN {
+        p.dy += travel
+    } else {
+        p.dx = travel
+    }
+    p
+}
+
+fn stride_frame_name(phase: i64) -> str {
+    if phase == 0i64 { return "stride0" }
+    if phase == 1i64 { return "stride1" }
+    if phase == 2i64 { return "stride2" }
+    if phase == 3i64 { return "stride3" }
+    if phase == 4i64 { return "stride4" }
+    if phase == 5i64 { return "stride5" }
+    if phase == 6i64 { return "stride6" }
+    "stride7"
+}
+
+// Returns (offX, offY, bob, frameIdx, scaleY).
+fn compute_walk_transform(timer: i64, walk_step: i64, tick: i64, move_dx: f64, move_dy: f64, world_scale: f64) -> (f64, f64, f64, i64, f64) {
+    let _ = tick
+    if timer > 0i64 {
+        let progress = 1.0 - timer.to_f64() / WALK_DURATION.to_f64()
+        let rem = 1.0 - progress
+        let step_px = 8.0 * world_scale
+        let off_x = -move_dx * rem * step_px
+        let off_y = -move_dy * rem * step_px
+        let bob = (3.141592653589793 * progress).sin() * 0.6
+        let frame_idx = 0i64
+        if progress >= 0.22 && progress <= 0.76 {
+            if walk_step % 2i64 == 0i64 { frame_idx = 1i64 } else { frame_idx = 3i64 }
+        } else {
+            frame_idx = 2i64
+        }
+        return (off_x, off_y, bob, frame_idx, 1.0)
+    }
+    (0.0, 0.0, 0.0, 0i64, 1.0)
+}
+
+pub fn HumanoidMotion.pose(m: HumanoidMotion, tick: i64) -> consolord.char_core.MotionPose {
+    if m.state == consolord.char_core.ACT_SIT {
+        if m.timer > 0i64 && m.max_time > 0i64 {
+            let prog = 1.0 - m.timer.to_f64() / m.max_time.to_f64()
+            let sit_amt = consolord.char_core.smooth_step(consolord.char_core.clamp01(prog))
+            let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_SIT, consolord.char_core.trunc_i64(prog * 1000.0), "sit", m.facing)
+            pose.sit = sit_amt
+            return pose
+        }
+        // Seated idle loop: 120-tick breathing cycle + periodic eye blink.
+        let dur = 120.0f64.max(1.0)
+        let prog = consolord.char_core.fmod(tick.to_f64() + m.phase_shift * 15.0, dur) / dur
+        let rig = consolord.char_core.RigPose.neutral()
+        rig.blink = (tick + consolord.char_core.trunc_i64(m.phase_shift * 31.0)) % consolord.char_core.IDLE_BLINK_PERIOD >= consolord.char_core.IDLE_BLINK_WINDOW_START
+        let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_SIT, consolord.char_core.trunc_i64(prog * 1000.0), "sit", m.facing)
+        pose.rig = rig
+        pose.sit = 1.0
+        return pose
+    }
+    if m.state == consolord.char_core.ACT_STAND && m.timer > 0i64 && m.max_time > 0i64 {
+        let prog = 1.0 - m.timer.to_f64() / m.max_time.to_f64()
+        let frame = if prog < 0.5 { "sit" } else { "idle" }
+        let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_STAND, consolord.char_core.trunc_i64(prog * 1000.0), frame, m.facing)
+        pose.sit = 1.0 - consolord.char_core.smooth_step(consolord.char_core.clamp01(prog))
+        return pose
+    }
+    if m.is_moving() {
+        let wt = compute_walk_transform(m.timer, m.steps, tick, m.dx, m.dy, 1.0)
+        let off_x = wt.0
+        let off_y = wt.1
+        let bob = wt.2
+        let prog = 1.0 - m.timer.to_f64() / consolord.char_core.imax(1i64, m.max_time).to_f64()
+        if m.state == consolord.char_core.ACT_RUN {
+            off_x = -m.dx * (1.0 - prog) * 8.0
+            off_y = -m.dy * (1.0 - prog) * 8.0
+        }
+        let rig = consolord.char_core.eval_clip(m.state, prog, m.steps)
+        let phase = stride_phase(m.max_time - m.timer, m.steps)
+        let frame = stride_frame_name(phase)
+        if m.run {
+            let ri = consolord.char_core.idiv(phase, 2i64)
+            frame = if ri == 0i64 { "run0" } else if ri == 1i64 { "run1" } else if ri == 2i64 { "run2" } else { "run3" }
+        }
+        // Sleeves in counterphase to the baked stride.
+        let swing = (phase.to_f64() * 3.141592653589793 / 4.0).cos()
+        if m.facing == consolord.char_core.DIR_UP || m.facing == consolord.char_core.DIR_DOWN { swing *= 0.55 }
+        rig.left_arm = consolord.char_core.PartOffset.of(2.0 * swing, -swing.abs() * 0.6, 0.0)
+        rig.right_arm = consolord.char_core.PartOffset.of(-2.0 * swing, -swing.abs() * 0.6, 0.0)
+        rig.weapon.dx = rig.right_arm.dx
+        rig.weapon.dy = rig.right_arm.dy
+        rig.weapon.angle = -swing * 0.075
+        rig.back.dx = -(phase.to_f64() * 3.141592653589793 / 4.0 - 3.141592653589793 / 7.0).cos() * 1.5
+        let gait_prog = ((m.steps % 2i64).to_f64() + prog) * 0.5 * 1000.0
+        let gait_phase = consolord.char_core.trunc_i64(gait_prog) % 1000i64
+        let pose = consolord.char_core.MotionPose.at(m.state, gait_phase, frame, m.facing)
+        pose.rig = rig
+        pose.foot_shift = foot_shift(m.max_time - m.timer, m.facing, bob)
+        pose.offset_x = off_x
+        pose.offset_y = off_y
+        pose.bob = bob
+        pose.scale_y = wt.4
+        return pose
+    }
+    if m.state != consolord.char_core.ACT_IDLE && m.timer > 0i64 && m.max_time > 0i64 {
+        let prog = 1.0 - m.timer.to_f64() / m.max_time.to_f64()
+        let rig = consolord.char_core.eval_clip(m.state, prog, m.steps)
+        let frame = consolord.char_core.clip_name(m.state)
+        if m.state == consolord.char_core.ACT_TALK { frame = "idle" }
+        let pose = consolord.char_core.MotionPose.at(m.state, consolord.char_core.trunc_i64(prog * 1000.0), frame, m.facing)
+        let rb = rig.root_bob
+        let sy = rig.scale_y
+        pose.rig = rig
+        pose.bob = rb
+        pose.scale_y = sy
+        return pose
+    }
+    // Looping idle pixel-step breathing & periodic natural eye blink.
+    let dur = 96.0f64.max(1.0)
+    let prog = consolord.char_core.fmod(tick.to_f64() + m.phase_shift * 15.0, dur) / dur
+    let rig = consolord.char_core.eval_idle_clip(prog)
+    rig.blink = (tick + consolord.char_core.trunc_i64(m.phase_shift * 31.0)) % consolord.char_core.IDLE_BLINK_PERIOD >= consolord.char_core.IDLE_BLINK_WINDOW_START
+    rig.back.dx = (tick.to_f64() * 0.045 + m.phase_shift).sin() * 0.55
+    let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, "idle", m.facing)
+    let sy = rig.scale_y
+    pose.rig = rig
+    pose.scale_y = sy
+    return pose
+}
+
+// AttackPoseAt: exact runtime attack pose at a per-mille phase.
+pub fn attack_pose_at(dir: u32, phase: i64) -> consolord.char_core.MotionPose {
+    let p = consolord.char_core.clamp01(phase.to_f64() / 1000.0)
+    let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_ATTACK, phase, "attack", dir)
+    pose.rig = consolord.char_core.eval_attack_clip(p)
+    pose
+}
+
+pub fn attack_key_pose(dir: u32, k: i64) -> consolord.char_core.MotionPose {
+    attack_pose_at(dir, consolord.char_core.attack_key_phase(k))
+}
+
+// ---------------------------------------------------------------------------
+// MonsterMotion (motion.go MonsterMotion)
+// ---------------------------------------------------------------------------
+
+pub struct MonsterMotion {
+    pub timer: i64,
+    pub dx: f64,
+    pub dy: f64,
+    pub facing: u32,
+    pub phase_shift: f64,
+}
+
+pub fn MonsterMotion.new(phase_shift: f64) -> MonsterMotion {
+    MonsterMotion { timer: 0i64, dx: 0.0, dy: 0.0, facing: consolord.char_core.DIR_RIGHT, phase_shift }
+}
+
+pub fn MonsterMotion.is_moving(m: MonsterMotion) -> bool { m.timer > 0i64 }
+pub fn MonsterMotion.set_facing(mut m: MonsterMotion, d: u32) { m.facing = d }
+pub fn MonsterMotion.facing_left(m: MonsterMotion) -> bool { m.facing == consolord.char_core.DIR_LEFT }
+
+pub fn MonsterMotion.update(mut m: MonsterMotion) {
+    if m.timer > 0i64 { m.timer -= 1i64 }
+}
+
+pub fn MonsterMotion.trigger(mut m: MonsterMotion, state: u32, dx: f64, dy: f64) {
+    if dx < 0.0 { m.facing = consolord.char_core.DIR_LEFT }
+    else if dx > 0.0 { m.facing = consolord.char_core.DIR_RIGHT }
+    if state == consolord.char_core.ACT_WALK {
+        m.dx = dx
+        m.dy = dy
+        m.timer = MON_WALK_DURATION
+    }
+}
+
+pub fn MonsterMotion.pose(m: MonsterMotion, tick: i64) -> consolord.char_core.MotionPose {
+    if m.timer > 0i64 {
+        let prog = 1.0 - m.timer.to_f64() / MON_WALK_DURATION.to_f64()
+        let rem = 1.0 - prog
+        let frame = if prog < 0.72 { "move" } else { "idle" }
+        let pose = consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, frame, m.facing)
+        pose.offset_x = -m.dx * rem * 8.0
+        pose.offset_y = -m.dy * rem * 8.0
+        return pose
+    }
+    let frame = "idle"
+    if ConsolordDiv(tick + consolord.char_core.trunc_i64(m.phase_shift * 17.0), consolord.char_core.MONSTER_IDLE_ALT_TICKS) % 2i64 == 1i64 {
+        frame = "move"
+    }
+    consolord.char_core.MotionPose.at(consolord.char_core.ACT_IDLE, 0i64, frame, m.facing)
+}
+
+fn ConsolordDiv(a: i64, b: i64) -> i64 { consolord.char_core.idiv(a, b) }
+
+// ---------------------------------------------------------------------------
+// NPC deterministic helpers (npc_render.go)
+// ---------------------------------------------------------------------------
+
+fn mul_u64_wrap(a: u64, b: u64) -> u64 {
+    let a0 = a & 0xffffffffu64
+    let a1 = a >> 32u64
+    let b0 = b & 0xffffffffu64
+    let b1 = b >> 32u64
+    let p00 = a0 * b0
+    let p01 = (a0 * b1) & 0xffffffffu64
+    let p10 = (a1 * b0) & 0xffffffffu64
+    let mid = (p01 + p10) & 0xffffffffu64
+    let hi = ((p00 >> 32u64) + mid) & 0xffffffffu64
+    (p00 & 0xffffffffu64) | (hi << 32u64)
+}
+
+pub fn fnv1a64_str(s: str) -> u64 {
+    let h = 14695981039346656037u64
+    let n = s.len()
+    let i: u64 = 0u64
+    while i < n {
+        h = (h ^ s.byte(i).to_u64()) & 0xffffffffffffffffu64
+        h = mul_u64_wrap(h, 1099511628211u64)
+        i += 1u64
+    }
+    h
+}
+
+/// npcPhaseShift: deterministic idle phase in [0.2, 1.2).
+pub fn npc_phase_shift(seed: i64, id: str) -> f64 {
+    let mix = seed.to_u64() ^ fnv1a64_str(id)
+    0.2 + (mix % 1000u64).to_f64() / 1000.0
+}
+
+fn trim_bounds(s: str) -> (u64, u64) {
+    let a: u64 = 0u64
+    let b: u64 = s.len()
+    while a < b && (s.byte(a) == 32u8 || s.byte(a) == 9u8) { a += 1u64 }
+    while b > a && (s.byte(b - 1u64) == 32u8 || s.byte(b - 1u64) == 9u8) { b -= 1u64 }
+    (a, b)
+}
+
+fn ascii_eq_ci(s: str, a: u64, b: u64, target: str) -> bool {
+    if b - a != target.len() { return false }
+    let i: u64 = 0u64
+    while i < target.len() {
+        let x = s.byte(a + i)
+        let y = target.byte(i)
+        let lx = if x >= 65u8 && x <= 90u8 { x + 32u8 } else { x }
+        if lx != y { return false }
+        i += 1u64
+    }
+    true
+}
+
+/// Case-insensitive trimmed equality (used for idle_anim names).
+pub fn anim_is(idle_anim: str, name: str) -> bool {
+    let tb = trim_bounds(idle_anim)
+    ascii_eq_ci(idle_anim, tb.0, tb.1, name)
+}
+
+/// applyNpcIdleAnim: maps NPC idle_anim onto existing clips.
+pub fn npc_apply_idle_anim(mut m: HumanoidMotion, seed: i64, tick: i64, idle_anim: str) {
+    if anim_is(idle_anim, "") || anim_is(idle_anim, "idle") || anim_is(idle_anim, "guard") { return }
+    if m.is_moving() || m.timer > 0i64 { return }
+    let seed_abs = if seed < 0i64 { -seed } else { seed }
+    let offset = seed_abs % 97i64
+    let is_hammer = anim_is(idle_anim, "hammer") || anim_is(idle_anim, "forge")
+    let is_work = is_hammer || anim_is(idle_anim, "work") || anim_is(idle_anim, "trade") || anim_is(idle_anim, "read") || anim_is(idle_anim, "fish") || anim_is(idle_anim, "beg") || anim_is(idle_anim, "preach")
+    if is_work {
+        let period = 180i64
+        if anim_is(idle_anim, "preach") { period = 240i64 }
+        if (tick + offset) % period != 0i64 { return }
+        if is_hammer {
+            m.trigger(consolord.char_core.ACT_ATTACK, 1.0, 0.0)
+        } else {
+            m.trigger(consolord.char_core.ACT_TALK, 0.0, 0.0)
+        }
+    } else if anim_is(idle_anim, "sit") {
+        if m.state != consolord.char_core.ACT_SIT {
+            m.trigger(consolord.char_core.ACT_SIT, 0.0, 0.0)
+        }
+    }
+}
+
+/// triggerNpcWalk: patrol step walk glide (only when not already moving).
+pub fn npc_trigger_walk(mut m: HumanoidMotion, dx: f64, dy: f64) {
+    if !m.is_moving() {
+        m.trigger(consolord.char_core.ACT_WALK, dx, dy)
+    }
+}
+
+/// Explore facing helper: NPCs look at the player within Chebyshev 2 tiles.
+pub fn facing_toward(from_x: i64, from_y: i64, to_x: i64, to_y: i64, fallback: u32) -> u32 {
+    let dx = to_x - from_x
+    let dy = to_y - from_y
+    if dx.abs() <= 2i64 && dy.abs() <= 2i64 {
+        if dx.abs() >= dy.abs() {
+            if dx > 0i64 { return consolord.char_core.DIR_RIGHT }
+            if dx < 0i64 { return consolord.char_core.DIR_LEFT }
+        } else {
+            if dy > 0i64 { return consolord.char_core.DIR_DOWN }
+            if dy < 0i64 { return consolord.char_core.DIR_UP }
+        }
+    }
+    fallback
+}
+
+// ---------------------------------------------------------------------------
+// Door transition state machine (app.go startDoorTransition + update)
+// ---------------------------------------------------------------------------
+
+pub struct DoorTransition {
+    pub active: bool,
+    pub timer: i64,
+    pub max_time: i64,
+    pub switched: bool,
+}
+
+pub fn DoorTransition.new() -> DoorTransition {
+    DoorTransition { active: false, timer: 0i64, max_time: 0i64, switched: false }
+}
+
+pub fn DoorTransition.start(mut d: DoorTransition) {
+    d.active = true
+    d.timer = consolord.char_core.DOOR_TRANSITION_TICKS
+    d.max_time = consolord.char_core.DOOR_TRANSITION_TICKS
+    d.switched = false
+}
+
+/// advance one update tick; returns true when the map swap should fire now.
+pub fn DoorTransition.update(mut d: DoorTransition) -> bool {
+    if !d.active { return false }
+    d.timer -= 1i64
+    let swapped_now = false
+    if !d.switched && d.timer <= consolord.char_core.idiv(d.max_time, 2i64) {
+        d.switched = true
+        swapped_now = true
+    }
+    if d.timer <= 0i64 {
+        d.active = false
+    }
+    swapped_now
+}
+
+pub fn DoorTransition.elapsed(d: DoorTransition) -> i64 { d.max_time - d.timer }
+
+pub fn DoorTransition.open_progress(d: DoorTransition) -> f64 {
+    if d.max_time <= 0i64 { return 0.0 }
+    let half = d.max_time.to_f64() / 2.0
+    let e = (d.max_time - d.timer).to_f64()
+    (e / (half * 0.72)).min(1.0)
+}
+
+pub fn door_frame_index(open_progress: f64) -> i64 {
+    let idx = consolord.char_core.round_i(open_progress * 11.0)
+    if idx < 0i64 { return 0i64 }
+    if idx > 11i64 { return 11i64 }
+    idx
+}
+
+pub fn DoorTransition.frame_index(d: DoorTransition) -> i64 {
+    door_frame_index(d.open_progress())
+}
+
+/// Fade overlay alpha 0..255 (app.go door fade: phase1 p>0.56, phase2 ease out).
+pub fn DoorTransition.fade_alpha(d: DoorTransition) -> u8 {
+    if !d.active || d.max_time <= 0i64 { return 0u8 }
+    let half = d.max_time.to_f64() / 2.0
+    let elapsed = (d.max_time - d.timer).to_f64()
+    if elapsed < half {
+        let p = elapsed / half
+        if p > 0.56 {
+            return consolord.char_core.trunc_i64(((p - 0.56) / 0.44) * 240.0).to_u8()
+        }
+        0u8
+    } else {
+        let p = (elapsed - half) / half
+        consolord.char_core.trunc_i64((1.0 - p) * 240.0).to_u8()
+    }
+}
+
+/// Classic directional trigger helper: trigger walk/idle from a delta.
+pub fn trigger_move(mut m: HumanoidMotion, dx: f64, dy: f64, run: bool) {
+    if run {
+        m.trigger(consolord.char_core.ACT_RUN, dx, dy)
+    } else {
+        m.trigger(consolord.char_core.ACT_WALK, dx, dy)
+    }
+}

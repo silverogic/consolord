@@ -1,0 +1,46 @@
+// GENERATED from the Go oracle NpcPresets / ResolveNpcSpec export (temporary oracle, wave 2).
+// Pipe-separated AvatarSpec fields: BodyType|FaceShape|Eyes|Brows|Expression|Beard|BeardColor|Eyewear|HairStyle|Headgear|Skin|Back|Outfit|Face|Head|HairColor|Weapon|Boots
+namespace consolord.npc_appearance
+
+pub const AVATAR_FIELDS: str = "BodyType|FaceShape|Eyes|Brows|Expression|Beard|BeardColor|Eyewear|HairStyle|Headgear|Skin|Back|Outfit|Face|Head|HairColor|Weapon|Boots"
+
+pub fn presets(key: str) -> str {
+    if key == "beggar" { return "compact||||calm|long|brown|none|curly_messy|ranger_hood|warm||miller_tunic|||brown|walking_cane|" }
+    if key == "bishop" { return "tall||||calm|long|silver|none|short|bishop_mitre|light||bishop_robe|||silver|none|" }
+    if key == "blacksmith" { return "broad||||determined|full|brown|none|short_spiky|none|tan||smith_apron|||black|forge_hammer|" }
+    if key == "coachman" { return "balanced||||cheerful|mustache|brown|none|short|tricorn_hat|warm||miller_tunic|||brown|spyglass|" }
+    if key == "farmer" { return "compact||||calm|none||none|short|straw_hat|tan||miller_tunic|||brown|wheat_sack|" }
+    if key == "fisher" { return "balanced||||calm|full|brown|none|short|straw_hat|tan||miller_tunic|||brown|spyglass|" }
+    if key == "merchant" { return "compact||||cheerful|mustache|brown|none|slicked_back|tricorn_hat|warm||merchant_coat|||brown|merchant_dagger|" }
+    if key == "noble" { return "tall||||calm|none||none|slicked_back|tricorn_hat|light|blue_cloak|merchant_coat|||blonde|none|" }
+    if key == "priest" { return "balanced||||calm|none||none|short|none|light||bishop_robe|||silver|none|" }
+    if key == "tavern_keeper" { return "broad||||cheerful|full|brown|none|short|none|warm||tavern_overalls|||brown|none|" }
+    if key == "town_guard" { return "broad||||determined|none||none|short|iron_helm|warm||guard_uniform|||brown|knight_sword|" }
+    if key == "villager" { return "balanced||||calm|none|match|none|short|none|warm||miller_tunic|||brown|none|" }
+    ""
+}
+
+pub fn roster(key: str) -> str {
+    if key == "bishop_winchester" { return "tall|oval|||calm|long|silver|none|short|bishop_mitre|light||bishop_robe|||silver|none|" }
+    if key == "blacksmith_eisenberg" { return "broad|oval|||determined|full|brown|none|short_spiky|none|tan||smith_apron|||brown|forge_hammer|" }
+    if key == "coachman_bruges" { return "balanced|oval|||cheerful|mustache|brown|none|short|tricorn_hat|warm||miller_tunic|||brown|spyglass|" }
+    if key == "farmer_alderbury" { return "balanced|oval|||calm|none||none|short|straw_hat|bronze||miller_tunic|||blonde|wheat_sack|" }
+    if key == "fisher_bruges" { return "balanced|oval|||calm|mustache|black|none|curly_messy|straw_hat|bronze||miller_tunic|||brown|spyglass|" }
+    if key == "merchant_alderbury" { return "compact|oval|||cheerful|mustache|brown|none|slicked_back|tricorn_hat|tan||merchant_coat|||auburn|merchant_dagger|" }
+    if key == "noble_winchester" { return "tall|oval|||calm|mustache|silver|none|parted|scholar_cap|light|blue_cloak|merchant_coat|||silver|none|" }
+    if key == "tavern_keeper_alderbury" { return "broad|oval|||cheerful|full|brown|none|short|none|warm||tavern_overalls|||brown|none|" }
+    if key == "tavern_keeper_bruges" { return "broad|oval|||cheerful|full|brown|none|short|none|warm||tavern_overalls|||brown|none|" }
+    if key == "tavern_keeper_eisenberg" { return "broad|oval|||cheerful|full|brown|none|short|none|warm||tavern_overalls|||brown|none|" }
+    if key == "tavern_keeper_winchester" { return "broad|oval|||cheerful|full|brown|none|short|none|warm||tavern_overalls|||brown|none|" }
+    if key == "town_guard_eisenberg" { return "broad|oval|||determined|mustache|brown|none|short|iron_helm|light||guard_uniform|||brown|knight_sword|" }
+    ""
+}
+
+pub fn legacy(key: str) -> str {
+    if key == "captain_hendrik" { return "tall|oval||sharp|calm|mustache|match|none|short_spiky|tricorn_hat|warm||captain_coat|mustache|tricorn_hat|brown|spyglass|" }
+    if key == "miller_thomas" { return "compact|round||thick|calm|long|silver|none|bald|none|warm||miller_tunic|white_beard|bald|brown|walking_cane|" }
+    if key == "scholar_edward" { return "balanced|wide|||calm|none||spectacles|long_wave|scholar_cap|light||scholar_robe|spectacles|scholar_cap|brown|tome|" }
+    if key == "smith_bruno" { return "broad|square|||calm|full|brown|none|short|none|tan||smith_apron|brown_beard|short_brown|brown|forge_hammer|" }
+    ""
+}
+

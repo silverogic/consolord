@@ -2,9 +2,10 @@
   "provenance": {
     "source": "internal/gfx/assets at commit 3612de6 (tiles, props, alderbury building variants, paperdoll head/weapon)",
     "characters": "pre-rendered from Go internal/gfx RenderAvatarStillRGBA (temporary oracle export) so Blood is standalone",
-    "note": "All PNGs are committed under blood/assets/; gen_embed_assets.mjs reads only this directory."
+    "note": "All PNGs are committed under blood/assets/; gen_embed_assets.mjs reads only this directory.",
+    "wave2": "monsters (9 species x2), portraits (10 npc), doors (3 styles x12 frames 40x52), head_atlas (4 dirs 56x50) added wave 2"
   },
-  "total_bytes": 878340,
+  "total_bytes": 1514440,
   "building_meta_alderbury": {
     "tavern": {
       "doorAnchorX": 0.325,
@@ -164,6 +165,38 @@
       "sha256": "1d62022759283f59d78d4261652567dbef74f357aa4cf372780a3a12cb556a21"
     },
     {
+      "key": "characters/head_atlas_down",
+      "path": "characters/head_atlas_down.png",
+      "bytes": 3227,
+      "w": 56,
+      "h": 50,
+      "sha256": "15afa37089435355e1cf129199ebe9400562244733ecd86c7d7cb4c97b1ec8ce"
+    },
+    {
+      "key": "characters/head_atlas_left",
+      "path": "characters/head_atlas_left.png",
+      "bytes": 3820,
+      "w": 56,
+      "h": 50,
+      "sha256": "25539a963afac08facad9bdbe14ebba5bf67cc314b99dcf545d1250136986294"
+    },
+    {
+      "key": "characters/head_atlas_right",
+      "path": "characters/head_atlas_right.png",
+      "bytes": 3658,
+      "w": 56,
+      "h": 50,
+      "sha256": "3843c47b1967df3657b20859f6fe21cd88eda629ddc7904b0175a38524023c62"
+    },
+    {
+      "key": "characters/head_atlas_up",
+      "path": "characters/head_atlas_up.png",
+      "bytes": 4064,
+      "w": 56,
+      "h": 50,
+      "sha256": "16f3f91148fecc914d36a8d2772b066f2d018d14f9e42a6bc1a6d597d8bd1aa4"
+    },
+    {
       "key": "characters/npc_farmer_down",
       "path": "characters/npc_farmer_down.png",
       "bytes": 3660,
@@ -218,6 +251,438 @@
       "w": 128,
       "h": 160,
       "sha256": "eea1f92e244b2c9e5d97232bfe571698fe2454b35dc6393ef24399e14205afd3"
+    },
+    {
+      "key": "doors/arch_00",
+      "path": "doors/arch_00.png",
+      "bytes": 1051,
+      "w": 40,
+      "h": 52,
+      "sha256": "de2324209388f79e82f95f4863c3106e112950ec7e488ab9413306bc2805d3aa"
+    },
+    {
+      "key": "doors/arch_01",
+      "path": "doors/arch_01.png",
+      "bytes": 1331,
+      "w": 40,
+      "h": 52,
+      "sha256": "8f6ed365cc0e6b14201f27460e89544f893871c8a530c0051f5f50de21a6839d"
+    },
+    {
+      "key": "doors/arch_02",
+      "path": "doors/arch_02.png",
+      "bytes": 1361,
+      "w": 40,
+      "h": 52,
+      "sha256": "2948428bacaac60d3b38de7ba1085788e41dac24d3394509660e92b0e59708d9"
+    },
+    {
+      "key": "doors/arch_03",
+      "path": "doors/arch_03.png",
+      "bytes": 1493,
+      "w": 40,
+      "h": 52,
+      "sha256": "5ee15d5ac5324bff3bd157e897b62664bdaf6ee5cd14b801ff02025224f32bf4"
+    },
+    {
+      "key": "doors/arch_04",
+      "path": "doors/arch_04.png",
+      "bytes": 1517,
+      "w": 40,
+      "h": 52,
+      "sha256": "c8309ed939d440c184b9634799a0009f3fc707e9784d100663d166276407e325"
+    },
+    {
+      "key": "doors/arch_05",
+      "path": "doors/arch_05.png",
+      "bytes": 1632,
+      "w": 40,
+      "h": 52,
+      "sha256": "097a6e6192612927ec71bd421f851a1141655ab0f15d2ef6ddfab5503991b3e6"
+    },
+    {
+      "key": "doors/arch_06",
+      "path": "doors/arch_06.png",
+      "bytes": 1676,
+      "w": 40,
+      "h": 52,
+      "sha256": "01dbeae991101136f1b6035f27e13aa327c1ca3c547df69b8a6852a2ea4160fa"
+    },
+    {
+      "key": "doors/arch_07",
+      "path": "doors/arch_07.png",
+      "bytes": 1604,
+      "w": 40,
+      "h": 52,
+      "sha256": "66496da928f99c3ab627da36788b4921e00524d7ae6b89df13a47dc13d75b5c6"
+    },
+    {
+      "key": "doors/arch_08",
+      "path": "doors/arch_08.png",
+      "bytes": 1618,
+      "w": 40,
+      "h": 52,
+      "sha256": "686e5ef4386524a074374c377ae0b1ccab4cd53cee5097510aa33543dfd9e8a6"
+    },
+    {
+      "key": "doors/arch_09",
+      "path": "doors/arch_09.png",
+      "bytes": 1655,
+      "w": 40,
+      "h": 52,
+      "sha256": "2c9e837bbd25168ede47bf96ec292fac450d7332c90cf47c1f05ed41004a6477"
+    },
+    {
+      "key": "doors/arch_10",
+      "path": "doors/arch_10.png",
+      "bytes": 1654,
+      "w": 40,
+      "h": 52,
+      "sha256": "c6d55ca592682e36660f161b8dcb2091956b235b078aa48d42aee2fb0acdce72"
+    },
+    {
+      "key": "doors/arch_11",
+      "path": "doors/arch_11.png",
+      "bytes": 1645,
+      "w": 40,
+      "h": 52,
+      "sha256": "17b188229d0b5dc596c5370b8c31be7127fbbe8b2eaa6bc825eed7c4b8e904bf"
+    },
+    {
+      "key": "doors/chapel_00",
+      "path": "doors/chapel_00.png",
+      "bytes": 1146,
+      "w": 40,
+      "h": 52,
+      "sha256": "066b84e4a1d44e09ffa32b58551558bc169a7947addc7baa383d0a20fb5eb8f1"
+    },
+    {
+      "key": "doors/chapel_01",
+      "path": "doors/chapel_01.png",
+      "bytes": 1293,
+      "w": 40,
+      "h": 52,
+      "sha256": "d006f2bb1ee9e865b2810f0bd54513d17818e6af9d569c00c63c84bed44a06fd"
+    },
+    {
+      "key": "doors/chapel_02",
+      "path": "doors/chapel_02.png",
+      "bytes": 1363,
+      "w": 40,
+      "h": 52,
+      "sha256": "2650549a5ff8e1d59bf700b5efe7f33f79f43e73365204729362b543b9a4d35d"
+    },
+    {
+      "key": "doors/chapel_03",
+      "path": "doors/chapel_03.png",
+      "bytes": 1349,
+      "w": 40,
+      "h": 52,
+      "sha256": "cfecb8051a711b89cc80c739edcf28f65e58e79da25bdb7c61960d684355dbcb"
+    },
+    {
+      "key": "doors/chapel_04",
+      "path": "doors/chapel_04.png",
+      "bytes": 1459,
+      "w": 40,
+      "h": 52,
+      "sha256": "1f1020550a10675ae5062ab0d2f32965be876f78eb912e922287852268de1067"
+    },
+    {
+      "key": "doors/chapel_05",
+      "path": "doors/chapel_05.png",
+      "bytes": 1487,
+      "w": 40,
+      "h": 52,
+      "sha256": "4f5d822b003d2f6aac7046e81f07f72004f9977dd92b6f8735fe32305ff96f17"
+    },
+    {
+      "key": "doors/chapel_06",
+      "path": "doors/chapel_06.png",
+      "bytes": 1508,
+      "w": 40,
+      "h": 52,
+      "sha256": "e31db39fa6e03b40879803c9ecadfc2b2389b9b8b59146840c1237f1891900b8"
+    },
+    {
+      "key": "doors/chapel_07",
+      "path": "doors/chapel_07.png",
+      "bytes": 1560,
+      "w": 40,
+      "h": 52,
+      "sha256": "cd85d734f3a6488ffd1fa1e09c5ae744fd43343c315ab0692e76343bb57161d6"
+    },
+    {
+      "key": "doors/chapel_08",
+      "path": "doors/chapel_08.png",
+      "bytes": 1619,
+      "w": 40,
+      "h": 52,
+      "sha256": "72eae78b0a237b15649fc7b9440d1eccf8f0622977a4a12d312be948a756ba70"
+    },
+    {
+      "key": "doors/chapel_09",
+      "path": "doors/chapel_09.png",
+      "bytes": 1604,
+      "w": 40,
+      "h": 52,
+      "sha256": "63f958c607e2dc95fdb6fa7a487c78b2b97d5640e1fbb8735bc419035c81420c"
+    },
+    {
+      "key": "doors/chapel_10",
+      "path": "doors/chapel_10.png",
+      "bytes": 1613,
+      "w": 40,
+      "h": 52,
+      "sha256": "60351ae6fd22c28dfe2b8f0823cacb2f05735e1efde4a2dd661e4e81f07d1c0a"
+    },
+    {
+      "key": "doors/chapel_11",
+      "path": "doors/chapel_11.png",
+      "bytes": 1607,
+      "w": 40,
+      "h": 52,
+      "sha256": "d814a505e2c69dd7a40be01e0476e5d4d1509188a9b3b06656089f9fbbc621d4"
+    },
+    {
+      "key": "doors/tavern_00",
+      "path": "doors/tavern_00.png",
+      "bytes": 886,
+      "w": 40,
+      "h": 52,
+      "sha256": "4cd62abe9375daef14c9f1b45ea6805f5ed9d7f8ae794242f3cbd6ec5e968a4f"
+    },
+    {
+      "key": "doors/tavern_01",
+      "path": "doors/tavern_01.png",
+      "bytes": 1085,
+      "w": 40,
+      "h": 52,
+      "sha256": "e40480a73d5561f450688aae8ef4367a6b97a477a98cdc448e2cb97bf1e616fc"
+    },
+    {
+      "key": "doors/tavern_02",
+      "path": "doors/tavern_02.png",
+      "bytes": 1189,
+      "w": 40,
+      "h": 52,
+      "sha256": "f72b817ac601ffe2e53272aa4c5627a7ad19479798e6b59a32cbf0c237cec88a"
+    },
+    {
+      "key": "doors/tavern_03",
+      "path": "doors/tavern_03.png",
+      "bytes": 1265,
+      "w": 40,
+      "h": 52,
+      "sha256": "830a7c56fa9e418808f5ca2105c32317b1cec2199c2eac832cd1f1f4710d11d4"
+    },
+    {
+      "key": "doors/tavern_04",
+      "path": "doors/tavern_04.png",
+      "bytes": 1363,
+      "w": 40,
+      "h": 52,
+      "sha256": "a8efe8da1ecd2bdb5b3d50c1b225c60fb616827da1858ef2dd365c2609465021"
+    },
+    {
+      "key": "doors/tavern_05",
+      "path": "doors/tavern_05.png",
+      "bytes": 1395,
+      "w": 40,
+      "h": 52,
+      "sha256": "cadb56e46e3b5b5fa3c8916d168192b800827a3197e0956c00a2a95c63fb6d3b"
+    },
+    {
+      "key": "doors/tavern_06",
+      "path": "doors/tavern_06.png",
+      "bytes": 1444,
+      "w": 40,
+      "h": 52,
+      "sha256": "54ec09429c3b05d31581ebdcf935960567e53622107bf92eeaf0b1e9f8872afd"
+    },
+    {
+      "key": "doors/tavern_07",
+      "path": "doors/tavern_07.png",
+      "bytes": 1361,
+      "w": 40,
+      "h": 52,
+      "sha256": "6228e947b919be7a44bf90da135d285387f93c85daa726eb6ad1c042d13ac2b6"
+    },
+    {
+      "key": "doors/tavern_08",
+      "path": "doors/tavern_08.png",
+      "bytes": 1387,
+      "w": 40,
+      "h": 52,
+      "sha256": "56cab5ccef5d014ec6361b346b7854cf05680d873e262fb9a882c9ce77520de0"
+    },
+    {
+      "key": "doors/tavern_09",
+      "path": "doors/tavern_09.png",
+      "bytes": 1447,
+      "w": 40,
+      "h": 52,
+      "sha256": "c47aad8a57660a4b56358a7c6c7f5252f3aacc30bf07726b625a39c1e5c70253"
+    },
+    {
+      "key": "doors/tavern_10",
+      "path": "doors/tavern_10.png",
+      "bytes": 1432,
+      "w": 40,
+      "h": 52,
+      "sha256": "4949603bf50bb1f5390d0385aa6f81c241a24fe163c625396b4eea6acd7c3c63"
+    },
+    {
+      "key": "doors/tavern_11",
+      "path": "doors/tavern_11.png",
+      "bytes": 1450,
+      "w": 40,
+      "h": 52,
+      "sha256": "9e049119deb84eb3cfb9739a13ef7df6c6c57de05bb5c2b16fc8b24789df0390"
+    },
+    {
+      "key": "monsters/bandit",
+      "path": "monsters/bandit.png",
+      "bytes": 11042,
+      "w": 112,
+      "h": 112,
+      "sha256": "ae6c38001a8726f7edb2b67c843e8e0409d53444aa6cdcd0ea26199b73597ac0"
+    },
+    {
+      "key": "monsters/bandit_move",
+      "path": "monsters/bandit_move.png",
+      "bytes": 10854,
+      "w": 112,
+      "h": 112,
+      "sha256": "37a343e91e312c3ee7b867a14694308a3812e44e335ff7ee4601266e463c2550"
+    },
+    {
+      "key": "monsters/dark_knight",
+      "path": "monsters/dark_knight.png",
+      "bytes": 11474,
+      "w": 112,
+      "h": 112,
+      "sha256": "490bd63d87e7aadd29b7a2ab280ca208b05ed0d4f7fc3f966dcc22ac636debc8"
+    },
+    {
+      "key": "monsters/dark_knight_move",
+      "path": "monsters/dark_knight_move.png",
+      "bytes": 10856,
+      "w": 112,
+      "h": 112,
+      "sha256": "6e33a2d35759155c4c03f6a2d964ecaf8e59bce198955988d9ef2930f119b6c0"
+    },
+    {
+      "key": "monsters/goblin",
+      "path": "monsters/goblin.png",
+      "bytes": 12515,
+      "w": 112,
+      "h": 112,
+      "sha256": "8d672f56bfcb5044cda81c5d23f7e7a4842ff8e7d5b05beac1fd0bf6c5148ebc"
+    },
+    {
+      "key": "monsters/goblin_move",
+      "path": "monsters/goblin_move.png",
+      "bytes": 12259,
+      "w": 112,
+      "h": 112,
+      "sha256": "3a9db386492f53eb5a0b57074ea86e87e1c209eea06e71b4d5efe276203ae614"
+    },
+    {
+      "key": "monsters/pirate",
+      "path": "monsters/pirate.png",
+      "bytes": 10736,
+      "w": 112,
+      "h": 112,
+      "sha256": "34d49db95609ceeba546278b86ba3809868f0e543f59b63eb30e117740a2a9fd"
+    },
+    {
+      "key": "monsters/pirate_move",
+      "path": "monsters/pirate_move.png",
+      "bytes": 10296,
+      "w": 112,
+      "h": 112,
+      "sha256": "8db2e88fe8be707f450f3dfeb5d9d71eda48e55fded6fde8f49eb115a90f50e5"
+    },
+    {
+      "key": "monsters/rock_golem",
+      "path": "monsters/rock_golem.png",
+      "bytes": 18411,
+      "w": 112,
+      "h": 112,
+      "sha256": "d7dba29ddcaa51f5fc9803f3ee1456ed65c61275720be10895046cf40a6bc885"
+    },
+    {
+      "key": "monsters/rock_golem_move",
+      "path": "monsters/rock_golem_move.png",
+      "bytes": 17930,
+      "w": 112,
+      "h": 112,
+      "sha256": "257eed5242786c3e06079d4df64a351ab51eb96258c9b1f832137b55ebf436cf"
+    },
+    {
+      "key": "monsters/sea_serpent",
+      "path": "monsters/sea_serpent.png",
+      "bytes": 16138,
+      "w": 112,
+      "h": 112,
+      "sha256": "fbaa0c71b2b4af3550165066b5e92c997d8abcd218159daf65f2b0b5bdb86c3a"
+    },
+    {
+      "key": "monsters/sea_serpent_move",
+      "path": "monsters/sea_serpent_move.png",
+      "bytes": 16162,
+      "w": 112,
+      "h": 112,
+      "sha256": "ffead1fe9cba50b5de17fd6f008ac0e8ae28fb5b0963979b9b509a294f2a6ee2"
+    },
+    {
+      "key": "monsters/skeleton",
+      "path": "monsters/skeleton.png",
+      "bytes": 10076,
+      "w": 112,
+      "h": 112,
+      "sha256": "40a7fdc96676ad31e05234e4e5fd34841fa10b2811d560c938fa672da020d17c"
+    },
+    {
+      "key": "monsters/skeleton_move",
+      "path": "monsters/skeleton_move.png",
+      "bytes": 9687,
+      "w": 112,
+      "h": 112,
+      "sha256": "a0fd681caaa6d2f673d341b9540d6a787790acf680ab89518a3b08ebb48c9179"
+    },
+    {
+      "key": "monsters/slime",
+      "path": "monsters/slime.png",
+      "bytes": 13061,
+      "w": 112,
+      "h": 112,
+      "sha256": "35b0ee310576f1cbb7ea97b1ce0a6d29ab330657b43dc7a353f94bbbe39549cd"
+    },
+    {
+      "key": "monsters/slime_move",
+      "path": "monsters/slime_move.png",
+      "bytes": 12043,
+      "w": 112,
+      "h": 112,
+      "sha256": "cb8007c35bebc0d63d53e464bd3e03ec88d8dd2939e28667d00321710d009260"
+    },
+    {
+      "key": "monsters/wolf",
+      "path": "monsters/wolf.png",
+      "bytes": 10412,
+      "w": 112,
+      "h": 112,
+      "sha256": "e3816645e28a0aaf2dd8a283833bc42bcadcd5d1a0a50abd3fa63fa0f0c5e16e"
+    },
+    {
+      "key": "monsters/wolf_move",
+      "path": "monsters/wolf_move.png",
+      "bytes": 9528,
+      "w": 112,
+      "h": 112,
+      "sha256": "33b1eafc60f32e563fb2ca4e187bfcf353e451b2679ec867390ddc16e6f67bd6"
     },
     {
       "key": "paperdoll/head/bishop_mitre",
@@ -474,6 +939,86 @@
       "w": 128,
       "h": 160,
       "sha256": "3d58f60648b498c238b05aae4903e6713b98e4066e75f8cb60907a9f678bf012"
+    },
+    {
+      "key": "portraits/npc_bishop",
+      "path": "portraits/npc_bishop.png",
+      "bytes": 6614,
+      "w": 128,
+      "h": 128,
+      "sha256": "4f4565ed85e1fa9c6bd0c55fe87280aa1dcd75c81fa68b1238639c46062d03ba"
+    },
+    {
+      "key": "portraits/npc_captain",
+      "path": "portraits/npc_captain.png",
+      "bytes": 35612,
+      "w": 128,
+      "h": 128,
+      "sha256": "cd02b09c36c51cca7de424daa751d8b3b82f96f9965a92730089fd9c4ef23773"
+    },
+    {
+      "key": "portraits/npc_coachman",
+      "path": "portraits/npc_coachman.png",
+      "bytes": 36877,
+      "w": 128,
+      "h": 128,
+      "sha256": "529b96e0aef96b560f2ba46452757386c86417eebe4c67a5d96b34f6716aea25"
+    },
+    {
+      "key": "portraits/npc_guildmaster",
+      "path": "portraits/npc_guildmaster.png",
+      "bytes": 37569,
+      "w": 128,
+      "h": 128,
+      "sha256": "e10b41c739b310e8b2c40b03f7d392851993f2279b60fe2f29f637005c8addcc"
+    },
+    {
+      "key": "portraits/npc_innkeeper",
+      "path": "portraits/npc_innkeeper.png",
+      "bytes": 37532,
+      "w": 128,
+      "h": 128,
+      "sha256": "1f526dfa8de1fd51a8f3cbb8453f3d35e2b910a8b1d784d3483cb233cf238aea"
+    },
+    {
+      "key": "portraits/npc_merchant",
+      "path": "portraits/npc_merchant.png",
+      "bytes": 40393,
+      "w": 128,
+      "h": 128,
+      "sha256": "fc1acf4395b82a46304b7fb608ed127900d106568742bd5c5ac18c1799b0c44a"
+    },
+    {
+      "key": "portraits/npc_miller",
+      "path": "portraits/npc_miller.png",
+      "bytes": 37972,
+      "w": 128,
+      "h": 128,
+      "sha256": "ad57dafac4f9c52fcb465ce8ee28c4ca3f93e82fa2132f38f3bbe9c6f992f222"
+    },
+    {
+      "key": "portraits/npc_priest",
+      "path": "portraits/npc_priest.png",
+      "bytes": 41589,
+      "w": 128,
+      "h": 128,
+      "sha256": "23bc8519d1b94a486b8bb1c5c3db290512a3afedc9ffa8d3a56da63a89700864"
+    },
+    {
+      "key": "portraits/npc_scholar",
+      "path": "portraits/npc_scholar.png",
+      "bytes": 36469,
+      "w": 128,
+      "h": 128,
+      "sha256": "747d10e70753cb36e2c01001b2e7a1ffe8703647b780667273a6455484b4c42a"
+    },
+    {
+      "key": "portraits/npc_smith",
+      "path": "portraits/npc_smith.png",
+      "bytes": 35675,
+      "w": 128,
+      "h": 128,
+      "sha256": "7a37578ab1f47c6c3f503855808ea28e3247fe95d407290b5c44357b34fcfb0b"
     },
     {
       "key": "props/anvil",

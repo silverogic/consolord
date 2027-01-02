@@ -1,0 +1,149 @@
+// Public sprite entity API for renderer/scene integration (wave 2):
+// NPC avatars/portraits, monster idle/move sprites, 12-frame door animation
+// and chest/prop fallback notes. Additive module; existing wave-1 scene code
+// stays untouched.
+namespace consolord.sprite_entities
+
+/// Resolves the appearance of a roster/legacy NPC from the embedded wave-2
+/// avatar tables (falls back to the balanced bald base).
+pub fn npc_avatar_for(spec: consolord.data.NpcSpec) -> consolord.render_char.AvatarSpec {
+    consolord.render_char.npc_avatar(spec.id, spec.preset)
+}
+
+/// Deterministic idle phase in [0.2, 1.2) for an NPC (npc_render.go).
+pub fn npc_phase_for(spec: consolord.data.NpcSpec) -> f64 {
+    consolord.motion.npc_phase_shift(spec.seed, spec.id)
+}
+
+/// Draws a roster NPC with its resolved appearance and deterministic idle/talk
+/// animation onto a frame, anchored bottom-centre at (x, y) in foot pixels.
+pub fn draw_npc(
+    mut f: consolord.render.Frame,
+    mut ca: consolord.render_char.CharAssets,
+    spec: consolord.data.NpcSpec,
+    dir: u32,
+    action: u32,
+    tick: i64,
+    x: i64,
+    y: i64,
+    target_h: f64,
+) {
+    let avatar = consolord.render_char.npc_avatar(spec.id, spec.preset)
+    let phase = consolord.motion.npc_phase_shift(spec.seed, spec.id)
+    let pose = consolord.render_char.pose_for_action(dir, action, tick, phase)
+    let im = consolord.render_char.render_avatar(avatar, pose, mut ca)
+    consolord.render_char.blit_avatar_to_frame(mut f, im, x, y, target_h)
+}
+
+/// Sprite key for an NPC portrait (10 embedded 128x128 NPC portraits).
+pub fn npc_portrait_key(preset: str) -> str {
+    if preset == "tavern_keeper" || preset == "innkeeper" { return "portraits/npc_innkeeper".clone() }
+    if preset == "merchant" { return "portraits/npc_merchant".clone() }
+    if preset == "blacksmith" || preset == "smith" { return "portraits/npc_smith".clone() }
+    if preset == "bishop" { return "portraits/npc_bishop".clone() }
+    if preset == "priest" { return "portraits/npc_priest".clone() }
+    if preset == "noble" || preset == "guildmaster" { return "portraits/npc_guildmaster".clone() }
+    if preset == "coachman" { return "portraits/npc_coachman".clone() }
+    if preset == "town_guard" || preset == "captain" { return "portraits/npc_captain".clone() }
+    if preset == "scholar" { return "portraits/npc_scholar".clone() }
+    if preset == "miller" { return "portraits/npc_miller".clone() }
+    "portraits/npc_innkeeper".clone()
+}
+
+/// Monster sprite key: idle `<id>` or move `<id>_move` (9 species x 2 frames).
+pub fn monster_sprite_key(species: str, frame_name: str) -> str {
+    if frame_name == "move" { return "monsters/${species}_move" }
+    "monsters/${species}"
+}
+
+/// Frame name from a deterministic MonsterMotion clock:
+/// walk 14t glide (move while prog<0.72, idle afterwards) and 36t idle flip.
+pub fn monster_frame_for(phase_shift: f64, tick: i64) -> str {
+    let mm = consolord.motion.MonsterMotion.new(phase_shift)
+    mm.pose(tick).frame
+}
+
+/// Draws a monster sprite (real PNG under blood/assets/monsters) at in-game
+/// targetH 54px (nearest-neighbor) with horizontal mirroring for left facing.
+/// If `frame_name == "move"` but the species has no move frame, idle is used.
+pub fn draw_monster(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    species: str,
+    frame_name: str,
+    facing_left: bool,
+    x: i64,
+    y: i64,
+    target_h: f64,
+) {
+    let key = if frame_name == "move" { "monsters/${species}_move".clone() } else { "monsters/${species}".clone() }
+    let idx = match store.ensure(key) {
+        .Some(i) => i,
+        .None => match store.ensure("monsters/${species}") {
+            .Some(i) => i,
+            .None => return,
+        },
+    }
+    let sp = store.sprites[idx]
+    let sc = consolord.render_tiles.snap_pixel_scale(target_h, sp.h.to_f64())
+    let dw = consolord.char_core.round_i(sp.w.to_f64() * sc)
+    let dh = consolord.char_core.round_i(sp.h.to_f64() * sc)
+    if dw <= 0i64 || dh <= 0i64 { return }
+    f.blit_scaled(sp.pixels, sp.w, sp.h, x - dw / 2i64, y - dh, dw, dh, facing_left, 255u8, 255u8, 255u8, 255u8)
+}
+
+/// Door frame key for the baked 12-frame 40x52 door cache.
+pub fn door_frame_key(style: str, open_p: f64) -> str {
+    let idx = consolord.motion.door_frame_index(open_p)
+    let pad = if idx < 10i64 { "0${idx}" } else { "${idx}" }
+    "doors/${style}_${pad}"
+}
+
+/// Draws the 12-frame animated door at native 40x52 scaled by `scale`
+/// (integer >= 1; reference sheets use 4x -> 160x208) with top-left at (x, y).
+/// `elapsed` is ticks since startDoorTransition (36-tick transition, map swap
+/// at 18, fully open at 12.96, fade per DoorTransition.fade_alpha).
+pub fn draw_door(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    style: str,
+    elapsed: i64,
+    x: i64,
+    y: i64,
+    scale: i64,
+) {
+    let d = consolord.motion.DoorTransition.new()
+    d.start()
+    for _i in 0..elapsed { let _ = d.update() }
+    let key = door_frame_key(style, d.open_progress())
+    match store.ensure(key) {
+        .None => (),
+        .Some(idx) => {
+            let sp = store.sprites[idx]
+            let s = consolord.char_core.imax(1i64, scale)
+            f.blit_scaled(sp.pixels, sp.w, sp.h, x, y, sp.w.to_i64() * s, sp.h.to_i64() * s, false, 255u8, 255u8, 255u8, 255u8)
+        },
+    }
+}
+
+/// Draws a door directly from an explicit open progress (0..1), useful for
+/// previews/proofs and door transitions driven by an external timer.
+pub fn draw_door_progress(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    style: str,
+    open_p: f64,
+    x: i64,
+    y: i64,
+    scale: i64,
+) {
+    let key = door_frame_key(style, open_p)
+    match store.ensure(key) {
+        .None => (),
+        .Some(idx) => {
+            let sp = store.sprites[idx]
+            let s = consolord.char_core.imax(1i64, scale)
+            f.blit_scaled(sp.pixels, sp.w, sp.h, x, y, sp.w.to_i64() * s, sp.h.to_i64() * s, false, 255u8, 255u8, 255u8, 255u8)
+        },
+    }
+}

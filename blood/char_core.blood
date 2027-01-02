@@ -1,0 +1,499 @@
+// Shared character/motion constants, pose types, math helpers and the
+// WP-7 attack timeline ported from internal/gfx/{motion.go,attack_motion.go,
+// landscape.go}. Consumed by body_pose, motion, render_char and sprite_proof.
+namespace consolord.char_core
+
+// Shared flat RGBA colour type (derived Copy for pixel loops).
+@derive(Copy, Eq)
+pub struct Col { pub r: u8, pub g: u8, pub b: u8, pub a: u8 }
+
+pub fn col_hex(hex: u32) -> Col {
+    Col {
+        r: ((hex >> 16u32) & 0xffu32).to_u8(),
+        g: ((hex >> 8u32) & 0xffu32).to_u8(),
+        b: (hex & 0xffu32).to_u8(),
+        a: 255u8,
+    }
+}
+
+pub fn col_rgba(r: u8, g: u8, b: u8, a: u8) -> Col { Col { r, g, b, a } }
+
+pub fn col_transparent() -> Col { Col { r: 0u8, g: 0u8, b: 0u8, a: 0u8 } }
+
+pub const DIR_RIGHT: u32 = 0u32
+pub const DIR_LEFT: u32 = 1u32
+pub const DIR_DOWN: u32 = 2u32
+pub const DIR_UP: u32 = 3u32
+
+pub const ACT_IDLE: u32 = 0u32
+pub const ACT_WALK: u32 = 1u32
+pub const ACT_ATTACK: u32 = 2u32
+pub const ACT_TALK: u32 = 3u32
+pub const ACT_HURT: u32 = 4u32
+pub const ACT_RUN: u32 = 5u32
+pub const ACT_SIT: u32 = 6u32
+pub const ACT_STAND: u32 = 7u32
+pub const ACT_BOW: u32 = 8u32
+pub const ACT_PULL: u32 = 9u32
+pub const ACT_SUPINE: u32 = 10u32
+
+// Tick timings (60 fps; internal/gfx/app.go:24-25, motion.go, attack_motion.go).
+pub const WALK_TICKS: i64 = 14i64
+pub const WALK_CYCLE_TICKS: i64 = 28i64
+pub const RUN_TICKS: i64 = 9i64
+pub const RUN_CYCLE_TICKS: i64 = 18i64
+pub const ATTACK_TICKS: i64 = 20i64
+pub const ATTACK_KEY_COUNT: i64 = 4i64
+pub const IDLE_TICKS: i64 = 96i64
+pub const IDLE_BLINK_PERIOD: i64 = 191i64
+pub const IDLE_BLINK_WINDOW_START: i64 = 185i64
+pub const SIT_DOWN_TICKS: i64 = 6i64
+pub const STAND_TICKS: i64 = 6i64
+pub const SIT_LOOP_TICKS: i64 = 120i64
+pub const TALK_TICKS: i64 = 18i64
+pub const HURT_TICKS: i64 = 14i64
+pub const PULL_TICKS: i64 = 20i64
+pub const LONG_CLIP_TICKS: i64 = 64i64
+pub const DOOR_TRANSITION_TICKS: i64 = 36i64
+pub const DOOR_SWITCH_TICK: i64 = 18i64
+pub const DOOR_FRAMES: i64 = 12i64
+pub const DOOR_FULL_OPEN_TICK: f64 = 12.96f64
+pub const NPC_PATROL_STEP_TICKS: i64 = 70i64
+pub const NPC_WALK_TICKS: i64 = 14i64
+pub const NPC_IDLE_PERIOD_DEFAULT: i64 = 150i64
+pub const NPC_IDLE_PERIOD_WORK: i64 = 180i64
+pub const NPC_IDLE_PERIOD_PREACH: i64 = 240i64
+pub const NPC_INTERACT_RADIUS: i64 = 2i64
+pub const MONSTER_STEP_TICKS: i64 = 54i64
+pub const MONSTER_WALK_TICKS: i64 = 14i64
+pub const MONSTER_IDLE_ALT_TICKS: i64 = 36i64
+pub const MONSTER_TARGET_H: i64 = 54i64
+pub const TILE_SIZE: i64 = 8i64
+
+pub fn clamp01(v: f64) -> f64 {
+    if v < 0.0 { return 0.0 }
+    if v > 1.0 { return 1.0 }
+    v
+}
+
+pub fn clamp_f(v: f64, lo: f64, hi: f64) -> f64 {
+    if v < lo { return lo }
+    if v > hi { return hi }
+    v
+}
+
+pub fn smooth_step(t: f64) -> f64 {
+    if t <= 0.0 { return 0.0 }
+    if t >= 1.0 { return 1.0 }
+    t * t * (3.0 - 2.0 * t)
+}
+
+pub fn ramp(t: f64, a: f64, b: f64) -> f64 {
+    smooth_step(clamp01((t - a) / (b - a)))
+}
+
+// Go math.Round: half away from zero.
+pub fn round_go(v: f64) -> f64 {
+    if v >= 0.0 { (v + 0.5).floor() } else { -((-v + 0.5).floor()) }
+}
+
+pub fn round_i(v: f64) -> i64 {
+    round_go(v).to_i64()
+}
+
+// Go int(v) truncation toward zero.
+pub fn trunc_i64(v: f64) -> i64 {
+    if v >= 0.0 { v.floor().to_i64() } else { -( (-v).floor().to_i64() ) }
+}
+
+// Go math.Mod (truncated remainder).
+pub fn fmod(a: f64, b: f64) -> f64 {
+    let q = trunc_i64(a / b).to_f64()
+    a - q * b
+}
+
+// Go integer division truncation toward zero.
+pub fn idiv(a: i64, b: i64) -> i64 {
+    if b == 0 { return 0 }
+    if a >= 0 { a / b } else { -((-a) / b) }
+}
+
+pub fn imin(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+pub fn imax(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+pub fn fmin(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+pub fn fmax(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+
+pub fn hypot(dx: f64, dy: f64) -> f64 {
+    (dx * dx + dy * dy).sqrt()
+}
+
+pub fn facing_from_string(s: str) -> u32 {
+    if s == "up" || s == "north" { return DIR_UP }
+    if s == "right" || s == "east" { return DIR_RIGHT }
+    if s == "left" || s == "west" { return DIR_LEFT }
+    if s == "down" || s == "south" { return DIR_DOWN }
+    DIR_DOWN
+}
+
+pub fn facing_name(dir: u32) -> str {
+    if dir == DIR_RIGHT { return "east" }
+    if dir == DIR_LEFT { return "west" }
+    if dir == DIR_UP { return "north" }
+    "south"
+}
+
+pub fn dir_suffix(dir: u32) -> str {
+    if dir == DIR_DOWN { return "_down" }
+    if dir == DIR_UP { return "_up" }
+    ""
+}
+
+pub fn dir_pair(dir: u32, dx: f64, dy: f64) -> (u32, f64, f64) {
+    // dir_vector from a facing (used to trigger walk triggers in proofs/NPCs).
+    if dir == DIR_UP { return (dir, 0.0, -1.0) }
+    if dir == DIR_RIGHT { return (dir, 1.0, 0.0) }
+    if dir == DIR_LEFT { return (dir, -1.0, 0.0) }
+    (dir, 0.0, 1.0)
+}
+
+// ---------------------------------------------------------------------------
+// Pose structures
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct PartOffset {
+    pub dx: f64,
+    pub dy: f64,
+    pub angle: f64,
+}
+
+pub fn PartOffset.none() -> PartOffset {
+    PartOffset { dx: 0.0, dy: 0.0, angle: 0.0 }
+}
+
+pub fn PartOffset.of(dx: f64, dy: f64, angle: f64) -> PartOffset {
+    PartOffset { dx, dy, angle }
+}
+
+pub struct RigPose {
+    pub head: PartOffset,
+    pub face: PartOffset,
+    pub torso: PartOffset,
+    pub left_arm: PartOffset,
+    pub right_arm: PartOffset,
+    pub left_leg: PartOffset,
+    pub right_leg: PartOffset,
+    pub weapon: PartOffset,
+    pub back: PartOffset,
+    pub root_bob: f64,
+    pub scale_y: f64,
+    pub blink: bool,
+}
+
+pub fn RigPose.neutral() -> RigPose {
+    let z = PartOffset.none()
+    RigPose {
+        head: z, face: z, torso: z, left_arm: z, right_arm: z,
+        left_leg: z, right_leg: z, weapon: z, back: z,
+        root_bob: 0.0, scale_y: 1.0, blink: false,
+    }
+}
+
+pub struct MotionPose {
+    pub action: u32,
+    pub phase: i64,
+    pub frame: str,
+    pub foot_shift: PartOffset,
+    pub rig: RigPose,
+    pub offset_x: f64,
+    pub offset_y: f64,
+    pub bob: f64,
+    pub scale_y: f64,
+    pub facing: u32,
+    pub facing_left: bool,
+    pub sit: f64,
+}
+
+pub fn MotionPose.at(action: u32, phase: i64, frame: str, facing: u32) -> MotionPose {
+    MotionPose {
+        action, phase, frame: frame.clone(), foot_shift: PartOffset.none(),
+        rig: RigPose.neutral(), offset_x: 0.0, offset_y: 0.0, bob: 0.0,
+        scale_y: 1.0, facing, facing_left: facing == DIR_LEFT, sit: 0.0,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Attack timeline (internal/gfx/attack_motion.go)
+// ---------------------------------------------------------------------------
+
+@derive(Copy)
+pub struct AttackFrame {
+    pub at: f64,
+    pub lean: f64,
+    pub shift: f64,
+    pub dip: f64,
+    pub wx: f64,
+    pub wy: f64,
+    pub wz: f64,
+    pub ox: f64,
+    pub oy: f64,
+    pub oz: f64,
+    pub blade_side: f64,
+    pub blade_front: f64,
+    pub wscale: f64,
+}
+
+fn attack_rest_frame() -> AttackFrame {
+    AttackFrame {
+        at: 0.0, lean: 0.0, shift: 0.0, dip: 0.0,
+        wx: 1.2, wy: -14.5, wz: 0.3, ox: -1.2, oy: -14.5, oz: 0.3,
+        blade_side: 0.0, blade_front: 0.0, wscale: 1.0,
+    }
+}
+
+fn attack_keys() -> [AttackFrame; 6] {
+    [
+        attack_rest_frame(),
+        AttackFrame {
+            at: 0.24, lean: -0.16, shift: -1.8, dip: 1.3,
+            wx: 6.5, wy: 3.0, wz: -4.5, ox: -5.5, oy: -5.0, oz: 4.0,
+            blade_side: -0.80, blade_front: -0.28, wscale: 0.97,
+        },
+        AttackFrame {
+            at: 0.47, lean: 0.20, shift: 3.0, dip: 0.3,
+            wx: -1.5, wy: -2.5, wz: 11.5, ox: -3.0, oy: -8.0, oz: 1.5,
+            blade_side: 0.0, blade_front: -0.85, wscale: 0.9,
+        },
+        AttackFrame {
+            at: 0.60, lean: 0.34, shift: 4.0, dip: 0.9,
+            wx: -9.0, wy: -8.5, wz: 8.0, ox: 3.5, oy: -10.5, oz: -1.5,
+            blade_side: 0.08, blade_front: -1.72, wscale: 0.85,
+        },
+        AttackFrame {
+            at: 0.82, lean: 0.12, shift: 1.1, dip: 0.2,
+            wx: 0.5, wy: -12.5, wz: 2.5, ox: -1.5, oy: -13.0, oz: 0.6,
+            blade_side: 0.04, blade_front: -0.18, wscale: 0.96,
+        },
+        AttackFrame {
+            at: 1.0, lean: 0.0, shift: 0.0, dip: 0.0,
+            wx: 1.2, wy: -14.5, wz: 0.3, ox: -1.2, oy: -14.5, oz: 0.3,
+            blade_side: 0.0, blade_front: 0.0, wscale: 1.0,
+        },
+    ]
+}
+
+fn lerp_attack(a: AttackFrame, b: AttackFrame, u: f64) -> AttackFrame {
+    AttackFrame {
+        at: a.at + (b.at - a.at) * u,
+        lean: a.lean + (b.lean - a.lean) * u,
+        shift: a.shift + (b.shift - a.shift) * u,
+        dip: a.dip + (b.dip - a.dip) * u,
+        wx: a.wx + (b.wx - a.wx) * u,
+        wy: a.wy + (b.wy - a.wy) * u,
+        wz: a.wz + (b.wz - a.wz) * u,
+        ox: a.ox + (b.ox - a.ox) * u,
+        oy: a.oy + (b.oy - a.oy) * u,
+        oz: a.oz + (b.oz - a.oz) * u,
+        blade_side: a.blade_side + (b.blade_side - a.blade_side) * u,
+        blade_front: a.blade_front + (b.blade_front - a.blade_front) * u,
+        wscale: a.wscale + (b.wscale - a.wscale) * u,
+    }
+}
+
+pub fn attack_motion_at(t: f64) -> AttackFrame {
+    let keys = attack_keys()
+    if t <= 0.0 { return keys[0] }
+    if t >= 1.0 { return keys[5] }
+    let i: i64 = 0
+    while i < 5 {
+        let a = keys[i.to_u64()]
+        let b = keys[(i + 1i64).to_u64()]
+        if t >= a.at && t <= b.at {
+            let u = ramp(t, a.at, b.at)
+            return lerp_attack(a, b, u)
+        }
+        i += 1
+    }
+    keys[5]
+}
+
+pub fn attack_blade_angle(t: f64, dir: u32) -> f64 {
+    let k = attack_motion_at(t)
+    if dir == DIR_RIGHT || dir == DIR_LEFT { return k.blade_side }
+    k.blade_front
+}
+
+pub fn attack_weapon_scale_at(t: f64, dir: u32) -> f64 {
+    if dir == DIR_RIGHT || dir == DIR_LEFT { return 1.0 }
+    let k = attack_motion_at(t)
+    if k.wscale <= 0.0 { return 1.0 }
+    k.wscale
+}
+
+pub fn attack_key_phases() -> [i64; 4] { [240i64, 470i64, 600i64, 820i64] }
+pub fn attack_key_bands() -> [i64; 3] { [355i64, 535i64, 710i64] }
+
+pub fn attack_key_phase(k: i64) -> i64 {
+    let ks = attack_key_phases()
+    if k < 0 { return ks[0] }
+    if k >= 4 { return ks[3] }
+    ks[k.to_u64()]
+}
+
+pub fn attack_key_index_at_phase(phase: i64) -> i64 {
+    let bands = attack_key_bands()
+    if phase < bands[0] { return 0 }
+    if phase < bands[1] { return 1 }
+    if phase < bands[2] { return 2 }
+    3
+}
+
+pub fn attack_key_name(k: i64) -> str {
+    if k == 0 { return "windup" }
+    if k == 1 { return "strike" }
+    if k == 2 { return "follow" }
+    "recover"
+}
+
+// meleeDisplacement (internal/gfx/landscape.go:312).
+pub fn melee_displacement(p: f64) -> f64 {
+    if p < 0.3 { return -12.0 * p / 0.3 }
+    if p < 0.5 { return -12.0 + 162.0 * (p - 0.3) / 0.2 }
+    if p < 0.6 { return 150.0 }
+    150.0 * (1.0 - p) / 0.4
+}
+
+pub fn combat_lunge(p: f64) -> f64 {
+    melee_displacement(p) * 1.52
+}
+
+// ---------------------------------------------------------------------------
+// Clip evaluations (internal/gfx/motion.go)
+// ---------------------------------------------------------------------------
+
+pub fn eval_idle_clip(progress: f64) -> RigPose {
+    let step = if progress >= 0.35 && progress < 0.78 { -0.5 } else { 0.0 }
+    let off = PartOffset.of(0.0, step, 0.0)
+    RigPose {
+        head: off, face: off, torso: off,
+        left_arm: off, right_arm: off, left_leg: PartOffset.none(), right_leg: PartOffset.none(),
+        weapon: off, back: off,
+        root_bob: 0.0, scale_y: 1.0,
+        blink: progress > 0.91 && progress < 0.96,
+    }
+}
+
+pub fn eval_walk_clip(progress: f64, step_index: i64) -> RigPose {
+    let sign = if step_index % 2 == 1 { -1.0 } else { 1.0 }
+    let swing = (progress * 3.141592653589793).sin() * sign
+    let bob = if progress >= 0.22 && progress <= 0.76 { 0.5 } else { 0.0 }
+    let head_dx = swing * 0.25
+    let hoff = PartOffset.of(head_dx, -bob, 0.0)
+    RigPose {
+        head: hoff, face: hoff, torso: hoff,
+        left_arm: PartOffset.of(-swing * 1.4, -bob * 0.5, 0.0),
+        right_arm: PartOffset.of(swing * 1.4, -bob * 0.5, 0.0),
+        left_leg: PartOffset.of(-swing * 2.2, -fmax(0.0, swing) * 2.2, 0.0),
+        right_leg: PartOffset.of(swing * 2.2, -fmax(0.0, -swing) * 2.2, 0.0),
+        weapon: PartOffset.of(swing * 1.1, -bob * 0.5, swing * 0.07),
+        back: PartOffset.of(-1.1 - swing.abs() * 0.9, -bob * 0.5, 0.0),
+        root_bob: bob, scale_y: 1.0, blink: false,
+    }
+}
+
+pub fn eval_attack_clip(progress: f64) -> RigPose {
+    let p = clamp01(progress)
+    let arc = melee_displacement(p) / 150.0
+    let blade = attack_blade_angle(p, DIR_RIGHT)
+    RigPose {
+        head: PartOffset.of(arc * 1.5, -arc * 0.5, 0.0),
+        face: PartOffset.of(arc * 1.5, -arc * 0.5, 0.0),
+        torso: PartOffset.of(arc * 2.0, 0.0, 0.0),
+        left_arm: PartOffset.of(-arc * 1.5, -arc * 1.0, 0.0),
+        right_arm: PartOffset.of(arc * 4.5, -arc * 3.5, 0.0),
+        left_leg: PartOffset.of(-arc * 1.2, 0.0, 0.0),
+        right_leg: PartOffset.of(arc * 2.0, 0.0, 0.0),
+        weapon: PartOffset.of(arc * 4.5, -arc * 3.5, blade),
+        back: PartOffset.of(-arc * 2.5, 0.0, 0.0),
+        root_bob: 0.0, scale_y: 1.0, blink: false,
+    }
+}
+
+pub fn eval_talk_clip(progress: f64) -> RigPose {
+    let nod = (progress * 6.283185307179586).sin()
+    let h = PartOffset.of(0.0, nod * 1.0, 0.0)
+    let a = PartOffset.of(nod.abs() * 0.8, -nod.abs() * 1.0, 0.0)
+    let r = RigPose.neutral()
+    r.head = h
+    r.face = h
+    r.right_arm = a
+    r.weapon = a
+    r.root_bob = 0.0
+    r.scale_y = 1.0
+    r
+}
+
+pub fn eval_hurt_clip(progress: f64) -> RigPose {
+    let recoil = (progress * 3.141592653589793).sin()
+    let h = PartOffset.of(-recoil * 2.2, -recoil * 0.6, 0.0)
+    let r = RigPose.neutral()
+    r.head = h
+    r.face = h
+    r.torso = PartOffset.of(-recoil * 1.8, 0.0, 0.0)
+    r.left_arm = PartOffset.of(-recoil * 2.0, -recoil * 1.5, 0.0)
+    r.right_arm = PartOffset.of(-recoil * 1.5, -recoil * 1.5, 0.0)
+    r.weapon = PartOffset.of(-recoil * 1.5, -recoil * 1.5, 0.0)
+    r.scale_y = 1.0
+    r
+}
+
+pub fn eval_pull_clip(progress: f64) -> RigPose {
+    let pull = (progress * 3.141592653589793).sin() * 2.0
+    let r = RigPose.neutral()
+    r.head = PartOffset.of(pull * 0.5, 0.0, 0.0)
+    r.face = PartOffset.of(pull * 0.5, 0.0, 0.0)
+    r.torso = PartOffset.of(pull * 1.5, 0.0, 0.0)
+    r.right_arm = PartOffset.of(pull * 2.5, -pull * 1.5, 0.0)
+    r.weapon = PartOffset.of(pull * 2.5, -pull * 1.5, 0.0)
+    r.right_leg = PartOffset.of(pull * 1.0, 0.0, 0.0)
+    r.scale_y = 1.0
+    r
+}
+
+pub fn eval_clip(action: u32, progress: f64, steps: i64) -> RigPose {
+    // Registry lookup mirrors DefaultMotionRegistry: MotionRun is absent and
+    // falls back to IdleClip, matching the Go reference strips.
+    if action == ACT_WALK { return eval_walk_clip(progress, steps) }
+    if action == ACT_ATTACK { return eval_attack_clip(progress) }
+    if action == ACT_TALK { return eval_talk_clip(progress) }
+    if action == ACT_HURT { return eval_hurt_clip(progress) }
+    if action == ACT_SIT || action == ACT_STAND { return RigPose.neutral() }
+    if action == ACT_PULL { return eval_pull_clip(progress) }
+    if action == ACT_BOW || action == ACT_SUPINE { return RigPose.neutral() }
+    // Idle and Run (missing registry entry -> IdleClip fallback).
+    eval_idle_clip(progress)
+}
+
+pub fn clip_name(action: u32) -> str {
+    if action == ACT_WALK { return "walk" }
+    if action == ACT_ATTACK { return "attack" }
+    if action == ACT_TALK { return "talk" }
+    if action == ACT_HURT { return "hurt" }
+    if action == ACT_SIT || action == ACT_STAND { return "sit" }
+    if action == ACT_BOW { return "bow" }
+    if action == ACT_PULL { return "pull" }
+    if action == ACT_SUPINE { return "lying" }
+    "idle"
+}
+
+pub fn clip_duration(action: u32) -> i64 {
+    if action == ACT_WALK { return WALK_TICKS }
+    if action == ACT_RUN { return RUN_TICKS }
+    if action == ACT_ATTACK { return ATTACK_TICKS }
+    if action == ACT_TALK { return TALK_TICKS }
+    if action == ACT_HURT { return HURT_TICKS }
+    if action == ACT_SIT || action == ACT_STAND { return SIT_LOOP_TICKS }
+    if action == ACT_PULL { return PULL_TICKS }
+    if action == ACT_BOW || action == ACT_SUPINE { return 1i64 }
+    IDLE_TICKS
+}
