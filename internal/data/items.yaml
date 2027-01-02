@@ -185,6 +185,7 @@
   weight: 1
   atk: 3
   avatar_part: merchant_dagger
+  wclass: dagger
 
 - id: iron_sword
   aliases: [sword, 철검]
@@ -195,6 +196,7 @@
   weight: 1
   atk: 6
   avatar_part: knight_sword
+  wclass: sword
 
 - id: knight_blade
   aliases: [장검, 기사의검]
@@ -205,6 +207,7 @@
   weight: 1
   atk: 12
   avatar_part: knight_sword
+  wclass: sword
 
 - id: oak_bow
   aliases: [bow, 활, 참나무활]
@@ -215,6 +218,7 @@
   weight: 1
   atk: 5
   avatar_part: archer_bow
+  wclass: bow
 
 - id: hunter_bow
   aliases: [명궁, 장궁]
@@ -225,6 +229,7 @@
   weight: 1
   atk: 11
   avatar_part: archer_bow
+  wclass: bow
 
 - id: apprentice_staff
   aliases: [staff, 지팡이]
@@ -235,6 +240,8 @@
   weight: 1
   atk: 5
   avatar_part: mage_staff
+  wclass: staff
+  magic: true
 
 - id: arcane_staff
   aliases: [비전지팡이, 마법지팡이]
@@ -245,6 +252,8 @@
   weight: 1
   atk: 13
   avatar_part: mage_staff
+  wclass: staff
+  magic: true
 
 # === Equipment: Armor ===
 - id: cloth_robe

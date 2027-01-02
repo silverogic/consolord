@@ -185,6 +185,7 @@ func (e *Engine) EquipItem(itemID string) {
 		e.RemoveItem(itemID, 1)
 		e.Player.WeaponID = itemID
 		e.Log(e.I18n.T("msg.equipped", it.Name.Get(e.I18n.Lang())))
+		e.logWeaponFit(it)
 	case data.ItemArmor:
 		if e.Player.ArmorID != "" && e.Player.ArmorID != itemID {
 			e.Player.Inventory[e.Player.ArmorID]++

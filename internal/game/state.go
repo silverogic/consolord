@@ -2,6 +2,7 @@ package game
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"strings"
 	"time"
@@ -318,7 +319,11 @@ func (e *Engine) PlayerATK() int {
 	for _, id := range e.equippedItemIDs() {
 		if id != "" {
 			if it, ok := e.Cat.ItemByID[id]; ok {
-				base += it.ATK
+				atk := it.ATK
+				if id == e.Player.WeaponID {
+					atk = int(math.Round(float64(atk) * e.WeaponFitMultiplier(id)))
+				}
+				base += atk
 			}
 		}
 	}

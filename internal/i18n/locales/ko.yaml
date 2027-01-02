@@ -147,6 +147,8 @@ msg.defeat: "쓰러졌습니다... 마을 선술집으로 실려 갔습니다. (
 msg.starving: "배가 고파 체력이 빠집니다! 선술집에서 음식을 사 드세요."
 msg.not_enough_stm: "기력이 부족합니다. (필요: %d)"
 msg.equipped: "%s을(를) 장착했습니다."
+msg.misfit_equip: "%s은(는) 직업에 맞지 않는 무기입니다 — 무기 공격력 %d%%로 감소."
+msg.no_magic_weapon: "마법 무기가 없어 스킬이 실패했습니다. (지팡이/완드 필요)"
 msg.quest_accepted: "의뢰 수락: %s"
 msg.quest_completed: "의뢰 완료! %s (+%dG, +%d EXP)"
 msg.saved: "게임을 저장했습니다. (%s)"

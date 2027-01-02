@@ -1,0 +1,163 @@
+package game
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/silverogic/consolord/internal/data"
+)
+
+func TestCatalogWeaponClassification(t *testing.T) {
+	cat, err := data.LoadCatalog()
+	if err != nil {
+		t.Fatalf("LoadCatalog: %v", err)
+	}
+	magicWeapons := 0
+	for _, it := range cat.Items {
+		if it.Type != data.ItemWeapon {
+			continue
+		}
+		if it.WClass == "" {
+			t.Fatalf("weapon %s missing wclass", it.ID)
+		}
+		if it.Magic {
+			magicWeapons++
+			if it.WClass != "staff" {
+				t.Fatalf("magic weapon %s has unexpected wclass %q", it.ID, it.WClass)
+			}
+		}
+	}
+	if magicWeapons == 0 {
+		t.Fatalf("expected at least one magic-capable weapon")
+	}
+	for _, cls := range cat.Classes {
+		if cls.WeaponFit == nil {
+			t.Fatalf("class %s missing weapon_fit table", cls.ID)
+		}
+	}
+	if !cat.ClassByID["mage"].Skill.Magic {
+		t.Fatalf("mage skill should be flagged magic")
+	}
+}
+
+func TestMagicSkillRequiresMagicWeapon(t *testing.T) {
+	eng := newTestEngine(t, "mage")
+	eng.StartCombat("slime", 5, 5, false)
+	if eng.Combat == nil {
+		t.Fatalf("expected combat to start")
+	}
+	if !eng.EquippedWeaponMagicCapable() {
+		t.Fatalf("apprentice_staff should be magic-capable")
+	}
+	stmBefore := eng.Player.Stamina
+	hpBefore := eng.Combat.EnemyHP
+	eng.CombatSkill()
+	if eng.Player.Stamina != stmBefore-eng.CurrentClass().Skill.StaminaCost {
+		t.Fatalf("expected magic skill to consume stamina with staff equipped")
+	}
+	if eng.Combat != nil && eng.Combat.EnemyHP >= hpBefore {
+		t.Fatalf("expected fireball to damage enemy")
+	}
+
+	// Swap to a non-magic weapon: skill must be blocked without stamina cost.
+	eng2 := newTestEngine(t, "mage")
+	eng2.Player.WeaponID = "iron_sword"
+	eng2.StartCombat("slime", 5, 5, false)
+	stmBefore = eng2.Player.Stamina
+	hpBefore = eng2.Combat.EnemyHP
+	eng2.CombatSkill()
+	if eng2.Player.Stamina != stmBefore {
+		t.Fatalf("blocked magic skill must not consume stamina, got %d want %d", eng2.Player.Stamina, stmBefore)
+	}
+	if eng2.Combat == nil || eng2.Combat.EnemyHP != hpBefore {
+		t.Fatalf("blocked magic skill must not damage enemy")
+	}
+	found := false
+	for _, l := range eng2.Logs {
+		if strings.Contains(l, "마법 무기") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("expected no_magic_weapon log message, logs: %v", eng2.Logs)
+	}
+
+	// Physical attack still works with a non-magic weapon.
+	eng2.CombatAttack()
+	if eng2.Combat != nil && eng2.Combat.EnemyHP >= hpBefore {
+		t.Fatalf("expected basic attack to still work with sword")
+	}
+}
+
+func TestClassFitPenaltyOnWeaponATK(t *testing.T) {
+	eng := newTestEngine(t, "knight")
+	// Knight starts with iron_sword (sword fit 1.0, ATK 6).
+	if got := eng.WeaponFitMultiplier("iron_sword"); got != 1.0 {
+		t.Fatalf("knight sword fit = %v, want 1.0", got)
+	}
+	atkSword := eng.PlayerATK()
+
+	eng.AddItem("oak_bow", 1)
+	if !eng.EquipFromInventory("oak_bow") {
+		t.Fatalf("EquipFromInventory(oak_bow) failed")
+	}
+	if eng.Player.WeaponID != "oak_bow" {
+		t.Fatalf("expected oak_bow equipped, got %q", eng.Player.WeaponID)
+	}
+	// Knight bow fit is 0.4 -> round(5*0.4)=2 weapon ATK instead of 5.
+	if got := eng.WeaponFitMultiplier("oak_bow"); got != 0.4 {
+		t.Fatalf("knight bow fit = %v, want 0.4", got)
+	}
+	atkBow := eng.PlayerATK()
+	if atkSword-atkBow != 4 {
+		t.Fatalf("expected ATK drop of 4 (6 sword -> 2 bow), got sword=%d bow=%d", atkSword, atkBow)
+	}
+
+	// Mage gets full staff ATK but a penalty on swords.
+	mage := newTestEngine(t, "mage")
+	mage.AddItem("iron_sword", 1)
+	if !mage.EquipFromInventory("iron_sword") {
+		t.Fatalf("mage EquipFromInventory(iron_sword) failed")
+	}
+	if got := mage.WeaponFitMultiplier("iron_sword"); got != 0.5 {
+		t.Fatalf("mage sword fit = %v, want 0.5", got)
+	}
+	atkMageSword := mage.PlayerATK()
+	mage.Player.WeaponID = "apprentice_staff"
+	if atkMageSword >= mage.PlayerATK() {
+		t.Fatalf("expected misfit sword to lower mage ATK: sword=%d staff=%d", atkMageSword, mage.PlayerATK())
+	}
+}
+
+func TestWeaponFitSurvivesSaveLoad(t *testing.T) {
+	eng := newTestEngine(t, "archer")
+	eng.AddItem("iron_sword", 1)
+	if !eng.EquipFromInventory("iron_sword") {
+		t.Fatalf("EquipFromInventory(iron_sword) failed")
+	}
+	atkBefore := eng.PlayerATK()
+	fitBefore := eng.WeaponFitMultiplier("iron_sword")
+
+	savePath := filepath.Join(t.TempDir(), "save.json")
+	if err := eng.SaveToFile(savePath); err != nil {
+		t.Fatalf("SaveToFile: %v", err)
+	}
+	eng2 := newTestEngine(t, "knight")
+	if err := eng2.LoadFromFile(savePath); err != nil {
+		t.Fatalf("LoadFromFile: %v", err)
+	}
+	if eng2.Player.WeaponID != "iron_sword" {
+		t.Fatalf("loaded weapon = %q, want iron_sword", eng2.Player.WeaponID)
+	}
+	if eng2.PlayerATK() != atkBefore {
+		t.Fatalf("loaded ATK = %d, want %d", eng2.PlayerATK(), atkBefore)
+	}
+	if eng2.WeaponFitMultiplier("iron_sword") != fitBefore {
+		t.Fatalf("loaded fit = %v, want %v", eng2.WeaponFitMultiplier("iron_sword"), fitBefore)
+	}
+	// Archer sword fit is 0.6: round(6*0.6)=4 < knight's full 6.
+	if fitBefore != 0.6 {
+		t.Fatalf("archer sword fit = %v, want 0.6", fitBefore)
+	}
+}
