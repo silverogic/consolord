@@ -19,10 +19,32 @@ pub fn decode_asset(key: str) -> Option<consolord.render.Sprite> {
 pub struct AssetStore {
     pub keys: Vec<str>,
     pub sprites: Vec<consolord.render.Sprite>,
+    // O(1) key -> sprite slot map (wave 3 perf: replaces linear scans in ensure).
+    pub index: Map<str, u64>,
+    // Cached full-world background (baked ground + structures + time tint) and
+    // full-world static composite (background + map sprites/shadows/static
+    // lighting) for the current world key; reused across cameras/actors/frames.
+    pub bg_key: str,
+    pub bg_frame: consolord.render.Frame,
+    pub static_key: str,
+    pub static_frame: consolord.render.Frame,
+    // Cached baked interior shell (no furniture/actors) per zone.
+    pub interior_key: str,
+    pub interior_frame: consolord.render.Frame,
 }
 
 pub fn AssetStore.new() -> AssetStore {
-    AssetStore { keys: Vec.new<str>(), sprites: Vec.new<consolord.render.Sprite>() }
+    AssetStore {
+        keys: Vec.new<str>(),
+        sprites: Vec.new<consolord.render.Sprite>(),
+        index: Map.new<str, u64>(),
+        bg_key: "".clone(),
+        bg_frame: consolord.render.Frame.new(0u32, 0u32),
+        static_key: "".clone(),
+        static_frame: consolord.render.Frame.new(0u32, 0u32),
+        interior_key: "".clone(),
+        interior_frame: consolord.render.Frame.new(0u32, 0u32),
+    }
 }
 
 pub fn AssetStore.count(s: AssetStore) -> u64 {
@@ -38,22 +60,40 @@ pub fn AssetStore.total_rgba_bytes(s: AssetStore) -> u64 {
     total
 }
 
+pub fn AssetStore.lookup(s: AssetStore, key: str) -> Option<u64> {
+    s.index.lookup(key.clone())
+}
+
 /// Returns the sprite slot for `key`, decoding and caching it on first use.
 pub fn AssetStore.ensure(mut s: AssetStore, key: str) -> Option<u64> {
-    for i in 0..s.keys.len() {
-        if s.keys[i] == key {
-            return Option.Some(i)
-        }
+    if s.index.lookup(key.clone()) is .Some(i) {
+        return Option.Some(i)
     }
     match decode_asset(key) {
         .Some(sp) => {
             let idx = s.keys.len()
             s.keys.push(key.clone())
             s.sprites.push(move sp)
+            s.index.insert(key.clone(), idx)
             Option.Some(idx)
         },
         .None => Option.None,
     }
+}
+
+/// Stores a procedurally generated sprite (wall tiles, baked shadows, diag
+/// layers) under `key`, returning its slot; replaces the value if present.
+pub fn AssetStore.put_generated(mut s: AssetStore, key: str, sp: consolord.render.Sprite) -> u64 {
+    let owned = consolord.render.Sprite { w: sp.w, h: sp.h, pixels: sp.pixels.clone() }
+    if s.index.lookup(key.clone()) is .Some(i) {
+        s.sprites[i] = owned
+        return i
+    }
+    let idx = s.keys.len()
+    s.keys.push(key.clone())
+    s.sprites.push(owned)
+    s.index.insert(key.clone(), idx)
+    idx
 }
 
 /// Decodes every asset in the manifest up front (used by tests/benchmarks).

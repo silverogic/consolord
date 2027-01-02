@@ -1,11 +1,13 @@
 {
   "provenance": {
-    "source": "internal/gfx/assets at commit 3612de6 (tiles, props, alderbury building variants, paperdoll head/weapon)",
+    "source": "Consolord Go runtime PNG assets (internal/gfx/assets: tiles, props, all 56 buildings, scenery ground/backdrops, monsters, paperdoll, portraits, icon) copied to blood/assets; superset of the wave-1/2 subset",
     "characters": "pre-rendered from Go internal/gfx RenderAvatarStillRGBA (temporary oracle export) so Blood is standalone",
-    "note": "All PNGs are committed under blood/assets/; gen_embed_assets.mjs reads only this directory.",
-    "wave2": "monsters (9 species x2), portraits (10 npc), doors (3 styles x12 frames 40x52), head_atlas (4 dirs 56x50) added wave 2"
+    "note": "All PNGs are committed under blood/assets/; gen_embed_assets.mjs reads only this directory and syncs this manifest.",
+    "wave2": "monsters (9 species x2), portraits (10 npc + tavern_interior), doors (3 styles x12 frames 40x52), head_atlas (4 dirs 56x50), characters (12 stills)",
+    "wave3": "full runtime world set: all 56 city x building variants, 12 scenery textures/backdrops, icon; building_meta.json carries all city/variant anchors/windows/smoke/forge/sign metadata"
   },
-  "total_bytes": 1514440,
+  "total_bytes": 3941376,
+  "asset_count": 266,
   "building_meta_alderbury": {
     "tavern": {
       "doorAnchorX": 0.325,
@@ -101,6 +103,118 @@
       "sha256": "4230f9c7836fac955d1d2120ac6f5b7a07b1ef2439106bb0907be0b3dbff536c"
     },
     {
+      "key": "buildings/bruges_chapel",
+      "path": "buildings/bruges_chapel.png",
+      "bytes": 15194,
+      "w": 256,
+      "h": 204,
+      "sha256": "2c33a504b477cdcb8124562b391d324122e08a2aaff6e1512c0f6320017e06c5"
+    },
+    {
+      "key": "buildings/bruges_chapel_v1",
+      "path": "buildings/bruges_chapel_v1.png",
+      "bytes": 15201,
+      "w": 256,
+      "h": 204,
+      "sha256": "e98f19aa93d15b7a4ea55c69183ced7032e1df2e48ec0e6a4bddfe49400d7ec4"
+    },
+    {
+      "key": "buildings/bruges_cottage",
+      "path": "buildings/bruges_cottage.png",
+      "bytes": 10031,
+      "w": 256,
+      "h": 156,
+      "sha256": "17f967f5d6467cfc218100f4a65a2c9cef1237f27947eb2ca568b4d615712ac7"
+    },
+    {
+      "key": "buildings/bruges_cottage_v1",
+      "path": "buildings/bruges_cottage_v1.png",
+      "bytes": 12476,
+      "w": 256,
+      "h": 156,
+      "sha256": "247dbdaf8befe513242ade1a64925556fd3f0555508c78f12c1a17fbc9703ccb"
+    },
+    {
+      "key": "buildings/bruges_dock_warehouse",
+      "path": "buildings/bruges_dock_warehouse.png",
+      "bytes": 17406,
+      "w": 320,
+      "h": 188,
+      "sha256": "c6321e5ea9e363bc50977e664c19b604f78e79e2c9f2317195da75480f87c3c7"
+    },
+    {
+      "key": "buildings/bruges_dock_warehouse_v1",
+      "path": "buildings/bruges_dock_warehouse_v1.png",
+      "bytes": 14958,
+      "w": 320,
+      "h": 188,
+      "sha256": "c778611cae9226d30e85b8081b7f23ec377eb345305adf9a435ba2d5537392e9"
+    },
+    {
+      "key": "buildings/bruges_market",
+      "path": "buildings/bruges_market.png",
+      "bytes": 9594,
+      "w": 288,
+      "h": 112,
+      "sha256": "602d540469c6448af8464cc6e1d6a33737634cb3308ca90b89af86de31fe82f5"
+    },
+    {
+      "key": "buildings/bruges_market_v1",
+      "path": "buildings/bruges_market_v1.png",
+      "bytes": 8840,
+      "w": 288,
+      "h": 112,
+      "sha256": "d74cf815c2054abebe10b93ce148ab4cc5d01c44741cdff5452ac23bba9515bf"
+    },
+    {
+      "key": "buildings/bruges_smithy",
+      "path": "buildings/bruges_smithy.png",
+      "bytes": 16073,
+      "w": 272,
+      "h": 188,
+      "sha256": "9bfe72072babdbaa098b322aad0b9b098d6f03924f837908f0997b7fc524bd19"
+    },
+    {
+      "key": "buildings/bruges_smithy_v1",
+      "path": "buildings/bruges_smithy_v1.png",
+      "bytes": 17076,
+      "w": 272,
+      "h": 188,
+      "sha256": "ede6770544aaa53208d8c82577949264eefe3c3a9abb9d25263b9c56e70fc19f"
+    },
+    {
+      "key": "buildings/bruges_tavern",
+      "path": "buildings/bruges_tavern.png",
+      "bytes": 16879,
+      "w": 280,
+      "h": 188,
+      "sha256": "e74fbecf8442a54d19cfaea0424b59f21a8c0e121e1446bb2b69fb727f76b39e"
+    },
+    {
+      "key": "buildings/bruges_tavern_v1",
+      "path": "buildings/bruges_tavern_v1.png",
+      "bytes": 16698,
+      "w": 280,
+      "h": 188,
+      "sha256": "b9d22e22cc1f27c90b2de666ca1ef97d433559d17ebe8363560159c1681affbc"
+    },
+    {
+      "key": "buildings/bruges_watchtower",
+      "path": "buildings/bruges_watchtower.png",
+      "bytes": 8336,
+      "w": 150,
+      "h": 204,
+      "sha256": "7080243e5231d625d9a314b091b93ee62b6357ca328ad936b4a906b71ad0cd31"
+    },
+    {
+      "key": "buildings/bruges_watchtower_v1",
+      "path": "buildings/bruges_watchtower_v1.png",
+      "bytes": 8071,
+      "w": 150,
+      "h": 204,
+      "sha256": "3a34039fb2d048182bc20de1ee2e68c76baf29be297b2818f575b5edeb44c022"
+    },
+    {
       "key": "buildings/chapel",
       "path": "buildings/chapel.png",
       "bytes": 15442,
@@ -123,6 +237,118 @@
       "w": 320,
       "h": 188,
       "sha256": "d87861a380ccc1e4463516423643af1ad4553cbff7a47e811094ae3fe2637120"
+    },
+    {
+      "key": "buildings/eisenberg_chapel",
+      "path": "buildings/eisenberg_chapel.png",
+      "bytes": 14188,
+      "w": 256,
+      "h": 204,
+      "sha256": "25139aaf2526332e806105dee12adda6268bb4b99c211dfc83dc2a6325ca8159"
+    },
+    {
+      "key": "buildings/eisenberg_chapel_v1",
+      "path": "buildings/eisenberg_chapel_v1.png",
+      "bytes": 14607,
+      "w": 256,
+      "h": 204,
+      "sha256": "5c34c0c6f8279a43463e8cf25369539041623921e3103a3022cb266d21791b61"
+    },
+    {
+      "key": "buildings/eisenberg_cottage",
+      "path": "buildings/eisenberg_cottage.png",
+      "bytes": 9861,
+      "w": 256,
+      "h": 156,
+      "sha256": "5148ffe2b1e57ea9a6852bc3f42bb2e6ed4e48120d50d4067019e8afe934f3d3"
+    },
+    {
+      "key": "buildings/eisenberg_cottage_v1",
+      "path": "buildings/eisenberg_cottage_v1.png",
+      "bytes": 14076,
+      "w": 256,
+      "h": 156,
+      "sha256": "d9baa3791b805369e009efae6dda2986e6523d6ffb6eee5845b34dfe09e0f026"
+    },
+    {
+      "key": "buildings/eisenberg_dock_warehouse",
+      "path": "buildings/eisenberg_dock_warehouse.png",
+      "bytes": 18768,
+      "w": 320,
+      "h": 188,
+      "sha256": "0449c5a71b2e396d5b117f78f71fa546401701765db31f534a362fdd943e6afb"
+    },
+    {
+      "key": "buildings/eisenberg_dock_warehouse_v1",
+      "path": "buildings/eisenberg_dock_warehouse_v1.png",
+      "bytes": 17420,
+      "w": 320,
+      "h": 188,
+      "sha256": "6478c69621636ec50dfe54027195859e8b7e3aeed6204cc25d1c65157e62daf2"
+    },
+    {
+      "key": "buildings/eisenberg_market",
+      "path": "buildings/eisenberg_market.png",
+      "bytes": 10009,
+      "w": 288,
+      "h": 112,
+      "sha256": "fbfa645ece9e238168b0df23f2deb8a504c113694ed92f205f1ba278c349bf22"
+    },
+    {
+      "key": "buildings/eisenberg_market_v1",
+      "path": "buildings/eisenberg_market_v1.png",
+      "bytes": 10491,
+      "w": 288,
+      "h": 112,
+      "sha256": "01ebf16c78e27ede46f0164e7198fef90112113431f573bf90367230da1427c6"
+    },
+    {
+      "key": "buildings/eisenberg_smithy",
+      "path": "buildings/eisenberg_smithy.png",
+      "bytes": 17355,
+      "w": 272,
+      "h": 188,
+      "sha256": "9a9f6bde63f85259d6bdac3884f2728bcd428b26ff38a699989533795313fe30"
+    },
+    {
+      "key": "buildings/eisenberg_smithy_v1",
+      "path": "buildings/eisenberg_smithy_v1.png",
+      "bytes": 17389,
+      "w": 272,
+      "h": 188,
+      "sha256": "47a0e89db3915462e80e6f26c194828d6f81686302fe3491abfd4240002e8052"
+    },
+    {
+      "key": "buildings/eisenberg_tavern",
+      "path": "buildings/eisenberg_tavern.png",
+      "bytes": 17235,
+      "w": 280,
+      "h": 188,
+      "sha256": "148087ebb79edc75edbb34fcabe07a7cc294c48cbcc5a3ad2856082a047300c7"
+    },
+    {
+      "key": "buildings/eisenberg_tavern_v1",
+      "path": "buildings/eisenberg_tavern_v1.png",
+      "bytes": 19367,
+      "w": 280,
+      "h": 188,
+      "sha256": "1abeea97ba87f9296e740e23f33e606dde99351cb82b7286d4301f7ea98da514"
+    },
+    {
+      "key": "buildings/eisenberg_watchtower",
+      "path": "buildings/eisenberg_watchtower.png",
+      "bytes": 7509,
+      "w": 150,
+      "h": 204,
+      "sha256": "4b44bad48614ee5af43924ba1fc81ce0d69a2aa60d43dce9683892997cd4f671"
+    },
+    {
+      "key": "buildings/eisenberg_watchtower_v1",
+      "path": "buildings/eisenberg_watchtower_v1.png",
+      "bytes": 8057,
+      "w": 150,
+      "h": 204,
+      "sha256": "7d709ef88975e909146b5a0e6d87f1afcf8a8442dba829f36fe25568a852ce49"
     },
     {
       "key": "buildings/market",
@@ -155,6 +381,118 @@
       "w": 150,
       "h": 204,
       "sha256": "b26aa6009f4b116cefbde33cfd8088030b21a8bd7db1c484660fb3605c6ad711"
+    },
+    {
+      "key": "buildings/winchester_chapel",
+      "path": "buildings/winchester_chapel.png",
+      "bytes": 14840,
+      "w": 256,
+      "h": 204,
+      "sha256": "2f34c3147a02f3f4c342f646863590e06a9b59411fe844827b2e5309786dc1f6"
+    },
+    {
+      "key": "buildings/winchester_chapel_v1",
+      "path": "buildings/winchester_chapel_v1.png",
+      "bytes": 16576,
+      "w": 256,
+      "h": 204,
+      "sha256": "85f3ab74ad48b4e684392e3b52b8608603157593f24c0eb7554588ba5a199616"
+    },
+    {
+      "key": "buildings/winchester_cottage",
+      "path": "buildings/winchester_cottage.png",
+      "bytes": 10609,
+      "w": 256,
+      "h": 156,
+      "sha256": "cde1a577b67c1c18b63dcba4d41a01c7ad6f2d27389774e062628539c57ad926"
+    },
+    {
+      "key": "buildings/winchester_cottage_v1",
+      "path": "buildings/winchester_cottage_v1.png",
+      "bytes": 13631,
+      "w": 256,
+      "h": 156,
+      "sha256": "ada131822a6b2fef076d062b63d7ea6ef6ad60288d2f719a577a8362cad1dea4"
+    },
+    {
+      "key": "buildings/winchester_dock_warehouse",
+      "path": "buildings/winchester_dock_warehouse.png",
+      "bytes": 18717,
+      "w": 320,
+      "h": 188,
+      "sha256": "0a4e4d0059dfb527602bc8df69d659880a0c8960519450c225c3f3e0d9e39a00"
+    },
+    {
+      "key": "buildings/winchester_dock_warehouse_v1",
+      "path": "buildings/winchester_dock_warehouse_v1.png",
+      "bytes": 17399,
+      "w": 320,
+      "h": 188,
+      "sha256": "5f760a25aa795ad3a3583022beec4b09281fe60f22f51f9a4ebaecdf8544ab2c"
+    },
+    {
+      "key": "buildings/winchester_market",
+      "path": "buildings/winchester_market.png",
+      "bytes": 8951,
+      "w": 288,
+      "h": 112,
+      "sha256": "159ea67ff4a91b60b339788dd1f1c71cc9ce0797d6e40978e4e65edefd9b97e5"
+    },
+    {
+      "key": "buildings/winchester_market_v1",
+      "path": "buildings/winchester_market_v1.png",
+      "bytes": 10930,
+      "w": 288,
+      "h": 112,
+      "sha256": "e16b92766b0ad072717de71bf0ed7398f0efe2da36298ddcb5ea551639ccc6a9"
+    },
+    {
+      "key": "buildings/winchester_smithy",
+      "path": "buildings/winchester_smithy.png",
+      "bytes": 15853,
+      "w": 272,
+      "h": 188,
+      "sha256": "8bb9f316737f346cdb8d581d16c9dd8c9414dce74bd8115dbf7b8af93eb45869"
+    },
+    {
+      "key": "buildings/winchester_smithy_v1",
+      "path": "buildings/winchester_smithy_v1.png",
+      "bytes": 19131,
+      "w": 272,
+      "h": 188,
+      "sha256": "b9030e59c4f463e1c97ea8476f42353d9f898e8e4433aec00fc6c199ca94882c"
+    },
+    {
+      "key": "buildings/winchester_tavern",
+      "path": "buildings/winchester_tavern.png",
+      "bytes": 17602,
+      "w": 280,
+      "h": 188,
+      "sha256": "8a04bd3c499b3565ae7e75b40a59560402ef71efc2e599c3c8bfb2a236a6dade"
+    },
+    {
+      "key": "buildings/winchester_tavern_v1",
+      "path": "buildings/winchester_tavern_v1.png",
+      "bytes": 21479,
+      "w": 280,
+      "h": 188,
+      "sha256": "5426844f7c8eae70518ca31be2843a57496af591dc89a72f32bef2ad40c87841"
+    },
+    {
+      "key": "buildings/winchester_watchtower",
+      "path": "buildings/winchester_watchtower.png",
+      "bytes": 8116,
+      "w": 150,
+      "h": 204,
+      "sha256": "2011c8b9ad136f27786328032f5a93df02284454b4caac2bc24e016741242b40"
+    },
+    {
+      "key": "buildings/winchester_watchtower_v1",
+      "path": "buildings/winchester_watchtower_v1.png",
+      "bytes": 6413,
+      "w": 150,
+      "h": 204,
+      "sha256": "1c3a79df2168dcf1c2c960378c33b7ac56784ac5a4615b6f77a56e7dcca4c9cc"
     },
     {
       "key": "characters/bishop_down",
@@ -539,6 +877,14 @@
       "w": 40,
       "h": 52,
       "sha256": "9e049119deb84eb3cfb9739a13ef7df6c6c57de05bb5c2b16fc8b24789df0390"
+    },
+    {
+      "key": "icon",
+      "path": "icon.png",
+      "bytes": 79611,
+      "w": 256,
+      "h": 256,
+      "sha256": "be37fd9c4115a9e346f4b057630ba04cad305228038fd06e9f86e762d6821910"
     },
     {
       "key": "monsters/bandit",
@@ -1019,6 +1365,14 @@
       "w": 128,
       "h": 128,
       "sha256": "7a37578ab1f47c6c3f503855808ea28e3247fe95d407290b5c44357b34fcfb0b"
+    },
+    {
+      "key": "portraits/tavern_interior",
+      "path": "portraits/tavern_interior.png",
+      "bytes": 136750,
+      "w": 308,
+      "h": 210,
+      "sha256": "95ae735cc57d5cdc7dbe992cb67678226169c0b9dc5bb4d03f38906c023b8ce7"
     },
     {
       "key": "props/anvil",
@@ -1595,6 +1949,102 @@
       "w": 79,
       "h": 82,
       "sha256": "df47ac46b4897a49ba99bc2f97a3d6108720472c927f8906f8d06e9fd68417a9"
+    },
+    {
+      "key": "scenery/cave",
+      "path": "scenery/cave.png",
+      "bytes": 159348,
+      "w": 570,
+      "h": 146,
+      "sha256": "6c0b0527c8c0f578ed9a877d69761b80c8ed30392859cb7f0af2de215ecb687b"
+    },
+    {
+      "key": "scenery/coast",
+      "path": "scenery/coast.png",
+      "bytes": 186150,
+      "w": 570,
+      "h": 146,
+      "sha256": "63b7e40aa227d6195f8620e94fbf0a7adf841e9567eb34dde92f37077827bfbb"
+    },
+    {
+      "key": "scenery/crypt",
+      "path": "scenery/crypt.png",
+      "bytes": 183339,
+      "w": 570,
+      "h": 146,
+      "sha256": "a8b69f54db1e6769d43521334e78d5e0108e8dd9666b257a00647ffdccee0a59"
+    },
+    {
+      "key": "scenery/earth",
+      "path": "scenery/earth.png",
+      "bytes": 30823,
+      "w": 128,
+      "h": 128,
+      "sha256": "30efe4386013cb3b1feeb5d69d52a870b660ab1458f5dd547adae8d62d1670a8"
+    },
+    {
+      "key": "scenery/fields",
+      "path": "scenery/fields.png",
+      "bytes": 179181,
+      "w": 570,
+      "h": 146,
+      "sha256": "f203a799d97097dd2f2435e6d49a02e2082f7790f1e8159385eef4521b5951d2"
+    },
+    {
+      "key": "scenery/forest",
+      "path": "scenery/forest.png",
+      "bytes": 183202,
+      "w": 570,
+      "h": 146,
+      "sha256": "b8c4d41169637f35cde3a9d84ecbe4e99149347c6538a12b6cbb403979f2c721"
+    },
+    {
+      "key": "scenery/forge",
+      "path": "scenery/forge.png",
+      "bytes": 211872,
+      "w": 570,
+      "h": 146,
+      "sha256": "7648b139ed32a38a15136dd569b096af1c16cb0f73b2b0b05fca86e5c585cd18"
+    },
+    {
+      "key": "scenery/grass",
+      "path": "scenery/grass.png",
+      "bytes": 34447,
+      "w": 128,
+      "h": 128,
+      "sha256": "d1a5c2f4d6590d1c9bf09c2dda806f27283458ae6c73aa4ca8ef3cd2252170b5"
+    },
+    {
+      "key": "scenery/harbor",
+      "path": "scenery/harbor.png",
+      "bytes": 209925,
+      "w": 570,
+      "h": 146,
+      "sha256": "91e6cd84c894d5f1bbb0898b65de777e0fa10b83f6861ceb1b255113df1483c8"
+    },
+    {
+      "key": "scenery/river",
+      "path": "scenery/river.png",
+      "bytes": 27829,
+      "w": 128,
+      "h": 128,
+      "sha256": "a23f308d2128026ff9430e233a6275cf7adfa22f595f07d0e92d2bdbf649536c"
+    },
+    {
+      "key": "scenery/stone",
+      "path": "scenery/stone.png",
+      "bytes": 35869,
+      "w": 128,
+      "h": 128,
+      "sha256": "abc4ac4a642af35b0b5abe5d5e33de8114a84b865e24224e0c5c363f880105bf"
+    },
+    {
+      "key": "scenery/town",
+      "path": "scenery/town.png",
+      "bytes": 185178,
+      "w": 570,
+      "h": 146,
+      "sha256": "6cd53315a0d13a8098629162dd5da4b610b530504fe5660b6df735f65cb84de6"
     },
     {
       "key": "tiles/bridge",

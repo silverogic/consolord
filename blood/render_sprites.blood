@@ -1,6 +1,7 @@
 ﻿// Entity emission and Y-sorted sprite drawing: buildings, props, characters,
-// interior furniture, shadows, tint and glows. Mirrors the draw-list part of
-// internal/gfx/app.go, interior.go and ui/mapview.go.
+// monsters, interior furniture, shadows, tint, glows, building FX and motes.
+// Mirrors internal/gfx/app.go, interior.go, ui/mapview.go and cmd/proofgen's
+// shadow rasteriser for the Blood full-world renderer (wave 3).
 namespace consolord.render_sprites
 
 pub const TIME_MORNING: u32 = 0u32
@@ -26,6 +27,17 @@ pub struct DrawItem {
     pub building_id: str,
     pub tile_x: i64,
     pub tile_y: i64,
+    // wave-3 additions
+    pub bld_city: str,
+    pub bld_variant: i64,
+    pub is_character: bool,
+    pub char_spec: consolord.render_char.AvatarSpec,
+    pub char_dir: u32,
+    pub char_action: u32,
+    pub char_tick: i64,
+    pub is_monster: bool,
+    pub monster_species: str,
+    pub monster_phase: f64,
 }
 
 pub fn DrawItem.new(sprite_key: str, target_h: f64, foot_x: i64, ground_y: i64) -> DrawItem {
@@ -34,6 +46,11 @@ pub fn DrawItem.new(sprite_key: str, target_h: f64, foot_x: i64, ground_y: i64) 
         foot_x, ground_y, layer: 0i64, night_fx: false, is_building: false,
         is_tree: false, is_interior: false, glow: false, lantern: false,
         prop_id: "".clone(), building_id: "".clone(), tile_x: 0i64, tile_y: 0i64,
+        bld_city: "".clone(), bld_variant: 0i64,
+        is_character: false, char_spec: consolord.render_char.AvatarSpec.blank(),
+        char_dir: consolord.char_core.DIR_DOWN, char_action: consolord.char_core.ACT_IDLE,
+        char_tick: 0i64,
+        is_monster: false, monster_species: "".clone(), monster_phase: 0.0f64,
     }
 }
 
@@ -56,6 +73,15 @@ pub fn building_meta(id: str) -> BuildingMeta {
     if id == "dock_warehouse" { return BuildingMeta { door_ax: 0.5f64, target_h: 188.0f64, variants: 2i64 } }
     if id == "watchtower" { return BuildingMeta { door_ax: 0.5f64, target_h: 204.0f64, variants: 2i64 } }
     BuildingMeta { door_ax: 0.5f64, target_h: 156.0f64, variants: 1i64 }
+}
+
+fn normalize_city(city: str) -> str {
+    if city == "bruges" || city == "eisenberg" || city == "winchester" || city == "alderbury" { return city.clone() }
+    "alderbury".clone()
+}
+
+pub fn building_meta_entry(city: str, id: str, variant: i64) -> Option<consolord.maps_gen.BuildingMetaEntry> {
+    consolord.maps_gen.building_meta_for(normalize_city(city), id, variant)
 }
 
 pub fn building_variant_for_tile(id: str, city: str, tile_x: i64, tile_y: i64) -> i64 {
@@ -174,8 +200,57 @@ fn emit_prop(mut items: Vec<DrawItem>, id: str, tx: i64, ty: i64, city: str, zon
     items.push(it)
 }
 
-/// Emits outdoor building/prop entities for the grid, mirroring
-/// ui.RenderFullMapRGBAWithHD's symbol table + app.go overrides.
+fn emit_building(mut items: Vec<DrawItem>, city: str, id: str, tx: i64, ty: i64) {
+    let variant = building_variant_for_tile(id, city, tx, ty)
+    let meta = building_meta_entry(city, id, variant)
+    let mut_anchor = 0.5f64
+    let mut_h = building_meta(id).target_h
+    let mut_key = building_sprite_key(city, id, variant)
+    let mut_v = variant
+    if meta is .Some(m) {
+        mut_anchor = m.door_ax
+        mut_h = m.target_h
+    }
+    if id == "market" && tx >= 29 {
+        mut_key = "props/stall".clone()
+        mut_v = 0i64
+        mut_h = 112.0f64
+        let m0 = building_meta_entry(city, "market", 0i64)
+        if m0 is .Some(mm) { mut_anchor = mm.door_ax }
+    }
+    let it = DrawItem.new(mut_key, mut_h, tx * 32 + 16, ty * 32 + 30)
+    it.anchor_x = mut_anchor
+    it.is_building = true
+    it.building_id = id.clone()
+    it.bld_city = normalize_city(city)
+    it.bld_variant = mut_v
+    it.tile_x = tx
+    it.tile_y = ty
+    it.night_fx = id != "smithy" && id != "tavern" && id != "chapel"
+    items.push(it)
+}
+
+fn legacy_npc_id(city: str) -> str {
+    if city == "eisenberg" { return "smith_bruno".clone() }
+    if city == "bruges" { return "captain_hendrik".clone() }
+    if city == "winchester" { return "scholar_edward".clone() }
+    "miller_thomas".clone()
+}
+
+fn monster_species_for(ch: u8) -> str {
+    if ch == 's' { return "slime".clone() }
+    if ch == 'w' { return "wolf".clone() }
+    if ch == 'g' { return "goblin".clone() }
+    if ch == 'G' { return "rock_golem".clone() }
+    if ch == 'p' { return "pirate".clone() }
+    if ch == 'S' { return "sea_serpent".clone() }
+    if ch == 'k' { return "skeleton".clone() }
+    if ch == 'K' { return "dark_knight".clone() }
+    "".clone()
+}
+
+/// Emits outdoor building/prop/legacy-NPC/monster entities for the grid,
+/// mirroring ui.RenderFullMapRGBAWithHD's symbol table + app.go overrides.
 pub fn emit_outdoor_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Grid, city: str, zone: u32) {
     let cave = zone == consolord.render_tiles.ZONE_WILDS && (city == "eisenberg" || city == "winchester")
     let w = g.w.to_i64()
@@ -183,38 +258,29 @@ pub fn emit_outdoor_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Gr
     for ty in 0..h {
         for tx in 0..w {
             let ch = g.at(tx, ty)
-            if ch == 'T' || ch == 'H' || ch == 'F' || ch == 'A' || ch == 'D' || ch == 'V' {
+            if ch == 'T' || ch == 'H' || ch == 'F' || ch == 'A' || ch == 'D' || ch == 'V' || ch == 'M' {
                 let id = if ch == 'T' { "tavern" }
                     else if ch == 'H' { "cottage" }
                     else if ch == 'F' { "smithy" }
                     else if ch == 'A' { "chapel" }
                     else if ch == 'D' { "dock_warehouse" }
-                    else { "watchtower" }
-                let variant = building_variant_for_tile(id, city, tx, ty)
-                let meta = building_meta(id)
-                let it = DrawItem.new(building_sprite_key(city, id, variant), meta.target_h, tx * 32 + 16, ty * 32 + 30)
-                it.anchor_x = meta.door_ax
-                it.is_building = true
-                it.building_id = id.clone()
+                    else if ch == 'V' { "watchtower" }
+                    else { "market" }
+                emit_building(mut items, city, id.clone(), tx, ty)
+            } else if ch == 'N' {
+                let lid = legacy_npc_id(city)
+                let spec = consolord.render_char.npc_avatar(lid.clone(), "")
+                let it = DrawItem.new("characters/legacy", 72.0f64, tx * 32 + 16, ty * 32 + 30)
+                it.is_character = true
+                it.char_spec = spec
+                it.char_dir = consolord.char_core.DIR_DOWN
+                it.char_action = consolord.char_core.ACT_IDLE
+                it.char_tick = 0i64
                 it.tile_x = tx
                 it.tile_y = ty
-                it.night_fx = id != "smithy" && id != "tavern" && id != "chapel"
+                it.night_fx = true
+                it.prop_id = lid
                 items.push(it)
-            } else if ch == 'M' {
-                if tx >= 29 {
-                    emit_prop(mut items, "stall", tx, ty, city, zone, 0)
-                } else {
-                    let variant = building_variant_for_tile("market", city, tx, ty)
-                    let meta = building_meta("market")
-                    let it = DrawItem.new(building_sprite_key(city, "market", variant), meta.target_h, tx * 32 + 16, ty * 32 + 30)
-                    it.anchor_x = meta.door_ax
-                    it.is_building = true
-                    it.building_id = "market".clone()
-                    it.tile_x = tx
-                    it.tile_y = ty
-                    it.night_fx = true
-                    items.push(it)
-                }
             } else if ch == 'B' && zone == consolord.render_tiles.ZONE_TOWN {
                 emit_prop(mut items, "quest_board", tx, ty, city, zone, 0)
             } else if ch == 'W' {
@@ -237,8 +303,9 @@ pub fn emit_outdoor_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Gr
                 emit_prop(mut items, "banner", tx, ty, city, zone, 0)
             } else if ch == 'b' {
                 if tx > 0 && g.at(tx - 1, ty) == 'b' { continue }
-                let dx: i64 = if tx + 1 < w && g.at(tx + 1, ty) == 'b' { 16 } else { -16 }
-                emit_prop(mut items, "bench", tx, ty, city, zone, dx)
+                let mut_dx = 0i64
+                if tx + 1 < w && g.at(tx + 1, ty) == 'b' { mut_dx = 16i64 }
+                emit_prop(mut items, "bench", tx, ty, city, zone, mut_dx)
             } else if ch == 'a' {
                 emit_prop(mut items, "anvil", tx, ty, city, zone, 0)
             } else if ch == 'I' {
@@ -259,13 +326,23 @@ pub fn emit_outdoor_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.Gr
                 emit_prop(mut items, "mushrooms", tx, ty, city, zone, 0)
             } else if ch == '$' {
                 emit_prop(mut items, "chest", tx, ty, city, zone, 0)
-            } else if cave && ch == '#' {
-                // handled by terrain
             } else {
-                let _ = ch
+                let sp = monster_species_for(ch)
+                if !sp.is_empty() {
+                    let it = DrawItem.new("monsters/${sp}", 54.0f64, tx * 32 + 16, ty * 32 + 30)
+                    it.is_monster = true
+                    it.monster_species = sp.clone()
+                    it.monster_phase = (tx + ty).to_f64()
+                    it.tile_x = tx
+                    it.tile_y = ty
+                    it.night_fx = true
+                    it.prop_id = "monster_${sp}"
+                    items.push(it)
+                }
             }
         }
     }
+    let _ = cave
 }
 
 pub fn emit_actor(mut items: Vec<DrawItem>, sprite_key: str, tx: i64, ty: i64, flip: bool, night_fx: bool, elevation: i64) {
@@ -276,6 +353,34 @@ pub fn emit_actor(mut items: Vec<DrawItem>, sprite_key: str, tx: i64, ty: i64, f
     it.tile_x = tx
     it.tile_y = ty
     it.layer = 0i64
+    items.push(it)
+}
+
+/// Emits a procedurally rendered character actor (player / roster NPC / boss).
+pub fn emit_character(
+    mut items: Vec<DrawItem>,
+    spec: consolord.render_char.AvatarSpec,
+    tx: i64,
+    ty: i64,
+    dir: u32,
+    action: u32,
+    tick: i64,
+    night_fx: bool,
+    elevation: i64,
+    prop_id: str,
+) {
+    let it = DrawItem.new("characters/actor", 72.0f64, tx * 32 + 16, ty * 32 + 30 - elevation)
+    it.anchor_x = 0.5f64
+    it.night_fx = night_fx
+    it.tile_x = tx
+    it.tile_y = ty
+    it.layer = 0i64
+    it.is_character = true
+    it.char_spec = spec.clone()
+    it.char_dir = dir
+    it.char_action = action
+    it.char_tick = tick
+    it.prop_id = prop_id.clone()
     items.push(it)
 }
 
@@ -322,7 +427,6 @@ fn interior_prop(mut items: Vec<DrawItem>, id: str, foot_x: i64, foot_y: i64, ta
 }
 
 fn chair_facing(g: consolord.render_tiles.Grid, x: i64, y: i64) -> str {
-    // order: up, down, left, right (matches seatFacingForMarker)
     let up = g.at(x, y - 1)
     if up == 't' || up == 'K' { return "up".clone() }
     let down = g.at(x, y + 1)
@@ -338,7 +442,6 @@ pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.G
     let w = g.w.to_i64()
     let h = g.h.to_i64()
     if zone == consolord.render_tiles.ZONE_TAVERN {
-        // K counter + beer overlays
         let front_x0: i64 = 0
         let front_x1: i64 = 0
         let front_y: i64 = 0
@@ -369,14 +472,12 @@ pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.G
             let run_w = (front_x1 - front_x0 + 1) * 32
             let base_x = front_x0 * 32
             let foot_y = front_y * 32 + 30
-            // beer_keg dx16 target64, beer_mug 37/84/105 target48, beer_mugs 58 target48
             if 16 <= run_w { interior_prop(mut items, "beer_keg", base_x + 16, foot_y, 64.0f64, 1i64, false, front_x0 + 16 / 32, front_y) }
             if 37 <= run_w { interior_prop(mut items, "beer_mug", base_x + 37, foot_y, 48.0f64, 1i64, false, front_x0 + 37 / 32, front_y) }
             if 58 <= run_w { interior_prop(mut items, "beer_mugs", base_x + 58, foot_y, 48.0f64, 1i64, false, front_x0 + 58 / 32, front_y) }
             if 84 <= run_w { interior_prop(mut items, "beer_mug", base_x + 84, foot_y, 48.0f64, 1i64, false, front_x0 + 84 / 32, front_y) }
             if 105 <= run_w { interior_prop(mut items, "beer_mug", base_x + 105, foot_y, 48.0f64, 1i64, false, front_x0 + 105 / 32, front_y) }
         }
-        // vertical R runs -> tavern_bed
         for tx in 0..w {
             let y = 0i64
             while y < h {
@@ -404,12 +505,11 @@ pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.G
                 }
             }
         }
-        // chairs from 'h'
         for ty in 0..h {
             for tx in 0..w {
                 if g.at(tx, ty) != 'h' { continue }
                 let facing = chair_facing(g, tx, ty)
-                let variant = if facing == "left" || facing == "right" { "side" } else { facing.clone() }
+                let variant = if facing == "left" || facing == "right" { "side".clone() } else { facing.clone() }
                 let flip = facing == "left"
                 let fx = tx * 32 + 16
                 let fy = ty * 32 + 30
@@ -430,7 +530,6 @@ pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.G
                 }
             }
         }
-        // horizontal p runs -> one pew layer pair per contiguous run
         for ty in 0..h {
             let x = 0i64
             while x < w {
@@ -449,10 +548,530 @@ pub fn emit_interior_items(mut items: Vec<DrawItem>, g: consolord.render_tiles.G
             }
         }
     }
+    // Sort emitted props by (groundY, footX, layer, prop_id) matching
+    // Go InteriorProps() ordering for deterministic lighting/draw ties.
+    let n = items.len()
+    for i in 1..n {
+        let key = items[i].clone()
+        let j = i
+        while j > 0u64 {
+            let prev = items[j - 1u64]
+            let mut_shift = false
+            if prev.ground_y > key.ground_y { mut_shift = true }
+            else if prev.ground_y == key.ground_y {
+                if prev.foot_x > key.foot_x { mut_shift = true }
+                else if prev.foot_x == key.foot_x {
+                    if prev.layer > key.layer { mut_shift = true }
+                    else if prev.layer == key.layer && prev.prop_id > key.prop_id { mut_shift = true }
+                }
+            }
+            if !mut_shift { break }
+            items[j] = items[j - 1u64].clone()
+            j -= 1u64
+        }
+        items[j] = key
+    }
 }
 
 // ---------------------------------------------------------------------------
-// Shadow helpers and draw pass
+// Shadow engine (exact port of shadow_engine.go ProjectShadow + proofgen
+// rasterContactShadow / rasterCastShadow / BakeBuildingShadowRGBA)
+// ---------------------------------------------------------------------------
+
+struct ShadowLight {
+    azimuth: f64,
+    elevation: f64,
+    strength: f64,
+    rgb: [f64; 3],
+}
+
+struct ShadowProj {
+    shear: f64,
+    scale_y: f64,
+    offset_x: f64,
+    offset_y: f64,
+    blur: f64,
+    alpha: f64,
+    rgb: [f64; 3],
+}
+
+fn fmin2(a: f64, b: f64) -> f64 { if a < b { a } else { b } }
+fn fmax2(a: f64, b: f64) -> f64 { if a > b { a } else { b } }
+fn clamp_f(v: f64, lo: f64, hi: f64) -> f64 { if v < lo { lo } else if v > hi { hi } else { v } }
+
+fn day_light(time_mode: u32) -> ShadowLight {
+    let warm: [f64; 3] = [0.04f64, 0.03f64, 0.02f64]
+    let cool: [f64; 3] = [0.025f64, 0.045f64, 0.085f64]
+    let pi = 3.141592653589793f64
+    if time_mode == TIME_MORNING {
+        return ShadowLight { azimuth: pi * 0.16f64, elevation: 0.48f64, strength: 0.36f64, rgb: warm }
+    }
+    if time_mode == TIME_EVENING {
+        return ShadowLight { azimuth: pi * 0.18f64, elevation: 0.40f64, strength: 0.42f64, rgb: warm }
+    }
+    if time_mode == TIME_NIGHT {
+        return ShadowLight { azimuth: pi * 0.30f64, elevation: 1.05f64, strength: 0.24f64, rgb: cool }
+    }
+    ShadowLight { azimuth: pi * 0.28f64, elevation: 0.85f64, strength: 0.44f64, rgb: warm }
+}
+
+fn project_shadow(l: ShadowLight, height: f64, lift: f64) -> ShadowProj {
+    let el = clamp_f(l.elevation, 0.15f64, 3.141592653589793f64 / 2.0f64 - 0.05f64)
+    let length = 1.0f64 / el.tan()
+    let cos_a = l.azimuth.cos()
+    let sin_a = l.azimuth.sin()
+    let foreshorten = 0.5f64
+    let sy = fmin2(0.24f64, 0.06f64 + length * sin_a.abs() * 0.12f64)
+    let shear = length * cos_a * 0.3f64
+    let ox = lift * length * cos_a
+    let oy = lift * length * sin_a * foreshorten
+    let blur = 0.6f64 + height * 0.012f64 * length + lift * 0.05f64
+    let a = l.strength / (1.0f64 + lift * 0.02f64)
+    ShadowProj {
+        shear, scale_y: sy, offset_x: ox, offset_y: oy, blur,
+        alpha: clamp_f(a, 0.0f64, 1.0f64), rgb: l.rgb,
+    }
+}
+
+fn blend_shadow_px(mut f: consolord.render.Frame, x: i64, y: i64, rgb: [f64; 3], a: f64) {
+    if a <= 0.004f64 || x < 0 || y < 0 || x >= f.w.to_i64() || y >= f.h.to_i64() { return }
+    let idx = ((y * f.w.to_i64() + x) * 4i64).to_u64()
+    let inv = 1.0f64 - a
+    let sr = rgb[0] * 255.0f64 * a
+    let sg = rgb[1] * 255.0f64 * a
+    let sb = rgb[2] * 255.0f64 * a
+    let dr = f.pixels[idx].to_f64() * inv + sr
+    let dg = f.pixels[idx + 1u64].to_f64() * inv + sg
+    let db = f.pixels[idx + 2u64].to_f64() * inv + sb
+    f.pixels[idx] = clamp_f(dr, 0.0f64, 255.0f64).to_u8()
+    f.pixels[idx + 1u64] = clamp_f(dg, 0.0f64, 255.0f64).to_u8()
+    f.pixels[idx + 2u64] = clamp_f(db, 0.0f64, 255.0f64).to_u8()
+}
+
+fn raster_contact_shadow(mut f: consolord.render.Frame, sp: consolord.render.Sprite, foot_x: f64, foot_y: f64, scale_z: f64, anchor_x: f64, p: ShadowProj) {
+    if p.alpha <= 0.01f64 { return }
+    let sw = sp.w.to_f64()
+    let sh = sp.h.to_f64()
+    let mut_dx = clamp_f(p.shear * 4.0f64, -3.0f64, 3.0f64)
+    let mut_droop = p.scale_y * 4.0f64
+    if mut_droop < 1.0f64 { mut_droop = 1.0f64 }
+    let left = foot_x + mut_dx - sw * anchor_x * scale_z
+    let top = foot_y + mut_droop
+    let right = left + sw * scale_z
+    let bottom = top + sh * scale_z
+    let alpha = p.alpha * 0.45f64
+    let x0 = left.floor().to_i64()
+    let x1 = right.ceil().to_i64()
+    let y0 = top.floor().to_i64()
+    let y1 = bottom.ceil().to_i64()
+    let fw = f.w.to_i64()
+    let fh = f.h.to_i64()
+    let sw_i = sp.w.to_i64()
+    let sh_i = sp.h.to_i64()
+    let mut_py = y0
+    while mut_py <= y1 {
+        let syf = (mut_py.to_f64() - top) / scale_z
+        if syf >= 0.0f64 && syf < sh {
+            let sy = syf.to_i64()
+            let mut_px = x0
+            while mut_px <= x1 {
+                let sxf = (mut_px.to_f64() - left) / scale_z
+                if sxf >= 0.0f64 && sxf < sw {
+                    let sxi = sxf.to_i64()
+                    if sy >= 0i64 && sy < sh_i && sxi >= 0i64 && sxi < sw_i {
+                        let a = sp.pixels[((sy * sw_i + sxi) * 4i64 + 3i64).to_u64()]
+                        if a >= 32u8 && mut_px >= 0i64 && mut_py >= 0i64 && mut_px < fw && mut_py < fh {
+                            blend_shadow_px(mut f, mut_px, mut_py, p.rgb, alpha)
+                        }
+                    }
+                }
+                mut_px += 1i64
+            }
+        }
+        mut_py += 1i64
+    }
+}
+
+fn raster_cast_shadow(mut f: consolord.render.Frame, sp: consolord.render.Sprite, foot_x: f64, foot_y: f64, scale_z: f64, anchor_x: f64, p: ShadowProj) {
+    if p.alpha <= 0.01f64 || p.scale_y <= 0.0f64 { return }
+    let sw = sp.w.to_f64()
+    let sh = sp.h.to_f64()
+    let base_x = foot_x + p.offset_x
+    let base_y = foot_y + p.offset_y
+    let mut_min_x = 1.0e30f64
+    let mut_max_x = -1.0e30f64
+    let mut_min_y = 1.0e30f64
+    let mut_max_y = -1.0e30f64
+    // corners of source sprite: (0,0),(sw,0),(0,sh),(sw,sh)
+    for cy_i in 0..4i64 {
+        let cx = if cy_i == 1i64 || cy_i == 3i64 { sw } else { 0.0f64 }
+        let cy = if cy_i >= 2i64 { sh } else { 0.0f64 }
+        let depth = sh - cy
+        let x = base_x + scale_z * (cx - sw * anchor_x) + p.shear * scale_z * p.scale_y * depth
+        let y = base_y + scale_z * p.scale_y * depth
+        if x < mut_min_x { mut_min_x = x }
+        if x > mut_max_x { mut_max_x = x }
+        if y < mut_min_y { mut_min_y = y }
+        if y > mut_max_y { mut_max_y = y }
+    }
+    let fw = f.w.to_i64()
+    let fh = f.h.to_i64()
+    let sw_i = sp.w.to_i64()
+    let sh_i = sp.h.to_i64()
+    let denom = scale_z * p.scale_y
+    if denom == 0.0f64 { return }
+    let mut_py = mut_min_y.floor().to_i64()
+    let py_end = mut_max_y.ceil().to_i64()
+    while mut_py <= py_end {
+        let py = mut_py
+        if py >= 0i64 && py < fh {
+            let depth = (py.to_f64() - base_y) / denom
+            let syf = sh - depth
+            if syf >= 0.0f64 && syf < sh {
+                let sy = syf.to_i64()
+                if sy >= 0i64 && sy < sh_i {
+                    let mut_px = mut_min_x.floor().to_i64()
+                    let px_end = mut_max_x.ceil().to_i64()
+                    while mut_px <= px_end {
+                        let px = mut_px
+                        if px >= 0i64 && px < fw {
+                            let sxrel = (px.to_f64() - base_x) / scale_z
+                            let sxf = sxrel - p.shear * depth + sw * anchor_x
+                            if sxf >= 0.0f64 && sxf < sw {
+                                let sxi = sxf.to_i64()
+                                if sxi >= 0i64 && sxi < sw_i {
+                                    let a = sp.pixels[((sy * sw_i + sxi) * 4i64 + 3i64).to_u64()]
+                                    if a >= 32u8 {
+                                        blend_shadow_px(mut f, px, py, p.rgb, p.alpha)
+                                    }
+                                }
+                            }
+                        }
+                        mut_px += 1i64
+                    }
+                }
+            }
+        }
+        mut_py += 1i64
+    }
+}
+
+/// Exact port of gfx.BakeBuildingShadowRGBA (returns w+24 x h+16 shadow).
+pub fn bake_building_shadow(sp: consolord.render.Sprite) -> consolord.render.Sprite {
+    let w = sp.w.to_i64()
+    let h = sp.h.to_i64()
+    let pad_x = 12i64
+    let pad_b = 16i64
+    let out_w = w + pad_x * 2i64
+    let out_h = h + pad_b
+    let out = consolord.render.Sprite { w: out_w.to_u32(), h: out_h.to_u32(), pixels: Vec.filled((out_w * out_h * 4i64).to_u64(), 0u8) }
+    if w <= 0i64 || h <= 0i64 { return out }
+    let mut_contour = Vec.filled((w).to_u64(), -1i64)
+    for x in 0..w {
+        let mut_y = h - 1i64
+        while mut_y >= 0i64 {
+            let a = sp.pixels[((mut_y * w + x) * 4i64 + 3i64).to_u64()]
+            if a >= 128u8 {
+                mut_contour[x.to_u64()] = mut_y
+                break
+            }
+            mut_y -= 1i64
+        }
+    }
+    let mut_max_y = -1i64
+    for cy in mut_contour {
+        if cy > mut_max_y { mut_max_y = cy }
+    }
+    if mut_max_y < 0i64 { return out }
+    let cutoff = mut_max_y - imax_i(12i64, h * 14i64 / 100i64)
+    let mut_grounded = Vec.filled((w).to_u64(), -1i64)
+    for x in 0..w {
+        if mut_contour[x.to_u64()] >= cutoff {
+            mut_grounded[x.to_u64()] = mut_contour[x.to_u64()]
+        }
+    }
+    let mut_bx = 1i64
+    while mut_bx < w - 1i64 {
+        if mut_grounded[mut_bx.to_u64()] < 0i64 {
+            let mut_lx = -1i64
+            let mut_rx = -1i64
+            for d in 1..=3i64 {
+                if mut_lx < 0i64 && mut_bx - d >= 0i64 && mut_grounded[(mut_bx - d).to_u64()] >= 0i64 {
+                    mut_lx = mut_bx - d
+                }
+                if mut_rx < 0i64 && mut_bx + d < w && mut_grounded[(mut_bx + d).to_u64()] >= 0i64 {
+                    mut_rx = mut_bx + d
+                }
+            }
+            if mut_lx >= 0i64 && mut_rx >= 0i64 && mut_rx - mut_lx <= 4i64 {
+                mut_grounded[mut_bx.to_u64()] = (mut_grounded[mut_lx.to_u64()] + mut_grounded[mut_rx.to_u64()]) / 2i64
+            }
+        }
+        mut_bx += 1i64
+    }
+    let alpha_map = Vec.filled((out_w * out_h).to_u64(), 0u8)
+    for x in 0..w {
+        let by = mut_grounded[x.to_u64()]
+        if by < 0i64 { continue }
+        let ox = x + pad_x
+        // broad soft shadow
+        for dy in -2..=11i64 {
+            for dx in -5..=8i64 {
+                let nx = (dx.to_f64() - 1.5f64) / 7.0f64
+                let ny = (dy.to_f64() - 3.0f64) / 8.5f64
+                let d = (nx * nx + ny * ny).sqrt()
+                if d >= 1.0f64 { continue }
+                let fall = (1.0f64 - d) * (1.0f64 - d)
+                let a = (fall * 116.0f64 + 0.5f64).floor().to_u8()
+                plot_max(mut alpha_map, out_w, out_h, ox + dx, by + dy, a)
+            }
+        }
+        // tight AO skirt
+        for dy in 0..=5i64 {
+            let mut_a = (168i64 - dy * 26i64).to_u8()
+            plot_max(mut alpha_map, out_w, out_h, ox, by + dy, mut_a)
+            plot_max(mut alpha_map, out_w, out_h, ox + 1i64, by + dy, (mut_a.to_i64() * 88i64 / 100i64).to_u8())
+            plot_max(mut alpha_map, out_w, out_h, ox - 1i64, by + dy, (mut_a.to_i64() * 82i64 / 100i64).to_u8())
+            if dy >= 1i64 {
+                plot_max(mut alpha_map, out_w, out_h, ox + 2i64, by + dy, (mut_a.to_i64() * 68i64 / 100i64).to_u8())
+                plot_max(mut alpha_map, out_w, out_h, ox - 2i64, by + dy, (mut_a.to_i64() * 62i64 / 100i64).to_u8())
+            }
+        }
+        plot_max(mut alpha_map, out_w, out_h, ox, by, 228u8)
+        plot_max(mut alpha_map, out_w, out_h, ox, by + 1i64, 198u8)
+        plot_max(mut alpha_map, out_w, out_h, ox - 1i64, by + 1i64, 165u8)
+        plot_max(mut alpha_map, out_w, out_h, ox + 1i64, by + 1i64, 175u8)
+    }
+    for y in 0..out_h {
+        for x in 0..out_w {
+            let a = alpha_map[(y * out_w + x).to_u64()]
+            if a == 0u8 { continue }
+            let idx = ((y * out_w + x) * 4i64).to_u64()
+            out.pixels[idx] = 0x14u8
+            out.pixels[idx + 1u64] = 0x0Eu8
+            out.pixels[idx + 2u64] = 0x0Au8
+            out.pixels[idx + 3u64] = a
+        }
+    }
+    out
+}
+
+fn imax_i(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn imin_i(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn plot_max(mut m: Vec<u8>, w: i64, h: i64, x: i64, y: i64, a: u8) {
+    if x < 0i64 || x >= w || y < 0i64 || y >= h || a == 0u8 { return }
+    let idx = (y * w + x).to_u64()
+    if a > m[idx] { m[idx] = a }
+}
+
+fn cached_building_shadow(mut store: consolord.render_assets.AssetStore, sprite_key: str, idx: u64) -> u64 {
+    let key = "gen/bshadow/${sprite_key}"
+    match store.lookup(key.clone()) {
+        .Some(i) => i,
+        .None => {
+            let sp = consolord.render.Sprite { w: store.sprites[idx].w, h: store.sprites[idx].h, pixels: store.sprites[idx].pixels.clone() }
+            let sh = bake_building_shadow(sp)
+            store.put_generated(key, sh)
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Procedural character sprite cache (renders once per look/pose via
+// render_char.render_avatar / draw_character APIs)
+// ---------------------------------------------------------------------------
+
+fn avatar_signature(s: consolord.render_char.AvatarSpec) -> str {
+    let out = "".clone()
+    out.push(s.body_type)
+    out.push("|")
+    out.push(s.face_shape)
+    out.push("|")
+    out.push(s.eyes)
+    out.push("|")
+    out.push(s.brows)
+    out.push("|")
+    out.push(s.expression)
+    out.push("|")
+    out.push(s.beard)
+    out.push("|")
+    out.push(s.beard_color)
+    out.push("|")
+    out.push(s.eyewear)
+    out.push("|")
+    out.push(s.hair_style)
+    out.push("|")
+    out.push(s.headgear)
+    out.push("|")
+    out.push(s.skin)
+    out.push("|")
+    out.push(s.back)
+    out.push("|")
+    out.push(s.outfit)
+    out.push("|")
+    out.push(s.face)
+    out.push("|")
+    out.push(s.head)
+    out.push("|")
+    out.push(s.hair_color)
+    out.push("|")
+    out.push(s.weapon)
+    out.push("|")
+    out.push(s.boots)
+    out
+}
+
+fn actor_sprite_index(mut store: consolord.render_assets.AssetStore, spec_in: consolord.render_char.AvatarSpec, dir: u32, action: u32, tick: i64) -> Option<u64> {
+    let spec = spec_in.appearance()
+    let key = "gen/char/${avatar_signature(spec)}/${dir}/${action}/${tick}"
+    if store.lookup(key.clone()) is .Some(i) { return Option.Some(i) }
+    match consolord.render_char.CharAssets.new() {
+        .None => Option.None,
+        .Some(mut_ca) => {
+            let tmp = consolord.render.Frame.new(128u32, 160u32)
+            consolord.render_char.draw_character(mut tmp, mut mut_ca, spec, dir, action, tick, 64i64, 160i64, 160.0f64)
+            let sp = consolord.render.Sprite {
+                w: 128u32,
+                h: 160u32,
+                pixels: tmp.pixels.clone(),
+            }
+            Option.Some(store.put_generated(key, sp))
+        },
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Glows / building FX
+// ---------------------------------------------------------------------------
+
+fn fill_circle_a(mut f: consolord.render.Frame, cx: f64, cy: f64, r: f64, rr: u8, gg: u8, bb: u8, aa: u8) {
+    if r <= 0.0f64 || aa == 0u8 { return }
+    let x0 = (cx - r).floor().to_i64()
+    let x1 = (cx + r).ceil().to_i64()
+    let y0 = (cy - r).floor().to_i64()
+    let y1 = (cy + r).ceil().to_i64()
+    if x1 < 0i64 || y1 < 0i64 || x0 >= f.w.to_i64() || y0 >= f.h.to_i64() { return }
+    let r2 = r * r
+    let mut_y = y0
+    while mut_y <= y1 {
+        let dy = mut_y.to_f64() - cy
+        let mut_x = x0
+        while mut_x <= x1 {
+            let dx = mut_x.to_f64() - cx
+            if dx * dx + dy * dy <= r2 {
+                f.blend_px(mut_x, mut_y, rr, gg, bb, aa)
+            }
+            mut_x += 1i64
+        }
+        mut_y += 1i64
+    }
+}
+
+/// Go drawGlow: 7 concentric circles with base alpha 5 (day) / 17 (evening+night).
+fn draw_glow7(mut f: consolord.render.Frame, cx: f64, cy: f64, tick: i64, dark: bool) {
+    let base: i64 = if dark { 17i64 } else { 5i64 }
+    let grow = 5.0f64 + (tick.to_f64() * 0.09f64).sin() * 0.35f64
+    for i in 1..=7i64 {
+        let r = i.to_f64() * grow
+        fill_circle_a(mut f, cx, cy, r, base.to_u8(), (base * 2i64 / 3i64).to_u8(), (base / 4i64).to_u8(), base.to_u8())
+    }
+}
+
+fn fill_rect_float(mut f: consolord.render.Frame, x: f64, y: f64, w: f64, h: f64, rr: u8, gg: u8, bb: u8, aa: u8) {
+    if w <= 0.0f64 || h <= 0.0f64 || aa == 0u8 { return }
+    let x0 = x.round().to_i64()
+    let y0 = y.round().to_i64()
+    let x1 = (x + w).round().to_i64()
+    let y1 = (y + h).round().to_i64()
+    f.fill_rect_a(x0, y0, x1 - x0, y1 - y0, rr, gg, bb, aa)
+}
+
+fn light_windows_meta(mut f: consolord.render.Frame, meta: consolord.maps_gen.BuildingMetaEntry, f_left: f64, f_top: f64, w: f64, h: f64, tick: i64) {
+    let dark = true
+    if meta.windows.len() == 0u64 {
+        // default anchor {0.5, 0.36}
+        let cx = f_left + w * 0.5f64
+        let cy = f_top + h * 0.36f64
+        let pw = w * 0.07f64
+        let ph = h * 0.09f64
+        fill_rect_float(mut f, cx - pw / 2.0f64, cy - ph / 2.0f64, pw, ph, 0xF2u8, 0xB4u8, 0x5Cu8, 190u8)
+        draw_glow7(mut f, cx, cy, tick, dark)
+        return
+    }
+    for pt in meta.windows {
+        let cx = f_left + w * pt.u
+        let cy = f_top + h * pt.v
+        let mut_pw = w * pt.w
+        let mut_ph = h * pt.h
+        if mut_pw <= 0.0f64 { mut_pw = w * 0.07f64 }
+        if mut_ph <= 0.0f64 { mut_ph = h * 0.09f64 }
+        fill_rect_float(mut f, cx - mut_pw / 2.0f64, cy - mut_ph / 2.0f64, mut_pw, mut_ph, 0xF2u8, 0xB4u8, 0x5Cu8, 190u8)
+        draw_glow7(mut f, cx, cy, tick, dark)
+    }
+}
+
+fn building_state_fx_meta(mut f: consolord.render.Frame, meta: consolord.maps_gen.BuildingMetaEntry, f_left: f64, f_top: f64, w: f64, h: f64, time_mode: u32, tick: i64) {
+    let dark = time_mode == TIME_NIGHT || time_mode == TIME_EVENING
+    // Chimney smoke: three soft puffs cycling upward.
+    for s in meta.smoke {
+        let sx = f_left + w * s.u
+        let sy = f_top + h * s.v
+        for i in 0..3i64 {
+            let age = (consolord.char_core.idiv(tick, 5i64) + i * 11i64) % 33i64
+            let px = sx + ((age.to_f64() * 0.45f64 + i.to_f64() * 2.1f64).sin()) * 5.0f64 + age.to_f64() * 0.35f64
+            let py = sy - 4.0f64 - age.to_f64() * 1.15f64
+            let r = 2.5f64 + age.to_f64() * 0.22f64
+            let mut_alpha = 96i64 - age * 3i64
+            if mut_alpha < 0i64 { mut_alpha = 0i64 }
+            fill_circle_a(mut f, px, py, r, 150u8, 138u8, 124u8, mut_alpha.to_u8())
+        }
+    }
+    if meta.has_forge {
+        let fx = f_left + w * meta.forge.u
+        let fy = f_top + h * meta.forge.v
+        let flick = (tick.to_f64() * 0.31f64).sin() + (tick.to_f64() * 0.83f64 + 1.7f64).sin() * 0.5f64
+        let mut_base: i64 = if dark { 120i64 } else { 64i64 }
+        let mut_fa = mut_base + (flick * 14.0f64).to_i64()
+        if mut_fa < 0i64 { mut_fa = 0i64 }
+        if mut_fa > 255i64 { mut_fa = 255i64 }
+        let inner = imin_i(255i64, mut_fa + 50i64)
+        fill_circle_a(mut f, fx, fy, 13.0f64 + flick * 2.0f64, 255u8, 130u8, 46u8, mut_fa.to_u8())
+        fill_circle_a(mut f, fx, fy, 7.0f64 + flick, 255u8, 196u8, 92u8, inner.to_u8())
+    }
+    if meta.has_sign && dark {
+        let sx = f_left + w * meta.sign.u
+        let sy = f_top + h * meta.sign.v
+        let pulse = (tick.to_f64() * 0.12f64).sin() * 6.0f64
+        fill_circle_a(mut f, sx, sy, 9.0f64 + pulse * 0.4f64, 255u8, 186u8, 92u8, 46u8)
+        fill_circle_a(mut f, sx, sy, 4.5f64 + pulse * 0.2f64, 255u8, 220u8, 140u8, 70u8)
+    }
+}
+
+fn draw_campfire_fx(mut f: consolord.render.Frame, foot_x: f64, ground_y: f64, tick: i64) {
+    let frame = (tick / 8i64) % 4i64
+    fill_circle_a(mut f, foot_x, ground_y - 16.0f64, (7i64 + frame).to_f64(), 130u8, 60u8, 9u8, 144u8)
+    for i in 0..5i64 {
+        let age = (tick / 2i64 + i * 7i64) % 28i64
+        let px = foot_x + ((age + i).to_f64() * 0.5f64).sin() * 6.0f64
+        let py = ground_y - 24.0f64 - age.to_f64()
+        let x0 = px.round().to_i64()
+        let y0 = py.round().to_i64()
+        f.fill_rect_a(x0, y0, 2, 3, 242u8, 164u8, 47u8, 245u8)
+    }
+}
+
+fn draw_statue_fx(mut f: consolord.render.Frame, foot_x: f64, ground_y: f64, tick: i64) {
+    for i in 0..3i64 {
+        let phase = (tick / 3i64 + i * 5i64) % 16i64
+        let x0 = (foot_x + 12.0f64).round().to_i64()
+        let y0 = (ground_y - 56.0f64 + (phase * 2i64).to_f64()).round().to_i64()
+        f.fill_rect_a(x0, y0, 2, 4, 170u8, 213u8, 242u8, 250u8)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Interior prop shadows (unchanged wave-1 helpers used by scene shell bake)
 // ---------------------------------------------------------------------------
 
 fn prop_shadow_footprint(id: str) -> (f64, f64, f64, f64) {
@@ -485,6 +1104,10 @@ pub fn draw_interior_prop_shadows(mut f: consolord.render.Frame, items: Vec<Draw
     }
 }
 
+// ---------------------------------------------------------------------------
+// Sort + draw pass
+// ---------------------------------------------------------------------------
+
 pub fn sorted_indices(items: Vec<DrawItem>) -> Vec<u64> {
     let order = Vec.new<u64>()
     for i in 0..items.len() { order.push(i) }
@@ -509,103 +1132,252 @@ pub fn sorted_indices(items: Vec<DrawItem>) -> Vec<u64> {
 
 @inline
 fn tint_for_item(it: DrawItem, time_mode: u32) -> (u8, u8, u8) {
+    let mut_r = 255u8
+    let mut_g = 255u8
+    let mut_b = 255u8
+    if it.is_tree {
+        mut_r = 217u8
+        mut_g = 232u8
+        mut_b = 214u8
+    }
     if time_mode == TIME_NIGHT && (it.night_fx || it.is_building || it.is_tree) {
+        // Combined day-tree tint then night multiply: (0.85,0.91,0.84)*(0.48,0.59,0.81)
+        if it.is_tree {
+            return (104u8, 137u8, 174u8)
+        }
         return (122u8, 150u8, 207u8)
     }
-    (255u8, 255u8, 255u8)
+    (mut_r, mut_g, mut_b)
 }
 
 /// Sorted entity draw pass. Coordinates are screen pixels (camera subtracted).
-pub fn draw_items(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, items: Vec<DrawItem>, time_mode: u32, cam_x: i64, cam_y: i64) {
+fn draw_items_impl(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    items: Vec<DrawItem>,
+    time_mode: u32,
+    cam_x: i64,
+    cam_y: i64,
+    tick: i64,
+    static_bake: bool,
+) {
     let order = sorted_indices(items)
+    let light = day_light(time_mode)
     for oi in 0..order.len() {
         let it = items[order[oi]]
-        if it.is_interior {
-            // Interior props already use map pixel coordinates.
-        }
         let fx = it.foot_x - cam_x
         let gy = it.ground_y - cam_y
-        // Cull offscreen.
-        if fx < -320 || fx > f.w.to_i64() + 320 || gy < -64 || gy > f.h.to_i64() + 200 { continue }
-        match store.ensure(it.sprite_key) {
-            .None => continue,
-            .Some(idx) => {
-                let sp = store.sprites[idx]
-                let sh = sp.h.to_f64()
-                let sw = sp.w.to_f64()
-                let sc = consolond_sc(it.target_h, sh)
-                let dw = (sw * sc).round().to_i64()
-                let dh = (sh * sc).round().to_i64()
-                if dw <= 0 || dh <= 0 { continue }
-                let ax = if it.anchor_x <= 0.0 { 0.5 } else { it.anchor_x }
-                let x0 = (fx.to_f64() - dw.to_f64() * ax).round().to_i64()
-                let y0 = gy - dh
-                // Ground / contact shadow (not interior props: shadows baked in shell).
-                if !it.is_interior {
-                    if it.is_building {
-                        let rx = dw.to_f64() * 0.43
-                        f.soft_ellipse_shadow(fx.to_f64() - cam_x.to_f64() * 0.0, (gy - 2).to_f64(), rx, 11.0f64, 0.34f64)
-                        // directional cast shadow hint to the right/below
-                        f.soft_ellipse_shadow(fx.to_f64() + rx * 0.22, (gy + 2).to_f64(), rx * 0.84, 8.0f64, 0.20f64)
-                    } else {
-                        let rx = (dw.to_f64() * 0.27).max(7.0f64)
-                        let ry = (dw.to_f64() * 0.09).max(3.0f64)
-                        if it.is_tree {
-                            f.soft_ellipse_shadow(fx.to_f64(), (gy - 2).to_f64(), rx * 1.1, ry * 1.1, 0.38f64)
-                        } else {
-                            f.soft_ellipse_shadow(fx.to_f64(), (gy - 2).to_f64(), rx, ry, 0.36f64)
-                        }
-                    }
-                }
-                let tint = tint_for_item(it, time_mode)
-                f.blit_scaled(sp.pixels, sp.w, sp.h, x0, y0, dw, dh, it.flip, tint.0, tint.1, tint.2, 255u8)
-                // Glows at evening/night (and warm building door spill).
+        if it.is_interior {
+            // Interior props use map pixel coordinates; no ground shadows here
+            // (baked in the interior shell) and no night tint.
+            if fx < -320i64 || fx > f.w.to_i64() + 320i64 || gy < -64i64 || gy > f.h.to_i64() + 200i64 { continue }
+            let idx_i = match store.ensure(it.sprite_key) {
+                .Some(v) => v,
+                .None => continue,
+            }
+            let sp = store.sprites[idx_i]
+            let sh = sp.h.to_f64()
+            let sw = sp.w.to_f64()
+            let sc = it.target_h / sh
+            let dw = round_scaled(sw * sc)
+            let dh = round_scaled(sh * sc)
+            if dw <= 0i64 || dh <= 0i64 { continue }
+            let ax = if it.anchor_x <= 0.0f64 { 0.5f64 } else { it.anchor_x }
+            let x0 = (fx.to_f64() - dw.to_f64() * ax + 0.5f64).floor().to_i64()
+            let y0 = gy - dh
+            f.blit_scaled(sp.pixels, sp.w, sp.h, x0, y0, dw, dh, it.flip, 255u8, 255u8, 255u8, 255u8)
+            continue
+        }
+        // Off-screen culling (mirrors drawExplore).
+        if fx < -256i64 || fx > f.w.to_i64() + 256i64 || gy < -8i64 || gy > f.h.to_i64() + it.target_h.to_i64() + 16i64 { continue }
+        // Resolve sprite (decoding/caching generated sprites may mutate store first).
+        let idx: u64 = 0u64
+        if it.is_character {
+            idx = match actor_sprite_index(mut store, it.char_spec, it.char_dir, it.char_action, it.char_tick) {
+                .Some(v) => v,
+                .None => continue,
+            }
+        } else if it.is_monster {
+            let m = consolord.motion.MonsterMotion.new(it.monster_phase)
+            let mp = m.pose(tick)
+            let frame = if mp.frame == "move" { "move" } else { "idle" }
+            let key = consolord.sprite_entities.monster_sprite_key(it.monster_species, frame)
+            idx = match store.ensure(key) {
+                .Some(v) => v,
+                .None => match store.ensure(consolord.sprite_entities.monster_sprite_key(it.monster_species, "idle")) {
+                    .Some(v2) => v2,
+                    .None => continue,
+                },
+            }
+        } else {
+            idx = match store.ensure(it.sprite_key) {
+                .Some(v) => v,
+                .None => continue,
+            }
+        }
+        let bshadow_idx = 0u64
+        if it.is_building {
+            bshadow_idx = cached_building_shadow(mut store, it.sprite_key, idx)
+        }
+        let sp = store.sprites[idx]
+        let sh = sp.h.to_f64()
+        let sw = sp.w.to_f64()
+        let sc = it.target_h / sh
+        let dw = round_scaled(sw * sc)
+        let dh = round_scaled(sh * sc)
+        if dw <= 0i64 || dh <= 0i64 { continue }
+        let ax = if it.anchor_x <= 0.0f64 { 0.5f64 } else { it.anchor_x }
+        let fx_f = fx.to_f64()
+        let gy_f = gy.to_f64()
+        // Shadows (exact proofgen rasterisation).
+        if it.is_building {
+            let bsp = store.sprites[bshadow_idx]
+            let sim_w = round_scaled(bsp.w.to_f64() * sc)
+            let sim_h = round_scaled(bsp.h.to_f64() * sc)
+            if sim_w > 0i64 && sim_h > 0i64 {
+                let left = round_scaled(fx_f - (sw * ax + 12.0f64) * sc)
+                let top = round_scaled(gy_f - sh * sc)
+                f.blit_scaled(bsp.pixels, bsp.w, bsp.h, left, top, sim_w, sim_h, false, 255u8, 255u8, 255u8, 255u8)
+            }
+            let proj = project_shadow(light, it.target_h, 0.0f64)
+            proj.alpha = proj.alpha * 0.25f64
+            raster_cast_shadow(mut f, sp, fx_f, gy_f, sc, ax, proj)
+        } else {
+            let proj = project_shadow(light, it.target_h, 0.0f64)
+            raster_contact_shadow(mut f, sp, fx_f, gy_f, sc, ax, proj)
+            raster_cast_shadow(mut f, sp, fx_f, gy_f, sc, ax, proj)
+        }
+        let tint = tint_for_item(it, time_mode)
+        let x0 = round_scaled(fx_f - dw.to_f64() * ax)
+        let y0 = round_scaled(gy_f - dh.to_f64())
+        let flip = it.flip
+        f.blit_scaled(sp.pixels, sp.w, sp.h, x0, y0, dw, dh, flip, tint.0, tint.1, tint.2, 255u8)
+        // Building facade FX anchored to metadata (windows, smoke, forge, sign).
+        if it.is_building {
+            let meta_opt = building_meta_entry(it.bld_city, it.building_id, it.bld_variant)
+            if meta_opt is .Some(meta) {
+                let left = fx_f - dw.to_f64() * ax
+                let top = gy_f - dh.to_f64()
                 let dark = time_mode == TIME_NIGHT || time_mode == TIME_EVENING
-                if it.is_building {
-                    if dark {
-                        let door_x = (fx.to_f64() + 0.0).round().to_i64()
-                        let door_y = gy - (it.target_h * 0.35).round().to_i64()
-                        f.glow(door_x, door_y, if time_mode == TIME_NIGHT { 42 } else { 28 }, 255u8, 196u8, 108u8, if time_mode == TIME_NIGHT { 0.20 } else { 0.12 }, 0)
-                        // warm window panes across the facade
-                        let wx1 = (fx.to_f64() - dw.to_f64() * ax + dw.to_f64() * 0.28).round().to_i64()
-                        let wx2 = (fx.to_f64() - dw.to_f64() * ax + dw.to_f64() * 0.72).round().to_i64()
-                        let wy = gy - (it.target_h * 0.42).round().to_i64()
-                        let ws = if time_mode == TIME_NIGHT { 0.16 } else { 0.08 }
-                        f.glow(wx1, wy, 11, 255u8, 204u8, 120u8, ws, 0)
-                        f.glow(wx2, wy, 11, 255u8, 204u8, 120u8, ws, 0)
-                    }
-                } else if it.glow {
-                    let height = if it.lantern { 0.76f64 } else { 0.36f64 }
-                    let gcy = gy - (it.target_h * height).round().to_i64()
-                    let radius = if time_mode == TIME_NIGHT { 48i64 } else if time_mode == TIME_EVENING { 34i64 } else { 26i64 }
-                    let strength = if time_mode == TIME_NIGHT { 0.30f64 } else if time_mode == TIME_EVENING { 0.18f64 } else { 0.10f64 }
-                    f.glow(fx, gcy, radius, 255u8, 200u8, 110u8, strength, 0)
+                if dark {
+                    light_windows_meta(mut f, meta, left, top, dw.to_f64(), dh.to_f64(), if static_bake { 0i64 } else { tick })
                 }
-            },
+                if !static_bake {
+                    building_state_fx_meta(mut f, meta, left, top, dw.to_f64(), dh.to_f64(), time_mode, tick)
+                }
+            }
+        }
+        // Prop glow pools + campfire/statue FX.
+        if !it.is_building && it.glow {
+            let height = if it.lantern { 0.76f64 } else { 0.36f64 }
+            let gcy = gy_f - it.target_h * height
+            draw_glow7(mut f, fx_f, gcy, if static_bake { 0i64 } else { tick }, time_mode == TIME_NIGHT || time_mode == TIME_EVENING)
+        }
+        if !static_bake && it.prop_id == "campfire" {
+            draw_campfire_fx(mut f, fx_f, gy_f, tick)
+        }
+        if !static_bake && it.prop_id == "statue" {
+            draw_statue_fx(mut f, fx_f, gy_f, tick)
         }
     }
 }
 
-fn consolond_sc(target_h: f64, src_h: f64) -> f64 {
-    consolord.render_tiles.snap_pixel_scale(target_h, src_h)
+pub fn draw_items(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    items: Vec<DrawItem>,
+    time_mode: u32,
+    cam_x: i64,
+    cam_y: i64,
+    tick: i64,
+) {
+    draw_items_impl(mut f, mut store, items, time_mode, cam_x, cam_y, tick, false)
 }
 
-/// Draws the deterministic ambient "motes" overlay for outdoor scenes
-/// (simplified from tileset.go drawMotes: 32 tiny drifting specks).
+/// Bakes the static map layer (sprites, shadows, window panes, static glow
+/// pools) without per-frame animated FX.
+pub fn draw_items_static(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    items: Vec<DrawItem>,
+    time_mode: u32,
+    cam_x: i64,
+    cam_y: i64,
+) {
+    draw_items_impl(mut f, mut store, items, time_mode, cam_x, cam_y, 0i64, true)
+}
+
+/// Per-frame animated building/prop FX (chimney smoke, forge flicker, tavern
+/// sign lamp, campfire flame/embers, statue sparkles).
+pub fn draw_dynamic_fx(
+    mut f: consolord.render.Frame,
+    mut store: consolord.render_assets.AssetStore,
+    items: Vec<DrawItem>,
+    time_mode: u32,
+    cam_x: i64,
+    cam_y: i64,
+    tick: i64,
+) {
+    for it in items {
+        if it.is_interior { continue }
+        let fx = it.foot_x - cam_x
+        let gy = it.ground_y - cam_y
+        if it.is_building {
+            if fx < -256i64 || fx > f.w.to_i64() + 256i64 || gy < -8i64 || gy > f.h.to_i64() + it.target_h.to_i64() + 16i64 { continue }
+            match building_meta_entry(it.bld_city, it.building_id, it.bld_variant) {
+                .Some(meta) => {
+                    let idx = match store.ensure(it.sprite_key) {
+                        .Some(i0) => i0,
+                        .None => continue,
+                    }
+                    let sh = store.sprites[idx].h.to_f64()
+                    let sw = store.sprites[idx].w.to_f64()
+                    let sc = it.target_h / sh
+                    let dw = round_scaled(sw * sc)
+                    let dh = round_scaled(sh * sc)
+                    if dw <= 0i64 || dh <= 0i64 { continue }
+                    let ax = if it.anchor_x <= 0.0f64 { 0.5f64 } else { it.anchor_x }
+                    let left = fx.to_f64() - dw.to_f64() * ax
+                    let top = gy.to_f64() - dh.to_f64()
+                    building_state_fx_meta(mut f, meta, left, top, dw.to_f64(), dh.to_f64(), time_mode, tick)
+                },
+                .None => (),
+            }
+        } else if it.prop_id == "campfire" {
+            if fx < -64i64 || fx > f.w.to_i64() + 64i64 || gy < -64i64 || gy > f.h.to_i64() + 64i64 { continue }
+            draw_campfire_fx(mut f, fx.to_f64(), gy.to_f64(), tick)
+        } else if it.prop_id == "statue" {
+            if fx < -64i64 || fx > f.w.to_i64() + 64i64 || gy < -64i64 || gy > f.h.to_i64() + 64i64 { continue }
+            draw_statue_fx(mut f, fx.to_f64(), gy.to_f64(), tick)
+        }
+    }
+}
+
+fn round_scaled(v: f64) -> i64 {
+    if v >= 0.0f64 { (v + 0.5f64).floor().to_i64() } else { -((-v + 0.5f64).floor().to_i64()) }
+}
+
+/// Draws the deterministic ambient motes overlay for outdoor scenes
+/// (Ported from gfx drawMotes: 32 drifting specks, day shades / night glow).
 pub fn draw_motes(mut f: consolord.render.Frame, tick: i64, night: bool) {
     let w = f.w.to_i64()
     let h = f.h.to_i64()
     for i in 0..32i64 {
         let hh = consolord.render_tiles.tile_hash(i, 42)
-        let x = (hh + tick / (3 + i % 5)) % w
-        let y = (hh / 37 + tick / (5 + i % 6)) % h
+        let t = tick.to_f64() / 60.0f64 + i.to_f64()
+        let x = (hh + consolord.char_core.idiv(tick, 3i64 + i % 5i64)) % w
+        let y = (hh / 37i64 + consolord.char_core.idiv(tick, 5i64 + i % 6i64)) % h
+        let yi = y + (t.sin() * 7.0f64).round().to_i64()
         if night {
-            let a = 120i64 + ((i * 37) % 60)
-            f.blend_px(x, y, 180u8, 180u8, 120u8, a.to_u8())
+            let a = 120i64 + (105.0f64 * (t * 2.0f64).sin()).to_i64()
+            let aa = imin_i(255i64, imax_i(0i64, a)).to_u8()
+            if x >= 0i64 && x + 2i64 < w && yi >= 0i64 && yi + 1i64 < h {
+                f.fill_rect_a(x, yi, 3, 2, aa, aa, (aa.to_i64() / 3i64).to_u8(), aa)
+            }
         } else {
-            f.blend_px(x, y, 0x6Bu8, 0x59u8, 0x41u8, 0x72u8)
+            if x >= 0i64 && x + 2i64 < w && yi >= 0i64 && yi + 1i64 < h {
+                f.fill_rect_a(x, yi, 3, 2, 0x6Bu8, 0x59u8, 0x41u8, 0x72u8)
+            }
         }
     }
 }
-
-
