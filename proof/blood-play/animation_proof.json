@@ -1,0 +1,428 @@
+{
+  "generatedAt": "2027-01-02T13:37:49.054Z",
+  "summary": {
+    "walkDistinctFrames": 4,
+    "walkStates": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ],
+    "walkTimers": [
+      13,
+      11,
+      9,
+      7,
+      5,
+      3,
+      1
+    ],
+    "runDistinctFrames": 4,
+    "runStates": [
+      5,
+      5,
+      5,
+      5
+    ],
+    "runTimers": [
+      8,
+      6,
+      4,
+      2
+    ],
+    "doorDistinctFrames": 13,
+    "doorFrames": [
+      {
+        "file": "proof/blood-play/anim/door_00.jpg",
+        "hash": "3a3cfdd96fa8a442d4c0e763a30de8e8dfe89bd317fc7e7d44684128c9ae957d",
+        "active": 1,
+        "elapsed": 1,
+        "frame": 1,
+        "open": 77,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_01.jpg",
+        "hash": "6bb949477e21a4737dc401e677fe4ded9a29179f16d28b924400ddcf4de7d037",
+        "active": 1,
+        "elapsed": 4,
+        "frame": 3,
+        "open": 308,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_02.jpg",
+        "hash": "fcab13b876b56d0f8cec7769017eb224a003b4c3a26caeb7ec87756130bde061",
+        "active": 1,
+        "elapsed": 7,
+        "frame": 6,
+        "open": 540,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_03.jpg",
+        "hash": "da6603a47f5a16a6eee439742d7f3e0dd8d9031fc27dc5616f5ec6b8c31a2ce1",
+        "active": 1,
+        "elapsed": 10,
+        "frame": 8,
+        "open": 771,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_04.jpg",
+        "hash": "ae6be6d16c0848dd3fe71902e3d61662d4f3d567f7044132312be55f7fdc2432",
+        "active": 1,
+        "elapsed": 13,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_05.jpg",
+        "hash": "c0ed8ed3c78725b4e85a4d13480d157e198e4f23dec43bf315c9c6f15d8ccaf5",
+        "active": 1,
+        "elapsed": 16,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_06.jpg",
+        "hash": "43ded33b3ffcb53718162dc8198de4c7cd8669c4596a0bb4b664a0ab121cf84e",
+        "active": 1,
+        "elapsed": 19,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_07.jpg",
+        "hash": "4cf8b38c027d3a9802c37de7693de563814a22bb5e895c4121ac1e7b384d260a",
+        "active": 1,
+        "elapsed": 22,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_08.jpg",
+        "hash": "4d14c0b1bf6069946309b1ce65ab4310b60b36c41fec7ec3951ff88319c2063e",
+        "active": 1,
+        "elapsed": 25,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_09.jpg",
+        "hash": "ca28f7b10f2977095d4c5b15760f8140cb8a08e2c9d833076c1ae102b997c0b3",
+        "active": 1,
+        "elapsed": 28,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_10.jpg",
+        "hash": "4fd2472323466ebc7111f78836f0acc1034fc0fc21eb1a1f6c0b84358b70ef33",
+        "active": 1,
+        "elapsed": 31,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_11.jpg",
+        "hash": "77f503eb20c532d304ab5d4c9aff62b6d6c41cef0646d74f4bd718354a70cea7",
+        "active": 1,
+        "elapsed": 34,
+        "frame": 11,
+        "open": 1000,
+        "zone": 2
+      },
+      {
+        "file": "proof/blood-play/anim/door_12.jpg",
+        "hash": "f9440d629607a9e67e842f048ce84daa783af6d94601fa67c3ce35f196be3ab8",
+        "active": 0,
+        "elapsed": -1,
+        "frame": -1,
+        "open": -1,
+        "zone": 2
+      }
+    ],
+    "sitFrames": [
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 6
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 5
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 4
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 3
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 2
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 1
+      },
+      {
+        "sitting": 1,
+        "animState": 6,
+        "animTimer": 0
+      }
+    ],
+    "seatedLoopDistinct": 2,
+    "standFrames": [
+      {
+        "sitting": 0,
+        "animState": 7,
+        "animTimer": 6
+      },
+      {
+        "sitting": 0,
+        "animState": 7,
+        "animTimer": 5
+      },
+      {
+        "sitting": 0,
+        "animState": 7,
+        "animTimer": 4
+      },
+      {
+        "sitting": 0,
+        "animState": 7,
+        "animTimer": 3
+      }
+    ],
+    "standDoneAnimState": 0,
+    "talkDistinctFrames": 3,
+    "npcAnims": 3,
+    "monsterDistinctFrames": 4,
+    "attackDistinctFrames": 10,
+    "attackTimers": [
+      20,
+      18,
+      16,
+      14,
+      12,
+      10,
+      8,
+      6,
+      4,
+      2
+    ],
+    "walkFrames": [
+      {
+        "file": "proof/blood-play/anim/walk_0.jpg",
+        "hash": "d67011645a38c0a0b374a9e4168f67ce7cdf968cd929d229eb1db2b6adb14522",
+        "animState": 1,
+        "animTimer": 13,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_1.jpg",
+        "hash": "d67011645a38c0a0b374a9e4168f67ce7cdf968cd929d229eb1db2b6adb14522",
+        "animState": 1,
+        "animTimer": 11,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_2.jpg",
+        "hash": "98fb9e0197f8a1b627d08db99379cecd299a502ab66659b737df3fde8b2c283d",
+        "animState": 1,
+        "animTimer": 9,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_3.jpg",
+        "hash": "17c6e40fa5d6212dcb2fc8af5073d8c7e111d38c732e2cadd22a8b9cfe7bc7e7",
+        "animState": 1,
+        "animTimer": 7,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_4.jpg",
+        "hash": "17c6e40fa5d6212dcb2fc8af5073d8c7e111d38c732e2cadd22a8b9cfe7bc7e7",
+        "animState": 1,
+        "animTimer": 5,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_5.jpg",
+        "hash": "451ee7556172f0753c2d9ec8156cc45351044349148c70ce12c81622f614606f",
+        "animState": 1,
+        "animTimer": 3,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/walk_6.jpg",
+        "hash": "451ee7556172f0753c2d9ec8156cc45351044349148c70ce12c81622f614606f",
+        "animState": 1,
+        "animTimer": 1,
+        "x": 23
+      }
+    ],
+    "runFrames": [
+      {
+        "file": "proof/blood-play/anim/run_0.jpg",
+        "hash": "01b6f7cf9dd6d6d4e3f24d6c1b7f92294c96acf93d559f345c7d43c4467d1f68",
+        "animState": 5,
+        "animTimer": 8,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/run_1.jpg",
+        "hash": "2a5ca7464242a23ed41e2d197a1166e09f57a3cbd676063b5164bb23ef78283d",
+        "animState": 5,
+        "animTimer": 6,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/run_2.jpg",
+        "hash": "00f57444c13932b3a5c3ec80969ad930d9627810e132849cfacbf4226d0794fb",
+        "animState": 5,
+        "animTimer": 4,
+        "x": 23
+      },
+      {
+        "file": "proof/blood-play/anim/run_3.jpg",
+        "hash": "7421e3931d41548a874f4c3145713f4a3771523cae0ebab2d1870ae7c6788b9d",
+        "animState": 5,
+        "animTimer": 2,
+        "x": 23
+      }
+    ],
+    "talkFrames": [
+      {
+        "file": "proof/blood-play/anim/talk_0.jpg",
+        "hash": "783ccfbed2e277cfae2deba79532c18a87a4c2ce4402337bf6d4435ddd312102",
+        "npcAnims": 3,
+        "animState": 0
+      },
+      {
+        "file": "proof/blood-play/anim/talk_1.jpg",
+        "hash": "783ccfbed2e277cfae2deba79532c18a87a4c2ce4402337bf6d4435ddd312102",
+        "npcAnims": 3,
+        "animState": 0
+      },
+      {
+        "file": "proof/blood-play/anim/talk_2.jpg",
+        "hash": "c0147e3fc8bf94e50558cd26b89439abc3d56c6f0dae7f0b9dffeb83eaa23e6e",
+        "npcAnims": 3,
+        "animState": 0
+      },
+      {
+        "file": "proof/blood-play/anim/talk_3.jpg",
+        "hash": "c0147e3fc8bf94e50558cd26b89439abc3d56c6f0dae7f0b9dffeb83eaa23e6e",
+        "npcAnims": 3,
+        "animState": 0
+      },
+      {
+        "file": "proof/blood-play/anim/talk_4.jpg",
+        "hash": "f5d339a558ed9e5346b66a002be0415f328541062b7d7ae12a618390c995b919",
+        "npcAnims": 3,
+        "animState": 0
+      }
+    ],
+    "monsterFrames": [
+      {
+        "file": "proof/blood-play/anim/monster_0.jpg",
+        "hash": "5a51541bea27f608740ff9bd62b8339ec82fd22a69e6dd7b0e6582ad9405b28a"
+      },
+      {
+        "file": "proof/blood-play/anim/monster_1.jpg",
+        "hash": "03f645f125e2c046efae5f48b79cf41b7c6a9ba5b76056b9db3f8ffe26a3f2aa"
+      },
+      {
+        "file": "proof/blood-play/anim/monster_2.jpg",
+        "hash": "4532cf14c4d1195f14d32d7c29b877f3f871d75cc080a59d48561b9da4949b8b"
+      },
+      {
+        "file": "proof/blood-play/anim/monster_3.jpg",
+        "hash": "a25507e58e44390140ccbc1bb28f05a2a38936285dcf2d2cb0728cade4e583b1"
+      }
+    ],
+    "attackFrames": [
+      {
+        "file": "proof/blood-play/anim/attack_0.jpg",
+        "hash": "18a409855475896b552e8f0b3fabf987af5be073b9dc7cef8bdfa65f78b6f267",
+        "attackTimer": 20,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_1.jpg",
+        "hash": "1b5621b3605509b001b67cdff6dd993597ad16e7c1d43a66f1c1ab7b11fc86f4",
+        "attackTimer": 18,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_2.jpg",
+        "hash": "f137b1bb611bba80e41e864750c9492e85ccfdeaa7d55d277c439b00966fd4bc",
+        "attackTimer": 16,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_3.jpg",
+        "hash": "c8f77b9ac37624efbfa55e5b5d13473b98ca042fa56b16a4575743860c6791ce",
+        "attackTimer": 14,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_4.jpg",
+        "hash": "50a632503f4663a7b7940d67b9303e4d36147ce5079141eeb549b739bb609b7a",
+        "attackTimer": 12,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_5.jpg",
+        "hash": "9fdfcca593503aa0643abefb34f50365eeacf8a90cfa9e6f64309d589d6a6678",
+        "attackTimer": 10,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_6.jpg",
+        "hash": "8ca0a2377dba87d9caf31658f2758ef0614102fff4977ead2405d46bbd42f173",
+        "attackTimer": 8,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_7.jpg",
+        "hash": "a561041ffc6d3a0f627f065694da8efeba03bb13f0628c7e18e42072df274eb3",
+        "attackTimer": 6,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_8.jpg",
+        "hash": "1ded0d084c89ce97e870615a708bb2f2b62a0975c58e026d1c103f386303892e",
+        "attackTimer": 4,
+        "enemyHp": 14
+      },
+      {
+        "file": "proof/blood-play/anim/attack_9.jpg",
+        "hash": "7061b4c4b4c9e76a345b8ae1874aeebc08b14487716270c2803c1e50b033fead",
+        "attackTimer": 2,
+        "enemyHp": 14
+      }
+    ]
+  },
+  "ok": true
+}

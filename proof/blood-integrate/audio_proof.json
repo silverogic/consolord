@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2027-01-02T11:17:46.980Z",
+  "generatedAt": "2027-01-02T13:39:15.413Z",
   "available": true,
   "contextState": "running",
   "files": [
@@ -269,26 +269,32 @@
       "muted": false,
       "events": [
         {
-          "t": 10587.3,
+          "t": 6939.6,
           "type": "stop",
           "track": "tavern",
           "trackId": 4,
           "reason": "switch"
         },
         {
-          "t": 10587.4,
+          "t": 6939.7,
           "type": "bgm",
           "action": "play",
           "track": "tavern",
           "trackId": 4,
           "loop": true,
           "volume": 0.28,
+          "mixer": {
+            "master": 100,
+            "bgm": 100,
+            "sfx": 100
+          },
+          "effectiveGain": 0.28,
           "duration": 8.16,
-          "contextTime": 10.44,
+          "contextTime": 6.68,
           "contextState": "running"
         },
         {
-          "t": 10840.3,
+          "t": 7181.1,
           "type": "sfx",
           "action": "play",
           "name": "click",
@@ -297,7 +303,7 @@
           "volume": 0.45
         },
         {
-          "t": 11044.9,
+          "t": 7374.1,
           "type": "sfx",
           "action": "play",
           "name": "click",
@@ -315,7 +321,7 @@
       "hasSource": false,
       "events": [
         {
-          "t": 11044.9,
+          "t": 7374.1,
           "type": "sfx",
           "action": "play",
           "name": "click",
@@ -324,13 +330,13 @@
           "volume": 0.45
         },
         {
-          "t": 11243.5,
+          "t": 7573.5,
           "type": "mute",
           "muted": true,
           "track": "tavern"
         },
         {
-          "t": 11243.5,
+          "t": 7573.6,
           "type": "stop",
           "track": "tavern",
           "trackId": 4,
@@ -346,28 +352,34 @@
       "hasSource": true,
       "events": [
         {
-          "t": 11243.5,
+          "t": 7573.6,
           "type": "stop",
           "track": "tavern",
           "trackId": 4,
           "reason": "muted"
         },
         {
-          "t": 11696,
+          "t": 8006.1,
           "type": "mute",
           "muted": false,
           "track": "tavern"
         },
         {
-          "t": 11696.2,
+          "t": 8006.3,
           "type": "bgm",
           "action": "unmute-resume",
           "track": "tavern",
           "trackId": 4,
           "loop": true,
           "volume": 0.28,
+          "mixer": {
+            "master": 100,
+            "bgm": 100,
+            "sfx": 100
+          },
+          "effectiveGain": 0.28,
           "duration": 8.16,
-          "contextTime": 11.552,
+          "contextTime": 7.752,
           "contextState": "running"
         }
       ]
@@ -375,38 +387,74 @@
   },
   "events": [
     {
-      "t": 253.1,
+      "t": 339.5,
+      "type": "mixer",
+      "master": 100,
+      "bgm": 100,
+      "sfx": 100,
+      "muted": false
+    },
+    {
+      "t": 339.7,
+      "type": "mixer",
+      "master": 100,
+      "bgm": 100,
+      "sfx": 100,
+      "muted": false
+    },
+    {
+      "t": 339.7,
+      "type": "mixer",
+      "master": 100,
+      "bgm": 100,
+      "sfx": 100,
+      "muted": false
+    },
+    {
+      "t": 339.8,
       "type": "bgm",
       "action": "play",
       "track": "select",
       "trackId": 8,
       "loop": true,
       "volume": 0.26,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.26,
       "duration": 10.8,
-      "contextTime": 0.112,
+      "contextTime": 0.08,
       "contextState": "running"
     },
     {
-      "t": 896.4,
+      "t": 694.3,
       "type": "stop",
       "track": "town",
       "trackId": 0,
       "reason": "switch"
     },
     {
-      "t": 896.6,
+      "t": 694.5,
       "type": "bgm",
       "action": "play",
       "track": "town",
       "trackId": 0,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 13.44,
-      "contextTime": 0.752,
+      "contextTime": 0.44,
       "contextState": "running"
     },
     {
-      "t": 896.6,
+      "t": 694.5,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -415,26 +463,32 @@
       "volume": 0.45
     },
     {
-      "t": 1409,
+      "t": 928.7,
       "type": "stop",
       "track": "eisenberg",
       "trackId": 1,
       "reason": "switch"
     },
     {
-      "t": 1409.1,
+      "t": 929,
       "type": "bgm",
       "action": "play",
       "track": "eisenberg",
       "trackId": 1,
       "loop": true,
       "volume": 0.27,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.27,
       "duration": 8.32,
-      "contextTime": 1.261,
+      "contextTime": 0.672,
       "contextState": "running"
     },
     {
-      "t": 1409.2,
+      "t": 929,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -443,7 +497,7 @@
       "volume": 0.45
     },
     {
-      "t": 1868.4,
+      "t": 1184.3,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -452,26 +506,32 @@
       "volume": 0.45
     },
     {
-      "t": 1868.5,
+      "t": 1184.3,
       "type": "stop",
       "track": "town",
       "trackId": 0,
       "reason": "switch"
     },
     {
-      "t": 1868.5,
+      "t": 1184.5,
       "type": "bgm",
       "action": "play",
       "track": "town",
       "trackId": 0,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 13.44,
-      "contextTime": 1.72,
+      "contextTime": 0.931,
       "contextState": "running"
     },
     {
-      "t": 2289.1,
+      "t": 1585.4,
       "type": "sfx",
       "action": "play",
       "name": "door",
@@ -480,26 +540,32 @@
       "volume": 0.45
     },
     {
-      "t": 2289.1,
+      "t": 1585.5,
       "type": "stop",
       "track": "wilds",
       "trackId": 6,
       "reason": "switch"
     },
     {
-      "t": 2289.1,
+      "t": 1585.6,
       "type": "bgm",
       "action": "play",
       "track": "wilds",
       "trackId": 6,
       "loop": true,
       "volume": 0.26,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.26,
       "duration": 10.88,
-      "contextTime": 2.141,
+      "contextTime": 1.331,
       "contextState": "running"
     },
     {
-      "t": 2569.1,
+      "t": 1832.9,
       "type": "sfx",
       "action": "play",
       "name": "door",
@@ -508,45 +574,57 @@
       "volume": 0.45
     },
     {
-      "t": 2569.2,
+      "t": 1833,
       "type": "stop",
       "track": "town",
       "trackId": 0,
       "reason": "switch"
     },
     {
-      "t": 2569.3,
+      "t": 1833.1,
       "type": "bgm",
       "action": "play",
       "track": "town",
       "trackId": 0,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 13.44,
-      "contextTime": 2.421,
+      "contextTime": 1.571,
       "contextState": "running"
     },
     {
-      "t": 2854.5,
+      "t": 2130.5,
       "type": "stop",
       "track": "tavern",
       "trackId": 4,
       "reason": "switch"
     },
     {
-      "t": 2854.6,
+      "t": 2130.6,
       "type": "bgm",
       "action": "play",
       "track": "tavern",
       "trackId": 4,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 8.16,
-      "contextTime": 2.712,
+      "contextTime": 1.872,
       "contextState": "running"
     },
     {
-      "t": 3161,
+      "t": 2422.6,
       "type": "sfx",
       "action": "play",
       "name": "eat",
@@ -555,26 +633,32 @@
       "volume": 0.45
     },
     {
-      "t": 3467,
+      "t": 2735.1,
       "type": "stop",
       "track": "chapel",
       "trackId": 5,
       "reason": "switch"
     },
     {
-      "t": 3467.2,
+      "t": 2735.3,
       "type": "bgm",
       "action": "play",
       "track": "chapel",
       "trackId": 5,
       "loop": true,
       "volume": 0.26,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.26,
       "duration": 12.8,
-      "contextTime": 3.32,
+      "contextTime": 2.48,
       "contextState": "running"
     },
     {
-      "t": 3743.6,
+      "t": 3005.8,
       "type": "sfx",
       "action": "play",
       "name": "skill",
@@ -583,7 +667,7 @@
       "volume": 0.45
     },
     {
-      "t": 3993.7,
+      "t": 3255.6,
       "type": "sfx",
       "action": "play",
       "name": "victory",
@@ -592,26 +676,32 @@
       "volume": 0.45
     },
     {
-      "t": 4320.6,
+      "t": 3528,
       "type": "stop",
       "track": "town",
       "trackId": 0,
       "reason": "switch"
     },
     {
-      "t": 4320.8,
+      "t": 3528.2,
       "type": "bgm",
       "action": "play",
       "track": "town",
       "trackId": 0,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 13.44,
-      "contextTime": 4.181,
+      "contextTime": 3.272,
       "contextState": "running"
     },
     {
-      "t": 4800.9,
+      "t": 3844.1,
       "type": "sfx",
       "action": "play",
       "name": "coin",
@@ -620,7 +710,7 @@
       "volume": 0.45
     },
     {
-      "t": 5246.7,
+      "t": 4076.7,
       "type": "sfx",
       "action": "play",
       "name": "coin",
@@ -629,7 +719,7 @@
       "volume": 0.45
     },
     {
-      "t": 6168.4,
+      "t": 4577.6,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -638,26 +728,32 @@
       "volume": 0.45
     },
     {
-      "t": 6618.9,
+      "t": 4799,
       "type": "stop",
       "track": "combat",
       "trackId": 7,
       "reason": "switch"
     },
     {
-      "t": 6619.1,
+      "t": 4799.3,
       "type": "bgm",
       "action": "play",
       "track": "combat",
       "trackId": 7,
       "loop": true,
       "volume": 0.3,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.3,
       "duration": 5.44,
-      "contextTime": 6.472,
+      "contextTime": 4.541,
       "contextState": "running"
     },
     {
-      "t": 7209.3,
+      "t": 5101,
       "type": "sfx",
       "action": "play",
       "name": "attack",
@@ -666,7 +762,7 @@
       "volume": 0.45
     },
     {
-      "t": 7209.4,
+      "t": 5101.1,
       "type": "sfx",
       "action": "play",
       "name": "hit",
@@ -675,7 +771,7 @@
       "volume": 0.45
     },
     {
-      "t": 7209.5,
+      "t": 5101.2,
       "type": "sfx",
       "action": "play",
       "name": "hit",
@@ -684,7 +780,7 @@
       "volume": 0.45
     },
     {
-      "t": 7676,
+      "t": 5336.8,
       "type": "sfx",
       "action": "play",
       "name": "skill",
@@ -693,7 +789,7 @@
       "volume": 0.45
     },
     {
-      "t": 7676.1,
+      "t": 5336.9,
       "type": "sfx",
       "action": "play",
       "name": "hit",
@@ -702,7 +798,7 @@
       "volume": 0.45
     },
     {
-      "t": 7676.1,
+      "t": 5337,
       "type": "sfx",
       "action": "play",
       "name": "victory",
@@ -711,7 +807,7 @@
       "volume": 0.45
     },
     {
-      "t": 9680.2,
+      "t": 6256.5,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -720,26 +816,32 @@
       "volume": 0.45
     },
     {
-      "t": 9680.2,
+      "t": 6256.6,
       "type": "stop",
       "track": "town",
       "trackId": 0,
       "reason": "switch"
     },
     {
-      "t": 9680.3,
+      "t": 6256.6,
       "type": "bgm",
       "action": "play",
       "track": "town",
       "trackId": 0,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 13.44,
-      "contextTime": 9.541,
+      "contextTime": 6,
       "contextState": "running"
     },
     {
-      "t": 10313.6,
+      "t": 6679.7,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -748,26 +850,32 @@
       "volume": 0.45
     },
     {
-      "t": 10587.3,
+      "t": 6939.6,
       "type": "stop",
       "track": "tavern",
       "trackId": 4,
       "reason": "switch"
     },
     {
-      "t": 10587.4,
+      "t": 6939.7,
       "type": "bgm",
       "action": "play",
       "track": "tavern",
       "trackId": 4,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 8.16,
-      "contextTime": 10.44,
+      "contextTime": 6.68,
       "contextState": "running"
     },
     {
-      "t": 10840.3,
+      "t": 7181.1,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -776,7 +884,7 @@
       "volume": 0.45
     },
     {
-      "t": 11044.9,
+      "t": 7374.1,
       "type": "sfx",
       "action": "play",
       "name": "click",
@@ -785,37 +893,43 @@
       "volume": 0.45
     },
     {
-      "t": 11243.5,
+      "t": 7573.5,
       "type": "mute",
       "muted": true,
       "track": "tavern"
     },
     {
-      "t": 11243.5,
+      "t": 7573.6,
       "type": "stop",
       "track": "tavern",
       "trackId": 4,
       "reason": "muted"
     },
     {
-      "t": 11696,
+      "t": 8006.1,
       "type": "mute",
       "muted": false,
       "track": "tavern"
     },
     {
-      "t": 11696.2,
+      "t": 8006.3,
       "type": "bgm",
       "action": "unmute-resume",
       "track": "tavern",
       "trackId": 4,
       "loop": true,
       "volume": 0.28,
+      "mixer": {
+        "master": 100,
+        "bgm": 100,
+        "sfx": 100
+      },
+      "effectiveGain": 0.28,
       "duration": 8.16,
-      "contextTime": 11.552,
+      "contextTime": 7.752,
       "contextState": "running"
     }
   ],
-  "rmsSamples": 59,
-  "maxRms": 0.25866
+  "rmsSamples": 42,
+  "maxRms": 0.172
 }

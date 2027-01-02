@@ -1,0 +1,87 @@
+{
+  "generatedAt": "2027-01-02T13:38:24.443Z",
+  "committed": {
+    "codepoints": 2528,
+    "sizes": [
+      16,
+      22,
+      30
+    ],
+    "atlasWidth": 1024,
+    "hangulKsx1001Syllables": 2350,
+    "files": [
+      {
+        "file": "atlas_16.png",
+        "pngBytes": 81870,
+        "width": 1024,
+        "height": 1024,
+        "rgbaBytes": 4194304,
+        "decodeMs": 6.5
+      },
+      {
+        "file": "atlas_22.png",
+        "pngBytes": 262985,
+        "width": 1024,
+        "height": 2048,
+        "rgbaBytes": 8388608,
+        "decodeMs": 13.9
+      },
+      {
+        "file": "atlas_30.png",
+        "pngBytes": 381927,
+        "width": 1024,
+        "height": 4096,
+        "rgbaBytes": 16777216,
+        "decodeMs": 24
+      }
+    ],
+    "totalPngBytes": 726782,
+    "totalRgbaBytes": 29360128,
+    "totalDecodeMs": 44.4,
+    "totalGlyphEntries": 7584,
+    "sources": [
+      "blood/data_source/locales/*.yaml",
+      "blood/data_source/data/*.yaml",
+      "blood/data_source/hangul_ksx1001.txt",
+      "blood/testdata/golden/catalog_export.json",
+      "blood/data_source/font.otf"
+    ],
+    "textHeavyScreenTick": {
+      "frames": 48,
+      "avgMs": 11.125,
+      "p95Ms": 32.8,
+      "maxMs": 72.6
+    }
+  },
+  "alternativeFullUnicodeHangulMeasured": {
+    "note": "Measured by running gen_atlas.go.txt with all U+AC00..U+D7A3 syllables added (11345 codepoints total); rejected due to 112 MiB RGBA texture memory and 3.0 MiB PNG payload.",
+    "glyphs": 11345,
+    "pngs": [
+      {
+        "file": "atlas_16.png",
+        "width": 1024,
+        "height": 4096,
+        "pngBytes": 354114,
+        "rgbaBytes": 16777216
+      },
+      {
+        "file": "atlas_22.png",
+        "width": 1024,
+        "height": 8192,
+        "pngBytes": 1107128,
+        "rgbaBytes": 33554432
+      },
+      {
+        "file": "atlas_30.png",
+        "width": 1024,
+        "height": 16384,
+        "pngBytes": 1570607,
+        "rgbaBytes": 67108864
+      }
+    ],
+    "totalPngBytes": 3031849,
+    "totalRgbaBytes": 117440512,
+    "uiAtlasBloodBytes": 3288329
+  },
+  "decision": "KS X 1001 2350 syllables (balanced): covers all modern Korean data/i18n strings with 727 KiB PNG / 28 MiB RGBA / ~50 ms decode; full Unicode 11,172 Hangul would be 3.0 MiB PNG / 112 MiB RGBA."
+}
