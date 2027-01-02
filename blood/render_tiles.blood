@@ -1,6 +1,8 @@
 ﻿// HD tilemap, autotiled walls, diagonal walls and terrain detail renderer.
 // Ported from internal/gfx/tileset.go, wall_door.go, diag_wall.go and
-// landscape.go (detailTile / dressGround) for the Blood wave-1 renderer.
+// landscape.go for the Blood renderer. Wave 3: exact procedural wall/gate/
+// diagonal generators (Go setPx semantics), baked ground textures + static
+// ground dressing (groundArt.bake / bakeMapGround), world background cache.
 namespace consolord.render_tiles
 
 pub const TILE_PX: i64 = 32
@@ -157,7 +159,6 @@ pub fn grid_chapel() -> Grid {
 // ---------------------------------------------------------------------------
 
 pub fn tile_hash(x: i64, y: i64) -> i64 {
-    // Mirror Go's uint32(x) truncation for negative inputs before multiplying.
     let xu = (x & 0xffffffffi64).to_u64()
     let yu = (y & 0xffffffffi64).to_u64()
     let v = ((xu * 0x9e3779b1u64) ^ (yu * 0x85ebca77u64)) & 0xffffffffu64
@@ -171,8 +172,9 @@ pub fn tile_hash(x: i64, y: i64) -> i64 {
 // ---------------------------------------------------------------------------
 
 fn is_wall_or_gate(g: Grid, x: i64, y: i64) -> bool {
+    if g.base_at(x, y) == '#' { return true }
     let ch = g.at(x, y)
-    ch == '#' || ch == '>' || ch == '<' || ch == '1' || ch == '2'
+    ch == '>' || ch == '<' || ch == '1' || ch == '2'
 }
 
 pub fn wall_conn_mask(g: Grid, tx: i64, ty: i64) -> i64 {
@@ -194,276 +196,622 @@ pub fn wall_diag_mask(g: Grid, tx: i64, ty: i64) -> i64 {
 }
 
 // ---------------------------------------------------------------------------
-// Palette helpers
+// Exact Go image.RGBA-compatible tile buffer (setPx straight-alpha semantics)
 // ---------------------------------------------------------------------------
 
-fn col(hex: u32) -> consolord.render.Rgba { consolord.render.rgb(hex) }
-
-fn draw_stone_block(mut f: consolord.render.Frame, x: i64, y: i64, w: i64, h: i64, seed: i64, cap: bool, deep: bool) {
-    let mortar = col(0x3E362D)
-    let base_hex: u32 = if deep { 0x4E463B } else {
-        match tile_hash(seed, x * 7 + y * 13) % 5 {
-            0 => 0x7A7060u32,
-            1 => 0x837866u32,
-            2 => 0x998E7Au32,
-            3 => 0x61584Bu32,
-            _ => 0x7A7060u32,
-        }
-    }
-    let b = col(base_hex)
-    f.fill_rect_a(x, y, w, h, b.r, b.g, b.b, 255u8)
-    // bevels: top/left highlight, bottom/right shadow
-    let hi = col(if cap { 0xC4B89Fu32 } else { 0xB4A890u32 })
-    let lo = col(0x4E463Bu32)
-    f.fill_rect_a(x, y, w, 1, hi.r, hi.g, hi.b, 255u8)
-    f.fill_rect_a(x, y, 1, h, col(0x998E7A).r, col(0x998E7A).g, col(0x998E7A).b, 255u8)
-    f.fill_rect_a(x, y + h - 1, w, 1, lo.r, lo.g, lo.b, 255u8)
-    f.fill_rect_a(x + w - 1, y, 1, h, lo.r, lo.g, lo.b, 255u8)
-    // grain speckle
-    if tile_hash(seed + 3, x * 3 + y) % 7 == 0 {
-        let sp = col(0x61584Bu32)
-        f.blend_px(x + w / 2, y + h / 2, sp.r, sp.g, sp.b, 255u8)
-    }
-    let _ = mortar
+struct TileBuf {
+    w: i64,
+    h: i64,
+    pix: Vec<u8>,
 }
 
-/// Procedural limestone ashlar wall tile (port of RenderHDWallWithCornersRGBA,
-/// simplified bevel/grain while keeping the exact 8px course grid and mask
-/// aware coping rails).
-pub fn draw_wall_tile(mut f: consolord.render.Frame, px: i64, py: i64, mask: i64, diag: i64, variant: i64) {
+fn imax(a: i64, b: i64) -> i64 { if a > b { a } else { b } }
+fn imin(a: i64, b: i64) -> i64 { if a < b { a } else { b } }
+
+fn tb_new(w: i64, h: i64) -> TileBuf {
+    TileBuf { w, h, pix: Vec.filled((w * h * 4i64).to_u64(), 0u8) }
+}
+
+fn tb_set_rgba(mut b: TileBuf, x: i64, y: i64, r: u8, g: u8, bl: u8, a: u8) {
+    if x < 0 || y < 0 || x >= b.w || y >= b.h || a == 0u8 { return }
+    let i = ((y * b.w + x) * 4i64).to_u64()
+    if a == 255u8 {
+        b.pix[i] = r
+        b.pix[i + 1u64] = g
+        b.pix[i + 2u64] = bl
+        b.pix[i + 3u64] = 255u8
+        return
+    }
+    // Exact port of wall_door.go setPx (unpremultiplied source-over).
+    let aa = a.to_u64()
+    let inv = 255u64 - aa
+    let da = b.pix[i + 3u64].to_u64()
+    let out_a = aa + (da * inv) / 255u64
+    if out_a == 0u64 {
+        b.pix[i + 3u64] = 0u8
+        return
+    }
+    let dr = b.pix[i].to_u64()
+    let dg = b.pix[i + 1u64].to_u64()
+    let db = b.pix[i + 2u64].to_u64()
+    let rr = (r.to_u64() * aa + (dr * da * inv) / 255u64) / out_a
+    let rg = (g.to_u64() * aa + (dg * da * inv) / 255u64) / out_a
+    let rb = (bl.to_u64() * aa + (db * da * inv) / 255u64) / out_a
+    b.pix[i] = if rr > 255u64 { 255u8 } else { rr.to_u8() }
+    b.pix[i + 1u64] = if rg > 255u64 { 255u8 } else { rg.to_u8() }
+    b.pix[i + 2u64] = if rb > 255u64 { 255u8 } else { rb.to_u8() }
+    b.pix[i + 3u64] = if out_a > 255u64 { 255u8 } else { out_a.to_u8() }
+}
+
+fn tb_set(mut b: TileBuf, x: i64, y: i64, hex: u32) {
+    tb_set_rgba(mut b, x, y, ((hex >> 16u32) & 0xffu32).to_u8(), ((hex >> 8u32) & 0xffu32).to_u8(), (hex & 0xffu32).to_u8(), 255u8)
+}
+
+fn tb_fill_rgba(mut b: TileBuf, x: i64, y: i64, w: i64, h: i64, r: u8, g: u8, bl: u8, a: u8) {
+    for yy in y..y + h {
+        for xx in x..x + w {
+            tb_set_rgba(mut b, xx, yy, r, g, bl, a)
+        }
+    }
+}
+
+fn tb_fill(mut b: TileBuf, x: i64, y: i64, w: i64, h: i64, hex: u32) {
+    tb_set_rgba(mut b, x, y, 0u8, 0u8, 0u8, 0u8)
+    // direct opaque fill (skip per-pixel blend setup for alpha 255)
+    for yy in y..y + h {
+        for xx in x..x + w {
+            tb_set(mut b, xx, yy, hex)
+        }
+    }
+}
+
+fn tb_to_sprite(b: TileBuf) -> consolord.render.Sprite {
+    consolord.render.Sprite { w: b.w.to_u32(), h: b.h.to_u32(), pixels: b.pix.clone() }
+}
+
+// ---------------------------------------------------------------------------
+// Limestone / oak / iron palette (wall_door.go)
+// ---------------------------------------------------------------------------
+
+const C_WALL_INK: u32 = 0x231B17u32
+const C_WALL_MORTAR: u32 = 0x3E362Du32
+const C_WALL_DEEP: u32 = 0x4E463Bu32
+const C_WALL_SHADOW: u32 = 0x61584Bu32
+const C_WALL_MID: u32 = 0x7A7060u32
+const C_WALL_MIDWARM: u32 = 0x837866u32
+const C_WALL_LIGHT: u32 = 0x998E7Au32
+const C_WALL_HI: u32 = 0xB4A890u32
+const C_WALL_CAP: u32 = 0xC4B89Fu32
+const C_WALL_MOSS_D: u32 = 0x45572Cu32
+const C_WALL_MOSS_M: u32 = 0x62763Bu32
+
+const C_OAK_INK: u32 = 0x231B17u32
+const C_OAK_DARK: u32 = 0x432918u32
+const C_OAK_SHADOW: u32 = 0x5A3821u32
+const C_OAK_MID: u32 = 0x754B2Cu32
+const C_OAK_LIGHT: u32 = 0x8F613Bu32
+const C_OAK_HI: u32 = 0xAA7A4Eu32
+const C_IRON_DARK: u32 = 0x2C2928u32
+const C_IRON_MID: u32 = 0x4B4847u32
+const C_IRON_HI: u32 = 0x74716Fu32
+const C_APP_GOLD: u32 = 0xEBBE5Eu32
+const C_APP_CREAM: u32 = 0xF2EAD8u32
+
+fn draw_stone_block(mut b: TileBuf, x: i64, y: i64, w: i64, h: i64, seed: i64, top_lit: bool, deep: bool) {
+    if w <= 0 || h <= 0 { return }
+    let mut_base: u32 = C_WALL_MID
+    let hv = tile_hash(seed, x * 7 + y * 13) % 5
+    if hv == 0 { mut_base = C_WALL_MIDWARM }
+    else if hv == 1 { mut_base = C_WALL_LIGHT }
+    else if hv == 2 { mut_base = C_WALL_SHADOW }
+    if deep {
+        mut_base = C_WALL_SHADOW
+        if tile_hash(seed + 3, x * 5 + y * 11) % 3 == 0 { mut_base = C_WALL_DEEP }
+    }
+    tb_fill(mut b, x, y, w, h, mut_base)
+    let mut_hi: u32 = C_WALL_LIGHT
+    if top_lit { mut_hi = C_WALL_HI }
+    if deep { mut_hi = C_WALL_MID }
+    tb_fill(mut b, x, y, w, 1, mut_hi)
+    if w >= 4 {
+        tb_fill(mut b, x, y + 1, 1, imax(1, h - 2), mut_hi)
+    }
+    let mut_sh: u32 = C_WALL_SHADOW
+    if deep { mut_sh = C_WALL_DEEP }
+    if h >= 3 {
+        tb_fill(mut b, x, y + h - 1, w, 1, mut_sh)
+    }
+    if w >= 4 {
+        tb_fill(mut b, x + w - 1, y + 1, 1, imax(1, h - 1), mut_sh)
+    }
+    for dy in 1..h - 1 {
+        for dx in 1..w - 1 {
+            let v = tile_hash(seed + dx * 19, y * 23 + dy * 31) % 17
+            if v == 0 { tb_set(mut b, x + dx, y + dy, mut_hi) }
+            else if v == 1 { tb_set(mut b, x + dx, y + dy, mut_sh) }
+        }
+    }
+}
+
+/// Exact port of gfx.RenderHDWallWithCornersRGBA (32x32).
+pub fn wall_tile_sprite(mask: i64, diag_mask: i64, variant: i64) -> consolord.render.Sprite {
+    let b = tb_new(32i64, 32i64)
     let has_n = mask & 1 != 0
-    let has_s = mask & 4 != 0
     let has_e = mask & 2 != 0
+    let has_s = mask & 4 != 0
     let has_w = mask & 8 != 0
-    let vertical_only = (has_n || has_s) && !has_e && !has_w
-    let pillar = mask == 0
-    // mortar base
-    let mortar = col(0x3E362D)
-    f.fill_rect_a(px, py, 32, 32, mortar.r, mortar.g, mortar.b, 255u8)
+    let diag_ne = diag_mask & 1 != 0
+    let diag_se = diag_mask & 2 != 0
+    let diag_sw = diag_mask & 4 != 0
+    let diag_nw = diag_mask & 8 != 0
+    tb_fill(mut b, 0, 0, 32, 32, C_WALL_MORTAR)
+    let is_vertical_only = (has_n || has_s) && !has_e && !has_w
+    let is_pillar = mask == 0
+    let is_interior_block = has_n && has_e && has_s && has_w && diag_ne && diag_se && diag_sw && diag_nw
     for course in 0..4i64 {
-        let cy = py + course * 8
-        let deep = course == 3 && !has_s && !vertical_only
-        if vertical_only || pillar {
-            if course % 2 == 0 {
-                draw_stone_block(mut f, px + 6, cy, 9, 7, variant * 101 + course * 17 + 3, course == 0 && !has_n, deep)
-                draw_stone_block(mut f, px + 16, cy, 9, 7, variant * 101 + course * 17 + 7, false, deep)
-            } else {
-                draw_stone_block(mut f, px + 6, cy, 5, 7, variant * 101 + course * 17 + 1, false, deep)
-                draw_stone_block(mut f, px + 12, cy, 7, 7, variant * 101 + course * 17 + 5, false, deep)
-                draw_stone_block(mut f, px + 20, cy, 5, 7, variant * 101 + course * 17 + 9, false, deep)
+        let cy = course * 8
+        let bh = 7i64
+        let mut_deep = course == 3 && !has_s && !is_vertical_only
+        if is_interior_block { mut_deep = false }
+        if is_vertical_only || is_pillar {
+            let splits: [i64; 4] = if course % 2 == 0 { [6, 16, 26, 26] } else { [6, 12, 20, 26] }
+            let nseg: i64 = if course % 2 == 0 { 2 } else { 3 }
+            for i in 0..nseg {
+                let bx = splits[i.to_u64()]
+                let bw = splits[(i + 1i64).to_u64()] - bx - 1
+                draw_stone_block(mut b, bx, cy, bw, bh, variant * 101 + course * 17 + i * 7, course == 0 && !has_n, mut_deep)
             }
-            // 4px coping rails flanking vertical ramparts
-            let rail = col(0x7A7060)
-            let rail_hi = col(0xB4A890)
-            f.fill_rect_a(px, py, 5, 32, rail.r, rail.g, rail.b, 255u8)
-            f.fill_rect_a(px + 1, py, 2, 32, rail_hi.r, rail_hi.g, rail_hi.b, 255u8)
-            f.fill_rect_a(px + 27, py, 5, 32, rail.r, rail.g, rail.b, 255u8)
-            f.fill_rect_a(px + 28, py, 2, 32, rail_hi.r, rail_hi.g, rail_hi.b, 255u8)
         } else {
-            if course % 2 == 0 {
-                draw_stone_block(mut f, px, cy, 10, 7, variant * 97 + course * 29 + 0, course == 0 && !has_n, deep)
-                draw_stone_block(mut f, px + 11, cy, 10, 7, variant * 97 + course * 29 + 11, false, deep)
-                draw_stone_block(mut f, px + 22, cy, 9, 7, variant * 97 + course * 29 + 22, false, deep)
-            } else {
-                draw_stone_block(mut f, px, cy, 5, 7, variant * 97 + course * 29 + 0, false, deep)
-                draw_stone_block(mut f, px + 6, cy, 10, 7, variant * 97 + course * 29 + 6, false, deep)
-                draw_stone_block(mut f, px + 17, cy, 9, 7, variant * 97 + course * 29 + 17, false, deep)
-                draw_stone_block(mut f, px + 27, cy, 4, 7, variant * 97 + course * 29 + 27, false, deep)
+            let splits: [i64; 5] = if course % 2 == 0 { [0, 11, 22, 32, 32] } else { [0, 6, 17, 27, 32] }
+            let nseg: i64 = if course % 2 == 0 { 3 } else { 4 }
+            for i in 0..nseg {
+                let bx = splits[i.to_u64()]
+                let mut_bw = splits[(i + 1i64).to_u64()] - bx
+                if i < nseg - 1 { mut_bw -= 1 }
+                draw_stone_block(mut b, bx, cy, mut_bw, bh, variant * 97 + course * 29 + i * 11, course == 1 && !has_n, mut_deep)
             }
         }
     }
-    // Top coping cap on exposed north edge (rows 0..3) for a crisp silhouette.
+    // 2. Exposed West coping rail
+    if !has_w {
+        for course in 0..4i64 {
+            let cy = course * 8
+            draw_stone_block(mut b, 1, cy, 4, 7, variant * 37 + course * 13, true, false)
+            tb_fill(mut b, 1, cy, 1, 7, C_WALL_CAP)
+            tb_fill(mut b, 4, cy, 1, 7, C_WALL_SHADOW)
+            tb_fill(mut b, 5, cy, 1, 7, C_WALL_MORTAR)
+            if has_e && course % 2 == 1 {
+                tb_set(mut b, 6, cy + 1, C_WALL_HI)
+                tb_set(mut b, 6, cy + 2, C_WALL_LIGHT)
+                tb_set(mut b, 6, cy + 5, C_WALL_SHADOW)
+            }
+        }
+        tb_fill(mut b, 0, 0, 1, 32, C_WALL_INK)
+    }
+    // 3. Exposed East coping rail
+    if !has_e {
+        for course in 0..4i64 {
+            let cy = course * 8
+            draw_stone_block(mut b, 27, cy, 4, 7, variant * 43 + course * 19, false, true)
+            tb_fill(mut b, 27, cy, 1, 7, C_WALL_MID)
+            tb_fill(mut b, 30, cy, 1, 7, C_WALL_DEEP)
+            tb_fill(mut b, 26, cy, 1, 7, C_WALL_MORTAR)
+            if has_w && course % 2 == 0 {
+                tb_set(mut b, 25, cy + 1, C_WALL_SHADOW)
+                tb_set(mut b, 25, cy + 5, C_WALL_DEEP)
+            }
+        }
+        tb_fill(mut b, 31, 0, 1, 32, C_WALL_INK)
+    }
+    // 4. Top parapet coping when exposed to north
     if !has_n {
-        let cap = col(0xC4B89F)
-        let hi = col(0xB4A890)
-        f.fill_rect_a(px, py, 32, 3, cap.r, cap.g, cap.b, 255u8)
-        f.fill_rect_a(px, py, 32, 1, hi.r, hi.g, hi.b, 255u8)
-    }
-    // Inner-corner miter hints from diag mask (concave corners).
-    if diag != 0 {
-        let ink = col(0x231B17)
-        if diag & 1 != 0 { f.fill_rect_a(px + 29, py, 3, 4, ink.r, ink.g, ink.b, 150u8) }
-        if diag & 2 != 0 { f.fill_rect_a(px + 29, py + 28, 3, 4, ink.r, ink.g, ink.b, 150u8) }
-        if diag & 4 != 0 { f.fill_rect_a(px, py + 28, 3, 4, ink.r, ink.g, ink.b, 150u8) }
-        if diag & 8 != 0 { f.fill_rect_a(px, py, 3, 4, ink.r, ink.g, ink.b, 150u8) }
-    }
-}
-
-/// Simplified stone gatehouse arch tile for > < 1 2 (dark passage + oak leaves).
-pub fn draw_gate_tile(mut f: consolord.render.Frame, px: i64, py: i64, horizontal: bool) {
-    let has_h = horizontal
-    let mask: i64 = if has_h { 2 + 8 } else { 1 + 4 }
-    draw_wall_tile(mut f, px, py, mask, 0, 0)
-    let ink = col(0x231B17)
-    let oak_d = col(0x432918)
-    let oak_m = col(0x754B2C)
-    let oak_l = col(0x8F613B)
-    let brass = col(0xD6A64E)
-    if has_h {
-        // Passage opening occupies full height, 10px wide centered.
-        f.fill_rect_a(px + 10, py + 2, 12, 28, ink.r, ink.g, ink.b, 255u8)
-        f.fill_rect_a(px + 11, py + 3, 4, 26, oak_d.r, oak_d.g, oak_d.b, 255u8)
-        f.fill_rect_a(px + 17, py + 3, 4, 26, oak_d.r, oak_d.g, oak_d.b, 255u8)
-        f.fill_rect_a(px + 11, py + 3, 1, 26, oak_l.r, oak_l.g, oak_l.b, 255u8)
-        f.fill_rect_a(px + 17, py + 3, 1, 26, oak_l.r, oak_l.g, oak_l.b, 255u8)
-        f.fill_rect_a(px + 11, py + 12, 10, 2, oak_m.r, oak_m.g, oak_m.b, 255u8)
-        f.fill_rect_a(px + 15, py + 10, 2, 6, brass.r, brass.g, brass.b, 255u8)
-    } else {
-        f.fill_rect_a(px + 2, py + 10, 28, 12, ink.r, ink.g, ink.b, 255u8)
-        f.fill_rect_a(px + 3, py + 11, 26, 4, oak_d.r, oak_d.g, oak_d.b, 255u8)
-        f.fill_rect_a(px + 3, py + 17, 26, 4, oak_d.r, oak_d.g, oak_d.b, 255u8)
-        f.fill_rect_a(px + 3, py + 11, 26, 1, oak_l.r, oak_l.g, oak_l.b, 255u8)
-        f.fill_rect_a(px + 16, py + 14, 2, 4, brass.r, brass.g, brass.b, 255u8)
-    }
-}
-
-// ---------------------------------------------------------------------------
-// Terrain detail pass (tileset.go detailTile)
-// ---------------------------------------------------------------------------
-
-fn detail_tile(mut f: consolord.render.Frame, g: Grid, tx: i64, ty: i64, key: str, sx: i64, sy: i64, anim_frame: i64) {
-    let h = tile_hash(tx, ty)
-    let water = g.base_at(tx, ty) == '~'
-    let c_glint = col(0x8CBFC6)
-    let c_spark = col(0xBEDEE5)
-    let c_tuft = col(0x163211)
-    let c_blade = col(0x708B2D)
-    let c_flower = col(0xE7A563)
-    if water {
-        let phase = (h + anim_frame) % 6
-        if phase < 3 {
-            let u = 4 + h % 20
-            let v = 5 + (h / 23) % 21
-            let w = 3 + phase * 2
-            f.fill_rect_a(sx + u - phase, sy + v, w, 1, c_glint.r, c_glint.g, c_glint.b, 210u8)
-            if phase == 1 {
-                f.fill_rect_a(sx + u + 1, sy + v - 2, 1, 5, c_spark.r, c_spark.g, c_spark.b, 235u8)
+        let mut_xmin = 0i64
+        let mut_xmax = 32i64
+        if !has_w { mut_xmin = 6 }
+        if !has_e { mut_xmax = 26 }
+        tb_fill(mut b, 0, 0, 32, 1, C_WALL_INK)
+        tb_fill(mut b, mut_xmin, 7, mut_xmax - mut_xmin, 1, C_WALL_INK)
+        tb_fill(mut b, mut_xmin, 6, mut_xmax - mut_xmin, 1, C_WALL_SHADOW)
+        if has_w && has_e {
+            let caps: [(i64, i64); 3] = [(0, 10), (11, 21), (22, 32)]
+            for i in 0..3i64 {
+                let x0 = caps[i.to_u64()].0
+                let x1 = caps[i.to_u64()].1
+                if x1 <= x0 { continue }
+                draw_stone_block(mut b, x0, 1, x1 - x0, 5, variant * 53 + i * 17, true, false)
+                tb_fill(mut b, x0, 1, x1 - x0, 1, C_WALL_CAP)
+                if i == 1 && x1 - x0 >= 8 {
+                    tb_fill(mut b, x0 + 3, 1, 4, 2, C_WALL_SHADOW)
+                    tb_fill(mut b, x0 + 3, 1, 4, 1, C_WALL_MORTAR)
+                }
+            }
+        } else {
+            let mid = (mut_xmin + mut_xmax) / 2
+            let caps: [(i64, i64); 2] = [(mut_xmin, mid), (mid + 1, mut_xmax)]
+            for i in 0..2i64 {
+                let x0 = caps[i.to_u64()].0
+                let x1 = caps[i.to_u64()].1
+                if x1 <= x0 { continue }
+                draw_stone_block(mut b, x0, 1, x1 - x0, 5, variant * 53 + i * 17, true, false)
+                tb_fill(mut b, x0, 1, x1 - x0, 1, C_WALL_CAP)
             }
         }
-    } else if key == "grass" || key == "grass_flower" {
-        let u = 4 + h % 23
-        let v = 4 + (h / 29) % 24
-        f.fill_rect_a(sx + u, sy + v, 4, 2, c_tuft.r, c_tuft.g, c_tuft.b, 115u8)
-        f.fill_rect_a(sx + u + 2, sy + v - 2, 1, 3, c_blade.r, c_blade.g, c_blade.b, 160u8)
-        if h % 9 == 1 {
-            f.fill_rect_a(sx + u + 1, sy + v - 3, 3, 2, c_flower.r, c_flower.g, c_flower.b, 244u8)
+        tb_fill(mut b, mut_xmin, 8, mut_xmax - mut_xmin, 1, C_WALL_SHADOW)
+        if !has_w {
+            draw_stone_block(mut b, 1, 1, 4, 6, variant * 71 + 1, true, false)
+            tb_fill(mut b, 1, 1, 4, 1, C_WALL_CAP)
+            tb_fill(mut b, 1, 1, 1, 6, C_WALL_CAP)
+            tb_fill(mut b, 4, 2, 1, 5, C_WALL_SHADOW)
+            tb_set(mut b, 5, 1, C_WALL_LIGHT)
+            tb_set(mut b, 5, 6, C_WALL_SHADOW)
+            tb_set(mut b, 5, 7, C_WALL_INK)
+            tb_fill(mut b, 1, 7, 4, 1, C_WALL_MORTAR)
         }
-        return
-    } else if key != "dirt_path" && key != "plaza" && key != "cobble" {
-        return
-    }
-    let dirs: [(i64, i64); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)]
-    for d in dirs {
-        let nx = tx + d.0
-        let ny = ty + d.1
-        if nx < 0 || ny < 0 || nx >= g.w.to_i64() || ny >= g.h.to_i64() { continue }
-        let n = g.base_at(nx, ny)
-        let c_edge = col(0x304E1A)
-        let c_bank = col(0x0C1B1D)
-        let cc = c_edge
-        if water {
-            if n == '~' || n == '=' { continue }
-            cc = c_bank
-        } else if n != ',' && n != '^' && n != 'r' && n != 'u' {
-            continue
-        }
-        for i in 0..8i64 {
-            let i4 = i * 4
-            let depth = 2 + tile_hash(h, i) % 5
-            let u = if d.0 != 0 { if d.0 > 0 { 32 - depth } else { 0 } } else { i4 }
-            let v = if d.1 != 0 { if d.1 > 0 { 32 - depth } else { 0 } } else { i4 }
-            let w = if d.0 != 0 { depth } else { 4 }
-            let l = if d.1 != 0 { depth } else { 4 }
-            let alpha: u8 = if water { if n == ',' || n == '^' { 120u8 } else { 140u8 } } else { 136u8 }
-            f.fill_rect_a(sx + u, sy + v, w, l, cc.r, cc.g, cc.b, alpha)
+        if !has_e {
+            draw_stone_block(mut b, 27, 1, 4, 6, variant * 79 + 2, true, false)
+            tb_fill(mut b, 27, 1, 4, 1, C_WALL_CAP)
+            tb_fill(mut b, 30, 1, 1, 6, C_WALL_DEEP)
+            tb_set(mut b, 26, 1, C_WALL_LIGHT)
+            tb_set(mut b, 26, 6, C_WALL_SHADOW)
+            tb_set(mut b, 26, 7, C_WALL_INK)
+            tb_fill(mut b, 27, 7, 4, 1, C_WALL_MORTAR)
         }
     }
+    // 5. Inner corner miters
+    if has_n && has_e && !diag_ne {
+        draw_stone_block(mut b, 27, 1, 5, 5, variant * 89 + 3, true, false)
+        tb_fill(mut b, 27, 1, 5, 1, C_WALL_CAP)
+        tb_fill(mut b, 27, 6, 5, 1, C_WALL_SHADOW)
+        tb_fill(mut b, 26, 0, 1, 7, C_WALL_MORTAR)
+        tb_fill(mut b, 26, 7, 6, 1, C_WALL_INK)
+        tb_fill(mut b, 27, 8, 5, 1, C_WALL_SHADOW)
+        tb_fill(mut b, 27, 0, 4, 1, C_WALL_MID)
+        tb_set(mut b, 30, 0, C_WALL_DEEP)
+        tb_set(mut b, 31, 0, C_WALL_INK)
+    }
+    if has_n && has_w && !diag_nw {
+        draw_stone_block(mut b, 0, 1, 5, 5, variant * 91 + 4, true, false)
+        tb_fill(mut b, 0, 1, 5, 1, C_WALL_CAP)
+        tb_fill(mut b, 0, 6, 5, 1, C_WALL_SHADOW)
+        tb_fill(mut b, 5, 0, 1, 7, C_WALL_MORTAR)
+        tb_fill(mut b, 0, 7, 6, 1, C_WALL_INK)
+        tb_fill(mut b, 0, 8, 5, 1, C_WALL_SHADOW)
+        tb_fill(mut b, 1, 0, 4, 1, C_WALL_LIGHT)
+        tb_set(mut b, 1, 0, C_WALL_CAP)
+        tb_set(mut b, 0, 0, C_WALL_INK)
+    }
+    if has_s && has_e && !diag_se {
+        draw_stone_block(mut b, 27, 24, 5, 6, variant * 93 + 5, false, true)
+        tb_fill(mut b, 27, 24, 1, 6, C_WALL_MID)
+        tb_fill(mut b, 30, 24, 1, 7, C_WALL_DEEP)
+        tb_fill(mut b, 26, 24, 1, 8, C_WALL_MORTAR)
+        tb_fill(mut b, 27, 30, 5, 1, C_WALL_DEEP)
+        tb_fill(mut b, 27, 31, 4, 1, C_WALL_MORTAR)
+        tb_set(mut b, 31, 31, C_WALL_INK)
+    }
+    if has_s && has_w && !diag_sw {
+        draw_stone_block(mut b, 0, 24, 5, 6, variant * 95 + 6, true, false)
+        tb_fill(mut b, 1, 24, 1, 7, C_WALL_HI)
+        tb_fill(mut b, 5, 24, 1, 8, C_WALL_MORTAR)
+        tb_fill(mut b, 0, 30, 5, 1, C_WALL_DEEP)
+        tb_fill(mut b, 1, 31, 4, 1, C_WALL_MORTAR)
+        tb_set(mut b, 0, 31, C_WALL_INK)
+    }
+    // 6. Exposed south plinth
+    if !has_s {
+        tb_fill(mut b, 1, 30, 30, 1, C_WALL_DEEP)
+        tb_fill(mut b, 0, 31, 32, 1, C_WALL_INK)
+    }
+    // 7. Weathered moss tufts
+    if variant % 2 == 1 && !is_interior_block {
+        let mx = 9 + (variant * 7) % 12
+        let mut_my = 23i64
+        if !has_s { mut_my = 28 }
+        tb_set(mut b, mx, mut_my, C_WALL_MOSS_D)
+        tb_set(mut b, mx + 1, mut_my, C_WALL_MOSS_M)
+        tb_set(mut b, mx + 2, mut_my + 1, C_WALL_MOSS_D)
+        tb_set(mut b, mx + 1, mut_my - 1, C_WALL_MOSS_M)
+    }
+    tb_to_sprite(b)
+}
+
+/// Exact port of gfx.RenderHDGateTileRGBA (32x32).
+pub fn gate_tile_sprite(horizontal: bool) -> consolord.render.Sprite {
+    let b = tb_new(32i64, 32i64)
+    tb_fill(mut b, 0, 0, 32, 32, 0x6E6557u32)
+    let mut_gy = 0i64
+    while mut_gy < 32 {
+        let ox = ((mut_gy / 6) % 2) * 4
+        let mut_gx = 0i64
+        while mut_gx < 32 {
+            draw_stone_block(mut b, (mut_gx + ox) % 32, mut_gy, 7, 5, mut_gx * 3 + mut_gy * 5, false, false)
+            mut_gx += 8
+        }
+        mut_gy += 6
+    }
+    if !horizontal {
+        // Recessed archway shadow across east-west passage
+        for y in 8..24i64 {
+            for x in 0..32i64 {
+                let mut_alpha: u8 = 52u8
+                if x >= 5 && x <= 26 {
+                    if y < 12 { mut_alpha = (165i64 - (y - 8) * 22i64).to_u8() }
+                    else if y > 20 { mut_alpha = (50i64 + (y - 20) * 18i64).to_u8() }
+                    else { mut_alpha = 52u8 }
+                } else {
+                    if y < 10 { mut_alpha = 72u8 } else { mut_alpha = 20u8 }
+                }
+                tb_set_rgba(mut b, x, y, 0x16u8, 0x11u8, 0x0Eu8, mut_alpha)
+            }
+        }
+        tb_fill_rgba(mut b, 15, 9, 2, 14, 0x23u8, 0x1Bu8, 0x17u8, 0x70u8)
+        for py in [0i64, 24] {
+            tb_fill(mut b, 0, py, 32, 8, C_WALL_MORTAR)
+            draw_stone_block(mut b, 6, py, 9, 7, 400 + py, py == 0, py != 0)
+            draw_stone_block(mut b, 16, py, 9, 7, 410 + py, py == 0, py != 0)
+            draw_stone_block(mut b, 1, py, 4, 7, 420 + py, true, false)
+            tb_fill(mut b, 1, py, 1, 7, C_WALL_CAP)
+            tb_fill(mut b, 4, py, 1, 7, C_WALL_SHADOW)
+            draw_stone_block(mut b, 27, py, 4, 7, 430 + py, false, true)
+            tb_fill(mut b, 27, py, 1, 7, C_WALL_MID)
+            tb_fill(mut b, 30, py, 1, 7, C_WALL_DEEP)
+            tb_fill(mut b, 0, py, 1, 8, C_WALL_INK)
+            tb_fill(mut b, 31, py, 1, 8, C_WALL_INK)
+        }
+        tb_fill(mut b, 0, 7, 32, 1, C_WALL_INK)
+        tb_fill(mut b, 0, 24, 32, 1, C_WALL_INK)
+        tb_fill(mut b, 13, 2, 6, 4, C_OAK_INK)
+        tb_fill(mut b, 14, 3, 4, 2, C_APP_GOLD)
+        tb_set(mut b, 15, 3, C_APP_CREAM)
+        for gy in [8i64, 21] {
+            tb_fill(mut b, 6, gy, 20, 3, C_OAK_MID)
+            tb_fill(mut b, 6, gy, 20, 1, C_OAK_LIGHT)
+            tb_fill(mut b, 6, gy + 2, 20, 1, C_OAK_DARK)
+            tb_fill(mut b, 9, gy, 2, 3, C_IRON_DARK)
+            tb_set(mut b, 9, gy + 1, C_IRON_HI)
+            tb_fill(mut b, 21, gy, 2, 3, C_IRON_DARK)
+            tb_set(mut b, 21, gy + 1, C_IRON_HI)
+            tb_fill(mut b, 5, gy, 1, 3, C_OAK_INK)
+            tb_fill(mut b, 26, gy, 1, 3, C_OAK_INK)
+        }
+        return tb_to_sprite(b)
+    }
+    // Horizontal-wall city gate (north-south passage)
+    for y in 7..31i64 {
+        for x in 7..25i64 {
+            let dx = x.to_f64() - 15.5f64
+            if y < 14i64 {
+                let dy = (14i64 - y).to_f64()
+                if dx * dx / (8.5f64 * 8.5f64) + dy * dy / (7.0f64 * 7.0f64) > 1.0f64 { continue }
+            }
+            let mut_alpha: u8 = 65u8
+            if y <= 24i64 {
+                mut_alpha = (195i64 - (y - 7) * 5i64).to_u8()
+            }
+            tb_set_rgba(mut b, x, y, 0x16u8, 0x11u8, 0x0Eu8, mut_alpha)
+        }
+    }
+    for course in 1..4i64 {
+        let cy = course * 8
+        draw_stone_block(mut b, 0, cy, 6, 7, 200 + course, true, course == 3)
+        draw_stone_block(mut b, 26, cy, 6, 7, 220 + course, false, course == 3)
+    }
+    tb_fill(mut b, 0, 30, 6, 1, C_WALL_DEEP)
+    tb_fill(mut b, 26, 30, 6, 1, C_WALL_DEEP)
+    tb_fill(mut b, 0, 31, 7, 1, C_WALL_INK)
+    tb_fill(mut b, 25, 31, 7, 1, C_WALL_INK)
+    tb_fill(mut b, 6, 8, 1, 24, C_WALL_INK)
+    tb_fill(mut b, 25, 8, 1, 24, C_WALL_INK)
+    tb_fill(mut b, 0, 0, 32, 1, C_WALL_INK)
+    draw_stone_block(mut b, 0, 1, 10, 5, 301, true, false)
+    draw_stone_block(mut b, 11, 1, 10, 5, 302, true, false)
+    draw_stone_block(mut b, 22, 1, 10, 5, 303, true, false)
+    tb_fill(mut b, 0, 1, 32, 1, C_WALL_CAP)
+    tb_fill(mut b, 0, 6, 32, 1, C_WALL_SHADOW)
+    tb_fill(mut b, 0, 7, 32, 1, C_WALL_INK)
+    let stone_pts: [(i64, i64); 6] = [(7, 8), (8, 8), (7, 9), (23, 8), (24, 8), (24, 9)]
+    for p in stone_pts { tb_set(mut b, p.0, p.1, C_WALL_MID) }
+    tb_set(mut b, 9, 8, C_WALL_INK)
+    tb_set(mut b, 8, 9, C_WALL_INK)
+    tb_set(mut b, 7, 10, C_WALL_INK)
+    tb_set(mut b, 22, 8, C_WALL_INK)
+    tb_set(mut b, 23, 9, C_WALL_INK)
+    tb_set(mut b, 24, 10, C_WALL_INK)
+    for side in 0..2i64 {
+        let lx = if side == 1i64 { 21i64 } else { 7i64 }
+        tb_fill(mut b, lx, 11, 4, 18, C_OAK_MID)
+        tb_fill(mut b, lx + 1, 11, 1, 18, C_OAK_LIGHT)
+        tb_fill(mut b, lx + 3, 11, 1, 18, C_OAK_DARK)
+        tb_fill(mut b, lx, 14, 4, 2, C_IRON_DARK)
+        tb_set(mut b, lx + 1, 14, C_IRON_HI)
+        tb_fill(mut b, lx, 23, 4, 2, C_IRON_DARK)
+        tb_set(mut b, lx + 1, 23, C_IRON_HI)
+        tb_fill(mut b, lx, 11, 4, 1, C_OAK_INK)
+        tb_fill(mut b, lx, 29, 4, 1, C_OAK_INK)
+    }
+    tb_fill(mut b, 13, 2, 6, 4, C_OAK_INK)
+    tb_fill(mut b, 14, 3, 4, 2, C_APP_GOLD)
+    tb_set(mut b, 15, 3, C_APP_CREAM)
+    tb_to_sprite(b)
 }
 
 // ---------------------------------------------------------------------------
-// Diagonal wall renderer (D1, exact pixel port of diag_wall.go)
+// Diagonal wall renderer (exact port of diag_wall.go)
 // ---------------------------------------------------------------------------
 
-fn diag_band_color(x: i64, y: i64, t: i64, variant: i64) -> consolord.render.Rgba {
-    let xn = ((x % 32) + 32) % 32
-    let yn = ((y % 32) + 32) % 32
-    if t == 0 { return col(0x231B17) }
-    if t == 1 { return col(0xC4B89F) }
-    if t == 2 { return col(0xB4A890) }
+fn diag_band_color(x: i64, y: i64, t: i64, variant: i64) -> u32 {
+    let xn = ((x % 32i64) + 32i64) % 32i64
+    let yn = ((y % 32i64) + 32i64) % 32i64
+    if t == 0 { return C_WALL_INK }
+    if t == 1 { return C_WALL_CAP }
+    if t == 2 { return C_WALL_HI }
     if t == 3 {
-        if tile_hash(variant * 31 + yn / 8, xn / 6) % 5 == 0 { return col(0x998E7A) }
-        return col(0xB4A890)
+        if tile_hash(variant * 31 + yn / 8, xn / 6) % 5 == 0 { return C_WALL_LIGHT }
+        return C_WALL_HI
     }
-    if t == 4 { return col(0x998E7A) }
-    if t == 5 { return col(0x3E362D) }
+    if t == 4 { return C_WALL_LIGHT }
+    if t == 5 { return C_WALL_MORTAR }
     if t >= 6 && t <= 14 {
         let rely = yn % 8
-        if rely == 7 { return col(0x3E362D) }
+        if rely == 7 { return C_WALL_MORTAR }
         let course = yn / 8
-        // Determine block split containing xn.
-        let bx: i64 = if course % 2 == 0 {
-            if xn < 11 { 0 } else if xn < 22 { 11 } else { 22 }
-        } else {
-            if xn < 6 { 0 } else if xn < 17 { 6 } else if xn < 27 { 17 } else { 27 }
+        let splits: [i64; 5] = if course % 2 == 0 { [0, 11, 22, 32, 32] } else { [0, 6, 17, 27, 32] }
+        let nseg: i64 = if course % 2 == 0 { 3 } else { 4 }
+        let mut_bi = 0i64
+        for i in 0..nseg {
+            if xn >= splits[i.to_u64()] && xn < splits[(i + 1i64).to_u64()] {
+                mut_bi = i
+                break
+            }
         }
-        let bw: i64 = if course % 2 == 0 {
-            if bx == 22 { 10 } else { 10 }
-        } else {
-            if bx == 27 { 5 } else if bx == 17 { 9 } else if bx == 6 { 10 } else { 5 }
-        }
+        let bx = splits[mut_bi.to_u64()]
+        let mut_bw = splits[(mut_bi + 1i64).to_u64()] - bx
+        if mut_bi < nseg - 1 { mut_bw -= 1 }
+        if xn >= bx + mut_bw { return C_WALL_MORTAR }
         let relx = xn - bx
-        let seed = variant * 97 + course * 29 + bx
-        let base_hex: u32 = 0x7A7060
-        match tile_hash(seed, xn * 7 + yn * 13) % 5 {
-            0 => { base_hex = 0x837866 }
-            1 => { base_hex = 0x998E7A }
-            2 => { base_hex = 0x61584B }
-            _ => { base_hex = 0x7A7060 }
-        }
+        let seed = variant * 97 + course * 29 + mut_bi * 11
+        let mut_base: u32 = C_WALL_MID
+        let hv = tile_hash(seed, xn * 7 + yn * 13) % 5
+        if hv == 0 { mut_base = C_WALL_MIDWARM }
+        else if hv == 1 { mut_base = C_WALL_LIGHT }
+        else if hv == 2 { mut_base = C_WALL_SHADOW }
         if course == 3 {
-            base_hex = if tile_hash(seed + 3, xn * 5 + yn * 11) % 3 == 0 { 0x4E463B } else { 0x61584B }
+            mut_base = C_WALL_SHADOW
+            if tile_hash(seed + 3, xn * 5 + yn * 11) % 3 == 0 { mut_base = C_WALL_DEEP }
         }
         let v = tile_hash(seed + relx * 19, yn * 23 + rely * 31) % 17
-        if v == 0 { return col(0xB4A890) }
-        if v == 1 { return col(0x61584B) }
-        if rely == 0 { return col(if course == 3 { 0x7A7060 } else { 0xB4A890 }) }
-        if relx == 0 { return col(if course == 3 { 0x998E7A } else { 0xB4A890 }) }
-        if rely == 6 || relx == bw - 1 { return col(0x61584B) }
-        if variant % 2 == 1 && t >= 11 && t <= 13 && tile_hash(variant * 17 + xn, t * 13 + yn) % 23 == 0 {
-            if tile_hash(variant, xn + yn) % 2 == 0 { return col(0x45572C) }
-            return col(0x62763B)
+        if v == 0 { return C_WALL_HI }
+        if v == 1 { return C_WALL_SHADOW }
+        if rely == 0 {
+            if course == 3 { return C_WALL_MID }
+            return C_WALL_HI
         }
-        return col(base_hex)
+        if relx == 0 {
+            if course == 3 { return C_WALL_LIGHT }
+            return C_WALL_HI
+        }
+        if rely == 6 || relx == mut_bw - 1 { return C_WALL_SHADOW }
+        if variant % 2 == 1 && t >= 11 && t <= 13 && tile_hash(variant * 17 + xn, t * 13 + yn) % 23 == 0 {
+            if tile_hash(variant, xn + yn) % 2 == 0 { return C_WALL_MOSS_D }
+            return C_WALL_MOSS_M
+        }
+        return mut_base
     }
-    if t == 15 || t == 16 { return col(0x61584B) }
-    if t == 17 { return col(0x4E463B) }
-    col(0x231B17)
+    if t == 15 || t == 16 { return C_WALL_SHADOW }
+    if t == 17 { return C_WALL_DEEP }
+    C_WALL_INK
 }
 
-fn diag_cap_color(t: i64, a: i64, a0: i64, a1: i64, variant: i64) -> consolord.render.Rgba {
-    if t <= -2 || t >= 20 || a == a0 || a == a1 { return col(0x231B17) }
-    if t <= 0 { return col(0xC4B89F) }
-    if t <= 2 { return col(0xB4A890) }
-    if t <= 4 { return col(0x998E7A) }
-    if t == 5 { return col(0x3E362D) }
+fn diag_cap_color(t: i64, a: i64, a0: i64, a1: i64, variant: i64) -> u32 {
+    if t <= -2 || t >= 20 || a == a0 || a == a1 { return C_WALL_INK }
+    if t <= 0 { return C_WALL_CAP }
+    if t <= 2 { return C_WALL_HI }
+    if t <= 4 { return C_WALL_LIGHT }
+    if t == 5 { return C_WALL_MORTAR }
     if t <= 13 {
-        let base_hex: u32 = 0x7A7060
-        match tile_hash(variant * 67 + a * 3, t * 11) % 6 {
-            0 => { base_hex = 0x837866 }
-            1 => { base_hex = 0x998E7A }
-            2 => { base_hex = 0x61584B }
-            _ => { base_hex = 0x7A7060 }
-        }
+        let mut_base: u32 = C_WALL_MID
+        let hv = tile_hash(variant * 67 + a * 3, t * 11) % 6
+        if hv == 0 { mut_base = C_WALL_MIDWARM }
+        else if hv == 1 { mut_base = C_WALL_LIGHT }
+        else if hv == 2 { mut_base = C_WALL_SHADOW }
         if t <= 7 {
-            base_hex = if tile_hash(variant * 67 + a, t) % 4 == 0 { 0xB4A890 } else { 0x998E7A }
+            mut_base = C_WALL_LIGHT
+            if tile_hash(variant * 67 + a, t) % 4 == 0 { mut_base = C_WALL_HI }
         } else if t >= 11 {
-            base_hex = 0x61584B
+            mut_base = C_WALL_SHADOW
         }
-        return col(base_hex)
+        return mut_base
     }
-    if t <= 16 { return col(0x61584B) }
-    if t <= 18 { return col(0x4E463B) }
-    col(0x4E463B)
+    if t <= 16 { return C_WALL_SHADOW }
+    if t <= 18 { return C_WALL_DEEP }
+    C_WALL_DEEP
+}
+
+fn diag_tile_into(mut dst: TileBuf, ox: i64, oy: i64, dir: i64, end_mask: i64, variant_in: i64) {
+    let variant = variant_in & 3i64
+    let connected_a = end_mask & (1i64 + 4i64) != 0
+    let connected_b = end_mask & (2i64 + 8i64) != 0
+    let free_a = !connected_a
+    let free_b = !connected_b
+    let ortho_cap_a = end_mask & 4i64 != 0 && end_mask & 1i64 == 0
+    let ortho_cap_b = end_mask & 8i64 != 0 && end_mask & 2i64 == 0
+    let a_min: i64 = if dir == 0i64 { -31i64 } else { 0i64 }
+    let a_max: i64 = if dir == 0i64 { 31i64 } else { 62i64 }
+    let cut_min = a_min + 11i64
+    let cap_a0 = cut_min
+    let cap_a1 = cut_min + 6i64 - 1i64
+    let cut_max = a_max - 11i64
+    let cap_b0 = cut_max - 6i64 + 1i64
+    let cap_b1 = cut_max
+    for y in 0..32i64 {
+        for x in 0..32i64 {
+            let d: i64 = if dir == 0i64 { x + y - 31i64 } else { x - y }
+            let t: i64 = if dir == 0i64 { d + 9i64 } else { 9i64 - d }
+            let a: i64 = if dir == 0i64 { x - y } else { x + y }
+            let in_cap_a = free_a && a >= cap_a0 && a <= cap_a1
+            let in_cap_b = free_b && a >= cap_b0 && a <= cap_b1
+            if in_cap_a || in_cap_b {
+                if t >= -2i64 && t <= 20i64 {
+                    let hex: u32 = if in_cap_a { diag_cap_color(t, a, cap_a0, cap_a1, variant) } else { diag_cap_color(t, a, cap_b0, cap_b1, variant) }
+                    tb_set(mut dst, ox + x, oy + y, hex)
+                }
+                continue
+            }
+            if d < -9i64 || d > 9i64 { continue }
+            if free_a && a < cut_min { continue }
+            if free_b && a > cut_max { continue }
+            if ortho_cap_a && a >= a_min && a <= a_min + 5i64 {
+                tb_set(mut dst, ox + x, oy + y, diag_cap_color(t, a, a_min, a_min + 5i64, variant))
+                continue
+            }
+            if ortho_cap_b && a >= a_max - 5i64 && a <= a_max {
+                tb_set(mut dst, ox + x, oy + y, diag_cap_color(t, a, a_max - 5i64, a_max, variant))
+                continue
+            }
+            tb_set(mut dst, ox + x, oy + y, diag_band_color(x, y, t, variant))
+        }
+    }
+}
+
+pub fn diag_tile_sprite(dir: i64, end_mask: i64, variant: i64) -> consolord.render.Sprite {
+    let b = tb_new(32i64, 32i64)
+    diag_tile_into(mut b, 0, 0, dir, end_mask, variant)
+    tb_to_sprite(b)
+}
+
+pub fn diag_layer_sprite(dir: i64, end_mask: i64, variant_in: i64) -> consolord.render.Sprite {
+    let variant = variant_in & 3i64
+    let pad = DIAG_PAD
+    let size = 32i64 + pad * 2i64
+    let b = tb_new(size, size)
+    diag_tile_into(mut b, pad, pad, dir, end_mask, variant)
+    let run_a = end_mask & 1i64 != 0
+    let run_b = end_mask & 2i64 != 0
+    if !run_a && !run_b { return tb_to_sprite(b) }
+    for ly in 0..size {
+        for lx in 0..size {
+            let x = lx - pad
+            let y = ly - pad
+            if x >= 0 && x < 32i64 && y >= 0 && y < 32i64 { continue }
+            let in_h = x >= 0 && x < 32i64
+            let in_v = y >= 0 && y < 32i64
+            if !in_h && !in_v { continue }
+            let mut_allow = false
+            if dir == 0i64 {
+                if run_a && ((in_h && y >= 32i64) || (in_v && x < 0)) { mut_allow = true }
+                if run_b && ((in_h && y < 0) || (in_v && x >= 32i64)) { mut_allow = true }
+            } else {
+                if run_a && ((in_h && y < 0) || (in_v && x < 0)) { mut_allow = true }
+                if run_b && ((in_h && y >= 32i64) || (in_v && x >= 32i64)) { mut_allow = true }
+            }
+            if !mut_allow { continue }
+            let d: i64 = if dir == 0i64 { x + y - 31i64 } else { x - y }
+            if d < -9i64 || d > 9i64 { continue }
+            let t: i64 = if dir == 0i64 { d + 9i64 } else { 9i64 - d }
+            tb_set(mut b, lx, ly, diag_band_color(x, y, t, variant))
+        }
+    }
+    tb_to_sprite(b)
 }
 
 fn is_diag_ch(ch: u8) -> bool { ch == '/' || ch == '\\' }
@@ -490,92 +838,355 @@ pub fn diag_run_mask(g: Grid, tx: i64, ty: i64) -> i64 {
     m
 }
 
-fn diag_central_pixel(x: i64, y: i64, dir: i64, end_mask: i64, variant: i64) -> Option<consolord.render.Rgba> {
-    let connected_a = end_mask & (1 + 4) != 0
-    let connected_b = end_mask & (2 + 8) != 0
-    let free_a = !connected_a
-    let free_b = !connected_b
-    let ortho_cap_a = end_mask & 4 != 0 && end_mask & 1 == 0
-    let ortho_cap_b = end_mask & 8 != 0 && end_mask & 2 == 0
-    let a_min = if dir == 0 { -31i64 } else { 0i64 }
-    let a_max = if dir == 0 { 31i64 } else { 62i64 }
-    let cut_min = a_min + 11
-    let cap_a0 = cut_min
-    let cap_a1 = cut_min + 6 - 1
-    let cut_max = a_max - 11
-    let cap_b0 = cut_max - 6 + 1
-    let cap_b1 = cut_max
-    let d = if dir == 0 { x + y - 31 } else { x - y }
-    let t = if dir == 0 { d + 9 } else { 9 - d }
-    let a = if dir == 0 { x - y } else { x + y }
-    let in_cap_a = free_a && a >= cap_a0 && a <= cap_a1
-    let in_cap_b = free_b && a >= cap_b0 && a <= cap_b1
-    if in_cap_a || in_cap_b {
-        if t >= -2 && t <= 20 {
-            if in_cap_a { return Option.Some(diag_cap_color(t, a, cap_a0, cap_a1, variant)) }
-            return Option.Some(diag_cap_color(t, a, cap_b0, cap_b1, variant))
-        }
-        return Option.None
+// ---------------------------------------------------------------------------
+// Generated sprite caches (in AssetStore sprite table under gen/* keys)
+// ---------------------------------------------------------------------------
+
+pub fn cached_wall_tile(mut store: consolord.render_assets.AssetStore, mask: i64, diag: i64, variant: i64) -> u64 {
+    let key = "gen/wall/${mask}/${diag}/${variant & 3i64}"
+    match store.lookup(key.clone()) {
+        .Some(i) => i,
+        .None => store.put_generated(key, wall_tile_sprite(mask, diag, variant & 3i64)),
     }
-    if d < -9 || d > 9 { return Option.None }
-    if free_a && a < cut_min { return Option.None }
-    if free_b && a > cut_max { return Option.None }
-    if ortho_cap_a && a >= a_min && a <= a_min + 6 - 1 {
-        return Option.Some(diag_cap_color(t, a, a_min, a_min + 5, variant))
-    }
-    if ortho_cap_b && a >= a_max - 5 && a <= a_max {
-        return Option.Some(diag_cap_color(t, a, a_max - 5, a_max, variant))
-    }
-    Option.Some(diag_band_color(x, y, t, variant))
 }
 
-fn diag_layer_pixel(lx: i64, ly: i64, dir: i64, end_mask: i64, variant: i64) -> Option<consolord.render.Rgba> {
-    let x = lx - DIAG_PAD
-    let y = ly - DIAG_PAD
-    if x >= 0 && x < 32 && y >= 0 && y < 32 {
-        return diag_central_pixel(x, y, dir, end_mask, variant)
+pub fn cached_gate_tile(mut store: consolord.render_assets.AssetStore, horizontal: bool) -> u64 {
+    let key = if horizontal { "gen/gate/h".clone() } else { "gen/gate/v".clone() }
+    match store.lookup(key.clone()) {
+        .Some(i) => i,
+        .None => store.put_generated(key, gate_tile_sprite(horizontal)),
     }
-    let in_h = x >= 0 && x < 32
-    let in_v = y >= 0 && y < 32
-    if !in_h && !in_v { return Option.None }
-    let run_a = end_mask & 1 != 0
-    let run_b = end_mask & 2 != 0
-    let allow = if dir == 0 {
-        (run_a && ((in_h && y >= 32) || (in_v && x < 0))) || (run_b && ((in_h && y < 0) || (in_v && x >= 32)))
-    } else {
-        (run_a && ((in_h && y < 0) || (in_v && x < 0))) || (run_b && ((in_h && y >= 32) || (in_v && x >= 32)))
+}
+
+pub fn cached_diag_layer(mut store: consolord.render_assets.AssetStore, dir: i64, end_mask: i64, variant: i64) -> u64 {
+    let key = "gen/diag/${dir}/${end_mask}/${variant & 3i64}"
+    match store.lookup(key.clone()) {
+        .Some(i) => i,
+        .None => store.put_generated(key, diag_layer_sprite(dir, end_mask, variant & 3i64)),
     }
-    if !allow { return Option.None }
-    let d = if dir == 0 { x + y - 31 } else { x - y }
-    let t = if dir == 0 { d + 9 } else { 9 - d }
-    if d < -9 || d > 9 { return Option.None }
-    Option.Some(diag_band_color(x, y, t, variant))
+}
+
+fn blit_sprite_raw(mut f: consolord.render.Frame, sp: consolord.render.Sprite, sx: i64, sy: i64) {
+    f.blit_raw(sp.pixels, sp.w, sp.h, sx, sy, false, 255u8, 255u8, 255u8, 255u8)
+}
+
+// ---------------------------------------------------------------------------
+// Legacy draw entrypoints (kept for tests / API compatibility)
+// ---------------------------------------------------------------------------
+
+pub fn draw_wall_tile(mut f: consolord.render.Frame, px: i64, py: i64, mask: i64, diag: i64, variant: i64) {
+    let sp = wall_tile_sprite(mask, diag, variant)
+    blit_sprite_raw(mut f, sp, px, py)
+}
+
+pub fn draw_gate_tile(mut f: consolord.render.Frame, px: i64, py: i64, horizontal: bool) {
+    let sp = gate_tile_sprite(horizontal)
+    blit_sprite_raw(mut f, sp, px, py)
 }
 
 pub fn draw_diag_wall(mut f: consolord.render.Frame, g: Grid, tx: i64, ty: i64, cam_x: i64, cam_y: i64) {
     let ch = g.at(tx, ty)
     if !is_diag_ch(ch) { return }
-    let dir: i64 = if ch == '\\' { 1 } else { 0 }
+    let dir: i64 = if ch == '\\' { 1i64 } else { 0i64 }
     let end_mask = diag_run_mask(g, tx, ty)
     let variant = tile_hash(tx, ty) % 4
-    let base_x = tx * TILE_PX - DIAG_PAD - cam_x
-    let base_y = ty * TILE_PX - DIAG_PAD - cam_y
-    let size = 32 + DIAG_PAD * 2
-    for ly in 0..size {
-        for lx in 0..size {
-            let fx = base_x + lx
-            let fy = base_y + ly
-            if fx < 0 || fy < 0 || fx >= f.w.to_i64() || fy >= f.h.to_i64() { continue }
-            match diag_layer_pixel(lx, ly, dir, end_mask, variant) {
-                .Some(c) => f.blend_px(fx, fy, c.r, c.g, c.b, 255u8),
+    let sp = diag_layer_sprite(dir, end_mask, variant)
+    blit_sprite_raw(mut f, sp, tx * TILE_PX - DIAG_PAD - cam_x, ty * TILE_PX - DIAG_PAD - cam_y)
+}
+
+// ---------------------------------------------------------------------------
+// Baked ground + structures (groundArt.bake / bakeMapGround + drawMapStructure)
+// ---------------------------------------------------------------------------
+
+fn terrain_weight(g: Grid, x: i64, y: i64, water: bool) -> i64 {
+    let tx = (x + 16i64) / 32i64 - 1i64
+    let ty = (y + 16i64) / 32i64 - 1i64
+    let u = (x + 16i64) % 32i64
+    let v = (y + 16i64) % 32i64
+    let s00 = if (water && (g.base_at(tx, ty) == '~' || g.base_at(tx, ty) == '=')) || (!water && (g.base_at(tx, ty) == '.' || g.base_at(tx, ty) == '_' || g.base_at(tx, ty) == ':')) { 1i64 } else { 0i64 }
+    let s10 = if (water && (g.base_at(tx + 1, ty) == '~' || g.base_at(tx + 1, ty) == '=')) || (!water && (g.base_at(tx + 1, ty) == '.' || g.base_at(tx + 1, ty) == '_' || g.base_at(tx + 1, ty) == ':')) { 1i64 } else { 0i64 }
+    let s01 = if (water && (g.base_at(tx, ty + 1) == '~' || g.base_at(tx, ty + 1) == '=')) || (!water && (g.base_at(tx, ty + 1) == '.' || g.base_at(tx, ty + 1) == '_' || g.base_at(tx, ty + 1) == ':')) { 1i64 } else { 0i64 }
+    let s11 = if (water && (g.base_at(tx + 1, ty + 1) == '~' || g.base_at(tx + 1, ty + 1) == '=')) || (!water && (g.base_at(tx + 1, ty + 1) == '.' || g.base_at(tx + 1, ty + 1) == '_' || g.base_at(tx + 1, ty + 1) == ':')) { 1i64 } else { 0i64 }
+    (s00 * (32i64 - u) + s10 * u) * (32i64 - v) + (s01 * (32i64 - u) + s11 * u) * v
+}
+
+pub fn terrain_weight_pub(g: Grid, x: i64, y: i64, water: bool) -> i64 { terrain_weight(g, x, y, water) }
+
+fn round_half_away(v: f64) -> i64 {
+    if v >= 0.0f64 { (v + 0.5f64).floor().to_i64() } else { -((-v + 0.5f64).floor().to_i64()) }
+}
+
+fn scale_nearest_blit(mut f: consolord.render.Frame, src: consolord.render.Sprite, left: i64, top: i64, dw: i64, dh: i64) {
+    if dw <= 0i64 || dh <= 0i64 { return }
+    f.blit_scaled(src.pixels, src.w, src.h, left, top, dw, dh, false, 255u8, 255u8, 255u8, 255u8)
+}
+
+/// Bakes the full-map terrain ground (textures, static decorations, HD feature
+/// tiles) into a new frame with the same algorithm as Go groundArt.bake /
+/// proofgen bakeMapGround. Used by the world background cache.
+pub fn bake_ground_full(mut store: consolord.render_assets.AssetStore, g: Grid, city: str, zone: u32) -> consolord.render.Frame {
+    let wild = zone == ZONE_WILDS
+    let underground = wild && (city == "eisenberg" || city == "winchester")
+    let gw = g.w
+    let gh = g.h
+    let out = consolord.render.Frame.new(gw * 32u32, gh * 32u32)
+    let gi_grass = store.ensure("scenery/grass") ?? 0u64
+    let gi_stone = store.ensure("scenery/stone") ?? 0u64
+    let gi_earth = store.ensure("scenery/earth") ?? 0u64
+    let gi_river = store.ensure("scenery/river") ?? 0u64
+    let road_idx = if wild { gi_earth } else { gi_stone }
+    let ow = out.w.to_i64()
+    let oh = out.h.to_i64()
+    let base_tiles = g.base.clone()
+    let gw64 = g.w.to_u64()
+    // Per-channel helper inline via texture sprite lookups
+    for y in 0..oh {
+        for x in 0..ow {
+            let noise = tile_hash(x / 3i64, y / 3i64) % 94i64 - 47i64
+            let w = terrain_weight(g, x, y, true) + noise
+            let p = terrain_weight(g, x, y, false) + noise
+            let mut_ti = gi_grass
+            let mut_shade = 100i64
+            let mut_is_grass = true
+            if w > 490i64 {
+                mut_ti = gi_river
+                mut_is_grass = false
+                if w < 630i64 { mut_shade = 125i64 }
+                else if w < 740i64 { mut_shade = 86i64 }
+            } else if w > 350i64 {
+                mut_ti = gi_earth
+                mut_is_grass = false
+                mut_shade = 76i64
+            } else if w > 270i64 {
+                mut_shade = 77i64
+            } else if p > 540i64 {
+                mut_ti = road_idx
+                mut_is_grass = false
+            } else if p > 450i64 {
+                mut_ti = gi_earth
+                mut_is_grass = false
+                mut_shade = 93i64
+            } else if p > 390i64 {
+                mut_shade = 85i64
+            }
+            let mut_u = x % 256i64
+            let mut_v = y % 256i64
+            if mut_u >= 128i64 { mut_u = 255i64 - mut_u }
+            if mut_v >= 128i64 { mut_v = 255i64 - mut_v }
+            let tex = store.sprites[mut_ti]
+            let si = ((mut_v * 128i64 + mut_u) * 4i64).to_u64()
+            let mut_cr = tex.pixels[si].to_i64()
+            let mut_cg = tex.pixels[si + 1u64].to_i64()
+            let mut_cb = tex.pixels[si + 2u64].to_i64()
+            if wild && mut_is_grass {
+                mut_cr = mut_cr * 75i64 / 100i64
+                mut_cg = mut_cg * 83i64 / 100i64
+                mut_cb = (mut_cb + 10i64) & 0xffi64
+            }
+            if mut_shade != 100i64 {
+                mut_cr = imin(255i64, mut_cr * mut_shade / 100i64)
+                mut_cg = imin(255i64, mut_cg * mut_shade / 100i64)
+                mut_cb = imin(255i64, mut_cb * mut_shade / 100i64)
+            }
+            if underground {
+                let tx = x / 32i64
+                let ty = y / 32i64
+                let wall = g.base_at(tx, ty) == '#'
+                let mut_c: (i64, i64, i64) = if city == "winchester" { (0, 0, 0) } else { (0, 0, 0) }
+                if city == "winchester" {
+                    let st = store.sprites[gi_stone]
+                    mut_c = (st.pixels[si].to_i64(), st.pixels[si + 1u64].to_i64(), st.pixels[si + 2u64].to_i64())
+                } else {
+                    let et = store.sprites[gi_earth]
+                    mut_c = (et.pixels[si].to_i64(), et.pixels[si + 1u64].to_i64(), et.pixels[si + 2u64].to_i64())
+                }
+                let mut_l = mut_c.0 / 3i64 + noise / 8i64
+                if wall {
+                    let st = store.sprites[gi_stone]
+                    mut_l = st.pixels[si].to_i64() / 5i64
+                    if g.base_at(tx, ty + 1) != '#' {
+                        if y % 32i64 < 10i64 { mut_l += 40i64 } else { mut_l -= 12i64 }
+                    }
+                } else if g.base_at(tx, ty - 1) == '#' && y % 32i64 < 12i64 {
+                    mut_l -= 19i64
+                }
+                mut_l = imax(10i64, mut_l)
+                if city == "winchester" {
+                    mut_cr = mut_l * 3i64 / 4i64
+                    mut_cg = mut_l + 6i64
+                    mut_cb = mut_l + 15i64
+                } else {
+                    mut_cr = mut_l + 16i64
+                    mut_cg = mut_l + 5i64
+                    mut_cb = mut_l
+                }
+            }
+            let di = ((y * ow + x) * 4i64).to_u64()
+            out.pixels[di] = if mut_cr > 255i64 { 255u8 } else if mut_cr < 0i64 { 0u8 } else { mut_cr.to_u8() }
+            out.pixels[di + 1u64] = if mut_cg > 255i64 { 255u8 } else if mut_cg < 0i64 { 0u8 } else { mut_cg.to_u8() }
+            out.pixels[di + 2u64] = if mut_cb > 255i64 { 255u8 } else if mut_cb < 0i64 { 0u8 } else { mut_cb.to_u8() }
+            out.pixels[di + 3u64] = 255u8
+        }
+    }
+    // Static ground decorations: flowers/reeds (surface maps only).
+    if !underground {
+        let gh_i = g.h.to_i64()
+        let gw_i = g.w.to_i64()
+        for y in 0..gh_i {
+            for x in 0..gw_i {
+                let c = g.at(x, y)
+                if c != ',' && c != '.' { continue }
+                let h = tile_hash(x, y)
+                let mut_near = false
+                if g.base_at(x + 1, y) == '~' || g.base_at(x - 1, y) == '~' || g.base_at(x, y - 1) == '~' || g.base_at(x, y + 1) == '~' {
+                    mut_near = true
+                }
+                let mut_id = "flowers"
+                let mut_size = (10i64 + h % 8i64).to_f64()
+                if mut_near && c != '~' && h % 3i64 != 0i64 {
+                    mut_id = "reeds"
+                    mut_size = (21i64 + h % 10i64).to_f64()
+                } else if c != ',' || h % 8i64 != 1i64 {
+                    continue
+                }
+                let key = if mut_id == "reeds" { "props/reeds".clone() } else { "props/flowers".clone() }
+                match store.ensure(key) {
+                    .Some(pi) => {
+                        let sp = store.sprites[pi]
+                        let sh = sp.h.to_f64()
+                        let sw = round_half_away(sp.w.to_f64() * mut_size / sh)
+                        let dh = round_half_away(mut_size)
+                        let px = (x * 32i64 + 16i64).to_f64()
+                        let py = (y * 32i64 + 16i64).to_f64()
+                        scale_nearest_blit(mut out, sp, round_half_away(px - mut_size / 2.0f64), round_half_away(py - mut_size / 2.0f64), sw, dh)
+                    },
+                    .None => (),
+                }
+            }
+        }
+    }
+    // HD feature tiles drawn over baked ground (wheat/bridge/stairs/cliff).
+    let gw_i = g.w.to_i64()
+    let gh_i = g.h.to_i64()
+    for y in 0..gh_i {
+        for x in 0..gw_i {
+            let base = g.base_at(x, y)
+            let mut_key = ""
+            if base == '"' { mut_key = "wheat" }
+            else if base == '=' { mut_key = "bridge" }
+            else if base == '_' { mut_key = "stairs" }
+            else if base == ':' { mut_key = "cliff" }
+            if mut_key.is_empty() { continue }
+            match store.ensure("tiles/${mut_key}") {
+                .Some(ti) => {
+                    let sp = store.sprites[ti]
+                    out.blit_raw(sp.pixels, sp.w, sp.h, x * 32i64, y * 32i64, false, 255u8, 255u8, 255u8, 255u8)
+                },
                 .None => (),
+            }
+        }
+    }
+    let _ = base_tiles
+    let _ = gw64
+    out
+}
+
+/// Overlays walls/gates/diagonal walls + contact shadows on the full world
+/// frame (mirrors proofgen drawMapStructure / RenderHDTilemapGPU). Returns
+/// `f` after mutation.
+pub fn apply_structures(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, cave: bool) {
+    let gw_i = g.w.to_i64()
+    let gh_i = g.h.to_i64()
+    for y in 0..gh_i {
+        for x in 0..gw_i {
+            let ch = g.at(x, y)
+            if ch == '/' || ch == '\\' {
+                let dir: i64 = if ch == '\\' { 1i64 } else { 0i64 }
+                let mask = diag_run_mask(g, x, y)
+                let variant = tile_hash(x, y) % 4
+                let idx = cached_diag_layer(mut store, dir, mask, variant)
+                let sp = store.sprites[idx]
+                blit_sprite_raw(mut f, sp, x * 32i64 - DIAG_PAD, y * 32i64 - DIAG_PAD)
+            } else if ch == '#' {
+                if cave { continue }
+                let mask = wall_conn_mask(g, x, y)
+                let diag = wall_diag_mask(g, x, y)
+                let variant = tile_hash(x, y) % 4
+                let idx = cached_wall_tile(mut store, mask, diag, variant)
+                let sp = store.sprites[idx]
+                blit_sprite_raw(mut f, sp, x * 32i64, y * 32i64)
+            } else if ch == '>' || ch == '<' || ch == '1' || ch == '2' {
+                let horiz = wall_conn_mask(g, x, y) & (2i64 + 8i64) != 0
+                let idx = cached_gate_tile(mut store, horiz)
+                let sp = store.sprites[idx]
+                blit_sprite_raw(mut f, sp, x * 32i64, y * 32i64)
+            }
+        }
+    }
+    if cave { return }
+    // Grounded contact shadows from '#' walls onto walkable ground.
+    for y in 0..gh_i {
+        for x in 0..gw_i {
+            let base = g.base_at(x, y)
+            if base == '#' || is_diag_ch(base) { continue }
+            let px = x * 32i64
+            let py = y * 32i64
+            if y > 0 && g.base_at(x, y - 1) == '#' {
+                f.fill_rect_a(px, py, 32, 2, 0x14u8, 0x0Eu8, 0x0Au8, 0x6Eu8)
+                f.fill_rect_a(px, py + 2, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x3Cu8)
+                f.fill_rect_a(px, py + 5, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Au8)
+            }
+            if x > 0 && g.base_at(x - 1, y) == '#' {
+                f.fill_rect_a(px, py, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x48u8)
+                f.fill_rect_a(px + 2, py, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Eu8)
             }
         }
     }
 }
 
+/// Builds the full-world cached background: baked ground + structures. Tint
+/// is applied by the caller (per time-of-day).
+pub fn build_world_background(mut store: consolord.render_assets.AssetStore, g: Grid, city: str, zone: u32) -> consolord.render.Frame {
+    let cave = zone == ZONE_WILDS && (city == "eisenberg" || city == "winchester")
+    let f = bake_ground_full(mut store, g, city, zone)
+    apply_structures(mut f, mut store, g, cave)
+    f
+}
+
+/// Copies a camera crop from a full-world frame into `f` (handles negative
+/// camera offsets when the world is smaller than the viewport).
+pub fn blit_world_crop(mut f: consolord.render.Frame, bg: consolord.render.Frame, cam_x: i64, cam_y: i64) {
+    let fw = f.w.to_i64()
+    let fh = f.h.to_i64()
+    let bw = bg.w.to_i64()
+    let bh = bg.h.to_i64()
+    let sx0 = if cam_x < 0i64 { 0i64 } else { cam_x }
+    let sy0 = if cam_y < 0i64 { 0i64 } else { cam_y }
+    let dx0 = if cam_x < 0i64 { -cam_x } else { 0i64 }
+    let dy0 = if cam_y < 0i64 { -cam_y } else { 0i64 }
+    let rem_w = fw - dx0
+    let rem_h = fh - dy0
+    let cw = if bw - sx0 < rem_w { bw - sx0 } else { rem_w }
+    let ch = if bh - sy0 < rem_h { bh - sy0 } else { rem_h }
+    if cw <= 0i64 || ch <= 0i64 { return }
+    let bw_u = bw.to_u64()
+    let fw_u = fw.to_u64()
+    for row in 0..ch {
+        let src_row = ((sy0 + row).to_u64()) * bw_u
+        let dst_row = ((dy0 + row).to_u64()) * fw_u
+        for col in 0..cw {
+            let si = (src_row + (sx0 + col).to_u64()) * 4u64
+            let di = (dst_row + (dx0 + col).to_u64()) * 4u64
+            f.pixels[di] = bg.pixels[si]
+            f.pixels[di + 1u64] = bg.pixels[si + 1u64]
+            f.pixels[di + 2u64] = bg.pixels[si + 2u64]
+            f.pixels[di + 3u64] = bg.pixels[si + 3u64]
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
-// Outdoor terrain + detail pass
+// Legacy tile key selection helpers (tests / interior parity)
 // ---------------------------------------------------------------------------
 
 pub fn select_tile_key(g: Grid, zone: u32, cave: bool, tx: i64, ty: i64, anim_frame: i64) -> str {
@@ -624,170 +1235,6 @@ pub fn floor_key_for_diag(zone: u32, cave: bool, tx: i64, ty: i64) -> str {
     "cobble".clone()
 }
 
-fn draw_sprite_tile(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, key: str, sx: i64, sy: i64) {
-    let full = "tiles/${key}"
-    match store.ensure(full) {
-        .Some(idx) => {
-            let sp = store.sprites[idx]
-            f.blit_raw(sp.pixels, sp.w, sp.h, sx, sy, false, 255u8, 255u8, 255u8, 255u8)
-        },
-        .None => (),
-    }
-}
-
-/// Renders outdoor terrain tiles + walls + detail + dressGround into `f`.
-/// The caller applies the time-of-day terrain tint after this pass.
-pub fn render_outdoor_terrain(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, zone: u32, cave: bool, cam_x: i64, cam_y: i64, anim_frame: i64, dressed: bool) {
-    let backdrop_hex: u32 = if cave { 0x2E3534 } else { 0x181512 }
-    let bd = col(backdrop_hex)
-    f.clear_rgb(bd.r, bd.g, bd.b)
-    let w = g.w.to_i64()
-    let h = g.h.to_i64()
-    for ty in 0..h {
-        for tx in 0..w {
-            let sx = tx * TILE_PX - cam_x
-            let sy = ty * TILE_PX - cam_y
-            if sx <= -TILE_PX || sx >= f.w.to_i64() || sy <= -TILE_PX || sy >= f.h.to_i64() { continue }
-            let base = g.base_at(tx, ty)
-            // Pass 1 diagonal floor cell
-            if is_diag_ch(base) {
-                let gkey = floor_key_for_diag(zone, cave, tx, ty)
-                draw_sprite_tile(mut f, mut store, gkey, sx, sy)
-                continue
-            }
-            let key = select_tile_key(g, zone, cave, tx, ty, anim_frame)
-            if base == '#' && key == "wall" {
-                let mask = wall_conn_mask(g, tx, ty)
-                let diag = wall_diag_mask(g, tx, ty)
-                let variant = tile_hash(tx, ty) % 4
-                if zone == ZONE_TAVERN || zone == ZONE_CHAPEL {
-                    draw_sprite_tile(mut f, mut store, "wall", sx, sy)
-                } else {
-                    draw_wall_tile(mut f, sx, sy, mask, diag, variant)
-                }
-                continue
-            }
-            draw_sprite_tile(mut f, mut store, key, sx, sy)
-            if zone != ZONE_TAVERN && zone != ZONE_CHAPEL {
-                detail_tile(mut f, g, tx, ty, key, sx, sy, anim_frame)
-            }
-            // Grounded contact shadow from north/west stone walls.
-            if !cave && base != '#' {
-                if ty > 0 && g.base_at(tx, ty - 1) == '#' {
-                    f.fill_rect_a(sx, sy, 32, 2, 0x14u8, 0x0Eu8, 0x0Au8, 0x6Eu8)
-                    f.fill_rect_a(sx, sy + 2, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x3Cu8)
-                    f.fill_rect_a(sx, sy + 5, 32, 3, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Au8)
-                }
-                if tx > 0 && g.base_at(tx - 1, ty) == '#' {
-                    f.fill_rect_a(sx, sy, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x48u8)
-                    f.fill_rect_a(sx + 2, sy, 2, 32, 0x14u8, 0x0Eu8, 0x0Au8, 0x1Eu8)
-                }
-            }
-            // Doorway apron under building markers.
-            let ch = g.at(tx, ty)
-            if ch == 'T' || ch == 'A' || ch == 'F' || ch == 'H' || ch == 'D' || ch == 'V' {
-                f.fill_rect_a(sx - 4, sy + 32 - 8, 40, 10, 0x14u8, 0x0Eu8, 0x0Au8, 0x4Au8)
-                f.fill_rect_a(sx + 3, sy + 32 - 6, 26, 5, 0x96u8, 0x8Au8, 0x76u8, 0xCCu8)
-                f.fill_rect_a(sx + 4, sy + 32 - 6, 24, 1, 0xB8u8, 0xACu8, 0x94u8, 0xCCu8)
-            }
-            // Gatehouse arch
-            if ch == '>' || ch == '<' || ch == '1' || ch == '2' {
-                let horiz = wall_conn_mask(g, tx, ty) & (2 + 8) != 0
-                draw_gate_tile(mut f, sx, sy, horiz)
-            }
-        }
-    }
-    // Pass 2 diagonal walls (padded overhang layer)
-    for ty in 0..h {
-        for tx in 0..w {
-            if is_diag_ch(g.base_at(tx, ty)) {
-                draw_diag_wall(mut f, g, tx, ty, cam_x, cam_y)
-            }
-        }
-    }
-    if dressed && zone != ZONE_TAVERN && zone != ZONE_CHAPEL {
-        dress_ground(mut f, mut store, g, cam_x, cam_y)
-    }
-}
-
-fn draw_scaled_prop_center(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, key: str, cx: i64, cy: i64, target_h: i64) {
-    match store.ensure(key) {
-        .Some(idx) => {
-            let sp = store.sprites[idx]
-            let sh = sp.h.to_i64()
-            let sw = sp.w.to_i64()
-            let sc = snap_pixel_scale(target_h.to_f64(), sh.to_f64())
-            let dw = (sw.to_f64() * sc).round().to_i64()
-            let dh = (sh.to_f64() * sc).round().to_i64()
-            let dx = cx - dw / 2
-            let dy = cy - dh / 2
-            f.blit_raw(sp.pixels, sp.w, sp.h, dx, dy, false, 255u8, 255u8, 255u8, 255u8)
-            let _ = dw
-        },
-        .None => (),
-    }
-}
-
-/// Static ground decorations (flowers/reeds, plaza rings, bridge rails).
-fn dress_ground(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, cam_x: i64, cam_y: i64) {
-    let w = g.w.to_i64()
-    let h = g.h.to_i64()
-    for ty in 0..h {
-        for tx in 0..w {
-            let c = g.at(tx, ty)
-            let hh = tile_hash(tx, ty)
-            let sx = tx * TILE_PX - cam_x
-            let sy = ty * TILE_PX - cam_y
-            if sx <= -TILE_PX * 3 || sx >= f.w.to_i64() + TILE_PX || sy <= -TILE_PX * 3 || sy >= f.h.to_i64() + TILE_PX { continue }
-            if c == 'U' {
-                // Plaza ring motif around fountain/statue.
-                let px = sx + 16
-                let py = sy + 16
-                let ring_d = col(0x48311B)
-                let ring_l = col(0xB69A62)
-                for r in [73i64, 66, 47] {
-                    // approximate stroke circle with 4 points at cardinal + diagonals
-                    let a = 0i64
-                    while a < 48 {
-                        let ang = a.to_f64() * 0.1309
-                        let ox = (ang.cos() * r.to_f64()).round().to_i64()
-                        let oy = (ang.sin() * r.to_f64()).round().to_i64()
-                        f.blend_px(px + ox, py + oy, ring_d.r, ring_d.g, ring_d.b, 120u8)
-                        f.blend_px(px + ox, py + oy + 1, ring_d.r, ring_d.g, ring_d.b, 120u8)
-                        f.blend_px(px + ox, py + oy, ring_l.r, ring_l.g, ring_l.b, 190u8)
-                        a += 4
-                    }
-                }
-                continue
-            }
-            if c == '=' {
-                let rail = col(0x412A1B)
-                let post = col(0xC78E4D)
-                f.fill_rect_a(sx + 1, sy, 3, 32, rail.r, rail.g, rail.b, 255u8)
-                f.fill_rect_a(sx + 28, sy, 3, 32, rail.r, rail.g, rail.b, 255u8)
-                f.fill_rect_a(sx, sy + 2, 5, 5, post.r, post.g, post.b, 255u8)
-                f.fill_rect_a(sx + 27, sy + 2, 5, 5, post.r, post.g, post.b, 255u8)
-                continue
-            }
-            if c != ',' && c != '.' && c != '~' { continue }
-            let near_water = false
-            if g.base_at(tx + 1, ty) == '~' || g.base_at(tx - 1, ty) == '~' || g.base_at(tx, ty - 1) == '~' || g.base_at(tx, ty + 1) == '~' {
-                near_water = true
-            }
-            let id = "flowers"
-            let size = 10 + hh % 8
-            if near_water && c != '~' && hh % 3 != 0 {
-                id = "reeds"
-                size = 21 + hh % 10
-            } else if c != ',' || hh % 8 != 1 {
-                continue
-            }
-            let key = if id == "reeds" { "props/reeds" } else { "props/flowers" }
-            draw_scaled_prop_center(mut f, mut store, key, sx + 16, sy + 16, size)
-        }
-    }
-}
-
 // snapPixelScale from internal/gfx/render_policy.go
 pub fn snap_pixel_scale(target: f64, src: f64) -> f64 {
     if src <= 0.0 || target <= 0.0 { return 1.0 }
@@ -803,8 +1250,8 @@ pub fn snap_pixel_scale(target: f64, src: f64) -> f64 {
 }
 
 pub fn blend_toward_hex(hex: u32, target_hex: u32, t: f64) -> consolord.render.Rgba {
-    let a = col(hex)
-    let b = col(target_hex)
+    let a = consolord.render.rgb(hex)
+    let b = consolord.render.rgb(target_hex)
     let tt = if t < 0.0 { 0.0 } else if t > 1.0 { 1.0 } else { t }
     consolord.render.Rgba {
         r: (a.r.to_f64() * (1.0 - tt) + b.r.to_f64() * tt).to_u8(),
@@ -814,7 +1261,13 @@ pub fn blend_toward_hex(hex: u32, target_hex: u32, t: f64) -> consolord.render.R
     }
 }
 
-
-
-
-
+// Old procedural detail/dress helpers are superseded by bake_ground_full.
+// Kept as a thin compatibility wrapper for callers of the wave-1 API.
+pub fn render_outdoor_terrain(mut f: consolord.render.Frame, mut store: consolord.render_assets.AssetStore, g: Grid, zone: u32, cave: bool, cam_x: i64, cam_y: i64, anim_frame: i64, dressed: bool) {
+    let city = "" // generic surface
+    let bg = build_world_background(mut store, g, city, zone)
+    blit_world_crop(mut f, bg, cam_x, cam_y)
+    let _ = cave
+    let _ = anim_frame
+    let _ = dressed
+}

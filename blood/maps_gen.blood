@@ -296,3 +296,1165 @@ pub fn city_ids() -> Vec<str> {
     out.push("winchester".clone())
     out
 }
+
+/// Normalized building sprite window/glow anchor (U from left, V from top).
+pub struct WinRect { pub u: f64, pub v: f64, pub w: f64, pub h: f64 }
+
+pub struct BuildingMetaEntry {
+    pub city: str,
+    pub id: str,
+    pub variant: i64,
+    pub target_h: f64,
+    pub door_ax: f64,
+    pub door_ay: f64,
+    pub door_style: str,
+    pub windows: Vec<WinRect>,
+    pub smoke: Vec<WinRect>,
+    pub has_forge: bool,
+    pub forge: WinRect,
+    pub has_sign: bool,
+    pub sign: WinRect,
+}
+
+pub fn building_meta_count() -> u64 { 56u64 }
+
+pub fn building_meta_for(city: str, id: str, variant: i64) -> Option<BuildingMetaEntry> {
+    if city == "alderbury" && id == "chapel" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "chapel".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.558824, w: 0.066406, h: 0.083333 })
+            v.push(WinRect { u: 0.328125, v: 0.573529, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.671875, v: 0.573529, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.296875, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.703125, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.5, v: 0.352941, w: 0.023438, h: 0.029412 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "chapel" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "chapel".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.164062, v: 0.79902, w: 0.023438, h: 0.078431 })
+            v.push(WinRect { u: 0.5, v: 0.637255, w: 0.058594, h: 0.073529 })
+            v.push(WinRect { u: 0.367188, v: 0.651961, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.664062, v: 0.651961, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.320312, v: 0.828431, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.6875, v: 0.828431, w: 0.023438, h: 0.063725 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "cottage" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "cottage".clone(), variant: 0i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.84375, v: 0.852564, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.292969, v: 0.826923, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.675781, v: 0.826923, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.292969, v: 0.634615, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.675781, v: 0.634615, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.5, v: 0.628205, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.390625, v: 0.423077, w: 0.015625, h: 0.038462 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.644531, v: 0.096154, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "cottage" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "cottage".clone(), variant: 1i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.25, v: 0.794872, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.75, v: 0.794872, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.5, v: 0.455128, w: 0.03125, h: 0.070513 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.242188, v: 0.134615, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "dock_warehouse" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "dock_warehouse".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.23125, v: 0.606383, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.74375, v: 0.606383, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.579787, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.3375, v: 0.478723, w: 0.0125, h: 0.026596 })
+            v.push(WinRect { u: 0.66875, v: 0.478723, w: 0.0125, h: 0.026596 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "dock_warehouse" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "dock_warehouse".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.11875, v: 0.765957, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.2625, v: 0.617021, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.76875, v: 0.617021, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.590426, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.3625, v: 0.489362, w: 0.0125, h: 0.026596 })
+            v.push(WinRect { u: 0.69375, v: 0.489362, w: 0.0125, h: 0.026596 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "market" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "market".clone(), variant: 0i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.291667, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.708333, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.5, v: 0.410714, w: 0.013889, h: 0.053571 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "market" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "market".clone(), variant: 1i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.111111, v: 0.758929, w: 0.013889, h: 0.053571 })
+            v.push(WinRect { u: 0.291667, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.708333, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "smithy" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "smithy".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.823529, v: 0.787234, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.272059, v: 0.595745, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.647059, v: 0.595745, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.375, v: 0.414894, w: 0.014706, h: 0.031915 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.194853, v: 0.026596, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "smithy" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "smithy".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.147059, v: 0.75, w: 0.014706, h: 0.031915 })
+            v.push(WinRect { u: 0.294118, v: 0.617021, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.713235, v: 0.617021, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.742647, v: 0.840426, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.409574, w: 0.029412, h: 0.058511 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.757353, v: 0.079787, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.283088, v: 0.101064, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "tavern" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "tavern".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.178571, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.542857, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.710714, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.185714, v: 0.638298, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.546429, v: 0.638298, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.667857, v: 0.638298, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.185714, v: 0.489362, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.425, v: 0.489362, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.546429, v: 0.489362, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.667857, v: 0.489362, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.542857, v: 0.351064, w: 0.014286, h: 0.031915 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.235714, v: 0.047872, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.725, v: 0.090426, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.453571, v: 0.569149, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "alderbury" && id == "tavern" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "tavern".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.15, v: 0.829787, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.282143, v: 0.606383, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.589286, v: 0.606383, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.739286, v: 0.606383, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.503571, v: 0.829787, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.710714, v: 0.829787, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.55, v: 0.388298, w: 0.028571, h: 0.058511 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.325, v: 0.090426, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.764286, v: 0.079787, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.453571, v: 0.75, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "alderbury" && id == "watchtower" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "watchtower".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.5, w: 0.02, h: 0.058824 })
+            v.push(WinRect { u: 0.5, v: 0.676471, w: 0.02, h: 0.058824 })
+            v.push(WinRect { u: 0.5, v: 0.357843, w: 0.026667, h: 0.029412 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "alderbury" && id == "watchtower" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "alderbury".clone(), id: "watchtower".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.78, v: 0.691176, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.78, v: 0.79902, w: 0.026667, h: 0.029412 })
+            v.push(WinRect { u: 0.466667, v: 0.5, w: 0.02, h: 0.058824 })
+            v.push(WinRect { u: 0.466667, v: 0.666667, w: 0.02, h: 0.058824 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "chapel" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "chapel".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.578431, w: 0.066406, h: 0.083333 })
+            v.push(WinRect { u: 0.296875, v: 0.583333, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.703125, v: 0.583333, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.296875, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.703125, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "chapel" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "chapel".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.335938, v: 0.612745, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.664062, v: 0.612745, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.34375, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.65625, v: 0.808824, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.867188, v: 0.79902, w: 0.023438, h: 0.078431 })
+            v.push(WinRect { u: 0.5, v: 0.352941, w: 0.054688, h: 0.068627 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "cottage" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "cottage".clone(), variant: 0i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.382812, v: 0.576923, w: 0.03125, h: 0.070513 })
+            v.push(WinRect { u: 0.617188, v: 0.576923, w: 0.03125, h: 0.070513 })
+            v.push(WinRect { u: 0.351562, v: 0.807692, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.648438, v: 0.807692, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.5, v: 0.570513, w: 0.023438, h: 0.038462 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.585938, v: 0.044872, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "cottage" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "cottage".clone(), variant: 1i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.265625, v: 0.794872, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.734375, v: 0.794872, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.367188, v: 0.75, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.632812, v: 0.75, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.328125, v: 0.442308, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.671875, v: 0.442308, w: 0.039062, h: 0.076923 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.792969, v: 0.108974, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "dock_warehouse" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "dock_warehouse".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.2375, v: 0.617021, w: 0.025, h: 0.058511 })
+            v.push(WinRect { u: 0.7625, v: 0.617021, w: 0.025, h: 0.058511 })
+            v.push(WinRect { u: 0.5, v: 0.590426, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.23125, v: 0.819149, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.76875, v: 0.819149, w: 0.03125, h: 0.06383 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "dock_warehouse" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "dock_warehouse".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.08125, v: 0.771277, w: 0.0125, h: 0.031915 })
+            v.push(WinRect { u: 0.225, v: 0.638298, w: 0.025, h: 0.058511 })
+            v.push(WinRect { u: 0.775, v: 0.638298, w: 0.025, h: 0.058511 })
+            v.push(WinRect { u: 0.225, v: 0.829787, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.775, v: 0.829787, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.325, v: 0.494681, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.675, v: 0.494681, w: 0.03125, h: 0.06383 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "market" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "market".clone(), variant: 0i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.298611, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.701389, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "market" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "market".clone(), variant: 1i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.305556, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.694444, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.333333, v: 0.392857, w: 0.034722, h: 0.107143 })
+            v.push(WinRect { u: 0.666667, v: 0.392857, w: 0.034722, h: 0.107143 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "smithy" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "smithy".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.272059, v: 0.531915, w: 0.029412, h: 0.058511 })
+            v.push(WinRect { u: 0.397059, v: 0.531915, w: 0.029412, h: 0.058511 })
+            v.push(WinRect { u: 0.625, v: 0.531915, w: 0.029412, h: 0.058511 })
+            v.push(WinRect { u: 0.742647, v: 0.531915, w: 0.029412, h: 0.058511 })
+            v.push(WinRect { u: 0.257353, v: 0.691489, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.360294, v: 0.691489, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.639706, v: 0.691489, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.742647, v: 0.691489, w: 0.036765, h: 0.06383 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.569853, v: 0.015957, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "smithy" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "smithy".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.264706, v: 0.62766, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.382353, v: 0.62766, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.617647, v: 0.62766, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.735294, v: 0.62766, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.757353, v: 0.829787, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.352941, v: 0.430851, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.647059, v: 0.430851, w: 0.036765, h: 0.06383 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.235294, v: 0.058511, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "tavern" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "tavern".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.228571, v: 0.478723, w: 0.028571, h: 0.058511 })
+            v.push(WinRect { u: 0.392857, v: 0.478723, w: 0.028571, h: 0.058511 })
+            v.push(WinRect { u: 0.607143, v: 0.478723, w: 0.028571, h: 0.058511 })
+            v.push(WinRect { u: 0.757143, v: 0.478723, w: 0.028571, h: 0.058511 })
+            v.push(WinRect { u: 0.221429, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.428571, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.614286, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.764286, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.189286, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.528571, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.7, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.317857, v: 0.037234, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.75, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "bruges" && id == "tavern" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "tavern".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.3, v: 0.648936, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.428571, v: 0.648936, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.614286, v: 0.648936, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.771429, v: 0.648936, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.507143, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.671429, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.828571, v: 0.845745, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.292857, v: 0.420213, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.420213, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.707143, v: 0.420213, w: 0.035714, h: 0.06383 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.267857, v: 0.047872, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.746429, v: 0.069149, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.75, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "bruges" && id == "watchtower" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "watchtower".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.490196, w: 0.02, h: 0.058824 })
+            v.push(WinRect { u: 0.5, v: 0.666667, w: 0.02, h: 0.058824 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "bruges" && id == "watchtower" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "bruges".clone(), id: "watchtower".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.495098, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.5, v: 0.661765, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.5, v: 0.264706, w: 0.026667, h: 0.029412 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "chapel" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "chapel".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.647059, w: 0.050781, h: 0.063725 })
+            v.push(WinRect { u: 0.328125, v: 0.789216, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.765625, v: 0.789216, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.3125, v: 0.632353, w: 0.023438, h: 0.029412 })
+            v.push(WinRect { u: 0.6875, v: 0.632353, w: 0.023438, h: 0.029412 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "chapel" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "chapel".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.617647, w: 0.054688, h: 0.068627 })
+            v.push(WinRect { u: 0.320312, v: 0.602941, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.679688, v: 0.602941, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.320312, v: 0.79902, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.679688, v: 0.79902, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.847656, v: 0.808824, w: 0.023438, h: 0.078431 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "cottage" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "cottage".clone(), variant: 0i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.226562, v: 0.891026, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.351562, v: 0.820513, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.671875, v: 0.820513, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.351562, v: 0.673077, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.671875, v: 0.673077, w: 0.015625, h: 0.038462 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.605469, v: 0.057692, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "cottage" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "cottage".clone(), variant: 1i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.828125, v: 0.846154, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.28125, v: 0.807692, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.675781, v: 0.807692, w: 0.039062, h: 0.076923 })
+            v.push(WinRect { u: 0.28125, v: 0.660256, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.675781, v: 0.660256, w: 0.015625, h: 0.038462 })
+            v.push(WinRect { u: 0.640625, v: 0.49359, w: 0.03125, h: 0.070513 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.257812, v: 0.096154, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "dock_warehouse" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "dock_warehouse".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.24375, v: 0.617021, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.75625, v: 0.617021, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.590426, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.36875, v: 0.489362, w: 0.0125, h: 0.026596 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "dock_warehouse" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "dock_warehouse".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.10625, v: 0.760638, w: 0.0125, h: 0.031915 })
+            v.push(WinRect { u: 0.2625, v: 0.62766, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.775, v: 0.62766, w: 0.03125, h: 0.06383 })
+            v.push(WinRect { u: 0.5, v: 0.601064, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.35, v: 0.5, w: 0.0125, h: 0.026596 })
+            v.push(WinRect { u: 0.68125, v: 0.5, w: 0.0125, h: 0.026596 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "market" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "market".clone(), variant: 0i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.298611, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.701389, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "market" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "market".clone(), variant: 1i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.100694, v: 0.776786, w: 0.013889, h: 0.053571 })
+            v.push(WinRect { u: 0.319444, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.680556, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "smithy" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "smithy".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.838235, v: 0.75, w: 0.014706, h: 0.031915 })
+            v.push(WinRect { u: 0.272059, v: 0.579787, w: 0.014706, h: 0.031915 })
+            v.push(WinRect { u: 0.647059, v: 0.579787, w: 0.014706, h: 0.031915 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.205882, v: 0.015957, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "smithy" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "smithy".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.147059, v: 0.765957, w: 0.036765, h: 0.06383 })
+            v.push(WinRect { u: 0.301471, v: 0.601064, w: 0.014706, h: 0.031915 })
+            v.push(WinRect { u: 0.713235, v: 0.601064, w: 0.014706, h: 0.031915 })
+            v.push(WinRect { u: 0.727941, v: 0.819149, w: 0.036765, h: 0.06383 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.665441, v: 0.026596, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "tavern" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "tavern".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.889286, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.185714, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.514286, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.7, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.167857, v: 0.601064, w: 0.014286, h: 0.031915 })
+            v.push(WinRect { u: 0.407143, v: 0.606383, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.646429, v: 0.606383, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.760714, v: 0.601064, w: 0.014286, h: 0.031915 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.546429, v: 0.047872, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.75, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "eisenberg" && id == "tavern" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "tavern".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.15, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.278571, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.396429, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.639286, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.771429, v: 0.659574, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.521429, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.707143, v: 0.840426, w: 0.035714, h: 0.06383 })
+            v.push(WinRect { u: 0.457143, v: 0.462766, w: 0.028571, h: 0.058511 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.314286, v: 0.069149, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.739286, v: 0.090426, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.760638, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "eisenberg" && id == "watchtower" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "watchtower".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.504902, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.5, v: 0.681373, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.5, v: 0.357843, w: 0.026667, h: 0.029412 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "eisenberg" && id == "watchtower" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "eisenberg".clone(), id: "watchtower".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.593137, w: 0.02, h: 0.04902 })
+            v.push(WinRect { u: 0.426667, v: 0.382353, w: 0.066667, h: 0.058824 })
+            v.push(WinRect { u: 0.586667, v: 0.382353, w: 0.066667, h: 0.058824 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "chapel" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "chapel".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.573529, w: 0.066406, h: 0.083333 })
+            v.push(WinRect { u: 0.3125, v: 0.573529, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.6875, v: 0.573529, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.320312, v: 0.79902, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.679688, v: 0.79902, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.5, v: 0.308824, w: 0.023438, h: 0.063725 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "chapel" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "chapel".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.848039, door_style: "chapel".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.171875, v: 0.779412, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.289062, v: 0.779412, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.710938, v: 0.779412, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.828125, v: 0.779412, w: 0.023438, h: 0.063725 })
+            v.push(WinRect { u: 0.21875, v: 0.671569, w: 0.023438, h: 0.029412 })
+            v.push(WinRect { u: 0.78125, v: 0.671569, w: 0.023438, h: 0.029412 })
+            v.push(WinRect { u: 0.5, v: 0.607843, w: 0.0625, h: 0.078431 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "cottage" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "cottage".clone(), variant: 0i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.359375, v: 0.775641, w: 0.023438, h: 0.083333 })
+            v.push(WinRect { u: 0.640625, v: 0.775641, w: 0.023438, h: 0.083333 })
+            v.push(WinRect { u: 0.359375, v: 0.583333, w: 0.023438, h: 0.038462 })
+            v.push(WinRect { u: 0.640625, v: 0.583333, w: 0.023438, h: 0.038462 })
+            v.push(WinRect { u: 0.5, v: 0.410256, w: 0.023438, h: 0.083333 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.4375, v: 0.070513, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "cottage" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "cottage".clone(), variant: 1i64,
+            target_h: 156.0, door_ax: 0.5, door_ay: 0.807692, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.28125, v: 0.814103, w: 0.023438, h: 0.083333 })
+            v.push(WinRect { u: 0.71875, v: 0.814103, w: 0.023438, h: 0.083333 })
+            v.push(WinRect { u: 0.242188, v: 0.660256, w: 0.023438, h: 0.038462 })
+            v.push(WinRect { u: 0.734375, v: 0.660256, w: 0.023438, h: 0.038462 })
+            v.push(WinRect { u: 0.351562, v: 0.461538, w: 0.023438, h: 0.083333 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.714844, v: 0.057692, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "dock_warehouse" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "dock_warehouse".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.23125, v: 0.643617, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.23125, v: 0.835106, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.76875, v: 0.643617, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.76875, v: 0.835106, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.5, v: 0.611702, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.3125, v: 0.446809, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.6875, v: 0.446809, w: 0.01875, h: 0.069149 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "dock_warehouse" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "dock_warehouse".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.840426, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.25625, v: 0.654255, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.25625, v: 0.835106, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.74375, v: 0.654255, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.74375, v: 0.835106, w: 0.01875, h: 0.069149 })
+            v.push(WinRect { u: 0.5, v: 0.611702, w: 0.01875, h: 0.031915 })
+            v.push(WinRect { u: 0.5, v: 0.478723, w: 0.01875, h: 0.069149 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "market" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "market".clone(), variant: 0i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.305556, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.694444, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.5, v: 0.357143, w: 0.020833, h: 0.116071 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "market" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "market".clone(), variant: 1i64,
+            target_h: 112.0, door_ax: 0.5, door_ay: 0.732143, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.298611, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.701389, v: 0.616071, w: 0.020833, h: 0.053571 })
+            v.push(WinRect { u: 0.305556, v: 0.375, w: 0.020833, h: 0.116071 })
+            v.push(WinRect { u: 0.694444, v: 0.375, w: 0.020833, h: 0.116071 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "smithy" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "smithy".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.691176, v: 0.781915, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.308824, v: 0.62234, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.691176, v: 0.62234, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.5, v: 0.393617, w: 0.022059, h: 0.069149 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.408088, v: 0.026596, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "smithy" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "smithy".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.5, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.893382, v: 0.792553, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.205882, v: 0.611702, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.205882, v: 0.835106, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.75, v: 0.611702, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.75, v: 0.835106, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.191176, v: 0.728723, w: 0.022059, h: 0.031915 })
+            v.push(WinRect { u: 0.794118, v: 0.728723, w: 0.022059, h: 0.031915 })
+            v.push(WinRect { u: 0.338235, v: 0.404255, w: 0.022059, h: 0.069149 })
+            v.push(WinRect { u: 0.647059, v: 0.404255, w: 0.022059, h: 0.069149 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.764706, v: 0.047872, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: true, forge: WinRect { u: 0.301471, v: 0.87766, w: 0.095588, h: 0.074468 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "tavern" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "tavern".clone(), variant: 0i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.192857, v: 0.547872, w: 0.021429, h: 0.031915 })
+            v.push(WinRect { u: 0.385714, v: 0.547872, w: 0.021429, h: 0.031915 })
+            v.push(WinRect { u: 0.642857, v: 0.547872, w: 0.021429, h: 0.031915 })
+            v.push(WinRect { u: 0.771429, v: 0.547872, w: 0.021429, h: 0.031915 })
+            v.push(WinRect { u: 0.192857, v: 0.664894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.471429, v: 0.664894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.6, v: 0.664894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.728571, v: 0.664894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.517857, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.657143, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.785714, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.514286, v: 0.37234, w: 0.021429, h: 0.069149 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.260714, v: 0.047872, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.742857, v: 0.090426, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.835106, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "winchester" && id == "tavern" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "tavern".clone(), variant: 1i64,
+            target_h: 188.0, door_ax: 0.325, door_ay: 0.829787, door_style: "tavern".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.171429, v: 0.654255, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.507143, v: 0.654255, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.642857, v: 0.654255, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.171429, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.507143, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.642857, v: 0.845745, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.271429, v: 0.414894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.592857, v: 0.414894, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.757143, v: 0.558511, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.907143, v: 0.558511, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.757143, v: 0.824468, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.907143, v: 0.824468, w: 0.021429, h: 0.069149 })
+            v.push(WinRect { u: 0.832143, v: 0.329787, w: 0.039286, h: 0.058511 })
+            v
+        },
+            smoke: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.2, v: 0.058511, w: 0.0, h: 0.0 })
+            v.push(WinRect { u: 0.882143, v: 0.090426, w: 0.0, h: 0.0 })
+            v
+        },
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: true, sign: WinRect { u: 0.45, v: 0.75, w: 0.05, h: 0.058511 },
+        })
+    }
+    if city == "winchester" && id == "watchtower" && variant == 0i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "watchtower".clone(), variant: 0i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.421569, w: 0.053333, h: 0.039216 })
+            v.push(WinRect { u: 0.5, v: 0.544118, w: 0.04, h: 0.078431 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    if city == "winchester" && id == "watchtower" && variant == 1i64 {
+        return Option.Some(BuildingMetaEntry {
+            city: "winchester".clone(), id: "watchtower".clone(), variant: 1i64,
+            target_h: 204.0, door_ax: 0.5, door_ay: 0.852941, door_style: "arch".clone(),
+            windows: {
+            let v: Vec<WinRect> = Vec.new()
+            v.push(WinRect { u: 0.5, v: 0.612745, w: 0.04, h: 0.063725 })
+            v.push(WinRect { u: 0.5, v: 0.681373, w: 0.04, h: 0.029412 })
+            v.push(WinRect { u: 0.5, v: 0.397059, w: 0.04, h: 0.078431 })
+            v
+        },
+            smoke: Vec.new(),
+            has_forge: false, forge: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+            has_sign: false, sign: WinRect { u: 0.0, v: 0.0, w: 0.0, h: 0.0 },
+        })
+    }
+    Option.None
+}

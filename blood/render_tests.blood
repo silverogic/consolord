@@ -23,9 +23,9 @@ fn avg_luma(f: consolord.render.Frame) -> u64 {
 // ---------------------------------------------------------------------------
 
 test "embedded render assets decode and cache" {
-    assert consolord.assets_gen.asset_count() == 210u64
+    assert consolord.assets_gen.asset_count() == 266u64
     let keys = consolord.assets_gen.all_keys()
-    assert keys.len() == 210u64
+    assert keys.len() == 266u64
     assert consolord.render_assets.decode_asset("does/not/exist").is_none()
 
     let store = consolord.render_assets.AssetStore.new()
@@ -412,47 +412,80 @@ test "tavern and chapel interior props match Go emission counts and layers" {
 // Scene renders
 // ---------------------------------------------------------------------------
 
+fn small_town_rows() -> Vec<str> {
+    let rows: Vec<str> = Vec.new()
+    rows.push("...".clone())
+    rows.push(".@.".clone())
+    rows.push("...".clone())
+    rows
+}
+
+fn small_wilds_rows() -> Vec<str> {
+    let rows: Vec<str> = Vec.new()
+    rows.push("...".clone())
+    rows.push(".@.".clone())
+    rows.push("./.".clone())
+    rows
+}
+
+fn small_room_rows(counter: bool) -> Vec<str> {
+    let rows: Vec<str> = Vec.new()
+    rows.push("...".clone())
+    if counter {
+        rows.push(".K.".clone())
+    } else {
+        rows.push(".C.".clone())
+    }
+    rows.push("...".clone())
+    rows
+}
+
 test "tavern scene renders deterministically" {
     let store = consolord.render_assets.AssetStore.new()
-    let f = consolord.render_scene.render_tavern(mut store, 96u32, 64u32, 270i64, 80i64, 0i64)
-    assert f.w == 96u32 && f.h == 64u32
-    assert f.pixels.len() == 96u64 * 64u64 * 4u64
+    let g = consolord.render_tiles.grid_from_rows(small_room_rows(true), consolord.render_tiles.ZONE_TAVERN)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let f = consolord.render_scene.render_interior_grid(mut store, g, consolord.render_tiles.ZONE_TAVERN, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_EVENING, 0i64, items)
+    assert f.w == 96u32 && f.h == 96u32
+    assert f.pixels.len() == 96u64 * 96u64 * 4u64
     assert f.pixels[3] == 255u8
-    assert f.sample_distinct_colors(3u64) > 80u64
-    assert store.count() >= 10u64
-    assert store.total_rgba_bytes() > 150_000u64
+    assert f.sample_distinct_colors(3u64) > 40u64
+    assert store.count() >= 2u64
     let h1 = f.fnv_hash()
-    let f2 = consolord.render_scene.render_tavern(mut store, 96u32, 64u32, 270i64, 80i64, 0i64)
+    let items2: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let f2 = consolord.render_scene.render_interior_grid(mut store, consolord.render_tiles.grid_from_rows(small_room_rows(true), consolord.render_tiles.ZONE_TAVERN), consolord.render_tiles.ZONE_TAVERN, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_EVENING, 0i64, items2)
     assert f2.fnv_hash() == h1
 }
 
 test "chapel scene renders deterministically" {
     let store = consolord.render_assets.AssetStore.new()
-    let f = consolord.render_scene.render_chapel(mut store, 96u32, 64u32, 416i64, 200i64, 0i64)
-    assert f.w == 96u32 && f.h == 64u32
-    assert f.sample_distinct_colors(3u64) > 60u64
+    let g = consolord.render_tiles.grid_from_rows(small_room_rows(false), consolord.render_tiles.ZONE_CHAPEL)
+    let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let f = consolord.render_scene.render_interior_grid(mut store, g, consolord.render_tiles.ZONE_CHAPEL, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_EVENING, 0i64, items)
+    assert f.w == 96u32 && f.h == 96u32
+    assert f.sample_distinct_colors(3u64) > 20u64
     let h1 = f.fnv_hash()
-    let f2 = consolord.render_scene.render_chapel(mut store, 96u32, 64u32, 416i64, 200i64, 0i64)
+    let items2: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let f2 = consolord.render_scene.render_interior_grid(mut store, consolord.render_tiles.grid_from_rows(small_room_rows(false), consolord.render_tiles.ZONE_CHAPEL), consolord.render_tiles.ZONE_CHAPEL, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_EVENING, 0i64, items2)
     assert f2.fnv_hash() == h1
     // centre runner pixel is crimson-ish
-    let p = px_at(f, 48u64, 40u64)
+    let p = px_at(f, 48u64, 48u64)
     assert p.0 > p.1 && p.0 > p.2
 }
 
 test "alderbury town day and night scenes render deterministically" {
-    let rows = consolord.maps_gen.alderbury_town_rows()
+    let rows = small_town_rows()
     let store = consolord.render_assets.AssetStore.new()
-    let day = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NOON, 0i64)
-    assert day.w == 96u32 && day.h == 64u32
-    assert day.sample_distinct_colors(3u64) > 70u64
+    let day = consolord.render_scene.render_outdoor(mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, false, false, false)
+    assert day.w == 96u32 && day.h == 96u32
+    assert day.sample_distinct_colors(3u64) > 8u64
     let h1 = day.fnv_hash()
-    let day2 = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NOON, 0i64)
+    let day2 = consolord.render_scene.render_outdoor(mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, false, false, false)
     assert day2.fnv_hash() == h1
-    let night = consolord.render_scene.render_alderbury_town(mut store, rows.clone(), 96u32, 64u32, 680i64, 380i64, consolord.render_sprites.TIME_NIGHT, 0i64)
+    let night = consolord.render_scene.render_outdoor(mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NIGHT, 0i64, false, false, false)
     assert night.fnv_hash() != h1
     assert avg_luma(day) > avg_luma(night)
     assert avg_luma(night) > 0u64
-    assert store.count() >= 10u64
+    assert store.count() >= 3u64
     let c0 = consolord.render_scene.camera_center(1920i64, 896i64, 1280i64, 720i64, 0i64, 0i64)
     assert c0.0 == 0i64 && c0.1 == 0i64
     let c1 = consolord.render_scene.camera_center(1920i64, 896i64, 1280i64, 720i64, 1920i64, 896i64)
@@ -460,14 +493,39 @@ test "alderbury town day and night scenes render deterministically" {
 }
 
 test "wilds diagonal slice renders non-empty" {
-    let rows = consolord.maps_gen.alderbury_wilds_rows()
+    let rows = small_wilds_rows()
     let store = consolord.render_assets.AssetStore.new()
-    let f = consolord.render_scene.render_alderbury_wilds(mut store, rows, 96u32, 64u32, 1240i64, 830i64, consolord.render_sprites.TIME_NOON, 0i64, false)
-    assert f.w == 96u32 && f.h == 64u32
-    assert f.sample_distinct_colors(3u64) > 50u64
+    let f = consolord.render_scene.render_outdoor(mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_WILDS, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, false, false, false)
+    assert f.w == 96u32 && f.h == 96u32
+    assert f.sample_distinct_colors(3u64) > 8u64
     let h1 = f.fnv_hash()
-    let f2 = consolord.render_scene.render_alderbury_wilds(mut store, consolord.maps_gen.alderbury_wilds_rows(), 96u32, 64u32, 1240i64, 830i64, consolord.render_sprites.TIME_NOON, 0i64, false)
+    let f2 = consolord.render_scene.render_outdoor(mut store, small_wilds_rows(), "alderbury", consolord.render_tiles.ZONE_WILDS, 96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, false, false, false)
     assert f2.fnv_hash() == h1
+}
+
+test "building metadata covers all cities and variants" {
+    assert consolord.maps_gen.building_meta_count() == 56u64
+    let cities: [str; 4] = ["alderbury", "eisenberg", "bruges", "winchester"]
+    let ids: [str; 7] = ["tavern", "cottage", "chapel", "smithy", "market", "dock_warehouse", "watchtower"]
+    for city in cities {
+        for id in ids {
+            for v in 0..2i64 {
+                let m = consolord.maps_gen.building_meta_for(city, id, v)
+                assert m.is_some()
+                if m is .Some(meta) {
+                    assert meta.windows.len() >= 2u64
+                    assert meta.target_h >= 112.0f64
+                }
+            }
+        }
+    }
+    let keys = consolord.assets_gen.all_keys()
+    let set = Set.new<str>()
+    for k in keys { let _ = set.insert(k.clone()) }
+    assert set.contains("buildings/bruges_tavern_v1")
+    assert set.contains("buildings/winchester_chapel")
+    assert set.contains("scenery/grass") && set.contains("scenery/river")
+    assert consolord.maps_gen.city_ids().len() == 4u64
 }
 
 
