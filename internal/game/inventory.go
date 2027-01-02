@@ -151,6 +151,23 @@ func (e *Engine) syncAppearanceSlot(slot EquipSlot) {
 	}
 }
 
+// SyncHeadSlotFromAvatar aligns Player.HeadID with the avatar's chosen headgear part
+// so the equipment slot, stat bonuses, and paper-doll layer never disagree.
+// Hair styles and "none" clear the slot; headgear without a catalog item keeps the current slot.
+func (e *Engine) SyncHeadSlotFromAvatar() {
+	part := e.Player.Avatar.Headgear
+	if part == "" || part == "none" {
+		e.Player.HeadID = ""
+		return
+	}
+	for _, it := range e.Cat.Items {
+		if it.Type == data.ItemHead && it.AvatarPart == part {
+			e.Player.HeadID = it.ID
+			return
+		}
+	}
+}
+
 // SyncAvatarFromEquipment updates Player.Avatar visual layers (Head, Outfit, Weapon, Back)
 // to reflect all currently equipped wearable items in real time.
 func (e *Engine) SyncAvatarFromEquipment() {

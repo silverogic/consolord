@@ -92,7 +92,6 @@ type App struct {
 	creating     bool
 	nameBuf      string
 	classCursor  int
-	drawWeapon   bool
 	stylist      styling
 
 	createErr     string
@@ -371,6 +370,7 @@ func (a *App) updateCreation() error {
 			return nil
 		}
 		eng.Player.Avatar = a.createdAvatar(cls.ID)
+		eng.SyncHeadSlotFromAvatar()
 		a.engine = eng
 		a.playerMotion.Trigger(MotionIdle, 0, 0)
 		a.playerMotion.SetFacing(DirRight)
@@ -481,10 +481,6 @@ func (a *App) updateGame() error {
 				a.queuedMotion = MotionIdle
 				return nil
 			}
-		}
-		if inpututil.IsKeyJustPressed(ebiten.KeyV) {
-			a.drawWeapon = !a.drawWeapon
-			return nil
 		}
 		// [I] opens Equipment & Inventory Fitting Room
 		if inpututil.IsKeyJustPressed(ebiten.KeyI) {
@@ -1142,9 +1138,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Add player via unified CharacterRenderer + MotionController interface
 	if pr := a.playerRenderer(); pr != nil {
-		if r, ok := pr.(*PaperDollRenderer); ok && !a.drawWeapon && e.Zone == game.ZoneTown {
-			r.Spec.Weapon = ""
-		}
 		if pSp := pr.Render(pPose); pSp != nil {
 			pWorldFootX := float64(e.Map.PlayerX*ui.TileSize+4) + pPose.OffsetX
 			pWorldFootY := float64(e.Map.PlayerY*ui.TileSize+7) + pPose.OffsetY

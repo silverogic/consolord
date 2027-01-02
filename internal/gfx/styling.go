@@ -20,7 +20,7 @@ var appearanceChoices = []choice{
 	{"수염", "Beard", []string{"none", "mustache", "short", "sideburns", "full", "long"}, []string{"없음", "콧수염", "짧은 턱수염", "구레나룻", "풍성한 수염", "긴 수염"}},
 	{"수염색", "Beard tint", []string{"match", "silver", "black", "brown", "blonde", "auburn"}, []string{"머리색과 동일", "은색", "검정", "갈색", "금색", "적갈색"}},
 	{"안경", "Eyewear", []string{"none", "spectacles"}, []string{"없음", "둥근 안경"}},
-	{"머리", "Hair", []string{"short_cut", "long_wave", "ponytail", "parted", "curly", "bald"}, []string{"짧은 머리", "긴 웨이브", "묶은 머리", "가르마", "곱슬머리", "삭발"}},
+	{"머리", "Hair", []string{"short_spiky", "long_wavy", "curly_messy", "slicked_back", "bald"}, []string{"뾰족한 짧은 머리", "긴 웨이브", "곱슬머리", "올백", "삭발"}},
 	{"머리색", "Hair tint", customHairCols, []string{"갈색", "검정", "금색", "은색", "적갈색"}},
 	{"피부", "Skin", customSkins, []string{"기본", "밝은 피부", "구릿빛", "짙은 피부"}},
 	{"표정", "Expression", customFaces, []string{"평온", "결의", "미소"}},

@@ -414,8 +414,14 @@ func TestSixSlotEquipmentAndLiveAvatarSync(t *testing.T) {
 	if eng.Player.HeadID != "straw_hat_gear" || eng.Player.Avatar.Head != "straw_hat" {
 		t.Fatalf("expected head slot & avatar synced to straw_hat, got headID=%q avatar.Head=%q", eng.Player.HeadID, eng.Player.Avatar.Head)
 	}
-	if eng.PlayerDEF() != baseDEF+1 {
-		t.Fatalf("expected DEF +1 from straw_hat_gear, got %d (base %d)", eng.PlayerDEF(), baseDEF)
+	// Equipping straw_hat_gear swaps out the class-default iron_helm_gear (DEF 5 -> 1)
+	helmDEF := eng.Cat.ItemByID["iron_helm_gear"].DEF
+	hatDEF := eng.Cat.ItemByID["straw_hat_gear"].DEF
+	if eng.PlayerDEF() != baseDEF-helmDEF+hatDEF {
+		t.Fatalf("expected DEF %+d from helm->hat swap, got %d (base %d)", hatDEF-helmDEF, eng.PlayerDEF(), baseDEF)
+	}
+	if eng.Player.Inventory["iron_helm_gear"] != 1 {
+		t.Fatalf("expected previous iron_helm_gear returned to inventory, got %d", eng.Player.Inventory["iron_helm_gear"])
 	}
 
 	if !eng.EquipFromInventory("traveler_pack") {

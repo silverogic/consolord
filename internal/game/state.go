@@ -234,6 +234,7 @@ func NewEngine(cat *data.Catalog, bundle *i18n.Bundle, name, classID string, see
 			Stats:      cls.Stats,
 			WeaponID:   cls.StartWeapon,
 			ArmorID:    cls.StartArmor,
+			HeadID:     cls.StartHead,
 			Inventory: map[string]int{
 				"rye_bread":          2,
 				"healing_potion":     1,

@@ -19,6 +19,7 @@
     cha: 6
   start_weapon: ""
   start_armor: ""
+  start_head: ""
   skill:
     id: basic_strike
     name:
@@ -51,6 +52,7 @@
     cha: 5
   start_weapon: iron_sword
   start_armor: chainmail
+  start_head: iron_helm_gear
   skill:
     id: shield_bash
     name:
@@ -84,6 +86,7 @@
     cha: 10
   start_weapon: iron_dagger
   start_armor: leather_vest
+  start_head: tricorn_hat_gear
   skill:
     id: coin_toss
     name:
@@ -117,6 +120,7 @@
     cha: 5
   start_weapon: oak_bow
   start_armor: leather_vest
+  start_head: ranger_hood_gear
   skill:
     id: aimed_shot
     name:
@@ -150,6 +154,7 @@
     cha: 7
   start_weapon: apprentice_staff
   start_armor: cloth_robe
+  start_head: wizard_hat_gear
   skill:
     id: fireball
     name:

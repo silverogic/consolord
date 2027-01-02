@@ -63,6 +63,11 @@ func (e *Engine) LoadFromFile(path string) error {
 	if e.Player.Inventory == nil {
 		e.Player.Inventory = make(map[string]int)
 	}
+	// Older saves predate per-class headgear: restore the class default head item
+	// so signature helmets/hoods keep rendering after load.
+	if e.Player.HeadID == "" {
+		e.Player.HeadID = e.CurrentClass().StartHead
+	}
 	e.Day = snap.Day
 	e.Time = snap.Time
 	e.CityID = migrateLegacyCityID(snap.CityID)

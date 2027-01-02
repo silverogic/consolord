@@ -60,6 +60,7 @@ type ClassDef struct {
 	Stats        Stats         `yaml:"stats"`
 	StartWeapon  string        `yaml:"start_weapon"`
 	StartArmor   string        `yaml:"start_armor"`
+	StartHead    string        `yaml:"start_head"`
 	Skill        SkillDef      `yaml:"skill"`
 }
 

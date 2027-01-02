@@ -332,7 +332,7 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	// 5. Procedural Hair + Silhouette-distinct Headgear wrapped around 2.7-head cranium
 	baseHairStyle := spec.HairStyle
 	if baseHairStyle == "" || baseHairStyle == "bald" {
-		baseHairStyle = "short_cut"
+		baseHairStyle = "short_spiky"
 	}
 	if headWear.Mode == WearModeCap {
 		if spec.HairStyle != "bald" {

@@ -225,7 +225,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 
 	sheet4 := buildCompactGridSheet(
 		"HAIR, BEARD, HAT & 4-DIR MATRIX (240PX CARD/INV)",
-		"SHORT / LONG_WAVE / PONYTAIL / CURLY / BEARDS / SPECTACLES / HAT CLIP",
+		"SHORT_SPIKY / LONG_WAVY / CURLY_MESSY / SLICKED_BACK / BEARDS / SPEC / HAT CLIP",
 		4, 1, hairItems, report.Summary.ReferenceFootY160,
 	)
 	if err := savePNG(pngPaths[3], sheet4); err != nil {
