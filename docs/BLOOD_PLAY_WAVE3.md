@@ -218,4 +218,10 @@ node blood/web/tools/proof_integrate.mjs --out proof/blood-integrate
     `blood/web/host.js`, `blood/web/index.html`, `blood/web/README.md`.
 - **건드리지 않은 파일**: Go 코드/테스트, `char_core/body_pose/motion/render_char/render_scene/
   render_sprites/render_tiles/sprite_entities/assets/**`.
+- 본 브랜치는 `e380cf8`에서 분기했고, 작업 중 `main`은 다른 워커들의 wave3A(장비/NPC)/wave3B(월드/렌더) 머지로
+  `13c3a71`까지 전진했다. `e380cf8..main`에서 우리 소유 파일과 겹치는 곳은 `blood/main.blood` 하나뿐이다
+  (다른 워커가 증명 CLI 분기를 추가). 최종 통합 시 `main.blood`의 양쪽 인자 파싱/분기만 합치면 되고,
+  `ui_screens`/`ui_anim`/`audio`/`web`/`data_source`는 충돌 없이 합쳐질 수 있다. 단 main의 wave3B가
+  `render_scene`/`render_sprites`/`char_*`를 갱신하면 본 워크의 오버레이 호출(액터/몬스터/문)을 그 위에서
+  한 번 더 시각 확인하는 것이 좋다.
 - 커밋은 데이터/아틀라스, 게임플레이/영속화/오디오/UI, 증명/문서 3개 논리 커밋으로 분리했다.
