@@ -36,10 +36,11 @@ type WindowPoint struct {
 var buildingMetaTable = map[string]BuildingMeta{
 	"tavern": {
 		ID: "tavern",
-		// Doorway centre measured at x=52 of 160px; keep 0.325.
-		DoorAnchorX: 0.325, DoorAnchorY: 0.75, DoorStyle: DoorStyleTavern,
+		// P1 redraw (280x208): arched oak doorway centre painted at x=91 -> 91/280 = 0.325;
+		// opening centre y=165 -> 165/208 = 0.793.
+		DoorAnchorX: 0.325, DoorAnchorY: 0.793, DoorStyle: DoorStyleTavern,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.33, 0.48}, {0.75, 0.47}, {0.74, 0.22}},
+		WindowPoints: []WindowPoint{{0.186, 0.409}, {0.636, 0.409}, {0.196, 0.591}, {0.625, 0.591}, {0.643, 0.813}},
 	},
 	"chapel": {
 		ID: "chapel",
@@ -50,10 +51,11 @@ var buildingMetaTable = map[string]BuildingMeta{
 	},
 	"cottage": {
 		ID: "cottage",
-		// Centre opening measured at x=[58..101] of 160px -> centre 0.497.
-		DoorAnchorX: 0.497, DoorAnchorY: 0.76, DoorStyle: DoorStyleArch,
+		// P1 redraw (256x176): arched stone doorway centre painted at x=128 -> 0.5;
+		// opening centre y=144 -> 144/176 = 0.818.
+		DoorAnchorX: 0.5, DoorAnchorY: 0.818, DoorStyle: DoorStyleArch,
 		FootprintW: 5, FootprintD: 3,
-		WindowPoints: []WindowPoint{{0.22, 0.26}, {0.78, 0.26}},
+		WindowPoints: []WindowPoint{{0.258, 0.608}, {0.742, 0.608}, {0.238, 0.784}, {0.760, 0.784}},
 	},
 	"smithy": {
 		ID: "smithy",

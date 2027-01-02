@@ -81,6 +81,8 @@ func hdBuildingHeight(id string) float64 {
 
 func main() {
 	shadow := flag.Bool("shadow", false, "also render the time-of-day shadow sheet (opens a brief Ebiten preview window)")
+	regen := flag.Bool("buildings", false, "regenerate procedural building sprites into internal/gfx/assets/sprites/buildings/")
+	before := flag.String("bcompare", "", "directory with 'before' building PNGs; renders <out>/buildings_p1_compare.png")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -89,6 +91,19 @@ func main() {
 	}
 	if err := os.MkdirAll(outDir, 0o755); err != nil {
 		panic(err)
+	}
+	if *regen {
+		for _, id := range gfx.BuildingArtIDs() {
+			im := gfx.RenderBuildingArt(id)
+			if im == nil {
+				continue
+			}
+			p := filepath.Join("internal/gfx/assets/sprites/buildings", id+".png")
+			savePNG(p, im)
+		}
+	}
+	if *before != "" {
+		renderBuildingCompare(filepath.Join(outDir, "buildings_p1_compare.png"), *before)
 	}
 	if *shadow {
 		assets, err := gfx.LoadAssets()
@@ -254,6 +269,135 @@ func main() {
 	blit(sheet, tavern, pad, pad)
 	blit(sheet, chapel, pad+tavern.Bounds().Dx()+pad, pad)
 	savePNG(filepath.Join(outDir, "interiors.png"), sheet)
+}
+
+// drawBldCell renders one building variant (sprite + baked ground shadow +
+// door-anchor guide + optional closed HD door FX) into dst at column ox.
+// axPos is the screen x where the metadata door anchor lands; the cell must
+// be at least scaledW+90 wide. Returns nothing.
+func drawBldCell(dst *image.RGBA, ox, groundY int, sp *image.RGBA, id string, doorFX bool, cobble *image.RGBA, cellW int) {
+	meta, _ := gfx.BuildingMetaFor(id)
+	ax := meta.DoorAnchorX
+	sc := hdBuildingHeight(id) / float64(sp.Bounds().Dy())
+	sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
+	scaledW := sw * sc
+	// Anchor the door point so the sprite is centred inside the cell.
+	axPos := float64(ox) + float64(cellW)/2 + (ax-0.5)*scaledW
+	footX := axPos
+
+	// Ground strip.
+	for y := groundY - 20; y < groundY+40 && y < dst.Bounds().Dy(); y++ {
+		for x := ox; x < ox+cellW && x < dst.Bounds().Dx(); x++ {
+			if y >= 0 {
+				dst.Set(x, y, cobble.At(x%256, y%256))
+			}
+		}
+	}
+
+	shadow := gfx.BakeBuildingShadowRGBA(sp)
+	shW := int(math.Ceil(float64(shadow.Bounds().Dx()) * sc))
+	shH := int(math.Ceil(float64(shadow.Bounds().Dy()) * sc))
+	shadowScaled := scaleNN(shadow, shW, shH)
+	left := int(math.Round(footX - (sw*ax+float64(gfx.BuildingShadowPadX))*sc))
+	top := int(math.Round(float64(groundY) - sh*sc))
+	blit(dst, shadowScaled, left, top)
+
+	sprScaled := scaleNN(sp, int(math.Ceil(sw*sc)), int(math.Ceil(sh*sc)))
+	blit(dst, sprScaled, int(math.Round(footX-sw*ax*sc)), int(math.Round(float64(groundY)-sh*sc)))
+
+	// Door-anchor guide: gold tick at the anchor column on the ground line.
+	for mx := -4; mx <= 4; mx++ {
+		x := int(math.Round(footX)) + mx
+		if x >= 0 && x < dst.Bounds().Dx() {
+			dst.Set(x, groundY-1, color.RGBA{0xF5, 0xC8, 0x5A, 0xFF})
+		}
+	}
+	for gy := int(math.Round(float64(groundY) - sh*sc)); gy < groundY; gy += 5 {
+		x := int(math.Round(footX))
+		if gy >= 0 && gy < dst.Bounds().Dy() && x >= 0 && x < dst.Bounds().Dx() {
+			dst.Set(x, gy, color.RGBA{0xF5, 0xC8, 0x5A, 0x80})
+		}
+	}
+
+	// Closed HD door FX at the door tile, exactly as the game draws it.
+	if doorFX {
+		glows := map[gfx.DoorStyle]color.RGBA{
+			gfx.DoorStyleTavern: {0xF5, 0xB8, 0x52, 0xFF},
+			gfx.DoorStyleChapel: {0x9C, 0xD8, 0xF5, 0xFF},
+			gfx.DoorStyleArch:   {0xE8, 0xDC, 0xC0, 0xFF},
+		}
+		style := meta.DoorStyle
+		if style == "" {
+			style = gfx.DoorStyleArch
+		}
+		d := gfx.RenderHDDoorRGBA(style, 0, glows[style])
+		dw, dh := float64(d.Bounds().Dx()), float64(d.Bounds().Dy())
+		dx := int(math.Round(footX - dw/2))
+		dy := groundY + 4 - int(dh)
+		blit(dst, d, dx, dy)
+	}
+}
+
+// renderBuildingCompare writes a before/after proof sheet for the
+// procedurally redrawn buildings: old PNG (left) vs new art (right), each
+// with baked ground shadow, door-anchor guide and the closed HD door FX.
+func renderBuildingCompare(path, beforeDir string) {
+	ids := gfx.BuildingArtIDs()
+	cobble := loadPNG("internal/gfx/assets/tiles/cobble.png")
+
+	// Per-building cell width = widest scaled sprite + margins.
+	cellW := map[string]int{}
+	rowH := map[string]int{}
+	maxCW := 0
+	for _, id := range ids {
+		before := loadPNG(filepath.Join(beforeDir, id+".png"))
+		after := gfx.RenderBuildingArt(id)
+		w := 0
+		for _, sp := range []*image.RGBA{before, after} {
+			sc := hdBuildingHeight(id) / float64(sp.Bounds().Dy())
+			if int(math.Ceil(float64(sp.Bounds().Dx())*sc))+100 > w {
+				w = int(math.Ceil(float64(sp.Bounds().Dx())*sc)) + 100
+			}
+		}
+		cellW[id] = w
+		rowH[id] = int(hdBuildingHeight(id)) + 70
+		if w > maxCW {
+			maxCW = w
+		}
+	}
+
+	canvasW := maxCW*2 + 60
+	canvasH := 20
+	for _, id := range ids {
+		canvasH += rowH[id] + 10
+	}
+	sheet := image.NewRGBA(image.Rect(0, 0, canvasW, canvasH))
+	draw.Draw(sheet, sheet.Bounds(), image.NewUniform(color.RGBA{0x3A, 0x52, 0x2A, 0xFF}), image.Point{}, draw.Src)
+
+	y := 10
+	for _, id := range ids {
+		rowTop := y
+		groundY := rowTop + int(hdBuildingHeight(id)) + 34
+		cw := cellW[id]
+		// Column headers: coloured ticks (before = clay red, after = moss green).
+		for x := 30; x < 30+cw; x++ {
+			for yy := rowTop; yy < rowTop+4 && yy < canvasH; yy++ {
+				sheet.Set(x, yy, color.RGBA{0x8A, 0x4A, 0x3C, 0xFF})
+			}
+		}
+		for x := 30 + cw + 20; x < 30+cw*2+20 && x < canvasW; x++ {
+			for yy := rowTop; yy < rowTop+4 && yy < canvasH; yy++ {
+				sheet.Set(x, yy, color.RGBA{0x3C, 0x7A, 0x4A, 0xFF})
+			}
+		}
+
+		before := loadPNG(filepath.Join(beforeDir, id+".png"))
+		after := gfx.RenderBuildingArt(id)
+		drawBldCell(sheet, 30, groundY, before, id, true, cobble, cw)
+		drawBldCell(sheet, 30+cw+20, groundY, after, id, true, cobble, cw)
+		y += rowH[id] + 10
+	}
+	savePNG(path, sheet)
 }
 
 // interiorMap parses ASCII interior rows into a TileMap for proof rendering.
