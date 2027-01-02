@@ -403,6 +403,25 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 				continue
 			}
 			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "player", id: e.Player.ClassID})
+		case "npc":
+			npc, ok := e.Cat.NPCByID[ent.ID]
+			if !ok {
+				continue
+			}
+			resolved, err := data.ResolveNpcSpec(npc)
+			if err != nil {
+				continue
+			}
+			av := data.NpcAvatarAt(resolved.Avatar, npc, e.DayMinutes)
+			facing := gfx.DirDown
+			if st, ok := e.NPCStates[ent.ID]; ok {
+				facing = gfx.FacingFromString(st.Facing)
+			}
+			img := gfx.RenderAvatarStillRGBA(av, facing)
+			if img == nil {
+				continue
+			}
+			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "npc", id: ent.ID})
 		case "building":
 			id := ent.ID
 			variant := gfx.BuildingVariantForTile(id, e.CityID, ent.TileX, ent.TileY)

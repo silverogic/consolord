@@ -93,6 +93,7 @@ func main() {
 	bquality := flag.Bool("bquality", false, "render R1 house-quality proof sheets + metrics into the output dir and exit (e.g. -bquality proof/house-quality-r1)")
 	beforeDir := flag.String("bbefore", "", "directory with pre-R1 building PNGs for r1_roof_before_after.png")
 	bmeta := flag.Bool("bmeta", false, "regenerate internal/gfx/building_proto_meta.go from measured prototype anchors and exit")
+	npcp2 := flag.Bool("npcp2", false, "render NPC P2 multi-NPC town/interior/schedule/facility proofs into outDir and exit")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -149,6 +150,12 @@ func main() {
 	}
 	if *before != "" {
 		renderBuildingCompare(filepath.Join(outDir, "buildings_p1_compare.png"), *before)
+	}
+	if *npcp2 {
+		if err := renderNpcP2Proofs(outDir); err != nil {
+			panic(err)
+		}
+		return
 	}
 	if *bench {
 		if err := renderAlderburyBenchProof(outDir); err != nil {

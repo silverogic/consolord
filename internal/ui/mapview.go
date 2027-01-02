@@ -248,6 +248,7 @@ func renderWorldInternal(e *game.Engine, fbW, fbH, camX, camY, animFrame int, in
 		}
 	}
 
+	entities = appendRosterNPCEntities(e, camX, camY, entities)
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
 	entities = append(entities, WorldEntity{Kind: "player", ID: e.Player.ClassID, TileX: tm.PlayerX, TileY: tm.PlayerY, ScreenX: pScreenX + 4, ScreenY: pScreenY + 7})
@@ -436,6 +437,7 @@ func renderTavernWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 	}
 	fb.ApplyLighting(game.TimeEvening)
 
+	entities = appendRosterNPCEntities(e, camX, camY, entities)
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
 	entities = append(entities, WorldEntity{
@@ -661,6 +663,7 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 	}
 	fb.ApplyLighting(game.TimeEvening)
 
+	entities = appendRosterNPCEntities(e, camX, camY, entities)
 	pScreenX := tm.PlayerX*TileSize - camX
 	pScreenY := tm.PlayerY*TileSize - camY
 	entities = append(entities, WorldEntity{
@@ -673,6 +676,28 @@ func renderChapelWalkableScene(e *game.Engine, fb *Framebuffer, camX, camY, anim
 	})
 	sort.SliceStable(entities, func(i, j int) bool { return entities[i].ScreenY < entities[j].ScreenY })
 	return fb.Img, entities
+}
+
+// appendRosterNPCEntities emits P2 multi-NPC roster actors for the active
+// city/zone; the legacy single N-tile NPC keeps its map-driven emission.
+func appendRosterNPCEntities(e *game.Engine, camX, camY int, entities []WorldEntity) []WorldEntity {
+	if e == nil {
+		return entities
+	}
+	for _, st := range e.NPCStatesInCurrentZone() {
+		if st.TileX < 0 || st.TileY < 0 {
+			continue
+		}
+		entities = append(entities, WorldEntity{
+			Kind:    "npc",
+			ID:      st.ID,
+			TileX:   st.TileX,
+			TileY:   st.TileY,
+			ScreenX: st.TileX*TileSize - camX + 4,
+			ScreenY: st.TileY*TileSize - camY + 7,
+		})
+	}
+	return entities
 }
 
 func clampInt(v, lo, hi int) int {

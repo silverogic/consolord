@@ -13,11 +13,11 @@ import (
 type ScreenMode string
 
 const (
-	ScreenExplore ScreenMode = "explore"
-	ScreenTavern  ScreenMode = "tavern"
-	ScreenChapel  ScreenMode = "chapel"
-	ScreenMarket  ScreenMode = "market"
-	ScreenBoard   ScreenMode = "board"
+	ScreenExplore   ScreenMode = "explore"
+	ScreenTavern    ScreenMode = "tavern"
+	ScreenChapel    ScreenMode = "chapel"
+	ScreenMarket    ScreenMode = "market"
+	ScreenBoard     ScreenMode = "board"
 	ScreenCombat    ScreenMode = "combat"
 	ScreenDialogue  ScreenMode = "dialogue"
 	ScreenInventory ScreenMode = "inventory"
@@ -57,19 +57,19 @@ func (t TimeOfDay) Key() string {
 }
 
 type Player struct {
-	Name       string         `json:"name"`
-	ClassID    string         `json:"class_id"`
-	Level      int            `json:"level"`
-	EXP        int            `json:"exp"`
-	NextEXP    int            `json:"next_exp"`
-	HP         int            `json:"hp"`
-	MaxHP      int            `json:"max_hp"`
-	Hunger     int            `json:"hunger"`
-	MaxHunger  int            `json:"max_hunger"`
-	Stamina    int            `json:"stamina"`
-	MaxStamina int            `json:"max_stamina"`
-	Gold       int            `json:"gold"`
-	Stats      data.Stats     `json:"stats"`
+	Name        string          `json:"name"`
+	ClassID     string          `json:"class_id"`
+	Level       int             `json:"level"`
+	EXP         int             `json:"exp"`
+	NextEXP     int             `json:"next_exp"`
+	HP          int             `json:"hp"`
+	MaxHP       int             `json:"max_hp"`
+	Hunger      int             `json:"hunger"`
+	MaxHunger   int             `json:"max_hunger"`
+	Stamina     int             `json:"stamina"`
+	MaxStamina  int             `json:"max_stamina"`
+	Gold        int             `json:"gold"`
+	Stats       data.Stats      `json:"stats"`
 	WeaponID    string          `json:"weapon_id"`
 	ArmorID     string          `json:"armor_id"`
 	HeadID      string          `json:"head_id"`
@@ -78,9 +78,9 @@ type Player struct {
 	AccessoryID string          `json:"accessory_id"`
 	BagID       string          `json:"bag_id"`
 	Inventory   map[string]int  `json:"inventory"`
-	Avatar     data.AvatarSpec `json:"avatar"`
-	TempATK    int             `json:"temp_atk"`
-	DrankAle   bool            `json:"drank_ale"`
+	Avatar      data.AvatarSpec `json:"avatar"`
+	TempATK     int             `json:"temp_atk"`
+	DrankAle    bool            `json:"drank_ale"`
 }
 
 type QuestProgress struct {
@@ -140,14 +140,17 @@ type Engine struct {
 	Combat      *CombatState
 	ActiveNPCID string
 	DialogueIdx int
-	Logs           []string
-	StepCounter    int
-	LastTownX      int
-	LastTownY      int
-	HasLastTownPos bool
-	RegionBanner   string
-	QuitSignal     bool
-	TitleSignal    bool
+	// P2-2 multi-NPC runtime state (derived from roster/schedules, never saved).
+	NPCStates       map[string]NPCState
+	npcSignatureKey string
+	Logs            []string
+	StepCounter     int
+	LastTownX       int
+	LastTownY       int
+	HasLastTownPos  bool
+	RegionBanner    string
+	QuitSignal      bool
+	TitleSignal     bool
 
 	seats         []Seat
 	seatByID      map[string]int
@@ -164,27 +167,26 @@ func (e *Engine) CurrentNPC() (data.NPCDef, bool) {
 	return n, ok
 }
 
-// StartDialogue opens the RPG dialogue screen with the current city's town NPC.
+// StartDialogue opens the RPG dialogue screen with the current city's legacy
+// single-N town NPC (backward-compatible wrapper). Multiple roster NPCs use
+// Interact()/NearbyNPC or StartDialogueWithNPC(id).
 func (e *Engine) StartDialogue() bool {
 	npc, ok := e.Cat.NPCByCity[e.CityID]
 	if !ok || len(npc.Dialogues) == 0 {
 		return false
 	}
-	e.ActiveNPCID = npc.ID
-	e.DialogueIdx = 0
-	e.Screen = ScreenDialogue
-	return true
+	return e.StartDialogueWithNPC(npc.ID)
 }
 
 // AdvanceDialogue moves to the next dialogue line or closes the dialogue box when finished.
 func (e *Engine) AdvanceDialogue() {
-	npc, ok := e.CurrentNPC()
+	_, ok := e.CurrentNPC()
 	if !ok {
 		e.Screen = ScreenExplore
 		return
 	}
 	e.DialogueIdx++
-	if e.DialogueIdx >= len(npc.Dialogues) {
+	if e.DialogueIdx >= len(e.CurrentDialogues()) {
 		e.ActiveNPCID = ""
 		e.DialogueIdx = 0
 		e.Screen = ScreenExplore

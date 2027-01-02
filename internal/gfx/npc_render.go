@@ -8,6 +8,7 @@ import (
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/silverogic/consolord/internal/data"
+	"github.com/silverogic/consolord/internal/game"
 	"github.com/silverogic/consolord/internal/i18n"
 )
 
@@ -145,11 +146,74 @@ func (n *npcSystem) motion(npc data.NpcSpec) *HumanoidMotion {
 // explorePose advances an NPC's facing for the explore view (turn toward the
 // player when nearby, else the spec default) and returns its current pose.
 func (n *npcSystem) explorePose(npc data.NpcSpec, npcTileX, npcTileY, playerTileX, playerTileY, tick int) MotionPose {
+	return n.explorePoseWithAnim(npc, npcTileX, npcTileY, playerTileX, playerTileY, tick, npc.IdleAnim)
+}
+
+// explorePoseWithAnim is explorePose plus the P2-2 IdleAnim hook. The active
+// animation string can come from the schedule entry's idle_anim override.
+// Poses stay deterministic: triggers depend only on tick + resolved seed.
+func (n *npcSystem) explorePoseWithAnim(npc data.NpcSpec, npcTileX, npcTileY, playerTileX, playerTileY, tick int, idleAnim string) MotionPose {
 	m := n.motion(npc)
 	if !m.IsMoving() {
 		m.SetFacing(NpcFacingFor(npc, npcTileX, npcTileY, playerTileX, playerTileY))
 	}
+	applyNpcIdleAnim(n, npc, m, idleAnim, tick)
 	return m.Pose(tick)
+}
+
+// applyNpcIdleAnim maps spec IdleAnim names onto existing HumanoidMotion clips
+// (no new clips / assets required). Walk/talk timers always take precedence.
+func applyNpcIdleAnim(n *npcSystem, npc data.NpcSpec, m *HumanoidMotion, idleAnim string, tick int) {
+	anim := strings.ToLower(strings.TrimSpace(idleAnim))
+	if anim == "" || anim == "idle" || anim == "guard" {
+		return
+	}
+	if m.IsMoving() || m.Timer > 0 {
+		return
+	}
+	r := n.resolve(npc)
+	offset := int(r.Seed % 97)
+	period := 150
+	switch anim {
+	case "hammer", "forge", "work", "trade", "read", "fish", "beg", "preach":
+		period = 180
+		if anim == "preach" {
+			period = 240
+		}
+		if (tick+offset)%period != 0 {
+			return
+		}
+		if anim == "hammer" || anim == "forge" {
+			m.Trigger(MotionAttack, 1, 0)
+		} else {
+			m.Trigger(MotionTalk, 0, 0)
+		}
+	case "sit":
+		// Fixed seated idle; keep persistent via MotionSit loop.
+		if m.State != MotionSit {
+			m.Trigger(MotionSit, 0, 0)
+		}
+	}
+}
+
+// triggerNpcWalk starts a per-NPC walk animation for a StepNPCs patrol event.
+func (a *App) triggerNpcWalk(ev game.NPCMoveEvent) {
+	if a == nil || a.cat == nil {
+		return
+	}
+	npc, ok := a.cat.NPCByID[ev.NPCID]
+	if !ok {
+		return
+	}
+	m := a.npcSys().motion(npc)
+	if m == nil {
+		return
+	}
+	dx := float64(ev.ToX - ev.FromX)
+	dy := float64(ev.ToY - ev.FromY)
+	if !m.IsMoving() {
+		m.Trigger(MotionWalk, dx, dy)
+	}
 }
 
 // update advances every per-NPC motion controller once per frame.

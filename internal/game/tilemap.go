@@ -127,6 +127,10 @@ func (e *Engine) LoadCurrentMap() {
 		PlayerY:   py,
 	}
 	e.resetSeating()
+	// P2-2: rebuild the current zone's multi-NPC states from schedule/time.
+	e.npcSignatureKey = ""
+	e.NPCStates = nil
+	e.SyncNPCStates()
 }
 
 func isSolidTile(ch rune) bool {
@@ -212,6 +216,9 @@ func (e *Engine) Move(dx, dy int) {
 	}
 	target := e.Map.Tiles[ny][nx]
 	if isSolidTileInZone(target, e.Zone) || e.isBlockedByBuildingWall(nx, ny) {
+		return
+	}
+	if _, occupied := e.npcAt(nx, ny); occupied {
 		return
 	}
 
@@ -413,6 +420,12 @@ func (e *Engine) Interact() {
 		}
 	case 'R':
 		e.RestAtTavern()
+	default:
+		// P2-2: interact with the nearest multi-NPC roster actor when no
+		// facility tile is in reach. Legacy N-tile dialogue still wins via case 'N'.
+		if npc, ok := e.NearbyNPC(); ok {
+			e.StartDialogueWithNPC(npc.ID)
+		}
 	}
 }
 
