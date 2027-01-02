@@ -46,25 +46,63 @@ func drawMedievalPanel(screen *ebiten.Image, x, y, w, h int, fill color.RGBA, go
 	vector.DrawFilledRect(screen, fx+fw-3-r, fy+fh-3-r, r, r, riv, false)
 }
 
+// medallionCropRect computes the square head-and-shoulders portrait crop for a Paper-Doll sprite.
+// Tuned for 2.7-head 128x160 proportions across all 4 builds (balanced, compact, broad, tall)
+// so neither tall headgear nor chin/shoulders are clipped, and scales proportionally for any sprite size.
+func medallionCropRect(bounds image.Rectangle) image.Rectangle {
+	w, h := bounds.Dx(), bounds.Dy()
+	if w <= 0 || h <= 0 {
+		return image.Rectangle{}
+	}
+	// Canonical 128x160 portrait square: x=[12..116], y=[6..110] (104x104, centered at x=64).
+	x0 := bounds.Min.X + (w*12)/PaperDollW
+	x1 := bounds.Min.X + (w*116)/PaperDollW
+	y0 := bounds.Min.Y + (h*6)/PaperDollH
+	y1 := bounds.Min.Y + (h*110)/PaperDollH
+	if x0 < bounds.Min.X {
+		x0 = bounds.Min.X
+	}
+	if y0 < bounds.Min.Y {
+		y0 = bounds.Min.Y
+	}
+	if x1 > bounds.Max.X {
+		x1 = bounds.Max.X
+	}
+	if y1 > bounds.Max.Y {
+		y1 = bounds.Max.Y
+	}
+	return image.Rect(x0, y0, x1, y1)
+}
+
+// medallionInnerRect returns the drawable interior strictly inside drawMedievalPanel's bevels.
+func medallionInnerRect(x, y, size int) image.Rectangle {
+	if size <= 8 {
+		return image.Rectangle{}
+	}
+	return image.Rect(x+4, y+4, x+size-4, y+size-4)
+}
+
 // drawHeroMedallion draws a live Paper-Doll portrait crop inside a beveled medieval medallion frame.
 func drawHeroMedallion(screen *ebiten.Image, sp *ebiten.Image, x, y, size int) {
 	drawMedievalPanel(screen, x, y, size, size, color.RGBA{0x24, 0x2C, 0x24, 0xFF}, true)
 	if sp == nil {
 		return
 	}
-	// Crop upper portrait region (head + shoulders: y=4..88 of 128x160)
-	b := sp.Bounds()
-	y0, y1 := b.Min.Y+4, min(b.Max.Y, b.Min.Y+88)
-	x0, x1 := b.Min.X+22, min(b.Max.X, b.Min.X+106)
-	if x1 <= x0 || y1 <= y0 {
+	crop := medallionCropRect(sp.Bounds())
+	inner := medallionInnerRect(x, y, size)
+	if crop.Empty() || inner.Empty() {
 		return
 	}
-	sub := sp.SubImage(image.Rect(x0, y0, x1, y1)).(*ebiten.Image)
-	sc := float64(size-8) / float64(y1-y0)
+	sub := sp.SubImage(crop).(*ebiten.Image)
+	cw, ch := float64(crop.Dx()), float64(crop.Dy())
+	sc := min(float64(inner.Dx())/cw, float64(inner.Dy())/ch)
+	dw, dh := cw*sc, ch*sc
+	dx := float64(inner.Min.X) + (float64(inner.Dx())-dw)/2
+	dy := float64(inner.Min.Y) + (float64(inner.Dy())-dh)/2
 	op := &ebiten.DrawImageOptions{}
 	op.Filter = ebiten.FilterNearest
 	op.GeoM.Scale(sc, sc)
-	op.GeoM.Translate(float64(x+4), float64(y+4))
+	op.GeoM.Translate(dx, dy)
 	screen.DrawImage(sub, op)
 }
 
