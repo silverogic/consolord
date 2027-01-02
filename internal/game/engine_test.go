@@ -283,12 +283,19 @@ func TestAllTownMapsValidDimensions(t *testing.T) {
 		t.Fatalf("LoadCatalog: %v", err)
 	}
 	for _, city := range cat.Cities {
-		if len(city.TownMap) != 28 {
-			t.Fatalf("city %s town_map height = %d, want 28", city.ID, len(city.TownMap))
-		}
-		for y, row := range city.TownMap {
-			if len([]rune(row)) != 54 {
-				t.Fatalf("city %s town_map row %d width = %d, want 54", city.ID, y, len([]rune(row)))
+		for _, zone := range []ZoneType{ZoneTown, ZoneWilds} {
+			rows := city.TownMap
+			if zone == ZoneWilds {
+				rows = city.WildsMap
+			}
+			wantW, wantH := expectedDims(city.ID, zone)
+			if len(rows) != wantH {
+				t.Fatalf("city %s %s height = %d, want %d", city.ID, zone, len(rows), wantH)
+			}
+			for y, row := range rows {
+				if len([]rune(row)) != wantW {
+					t.Fatalf("city %s %s row %d width = %d, want %d", city.ID, zone, y, len([]rune(row)), wantW)
+				}
 			}
 		}
 	}
@@ -464,8 +471,9 @@ func TestInterconnectedWorldWalkableExits(t *testing.T) {
 			eng.CityID = cid
 			eng.Zone = z
 			eng.LoadCurrentMap()
-			if eng.Map.Width != 54 || eng.Map.Height != 28 {
-				t.Fatalf("%s/%s dimensions = %dx%d, want 54x28", cid, z, eng.Map.Width, eng.Map.Height)
+			wantW, wantH := expectedDims(cid, z)
+			if eng.Map.Width != wantW || eng.Map.Height != wantH {
+				t.Fatalf("%s/%s dimensions = %dx%d, want %dx%d", cid, z, eng.Map.Width, eng.Map.Height, wantW, wantH)
 			}
 			exits := eng.ActiveExits()
 			if len(exits) == 0 {

@@ -290,6 +290,12 @@ func RenderHDDiagonalWallRGBA(dir DiagDir, endMask int, variant int) *image.RGBA
 	connectedB := endMask&(DiagRunB|DiagOrthoB) != 0
 	freeA := !connectedA
 	freeB := !connectedB
+	// D2 transition caps: when a diagonal run terminates against an
+	// orthogonal wall/gate/tower (Ortho bit without a same-direction run bit),
+	// dress the end as a perpendicular capstone quoin flush with the wall face
+	// instead of letting raw ashlar butt into the junction.
+	orthoCapA := endMask&DiagOrthoA != 0 && endMask&DiagRunA == 0
+	orthoCapB := endMask&DiagOrthoB != 0 && endMask&DiagRunB == 0
 
 	// Axis coordinate a spans -31..31 for '/' (x-y) and 0..62 for '\' (x+y).
 	var aMin, aMax int
@@ -337,6 +343,14 @@ func RenderHDDiagonalWallRGBA(dir DiagDir, endMask int, variant int) *image.RGBA
 				continue
 			}
 			if freeB && a > cutMax {
+				continue
+			}
+			if orthoCapA && a >= aMin && a <= aMin+diagCapThick-1 {
+				setPx(img, x, y, diagCapColor(t, a, aMin, aMin+diagCapThick-1, variant))
+				continue
+			}
+			if orthoCapB && a >= aMax-(diagCapThick-1) && a <= aMax {
+				setPx(img, x, y, diagCapColor(t, a, aMax-(diagCapThick-1), aMax, variant))
 				continue
 			}
 			setPx(img, x, y, diagBandColor(x, y, t, endMask, variant))
