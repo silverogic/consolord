@@ -163,3 +163,467 @@ pub fn render_ascii_map(rows: Vec<str>, tile_size: i64) -> Frame {
     }
     f
 }
+
+// ---------------------------------------------------------------------------
+// HD sprite / compositing layer (wave 1 renderer)
+// ---------------------------------------------------------------------------
+
+pub struct Sprite {
+    pub w: u32,
+    pub h: u32,
+    pub pixels: Vec<u8>,
+}
+
+pub fn clamp_f_u8(v: f64) -> u8 {
+    if v <= 0.0 { 0u8 } else if v >= 255.0 { 255u8 } else { v.round().to_u8() }
+}
+
+pub fn tint_scale(s: f64) -> u8 {
+    clamp_f_u8(s * 255.0)
+}
+
+pub fn mul_u8(a: u8, m: u8) -> u8 {
+    if m == 255u8 { return a }
+    ((a.to_u64() * m.to_u64() + 127u64) / 255u64).to_u8()
+}
+
+fn ilen(v: i64) -> u64 { if v <= 0 { 0u64 } else { v.to_u64() } }
+
+pub fn Frame.put_pixel_raw(mut f: Frame, x: i64, y: i64, r: u8, g: u8, b: u8, a: u8) {
+    if x < 0 || y < 0 || x >= f.w.to_i64() || y >= f.h.to_i64() { return }
+    let i = (y.to_u64() * f.w.to_u64() + x.to_u64()) * 4u64
+    f.pixels[i] = r
+    f.pixels[i + 1u64] = g
+    f.pixels[i + 2u64] = b
+    f.pixels[i + 3u64] = a
+}
+
+pub fn Frame.blend_px(mut f: Frame, x: i64, y: i64, r: u8, g: u8, b: u8, a: u8) {
+    if a == 0u8 || x < 0 || y < 0 || x >= f.w.to_i64() || y >= f.h.to_i64() { return }
+    let idx = (y.to_u64() * f.w.to_u64() + x.to_u64()) * 4u64
+    if a == 255u8 {
+        f.pixels[idx] = r
+        f.pixels[idx + 1u64] = g
+        f.pixels[idx + 2u64] = b
+        f.pixels[idx + 3u64] = 255u8
+        return
+    }
+    let aa = a.to_u64()
+    let inv = 255u64 - aa
+    let dr = f.pixels[idx].to_u64()
+    let dg = f.pixels[idx + 1u64].to_u64()
+    let db = f.pixels[idx + 2u64].to_u64()
+    f.pixels[idx] = ((r.to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+    f.pixels[idx + 1u64] = ((g.to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+    f.pixels[idx + 2u64] = ((b.to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+    f.pixels[idx + 3u64] = 255u8
+}
+
+pub fn Frame.fill_rect_a(mut f: Frame, x: i64, y: i64, w: i64, h: i64, r: u8, g: u8, b: u8, a: u8) {
+    if a == 0u8 || w <= 0 || h <= 0 { return }
+    let x0 = if x < 0 { 0 } else { x }
+    let y0 = if y < 0 { 0 } else { y }
+    let x1 = if x + w > f.w.to_i64() { f.w.to_i64() } else { x + w }
+    let y1 = if y + h > f.h.to_i64() { f.h.to_i64() } else { y + h }
+    if x0 >= x1 || y0 >= y1 { return }
+    let w64 = f.w.to_u64()
+    if a == 255u8 {
+        for yy in y0..y1 {
+            let row_base = yy.to_u64() * w64 * 4u64
+            for xx in x0..x1 {
+                let idx = row_base + xx.to_u64() * 4u64
+                f.pixels[idx] = r
+                f.pixels[idx + 1u64] = g
+                f.pixels[idx + 2u64] = b
+                f.pixels[idx + 3u64] = 255u8
+            }
+        }
+        return
+    }
+    let aa = a.to_u64()
+    let inv = 255u64 - aa
+    let rr = r.to_u64() * aa + 127u64
+    let rg = g.to_u64() * aa + 127u64
+    let rb = b.to_u64() * aa + 127u64
+    for yy in y0..y1 {
+        let row_base = yy.to_u64() * w64 * 4u64
+        for xx in x0..x1 {
+            let idx = row_base + xx.to_u64() * 4u64
+            let dr = f.pixels[idx].to_u64()
+            let dg = f.pixels[idx + 1u64].to_u64()
+            let db = f.pixels[idx + 2u64].to_u64()
+            f.pixels[idx] = ((rr + dr * inv) / 255u64).to_u8()
+            f.pixels[idx + 1u64] = ((rg + dg * inv) / 255u64).to_u8()
+            f.pixels[idx + 2u64] = ((rb + db * inv) / 255u64).to_u8()
+            f.pixels[idx + 3u64] = 255u8
+        }
+    }
+}
+
+pub fn Frame.clear_rgb(mut f: Frame, r: u8, g: u8, b: u8) {
+    f.fill_rect_a(0, 0, f.w.to_i64(), f.h.to_i64(), r, g, b, 255u8)
+}
+
+/// Alpha-blits an unscaled RGBA8 sprite with per-channel tint multipliers (0..255)
+/// and a global alpha multiplier. Out-of-bounds pixels are clipped.
+pub fn Frame.blit_raw(mut f: Frame, src: [u8], sw: u32, sh: u32, dx: i64, dy: i64, flip: bool, mr: u8, mg: u8, mb: u8, alpha: u8) {
+    if sw == 0u32 || sh == 0u32 || alpha == 0u8 { return }
+    let swi = sw.to_i64()
+    let shi = sh.to_i64()
+    let x0 = if dx < 0 { 0 } else { dx }
+    let y0 = if dy < 0 { 0 } else { dy }
+    let x1 = if dx + swi > f.w.to_i64() { f.w.to_i64() } else { dx + swi }
+    let y1 = if dy + shi > f.h.to_i64() { f.h.to_i64() } else { dy + shi }
+    if x0 >= x1 || y0 >= y1 { return }
+    let fw = f.w.to_u64()
+    let sw64 = sw.to_u64()
+    let untinted = mr == 255u8 && mg == 255u8 && mb == 255u8 && alpha == 255u8
+    if untinted {
+        for yy in y0..y1 {
+            let ly = (yy - dy).to_u64()
+            let drow = yy.to_u64() * fw * 4u64
+            let srow = ly * sw64 * 4u64
+            for xx in x0..x1 {
+                let lx = (xx - dx).to_u64()
+                let sx = if flip { sw64 - 1u64 - lx } else { lx }
+                let sidx = srow + sx * 4u64
+                let sa = src[sidx + 3u64]
+                if sa == 0u8 { continue }
+                let didx = drow + xx.to_u64() * 4u64
+                if sa == 255u8 {
+                    f.pixels[didx] = src[sidx]
+                    f.pixels[didx + 1u64] = src[sidx + 1u64]
+                    f.pixels[didx + 2u64] = src[sidx + 2u64]
+                    f.pixels[didx + 3u64] = 255u8
+                } else {
+                    let aa = sa.to_u64()
+                    let inv = 255u64 - aa
+                    let dr = f.pixels[didx].to_u64()
+                    let dg = f.pixels[didx + 1u64].to_u64()
+                    let db = f.pixels[didx + 2u64].to_u64()
+                    f.pixels[didx] = ((src[sidx].to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+                    f.pixels[didx + 1u64] = ((src[sidx + 1u64].to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+                    f.pixels[didx + 2u64] = ((src[sidx + 2u64].to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+                    f.pixels[didx + 3u64] = 255u8
+                }
+            }
+        }
+        return
+    }
+    for yy in y0..y1 {
+        let ly = (yy - dy).to_u64()
+        let drow = yy.to_u64() * fw * 4u64
+        let srow = ly * sw64 * 4u64
+        for xx in x0..x1 {
+            let lx = (xx - dx).to_u64()
+            let sx = if flip { sw64 - 1u64 - lx } else { lx }
+            let sidx = srow + sx * 4u64
+            let sa = src[sidx + 3u64]
+            if sa == 0u8 { continue }
+            let r = mul_u8(src[sidx], mr)
+            let g = mul_u8(src[sidx + 1u64], mg)
+            let b = mul_u8(src[sidx + 2u64], mb)
+            let a = mul_u8(sa, alpha)
+            let didx = drow + xx.to_u64() * 4u64
+            if a == 255u8 {
+                f.pixels[didx] = r
+                f.pixels[didx + 1u64] = g
+                f.pixels[didx + 2u64] = b
+                f.pixels[didx + 3u64] = 255u8
+            } else {
+                let aa = a.to_u64()
+                let inv = 255u64 - aa
+                let dr = f.pixels[didx].to_u64()
+                let dg = f.pixels[didx + 1u64].to_u64()
+                let db = f.pixels[didx + 2u64].to_u64()
+                f.pixels[didx] = ((r.to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+                f.pixels[didx + 1u64] = ((g.to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+                f.pixels[didx + 2u64] = ((b.to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+                f.pixels[didx + 3u64] = 255u8
+            }
+        }
+    }
+}
+
+/// Nearest-neighbour scaled sprite blit matching scaleRGBA_NN / Ebiten FilterNearest.
+pub fn Frame.blit_scaled(mut f: Frame, src: [u8], sw: u32, sh: u32, dx: i64, dy: i64, dw: i64, dh: i64, flip: bool, mr: u8, mg: u8, mb: u8, alpha: u8) {
+    if sw == 0u32 || sh == 0u32 || dw <= 0 || dh <= 0 || alpha == 0u8 { return }
+    let x0 = if dx < 0 { 0 } else { dx }
+    let y0 = if dy < 0 { 0 } else { dy }
+    let x1 = if dx + dw > f.w.to_i64() { f.w.to_i64() } else { dx + dw }
+    let y1 = if dy + dh > f.h.to_i64() { f.h.to_i64() } else { dy + dh }
+    if x0 >= x1 || y0 >= y1 { return }
+    let fw = f.w.to_u64()
+    let sw64 = sw.to_u64()
+    let sh64 = sh.to_u64()
+    let dw64 = dw.to_u64()
+    let dh64 = dh.to_u64()
+    let ux_start = (x0 - dx).to_u64()
+    let sx_init = ux_start * sw64 / dw64
+    let err_init = ux_start * sw64 - sx_init * dw64
+    let untinted = mr == 255u8 && mg == 255u8 && mb == 255u8 && alpha == 255u8
+    for yy in y0..y1 {
+        let uy = (yy - dy).to_u64()
+        let sy = uy * sh64 / dh64
+        let srow = sy * sw64 * 4u64
+        let drow = yy.to_u64() * fw * 4u64
+        let sx = sx_init
+        let err = err_init
+        for xx in x0..x1 {
+            let sxi = if flip { sw64 - 1u64 - sx } else { sx }
+            let sidx = srow + sxi * 4u64
+            let sa = src[sidx + 3u64]
+            if sa != 0u8 {
+                let didx = drow + xx.to_u64() * 4u64
+                if untinted {
+                    if sa == 255u8 {
+                        f.pixels[didx] = src[sidx]
+                        f.pixels[didx + 1u64] = src[sidx + 1u64]
+                        f.pixels[didx + 2u64] = src[sidx + 2u64]
+                        f.pixels[didx + 3u64] = 255u8
+                    } else {
+                        let aa = sa.to_u64()
+                        let inv = 255u64 - aa
+                        let dr = f.pixels[didx].to_u64()
+                        let dg = f.pixels[didx + 1u64].to_u64()
+                        let db = f.pixels[didx + 2u64].to_u64()
+                        f.pixels[didx] = ((src[sidx].to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 1u64] = ((src[sidx + 1u64].to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 2u64] = ((src[sidx + 2u64].to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 3u64] = 255u8
+                    }
+                } else {
+                    let r = mul_u8(src[sidx], mr)
+                    let g = mul_u8(src[sidx + 1u64], mg)
+                    let b = mul_u8(src[sidx + 2u64], mb)
+                    let a = mul_u8(sa, alpha)
+                    if a == 255u8 {
+                        f.pixels[didx] = r
+                        f.pixels[didx + 1u64] = g
+                        f.pixels[didx + 2u64] = b
+                        f.pixels[didx + 3u64] = 255u8
+                    } else {
+                        let aa = a.to_u64()
+                        let inv = 255u64 - aa
+                        let dr = f.pixels[didx].to_u64()
+                        let dg = f.pixels[didx + 1u64].to_u64()
+                        let db = f.pixels[didx + 2u64].to_u64()
+                        f.pixels[didx] = ((r.to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 1u64] = ((g.to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 2u64] = ((b.to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+                        f.pixels[didx + 3u64] = 255u8
+                    }
+                }
+            }
+            err += sw64
+            while err >= dw64 {
+                sx += 1u64
+                err -= dw64
+            }
+        }
+    }
+}
+
+pub fn Frame.mul_tint(mut f: Frame, cr: f64, cg: f64, cb: f64) {
+    let mr = tint_scale(cr)
+    let mg = tint_scale(cg)
+    let mb = tint_scale(cb)
+    if mr == 255u8 && mg == 255u8 && mb == 255u8 { return }
+    let n = f.pixels.len()
+    let i: u64 = 0
+    while i + 3u64 < n {
+        f.pixels[i] = mul_u8(f.pixels[i], mr)
+        f.pixels[i + 1u64] = mul_u8(f.pixels[i + 1u64], mg)
+        f.pixels[i + 2u64] = mul_u8(f.pixels[i + 2u64], mb)
+        i += 4u64
+    }
+}
+
+pub fn Frame.blend_toward_all(mut f: Frame, r: u8, g: u8, b: u8, amount: f64) {
+    let a = clamp_f_u8(amount * 255.0)
+    if a == 0u8 { return }
+    let aa = a.to_u64()
+    let inv = 255u64 - aa
+    let n = f.pixels.len()
+    let i: u64 = 0
+    while i + 3u64 < n {
+        let dr = f.pixels[i].to_u64()
+        let dg = f.pixels[i + 1u64].to_u64()
+        let db = f.pixels[i + 2u64].to_u64()
+        f.pixels[i] = ((r.to_u64() * aa + dr * inv + 127u64) / 255u64).to_u8()
+        f.pixels[i + 1u64] = ((g.to_u64() * aa + dg * inv + 127u64) / 255u64).to_u8()
+        f.pixels[i + 2u64] = ((b.to_u64() * aa + db * inv + 127u64) / 255u64).to_u8()
+        i += 4u64
+    }
+}
+
+pub fn Frame.vignette(mut f: Frame, r: u8, g: u8, b: u8, edge_range: f64, power: f64, max_a: f64) {
+    let w = f.w.to_i64()
+    let h = f.h.to_i64()
+    for y in 0..h {
+        for x in 0..w {
+            let e1 = if x < y { x } else { y }
+            let rx = w - 1 - x
+            let ry = h - 1 - y
+            let e2 = if rx < ry { rx } else { ry }
+            let edge = if e1 < e2 { e1 } else { e2 }
+            let ef = edge.to_f64()
+            if ef >= edge_range { continue }
+            let t = 1.0 - ef / edge_range
+            let a = t.pow(power) * max_a
+            let au = clamp_f_u8(a * 255.0)
+            if au > 0u8 { f.blend_px(x, y, r, g, b, au) }
+        }
+    }
+}
+
+pub fn Frame.soft_ellipse_shadow(mut f: Frame, cx: f64, cy: f64, rx: f64, ry: f64, strength: f64) {
+    if rx <= 0.0 || ry <= 0.0 { return }
+    let bx0 = (cx - rx).floor().to_i64()
+    let bx1 = (cx + rx).ceil().to_i64()
+    let by0 = (cy - ry).floor().to_i64()
+    let by1 = (cy + ry).ceil().to_i64()
+    if bx1 < 0 || by1 < 0 || bx0 >= f.w.to_i64() || by0 >= f.h.to_i64() { return }
+    let x0 = if bx0 < 0 { 0 } else { bx0 }
+    let x1 = if bx1 >= f.w.to_i64() { f.w.to_i64() - 1 } else { bx1 }
+    let y0 = if by0 < 0 { 0 } else { by0 }
+    let y1 = if by1 >= f.h.to_i64() { f.h.to_i64() - 1 } else { by1 }
+    for y in y0..=y1 {
+        for x in x0..=x1 {
+            let dx = (x.to_f64() - cx) / rx
+            let dy = (y.to_f64() - cy) / ry
+            let d = dx * dx + dy * dy
+            if d >= 1.0 { continue }
+            let a = (1.0 - d) * (1.0 - d) * strength
+            let au = clamp_f_u8(a * 255.0)
+            if au > 0u8 { f.blend_px(x, y, 0x14u8, 0x10u8, 0x0Eu8, au) }
+        }
+    }
+}
+
+pub fn Frame.soft_ellipse_light(mut f: Frame, cx: f64, cy: f64, rx: f64, ry: f64, r: u8, g: u8, b: u8, strength: f64, min_y: i64) {
+    if rx <= 0.0 || ry <= 0.0 { return }
+    let bx0 = (cx - rx).floor().to_i64()
+    let bx1 = (cx + rx).ceil().to_i64()
+    let by0 = (cy - ry).floor().to_i64()
+    let by1 = (cy + ry).ceil().to_i64()
+    if bx1 < 0 || by1 < 0 || bx0 >= f.w.to_i64() || by0 >= f.h.to_i64() { return }
+    let x0 = if bx0 < 0 { 0 } else { bx0 }
+    let x1 = if bx1 >= f.w.to_i64() { f.w.to_i64() - 1 } else { bx1 }
+    let y_start = if by0 < 0 { 0 } else { by0 }
+    let y_end = if by1 >= f.h.to_i64() { f.h.to_i64() - 1 } else { by1 }
+    for y in y_start..=y_end {
+        if y < min_y { continue }
+        for x in x0..=x1 {
+            let dx = (x.to_f64() - cx) / rx
+            let dy = (y.to_f64() - cy) / ry
+            let d = dx * dx + dy * dy
+            if d >= 1.0 { continue }
+            let a = (1.0 - d) * (1.0 - d) * strength
+            if a <= 0.004 { continue }
+            let au = clamp_f_u8(a * 255.0)
+            if au > 0u8 { f.blend_px(x, y, r, g, b, au) }
+        }
+    }
+}
+
+pub fn Frame.glow(mut f: Frame, cx: i64, cy: i64, radius: i64, r: u8, g: u8, b: u8, strength: f64, min_y: i64) {
+    if radius <= 0 { return }
+    let ylo = cy - radius
+    let yhi = cy + radius
+    let xlo = cx - radius
+    let xhi = cx + radius
+    if xhi < 0 || yhi < 0 || xlo >= f.w.to_i64() || ylo >= f.h.to_i64() || yhi < min_y { return }
+    let y_start = if ylo < 0 { 0 } else if ylo < min_y { min_y } else { ylo }
+    let y_end = if yhi >= f.h.to_i64() { f.h.to_i64() - 1 } else { yhi }
+    let x_start = if xlo < 0 { 0 } else { xlo }
+    let x_end = if xhi >= f.w.to_i64() { f.w.to_i64() - 1 } else { xhi }
+    let rf = radius.to_f64()
+    for y in y_start..=y_end {
+        let dy = y - cy
+        for x in x_start..=x_end {
+            let dx = x - cx
+            let d = (dx * dx + dy * dy).to_f64().sqrt() / rf
+            if d >= 1.0 { continue }
+            let fall = (1.0 - d) * (1.0 - d)
+            let a = fall * strength
+            if a <= 0.004 { continue }
+            let au = clamp_f_u8(a * 255.0)
+            if au > 0u8 { f.blend_px(x, y, r, g, b, au) }
+        }
+    }
+}
+
+pub fn Frame.beam(mut f: Frame, x0: i64, y0: i64, y1: i64, half_w: f64, slant: f64, r: u8, g: u8, b: u8, strength: f64) {
+    let length = (y1 - y0).to_f64()
+    if length <= 0.0 { return }
+    let y = y0
+    while y <= y1 {
+        if y >= 0 && y < f.h.to_i64() {
+            let t = (y - y0).to_f64() / length
+            let half = half_w * (0.55 + 0.75 * t)
+            let fade = (1.0 - t).pow(1.25)
+            let cx = x0.to_f64() + slant * (y - y0).to_f64()
+            let xa = (cx - half).floor().to_i64()
+            let xb = (cx + half).ceil().to_i64()
+            for x in xa..=xb {
+                if x < 0 || x >= f.w.to_i64() { continue }
+                let dist = (x.to_f64() - cx).abs()
+                if dist >= half { continue }
+                let side = 1.0 - dist / half
+                let a = side * side * strength * fade
+                if a <= 0.004 { continue }
+                let au = clamp_f_u8(a * 255.0)
+                if au > 0u8 { f.blend_px(x, y, r, g, b, au) }
+            }
+        }
+        y += 1
+    }
+}
+
+/// Decodes a PNG byte slice into straight RGBA8 through pkg/image.
+pub fn decode_png(bytes: [u8]) -> Option<Sprite> {
+    let pixels = Vec.new<u8>()
+    let hdr = try {
+        image.decode_into(bytes, image.Caps.default(), mut pixels)?
+    } catch {
+        image.Error.Malformed | image.Error.Unsupported | image.Error.PixelLimit { .. } => return Option.None
+    }
+    let w = hdr.w
+    let h = hdr.h
+    if w == 0u32 || h == 0u32 || pixels.len() != w.to_u64() * h.to_u64() * 4u64 {
+        return Option.None
+    }
+    Option.Some(Sprite { w, h, pixels: move pixels })
+}
+
+
+
+/// Deterministic 32-bit FNV-1a hash of the RGBA framebuffer bytes (masked so
+/// Blood's checked integer arithmetic never overflows).
+pub fn Frame.fnv_hash(f: Frame) -> u64 {
+    let h: u64 = 2166136261u64
+    for b in f.pixels {
+        h = (h ^ b.to_u64()) & 0xffffffffu64
+        h = (h * 16777619u64) & 0xffffffffu64
+    }
+    h
+}
+
+/// Counts distinct RGB triples on a coarse stride (used by scene tests).
+pub fn Frame.sample_distinct_colors(f: Frame, stride: u64) -> u64 {
+    let seen: Vec<u32> = Vec.new()
+    let n = f.pixels.len() / 4u64
+    let i: u64 = 0
+    while i < n {
+        let idx = i * 4u64
+        let packed = (f.pixels[idx].to_u32() << 16u32) | (f.pixels[idx + 1u64].to_u32() << 8u32) | f.pixels[idx + 2u64].to_u32()
+        if !seen.contains(packed) {
+            seen.push(packed)
+            if seen.len() >= 4096u64 { return seen.len() }
+        }
+        i += stride
+    }
+    seen.len()
+}
+
