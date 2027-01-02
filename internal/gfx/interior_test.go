@@ -71,24 +71,56 @@ func TestRenderHDInteriorTavern(t *testing.T) {
 
 func TestRenderHDInteriorChapel(t *testing.T) {
 	img := RenderHDInteriorRGBA(interiorTestMap(game.ChapelInteriorRows()), game.ZoneChapel)
-	if img.Bounds().Dx() != 22*HDTilePx || img.Bounds().Dy() != 11*HDTilePx {
+	if img.Bounds().Dx() != 29*HDTilePx || img.Bounds().Dy() != 19*HDTilePx {
 		t.Fatalf("unexpected interior size %v", img.Bounds())
 	}
-	// North wall tx=2 (no buttress/window): coursed limestone ashlar
-	stone := img.RGBAAt(2*HDTilePx+16, 0*HDTilePx+16)
-	if stone.R > 200 && stone.G > 190 {
+	// Apse wall face (row 3, x=4 plain ashlar): stone, not bright floor.
+	stone := img.RGBAAt(4*HDTilePx+16, 3*HDTilePx+14)
+	if lum(stone) > 430 {
 		t.Fatalf("expected ashlar stone wall, got %v", stone)
 	}
-	// Stained-glass window tile tx=4: contains cobalt or gold pane
-	win := img.RGBAAt(4*HDTilePx+11, 0*HDTilePx+10)
-	if !(win.B > win.R+30 || win.R > 180) {
-		t.Fatalf("expected stained-glass colour, got %v", win)
+	// Apse crown wall mass (row 0, x=2): dark masonry, much darker than floor.
+	mass := img.RGBAAt(2*HDTilePx+16, 0*HDTilePx+16)
+	naveFloor := img.RGBAAt(3*HDTilePx+16, 8*HDTilePx+16)
+	if lum(mass) > 360 || lum(mass) >= lum(naveFloor) {
+		t.Fatalf("expected dark apse wall mass: mass=%v floor=%v", mass, naveFloor)
 	}
-	// Flagstone floor: checkered light/dark across adjacent tiles
-	a := img.RGBAAt(3*HDTilePx+16, 5*HDTilePx+16)
-	b := img.RGBAAt(4*HDTilePx+16, 5*HDTilePx+16)
+	// Rose window centre (14,0): bright stained-glass / gold flower.
+	rose := img.RGBAAt(14*HDTilePx+16, 0*HDTilePx+16)
+	if rose.R < 150 || rose.G < 110 {
+		t.Fatalf("expected bright rose window glass, got %v", rose)
+	}
+	// Apse lancet at tx=11, row 0: contains cobalt or gold pane.
+	win := img.RGBAAt(11*HDTilePx+11, 0*HDTilePx+10)
+	if !(win.B > win.R+30 || win.R > 180) {
+		t.Fatalf("expected stained-glass lancet colour, got %v", win)
+	}
+	// Dais top (D at 11,4): raised ivory marble, brighter than nave floor.
+	dais := img.RGBAAt(11*HDTilePx+16, 4*HDTilePx+16)
+	if lum(dais) < 480 {
+		t.Fatalf("expected bright dais marble top, got %v (lum=%d)", dais, lum(dais))
+	}
+	// Dais front riser (row 5 south edge) differs from the top surface.
+	riser := img.RGBAAt(11*HDTilePx+16, 5*HDTilePx+26)
+	if lum(riser) >= lum(dais) {
+		t.Fatalf("expected dais riser darker than dais top: riser=%v top=%v", riser, dais)
+	}
+	// Steps (S at 12,6): three treads with the upper tread brighter.
+	stepTop := img.RGBAAt(12*HDTilePx+16, 6*HDTilePx+4)
+	stepLow := img.RGBAAt(12*HDTilePx+16, 6*HDTilePx+27)
+	if lum(stepTop) <= lum(stepLow) {
+		t.Fatalf("expected upper step tread brighter than lower: top=%v low=%v", stepTop, stepLow)
+	}
+	// Flagstone floor: checkered light/dark across adjacent tiles in the nave.
+	a := img.RGBAAt(3*HDTilePx+16, 8*HDTilePx+16)
+	b := img.RGBAAt(4*HDTilePx+16, 8*HDTilePx+16)
 	if lum(a) == lum(b) {
 		t.Fatalf("expected checkerboard floor variation: %v vs %v", a, b)
+	}
+	// Runner carpet at (14,10): crimson (R clearly above G/B).
+	runner := img.RGBAAt(14*HDTilePx+16, 10*HDTilePx+16)
+	if runner.R <= runner.G+20 || runner.R < 110 {
+		t.Fatalf("expected crimson runner carpet, got %v", runner)
 	}
 }
 
@@ -105,6 +137,15 @@ func TestRenderHDInteriorDeterministic(t *testing.T) {
 	blank := RenderHDInteriorRGBA(interiorTestMap(rows), game.ZoneWilds)
 	if blank.Bounds().Empty() {
 		t.Fatal("expected non-empty fallback interior image")
+	}
+	// Chapel render is deterministic too (prop/lighting order must not vary).
+	chapelRows := game.ChapelInteriorRows()
+	ca := RenderHDInteriorRGBA(interiorTestMap(chapelRows), game.ZoneChapel)
+	cb := RenderHDInteriorRGBA(interiorTestMap(chapelRows), game.ZoneChapel)
+	for i := range ca.Pix {
+		if ca.Pix[i] != cb.Pix[i] {
+			t.Fatal("chapel interior render is not deterministic")
+		}
 	}
 }
 
@@ -193,8 +234,9 @@ func TestInteriorPropsChapelLayout(t *testing.T) {
 	tm := interiorTestMap(game.ChapelInteriorRows())
 	props := InteriorProps(tm, game.ZoneChapel)
 	want := map[string]int{
-		"chapel_altar":      1,
-		"chapel_pew":        8,
+		"chapel_altar":      0, // replaced by the baked dais design
+		"chapel_pulpit":     1, // T at (14,5)
+		"chapel_pew":        18,
 		"chapel_candelabra": 4,
 		"chapel_font":       2,
 	}
@@ -208,23 +250,43 @@ func TestInteriorPropsChapelLayout(t *testing.T) {
 			t.Fatalf("chapel props not sorted by FootY: %v then %v", props[i-1], props[i])
 		}
 	}
-	altar, _ := findProp(props, "chapel_altar")
-	if altar.FootX != 368 || altar.TileY != 1 || altar.FootY != 1*HDTilePx+30 {
-		t.Fatalf("expected altar centered on 3-tile K run, got %+v", altar)
+	pulpit, found := findProp(props, "chapel_pulpit")
+	if !found {
+		t.Fatal("expected chapel_pulpit prop")
 	}
-	// Pew at (5,4) has baseline row4 bottom; player behind at row3, in front at row5.
+	if pulpit.TileX != 14 || pulpit.TileY != 5 || pulpit.FootX != 464 || pulpit.FootY != 5*HDTilePx+30 || pulpit.TargetH != 84 {
+		t.Fatalf("unexpected pulpit spec: %+v", pulpit)
+	}
+	// Y-sort invariants: bishop position behind (146, P1) < pulpit (190) <
+	// player on steps (222) < player on K approach (254) < pew row 9 (318).
+	if !(146 < pulpit.FootY && pulpit.FootY < float64(6*HDTilePx+30)) {
+		t.Fatalf("pulpit Y-sort invariants broken: %+v", pulpit)
+	}
+	// Pew at (7,9) has baseline row 9 bottom; player behind at row 8, in front at row 10.
 	var pew InteriorProp
-	found := false
+	found = false
 	for _, p := range props {
-		if p.ID == "chapel_pew" && p.TileX == 5 && p.TileY == 4 {
+		if p.ID == "chapel_pew" && p.TileX == 7 && p.TileY == 9 {
 			pew, found = p, true
 		}
 	}
 	if !found {
-		t.Fatal("expected chapel pew at tile (5,4)")
+		t.Fatal("expected chapel pew at tile (7,9)")
 	}
-	if !(float64(3*HDTilePx+30) < pew.FootY && pew.FootY < float64(5*HDTilePx+30)) {
+	if !(float64(8*HDTilePx+30) < pew.FootY && pew.FootY < float64(10*HDTilePx+30)) {
 		t.Fatalf("pew Y-sort invariants broken: %+v", pew)
+	}
+	// Symmetric pairs: left/right pews mirror around x=14 (FootX sums to 928).
+	centres := map[int]int{}
+	for _, p := range props {
+		if p.ID == "chapel_pew" || p.ID == "chapel_candelabra" || p.ID == "chapel_font" {
+			centres[int(p.FootX)]++
+		}
+	}
+	for x, n := range centres {
+		if centres[928-x] != n {
+			t.Fatalf("chapel props not mirror-symmetric about x=464: x=%d count=%d mirror=%d", x, n, centres[928-x])
+		}
 	}
 }
 
@@ -271,10 +333,10 @@ func TestInteriorFurniturePresentAtMarkers(t *testing.T) {
 		rect       image.Rectangle
 		minChanged int
 	}{
-		{"altar K", image.Rect(310, 0, 426, 64), 400},
-		{"pew p (3,4)", image.Rect(64, 100, 160, 160), 300},
-		{"candelabra L (5,1)", image.Rect(156, 0, 196, 64), 120},
-		{"font f (3,3)", image.Rect(88, 72, 136, 122), 120},
+		{"pulpit T (14,5)", image.Rect(430, 100, 500, 194), 400},
+		{"pew p (7,9)", image.Rect(190, 255, 292, 322), 300},
+		{"candelabra L (10,6)", image.Rect(315, 145, 360, 226), 120},
+		{"font f (10,15)", image.Rect(312, 438, 362, 508), 120},
 	}
 	for _, r := range chapelRegions {
 		if n := countDiffPixels(chapelBg, chapel, r.rect.Min.X, r.rect.Min.Y, r.rect.Max.X, r.rect.Max.Y); n < r.minChanged {

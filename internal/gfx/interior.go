@@ -172,13 +172,9 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 			}
 		}
 	case game.ZoneChapel:
-		for _, run := range horizontalRuns(tm, 'K') {
-			cx := float64((run.x0+run.x1+1)*HDTilePx) / 2
-			props = append(props, InteriorProp{
-				ID: "chapel_altar", TileX: run.x0 + (run.x1-run.x0)/2, TileY: run.y0,
-				FootX: cx, FootY: float64(run.y0*HDTilePx + 30), TargetH: 98, AnchorX: 0.5,
-			})
-		}
+		// The old 3-tile K altar run is replaced by the baked dais (D), steps
+		// (S) and a single pulpit prop (T). K is now a single prayer/approach
+		// tile on the runner and B is reserved for the P1 bishop actor.
 		for y := 0; y < tm.Height; y++ {
 			if y >= len(tm.Tiles) {
 				break
@@ -187,6 +183,8 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 				cx := float64(x*HDTilePx + HDTilePx/2)
 				baseY := float64(y*HDTilePx + 30)
 				switch tm.Tiles[y][x] {
+				case 'T':
+					props = append(props, InteriorProp{ID: "chapel_pulpit", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 84, AnchorX: 0.5})
 				case 'p':
 					props = append(props, InteriorProp{ID: "chapel_pew", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 56, AnchorX: 0.5})
 				case 'L':
@@ -587,6 +585,10 @@ func drawTavernWindow(img *image.RGBA, ox, oy, tx int) {
 	fillRectRGBA(img, ox+5, oy+21, 22, 1, colIntInk)
 }
 
+func isTavernWallTile(ch rune) bool { return ch == '#' || ch == '|' || ch == '-' }
+
+func isTavernWindow(tx int) bool { return tx == 6 || tx == 18 || tx == 24 }
+
 func drawTavernBackBar(img *image.RGBA, ox, oy, tx int) {
 	top := oy + 4
 	bottom := oy + 20
@@ -974,470 +976,6 @@ func drawTavernExit(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
 }
 
 // ---------------------------------------------------------------------------
-// Chapel interior
-// ---------------------------------------------------------------------------
-
-func drawChapelTile(img *image.RGBA, tm *game.TileMap, tx, ty int, ch rune, ox, oy int) {
-	switch ch {
-	case '#':
-		if ty == 0 {
-			drawChapelNorthWall(img, tm, tx, ty, ox, oy)
-		} else {
-			drawChapelSideWall(img, tx, ty, ox, oy)
-		}
-	case '<':
-		drawChapelExit(img, tm, tx, ty, ox, oy)
-	case 'C':
-		drawChapelFloor(img, tm, tx, ty, ox, oy)
-	default:
-		drawChapelFloor(img, tm, tx, ty, ox, oy)
-	}
-}
-
-func isTavernWallTile(ch rune) bool { return ch == '#' || ch == '|' || ch == '-' }
-
-func isTavernWindow(tx int) bool { return tx == 6 || tx == 18 || tx == 24 }
-func isChapelWindow(tx int) bool { return tx == 4 || tx == 11 || tx == 18 }
-
-// drawChapelNorthWall paints coursed ashlar (same limestone ramp as the HD
-// exterior walls) with buttresses, pointed stained-glass lancets, banners and
-// stone saint niches.
-func drawChapelNorthWall(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
-	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colWallMortar)
-	// Four 8px ashlar courses, staggered like the exterior wall.
-	for course := 0; course < 4; course++ {
-		cy := oy + course*8
-		var splits []int
-		if course%2 == 0 {
-			splits = []int{0, 11, 22, 32}
-		} else {
-			splits = []int{0, 6, 17, 27, 32}
-		}
-		for i := 0; i < len(splits)-1; i++ {
-			bx := ox + splits[i]
-			bw := splits[i+1] - splits[i]
-			if i < len(splits)-2 {
-				bw--
-			}
-			drawStoneBlock(img, bx, cy, bw, 7, tx*31+course*7+i, course == 0, false)
-		}
-	}
-	// Fluted buttress every third tile (skipped where a stained-glass lancet sits).
-	if tx%3 == 0 && !isChapelWindow(tx) {
-		// Shadow cast to the right of the pier.
-		for y := oy + 2; y < oy+HDTilePx; y++ {
-			setPx(img, ox+23, y, blendToward(img.RGBAAt(ox+23, y), colWallDeep, 0.45))
-		}
-		// Capital + shaft + base.
-		fillRectRGBA(img, ox+8, oy, 15, 5, colWallLight)
-		fillRectRGBA(img, ox+8, oy, 15, 1, colWallCap)
-		fillRectRGBA(img, ox+8, oy+4, 15, 1, colWallShadow)
-		fillRectRGBA(img, ox+9, oy+5, 12, 23, colWallLight)
-		fillRectRGBA(img, ox+9, oy+5, 1, 23, colWallHi)
-		fillRectRGBA(img, ox+20, oy+5, 1, 23, colWallShadow)
-		for _, fx := range []int{12, 16} {
-			fillRectRGBA(img, ox+fx, oy+7, 1, 19, colWallShadow)
-		}
-		for y := oy + 8; y < oy+26; y += 8 {
-			fillRectRGBA(img, ox+9, y, 12, 1, colWallMortar)
-		}
-		fillRectRGBA(img, ox+7, oy+27, 17, 5, colWallMid)
-		fillRectRGBA(img, ox+7, oy+27, 17, 1, colWallCap)
-		fillRectRGBA(img, ox+7, oy+31, 17, 1, colWallDeep)
-	}
-	// Stained-glass lancet windows.
-	if isChapelWindow(tx) {
-		drawChapelLancet(img, ox, oy)
-	}
-	// Hanging banners and saint niches on free wall bays.
-	switch tx {
-	case 7, 14:
-		drawChapelBanner(img, ox, oy)
-	case 1, 20:
-		drawChapelNicheStatue(img, ox, oy)
-	}
-	// Wall-base shadow onto floor.
-	for i := 0; i < HDTilePx; i++ {
-		setPx(img, ox+i, oy+HDTilePx-1, color.RGBA{0x14, 0x0E, 0x0A, 140})
-		setPx(img, ox+i, oy+HDTilePx-2, color.RGBA{0x14, 0x0E, 0x0A, 70})
-	}
-}
-
-func drawChapelLancet(img *image.RGBA, ox, oy int) {
-	wx, wy := ox+9, oy+3
-	// Stone jambs + projecting sill.
-	fillRectRGBA(img, ox+5, oy+7, 2, 18, colWallLight)
-	fillRectRGBA(img, ox+5, oy+7, 1, 18, colWallCap)
-	fillRectRGBA(img, ox+25, oy+7, 2, 18, colWallShadow)
-	fillRectRGBA(img, ox+25, oy+7, 1, 18, colWallDeep)
-	fillRectRGBA(img, ox+4, oy+25, 24, 3, colWallMid)
-	fillRectRGBA(img, ox+4, oy+25, 24, 1, colWallCap)
-	fillRectRGBA(img, ox+4, oy+27, 24, 1, colWallDeep)
-
-	// Pointed arch frame.
-	fillRectRGBA(img, wx-2, wy, 18, 22, colIntInk)
-	fillRectRGBA(img, wx-1, wy+4, 16, 18, colIntGoldDark)
-	// Lancet panes: cobalt left, gold centre, crimson right.
-	fillRectRGBA(img, wx+1, wy+6, 4, 14, colIntBlue)
-	fillRectRGBA(img, wx+5, wy+4, 4, 16, colIntGold)
-	fillRectRGBA(img, wx+9, wy+6, 4, 14, colIntCrimson)
-	// Arch head.
-	for y := 0; y < 5; y++ {
-		for x := 0; x < 14; x++ {
-			d := float64(x-6)*float64(x-6)/36.0 + float64(5-y)*float64(5-y)/9.0
-			if d <= 1.0 {
-				c := colIntBlue
-				if x >= 8 {
-					c = colIntCrimson
-				} else if x >= 4 && x < 8 {
-					c = colIntGold
-				}
-				if y == 0 && d > 0.8 {
-					c = colIntInk
-				}
-				setPx(img, wx+x, wy+y, c)
-			}
-		}
-	}
-	// Lead lines, coloured mosaic panes and bright cores.
-	fillRectRGBA(img, wx+6, wy+2, 2, 20, colIntInk)
-	fillRectRGBA(img, wx+1, wy+13, 4, 1, colIntBlueDeep)
-	fillRectRGBA(img, wx+5, wy+12, 4, 1, colIntInk)
-	fillRectRGBA(img, wx+9, wy+9, 4, 1, colIntCrimsonDk)
-	fillRectRGBA(img, wx+9, wy+16, 2, 2, colIntRose)
-	setPx(img, wx+3, wy+8, colIntBlueDeep)
-	setPx(img, wx+8, wy+6, colIntCandle)
-	setPx(img, wx+11, wy+12, colIntRose)
-	setPx(img, wx+2, wy+17, colIntGold)
-	setPx(img, wx+7, wy+20, colIntGoldDark)
-}
-
-func drawChapelBanner(img *image.RGBA, ox, oy int) {
-	// Iron rod with brass finials.
-	fillRectRGBA(img, ox+6, oy+4, 20, 2, colIronDark)
-	fillRectRGBA(img, ox+6, oy+4, 20, 1, colIronHi)
-	setPx(img, ox+5, oy+4, colBrass)
-	setPx(img, ox+26, oy+4, colBrass)
-	setPx(img, ox+5, oy+5, colBrass)
-	setPx(img, ox+26, oy+5, colBrass)
-	// Crimson cloth with darker folds and gold border.
-	fillRectRGBA(img, ox+9, oy+6, 14, 19, colIntCrimsonDk)
-	fillRectRGBA(img, ox+10, oy+6, 12, 17, colIntCrimson)
-	for i, fx := range []int{13, 17, 20} {
-		fillRectRGBA(img, ox+fx, oy+7, 1, 15, blendToward(colIntCrimson, colIntCrimsonDk, 0.45))
-		if i == 1 {
-			fillRectRGBA(img, ox+fx, oy+7, 1, 15, blendToward(colIntCrimson, colIntGoldDark, 0.20))
-		}
-	}
-	fillRectRGBA(img, ox+10, oy+6, 12, 1, colIntGold)
-	fillRectRGBA(img, ox+10, oy+6, 1, 17, colIntGoldDark)
-	fillRectRGBA(img, ox+21, oy+6, 1, 17, colIntGoldDark)
-	// Gold cross emblem.
-	fillRectRGBA(img, ox+15, oy+10, 2, 10, colIntGold)
-	fillRectRGBA(img, ox+12, oy+13, 8, 2, colIntGold)
-	setPx(img, ox+15, oy+10, colIntCandle)
-	// Swallowtail bottom.
-	for i := 0; i < 3; i++ {
-		fillRectRGBA(img, ox+10, oy+23+i, 5-i, 1, colIntCrimson)
-		fillRectRGBA(img, ox+17+i, oy+23+i, 5-i, 1, colIntCrimson)
-	}
-	// Soft shadow below rod.
-	fillRectRGBA(img, ox+9, oy+6, 14, 1, colIntInk)
-	fillRectRGBA(img, ox+9, oy+25, 14, 1, colIntCrimsonDk)
-}
-
-func drawChapelNicheStatue(img *image.RGBA, ox, oy int) {
-	// Pointed stone niche.
-	for y := 0; y < 20; y++ {
-		half := 7
-		if y < 5 {
-			half = 3 + y
-		}
-		setPx(img, ox+16-half, oy+5+y, colWallDeep)
-		setPx(img, ox+16+half, oy+5+y, colWallDeep)
-		for x := 16 - half + 1; x < 16+half; x++ {
-			setPx(img, ox+x, oy+5+y, blendToward(colWallShadow, colIntCoolDark, 0.35))
-		}
-	}
-	// Saint figure: head/halo, robe, folded hands.
-	fillRectRGBA(img, ox+14, oy+9, 5, 5, colWallLight)
-	fillRectRGBA(img, ox+15, oy+10, 3, 3, colWallCap)
-	setPx(img, ox+16, oy+10, colWallHi)
-	fillRectRGBA(img, ox+13, oy+7, 7, 1, colIntGoldDark)
-	setPx(img, ox+16, oy+6, colIntGold)
-	fillRectRGBA(img, ox+13, oy+14, 7, 9, colWallLight)
-	fillRectRGBA(img, ox+13, oy+14, 1, 9, colWallHi)
-	fillRectRGBA(img, ox+19, oy+14, 1, 9, colWallShadow)
-	fillRectRGBA(img, ox+15, oy+17, 3, 3, colWallMid)
-	// Pedestal.
-	fillRectRGBA(img, ox+11, oy+23, 11, 3, colWallMid)
-	fillRectRGBA(img, ox+11, oy+23, 11, 1, colWallCap)
-	fillRectRGBA(img, ox+12, oy+26, 9, 3, colWallShadow)
-	fillRectRGBA(img, ox+12, oy+28, 9, 1, colWallDeep)
-}
-
-func drawChapelSideWall(img *image.RGBA, tx, ty, ox, oy int) {
-	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colWallShadow)
-	fillRectRGBA(img, ox, oy, HDTilePx, 3, colIntInk)
-	// Dressed stone blocks with mortar joints.
-	for course := 0; course < 4; course++ {
-		cy := oy + 3 + course*7
-		if cy+7 > oy+HDTilePx {
-			break
-		}
-		drawStoneBlock(img, ox+1, cy, HDTilePx-2, 6, tx*17+course*5+ty*3, course == 0, course == 3)
-	}
-	fillRectRGBA(img, ox, oy+HDTilePx-4, HDTilePx, 4, colWallDeep)
-	fillRectRGBA(img, ox, oy+HDTilePx-4, HDTilePx, 1, colIntInk)
-	fillRectRGBA(img, ox, oy+HDTilePx-3, HDTilePx, 1, colWallMid)
-	if ty == 3 || ty == 7 {
-		drawWallSconce(img, ox+16, oy+14)
-	}
-}
-
-// drawChapelFloor paints checkered pale-marble flagstones with soft bevels,
-// coherent veining, scuffs and wall-base AO.
-func drawChapelFloor(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
-	wallAbove := ty > 0 && ty-1 < len(tm.Tiles) && tx < len(tm.Tiles[ty-1]) && tm.Tiles[ty-1][tx] == '#'
-	wallLeft := tx > 0 && ty < len(tm.Tiles) && tx-1 < len(tm.Tiles[ty]) && tm.Tiles[ty][tx-1] == '#'
-	wallRight := ty < len(tm.Tiles) && tx+1 < len(tm.Tiles[ty]) && tm.Tiles[ty][tx+1] == '#'
-	wallBelow := ty+1 < tm.Height && ty+1 < len(tm.Tiles) && tx < len(tm.Tiles[ty+1]) && tm.Tiles[ty+1][tx] == '#'
-	check := (tx+ty)%2 == 0
-	base := colWallMid
-	if check {
-		base = colWallLight
-	}
-	if tileHash(tx*13+1, ty*17+3)%5 == 0 {
-		base = blendToward(base, colWallMidWarm, 0.25)
-	}
-	seed := tileHash(tx*7+3, ty*11+5)
-	for py := 0; py < HDTilePx; py++ {
-		for px := 0; px < HDTilePx; px++ {
-			c := base
-			// Subtle slab bevel.
-			if check {
-				if py == 1 || px == 1 {
-					c = blendToward(c, colWallCap, 0.45)
-				}
-			} else {
-				if py == 1 || px == 1 {
-					c = blendToward(c, colWallLight, 0.35)
-				}
-			}
-			if px == HDTilePx-1 || py == HDTilePx-1 {
-				c = blendToward(c, colWallShadow, 0.55)
-			}
-			// Coherent diagonal marble veins instead of noisy speckle.
-			if (px*3+py*2+seed%23)%37 == 0 {
-				c = blendToward(c, colWallShadow, 0.40)
-			} else if (px*2+py*3+seed%19)%41 == 0 {
-				if check {
-					c = blendToward(c, colWallCap, 0.35)
-				} else {
-					c = blendToward(c, colWallLight, 0.30)
-				}
-			}
-			// Occasional darker mineral cloud in the slab corner.
-			cloud := tileHash(tx*31+px/2, ty*29+py/2) % 73
-			if cloud == 0 {
-				c = blendToward(c, colWallShadow, 0.25)
-			}
-			if px == 0 || py == 0 {
-				c = colWallShadow
-			}
-			if px == 1 && py == 0 || py == 1 && px == 0 {
-				c = colWallDeep
-			}
-			// Wall-base ambient occlusion.
-			if wallAbove && py < 8 {
-				f := float64(8-py) / 8.0 * 0.42
-				c = blendToward(c, colIntCoolDark, f)
-			}
-			if wallLeft && px < 6 {
-				f := float64(6-px) / 6.0 * 0.36
-				c = blendToward(c, colIntCoolDark, f)
-			}
-			if wallRight && HDTilePx-1-px < 6 {
-				f := float64(6-(HDTilePx-1-px)) / 6.0 * 0.36
-				c = blendToward(c, colIntCoolDark, f)
-			}
-			if wallBelow && py >= HDTilePx-4 {
-				f := float64(py-(HDTilePx-5)) / 4.0 * 0.25
-				c = blendToward(c, colIntCoolDark, f)
-			}
-			setPx(img, ox+px, oy+py, c)
-		}
-	}
-	// A few low-contrast worn scuff patches.
-	if tileHash(tx*5+2, ty*7+9)%4 == 0 {
-		sx := ox + 6 + tileHash(tx, ty+31)%18
-		sy := oy + 8 + tileHash(tx+19, ty)%16
-		for i := 0; i < 3; i++ {
-			c := img.RGBAAt(sx+i, sy)
-			img.SetRGBA(sx+i, sy, blendToward(c, colWallShadow, 0.22))
-		}
-	}
-}
-
-// drawChapelRunnerArea paints the crimson nave carpet as one continuous
-// runner with gold braid borders and a chain of lozenge medallions.
-func drawChapelRunnerArea(img *image.RGBA, tm *game.TileMap, rx0, ry0, rx1, ry1 int) {
-	for d := 1; d <= 4; d++ {
-		a := float64(5-d) / 4.0 * 0.32
-		for x := rx0 - d; x < rx1+d; x++ {
-			darkenPixelCool(img, x, ry0-d, a)
-			darkenPixelCool(img, x, ry1+d-1, a)
-		}
-		for y := ry0 - d; y < ry1+d; y++ {
-			darkenPixelCool(img, rx0-d, y, a)
-			darkenPixelCool(img, rx1+d-1, y, a)
-		}
-	}
-	w, h := rx1-rx0, ry1-ry0
-	fillRectRGBA(img, rx0, ry0, w, h, colIntCrimsonDk)
-	fillRectRGBA(img, rx0+3, ry0+3, w-6, 2, colIntGoldDark)
-	fillRectRGBA(img, rx0+3, ry1-5, w-6, 2, colIntGoldDark)
-	fillRectRGBA(img, rx0+3, ry0+3, 2, h-6, colIntGoldDark)
-	fillRectRGBA(img, rx1-5, ry0+3, 2, h-6, colIntGoldDark)
-	fillRectRGBA(img, rx0+4, ry0+4, w-8, 1, colIntGold)
-	fillRectRGBA(img, rx0+4, ry1-5, w-8, 1, colIntGold)
-	fillRectRGBA(img, rx0+4, ry0+4, 1, h-8, colIntGold)
-	fillRectRGBA(img, rx1-5, ry0+4, 1, h-8, colIntGold)
-	fillRectRGBA(img, rx0+7, ry0+7, w-14, h-14, colIntCrimsonDk)
-	fx0, fy0 := rx0+11, ry0+11
-	fw, fh := w-22, h-22
-	fillRectRGBA(img, fx0, fy0, fw, fh, colIntCrimson)
-	for y := fy0; y < fy0+fh; y++ {
-		for x := fx0; x < fx0+fw; x++ {
-			d := (x*2 + y) % 24
-			if d == 0 {
-				c := img.RGBAAt(x, y)
-				img.SetRGBA(x, y, blendToward(c, colIntCrimsonDk, 0.18))
-			}
-		}
-	}
-	// Side accent lines inside the field.
-	xL, xR := fx0+8, fx0+fw-10
-	fillRectRGBA(img, xL, fy0+4, 2, fh-8, colIntGoldDark)
-	fillRectRGBA(img, xR, fy0+4, 2, fh-8, colIntGoldDark)
-	// Repeating gold-bordered lozenges down the centre.
-	cx := (rx0 + rx1) / 2
-	for i, cy := range []int{ry0 + 34, ry0 + 86, (ry0 + ry1) / 2, ry1 - 86, ry1 - 34} {
-		rx, ry := 14, 18
-		if i == 2 {
-			rx, ry = 18, 22
-		}
-		drawRugDiamond(img, cx, cy, rx, ry, colIntCrimsonDk, colIntGold, colIntCrimson)
-		drawRugDiamond(img, cx, cy, rx/2, ry/2, colIntCrimson, colIntGoldDark, colIntCrimsonDk)
-		fillRectRGBA(img, cx-1, cy-1, 3, 3, colIntGold)
-		// Little gold side dots.
-		for _, sx := range []int{xL - 6, xR + 8} {
-			fillRectRGBA(img, sx, cy-1, 2, 2, colIntGoldDark)
-		}
-	}
-	// Gold corner crosses.
-	for _, cx0 := range []int{fx0 + 3, fx0 + fw - 8} {
-		for _, cy0 := range []int{fy0 + 3, fy0 + fh - 8} {
-			fillRectRGBA(img, cx0+2, cy0, 1, 5, colIntGold)
-			fillRectRGBA(img, cx0, cy0+2, 5, 1, colIntGold)
-		}
-	}
-}
-
-func darkenPixelCool(img *image.RGBA, x, y int, amount float64) {
-	if amount <= 0 || !image.Pt(x, y).In(img.Bounds()) {
-		return
-	}
-	c := img.RGBAAt(x, y)
-	img.SetRGBA(x, y, blendToward(c, colIntCoolDark, amount))
-}
-
-// drawChapelExit mirrors drawTavernExit with a stone surround and voussoirs.
-func drawChapelExit(img *image.RGBA, tm *game.TileMap, tx, ty, ox, oy int) {
-	x0, x1 := tx, tx
-	for x0 > 0 && tm.Tiles[ty][x0-1] == '<' {
-		x0--
-	}
-	for x1+1 < len(tm.Tiles[ty]) && tm.Tiles[ty][x1+1] == '<' {
-		x1++
-	}
-	width := x1 - x0 + 1
-	role := tx - x0
-
-	if role != width/2 {
-		drawChapelSideWall(img, tx, ty, ox, oy)
-		fillRectRGBA(img, ox, oy+HDTilePx-8, HDTilePx, 8, colWallDeep)
-		fillRectRGBA(img, ox+2, oy+HDTilePx-8, HDTilePx-4, 2, colWallShadow)
-		return
-	}
-
-	fillRectRGBA(img, ox, oy, HDTilePx, HDTilePx, colWallDeep)
-	// Stone arched doorway recess.
-	for y := 0; y < HDTilePx; y++ {
-		for x := 0; x < HDTilePx; x++ {
-			inOpen := false
-			if y >= 6 {
-				inOpen = x >= 6 && x <= 25
-			} else {
-				dx := float64(x) - 15.5
-				dy := float64(6 - y)
-				inOpen = dx*dx/90+dy*dy/12 <= 1.0 && x >= 6 && x <= 25
-			}
-			if inOpen {
-				setPx(img, ox+x, oy+y, color.RGBA{0x10, 0x0C, 0x0A, uint8(30 + y)})
-			}
-		}
-	}
-	// Stone arch surround with alternating voussoir blocks.
-	fillRectRGBA(img, ox+4, oy+2, 4, HDTilePx-2, colWallMid)
-	fillRectRGBA(img, ox+HDTilePx-8, oy+2, 4, HDTilePx-2, colWallMid)
-	fillRectRGBA(img, ox+4, oy, HDTilePx-8, 4, colWallMid)
-	for y := 2; y < HDTilePx; y += 6 {
-		fillRectRGBA(img, ox+4, oy+y, 4, 1, colWallShadow)
-		fillRectRGBA(img, ox+HDTilePx-8, oy+y, 4, 1, colWallShadow)
-	}
-	fillRectRGBA(img, ox+5, oy+2, 1, HDTilePx-4, colWallHi)
-	fillRectRGBA(img, ox+HDTilePx-6, oy+2, 1, HDTilePx-4, colWallShadow)
-	// Arch curve accent + keystone.
-	for y := 0; y < 6; y++ {
-		for x := 0; x < HDTilePx; x++ {
-			dx := (float64(x) - 15.5) / 10.0
-			dy := float64(6-y) / 6.0
-			if math.Abs(dx*dx+dy*dy-1.0) < 0.12 {
-				setPx(img, ox+x, oy+y, colWallInk)
-			}
-		}
-	}
-	fillRectRGBA(img, ox+14, oy, 4, 3, colWallLight)
-	setPx(img, ox+15, oy+1, colWallHi)
-	// Oak door leaf: vertical planks, iron straps, ring handle.
-	for x := 7; x <= 24; x++ {
-		c := colOakMid
-		if x%6 == 0 {
-			c = colOakDark
-		} else if x%6 == 3 {
-			c = colOakLight
-		}
-		for y := 7; y <= HDTilePx-4; y++ {
-			pc := c
-			if y == 7 || y == HDTilePx-4 {
-				pc = colOakInk
-			}
-			setPx(img, ox+x, oy+y, pc)
-		}
-	}
-	fillRectRGBA(img, ox+7, oy+12, 18, 2, colIronDark)
-	fillRectRGBA(img, ox+7, oy+12, 18, 1, colIronHi)
-	fillRectRGBA(img, ox+7, oy+22, 18, 2, colIronDark)
-	fillRectRGBA(img, ox+7, oy+22, 18, 1, colIronMid)
-	setPx(img, ox+21, oy+16, colBrass)
-	setPx(img, ox+21, oy+17, colIronDark)
-	// Stone step at threshold.
-	fillRectRGBA(img, ox, oy+HDTilePx-3, HDTilePx, 3, colWallMid)
-	fillRectRGBA(img, ox, oy+HDTilePx-3, HDTilePx, 1, colWallCap)
-}
-
-// ---------------------------------------------------------------------------
 // Lighting, shadows and shared helpers
 // ---------------------------------------------------------------------------
 
@@ -1488,23 +1026,40 @@ func interiorSceneLighting(tm *game.TileMap, zone game.ZoneType, props []Interio
 			}
 		}
 	case game.ZoneChapel:
-		// Coloured floor pools + light shafts from the three stained-glass lancets.
-		for tx := 0; tx < tm.Width; tx++ {
-			if !isChapelWindow(tx) {
-				continue
-			}
+		// Rose window over the apse crown: three coloured shafts fall onto the
+		// dais / pulpit, flanked by slanted shafts from the apse lancets.
+		axisX := chapelCenterTile(tm)*HDTilePx + HDTilePx/2
+		daisRow, hasDais := chapelMarkerRow(tm, 'D', true)
+		reach := 170
+		if hasDais {
+			reach = daisRow*HDTilePx + 42
+		}
+		roseBeams := []interiorBeam{
+			{x0: axisX - 16, y0: 34, y1: reach, halfW: 8.5, slant: 0, col: color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, str: 0.34},
+			{x0: axisX, y0: 34, y1: reach, halfW: 9.5, slant: 0, col: color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, str: 0.32},
+			{x0: axisX + 16, y0: 34, y1: reach, halfW: 8.5, slant: 0, col: color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, str: 0.28},
+		}
+		beams = append(beams, roseBeams...)
+		// Apse flanking lancets at cx±3 slant inward toward the dais.
+		lancetReach := reach - 6
+		if lancetReach < 90 {
+			lancetReach = 90
+		}
+		for _, side := range []int{-3, 3} {
+			tx := chapelCenterTile(tm) + side
 			x := tx*HDTilePx + HDTilePx/2
-			reach := 130
-			if tx == 11 {
-				reach = 168
+			slant := 0.36 // left lancet slants right, right lancet slants left
+			if side > 0 {
+				slant = -0.36
 			}
 			beams = append(beams,
-				interiorBeam{x0: x - 9, y0: 34, y1: reach, halfW: 7.0, slant: 0.14, col: color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, str: 0.34},
-				interiorBeam{x0: x, y0: 34, y1: reach, halfW: 7.5, slant: 0.14, col: color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, str: 0.31},
-				interiorBeam{x0: x + 9, y0: 34, y1: reach, halfW: 7.0, slant: 0.14, col: color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, str: 0.28},
+				interiorBeam{x0: x - 7, y0: 34, y1: lancetReach, halfW: 6.5, slant: slant, col: color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, str: 0.28},
+				interiorBeam{x0: x, y0: 34, y1: lancetReach, halfW: 7.0, slant: slant, col: color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, str: 0.26},
+				interiorBeam{x0: x + 7, y0: 34, y1: lancetReach, halfW: 6.5, slant: slant, col: color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, str: 0.22},
 			)
-			glows = append(glows, interiorGlow{x: x, y: 90, col: color.RGBA{0xA8, 0xC0, 0xF2, 0xFF}, radius: 100, str: 0.20, minY: 32})
 		}
+		// Soft rose window halo on the apse wall face.
+		glows = append(glows, interiorGlow{x: axisX, y: 34, col: color.RGBA{0xA8, 0xC0, 0xF2, 0xFF}, radius: 118, str: 0.22, minY: 24})
 		for _, p := range props {
 			switch p.ID {
 			case "chapel_candelabra":
@@ -1512,16 +1067,22 @@ func interiorSceneLighting(tm *game.TileMap, zone game.ZoneType, props []Interio
 					x: int(p.FootX), y: int(p.FootY - p.TargetH*0.78),
 					col: color.RGBA{0xFF, 0xD0, 0x7A, 0xFF}, radius: 92, str: 0.36,
 				})
-			case "chapel_altar":
+			case "chapel_pulpit":
 				glows = append(glows, interiorGlow{
-					x: int(p.FootX), y: int(p.FootY - p.TargetH*0.52),
-					col: color.RGBA{0xFF, 0xDD, 0x96, 0xFF}, radius: 132, str: 0.36, minY: 6,
+					x: int(p.FootX), y: int(p.FootY - p.TargetH*0.72),
+					col: color.RGBA{0xFF, 0xDD, 0x96, 0xFF}, radius: 96, str: 0.34, minY: 6,
 				})
 			}
 		}
-		for _, ty := range []int{3, 7} {
+		// Side-wall sconce glows on map-derived rows (steps, middle pews, entrance).
+		// Iterate rows in ascending order for deterministic glow compositing.
+		sconceRows := chapelSconceRows(tm)
+		for ty := 0; ty < tm.Height; ty++ {
+			if !sconceRows[ty] {
+				continue
+			}
 			for _, tx := range []int{0, tm.Width - 1} {
-				if ty > 0 && ty < tm.Height && tx >= 0 && tx < len(tm.Tiles[ty]) && tm.Tiles[ty][tx] == '#' {
+				if ty > 0 && ty < len(tm.Tiles) && tx >= 0 && tx < len(tm.Tiles[ty]) && tm.Tiles[ty][tx] == '#' {
 					glows = append(glows, interiorGlow{
 						x: tx*HDTilePx + 16, y: ty*HDTilePx + 8,
 						col: color.RGBA{0xFF, 0xD8, 0x94, 0xFF}, radius: 82, str: 0.30,
@@ -1625,19 +1186,35 @@ func applyInteriorBeams(img *image.RGBA, beams []interiorBeam) {
 }
 
 // applyChapelFloorPools projects soft coloured stained-glass pools onto the
-// floor beneath each lancet (blue / amber / crimson overlapping panes).
+// floor beneath the rose window and apse lancets (blue / amber / crimson
+// overlapping panes). Pool positions follow the map's centre axis and dais.
 func applyChapelFloorPools(img *image.RGBA, tm *game.TileMap) {
 	if tm == nil {
 		return
 	}
-	for tx := 0; tx < tm.Width; tx++ {
-		if !isChapelWindow(tx) {
-			continue
+	axisX := float64(chapelCenterTile(tm)*HDTilePx + HDTilePx/2)
+	poolY := 150.0
+	if daisRow, ok := chapelMarkerRow(tm, 'D', true); ok {
+		poolY = float64(daisRow*HDTilePx + 22)
+	}
+	// Rose window pool over the dais / steps.
+	softEllipseLight(img, axisX-14, poolY, 20, 28, color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, 0.21)
+	softEllipseLight(img, axisX, poolY+2, 23, 31, color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, 0.19)
+	softEllipseLight(img, axisX+14, poolY, 20, 28, color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, 0.18)
+	// Flanking lancet pools on the apse floor.
+	for _, side := range []float64{-3, 3} {
+		lx := axisX + side*float64(HDTilePx)
+		ly := poolY - 16
+		if ly < 44 {
+			ly = 44
 		}
-		x := tx*HDTilePx + HDTilePx/2
-		softEllipseLight(img, float64(x-13), 82, 18, 25, color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, 0.20)
-		softEllipseLight(img, float64(x), 84, 20, 28, color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, 0.18)
-		softEllipseLight(img, float64(x+13), 82, 18, 25, color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, 0.18)
+		softEllipseLight(img, lx-10, ly, 14, 20, color.RGBA{0x6E, 0x90, 0xE8, 0xFF}, 0.16)
+		softEllipseLight(img, lx, ly+2, 16, 22, color.RGBA{0xFF, 0xCE, 0x66, 0xFF}, 0.14)
+		softEllipseLight(img, lx+10, ly, 14, 20, color.RGBA{0xE8, 0x6A, 0x78, 0xFF}, 0.14)
+	}
+	// Soft nave pool in front of the steps so the runner catches the light.
+	if stepsRow, ok := chapelMarkerRow(tm, 'S', true); ok {
+		softEllipseLight(img, axisX, float64(stepsRow*HDTilePx+42), 28, 20, color.RGBA{0xFF, 0xE2, 0xB0, 0xFF}, 0.10)
 	}
 }
 
@@ -1685,8 +1262,8 @@ func interiorPropShadowFootprint(id string) (rx, ry, cyOff, strength float64) {
 		return 15, 6, -1, 0.42
 	case "planter":
 		return 20, 6, -1, 0.34
-	case "chapel_altar":
-		return 44, 10, -2, 0.42
+	case "chapel_pulpit":
+		return 26, 8, -2, 0.40
 	case "chapel_pew":
 		return 42, 8, -2, 0.40
 	case "chapel_candelabra":

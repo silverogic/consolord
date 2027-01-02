@@ -99,5 +99,5 @@ func TestAlderburyTownBenchMarkerAndCollision(t *testing.T) {
 	if eng.Map.PlayerX != 32 || eng.Map.PlayerY != 14 {
 		t.Fatalf("side of bench should stay passable, got (%d,%d)", eng.Map.PlayerX, eng.Map.PlayerY)
 	}
-	assertAllWalkableReachable(t, "alderbury town", tm)
+	assertAllWalkableReachable(t, "alderbury town", tm, ZoneTown)
 }

@@ -24,18 +24,31 @@ var tavernInteriorRows = []string{
 	"############<<<#############       ",
 }
 
+// chapelInteriorRows is the 29x19 chapel: a stepped apse (rows 0..3), a
+// raised dais with a single pulpit and bishop marker (D/T/B, rows 4..5),
+// steps (S, row 6), a prayer approach tile (K, row 7), a crimson centre
+// runner (C, x=13..15), three rows of symmetrical pews (p) and a 3-wide
+// exit (<) centred on the x=14 axis.
 var chapelInteriorRows = []string{
-	"######################",
-	"#....L....KKK....L...#",
-	"#........CCCCC.......#",
-	"#..f.....CCCCC.....f.#",
-	"#..p.p...CCCCC...p.p.#",
-	"#........CCCCC.......#",
-	"#..p.p...CCCCC...p.p.#",
-	"#........CCCCC.......#",
-	"#..L.....CCCCC.....L.#",
-	"#..........@.........#",
-	"#########<<<##########",
+	"#############################",
+	"###########.......###########",
+	"#########...........#########",
+	"#######...............#######",
+	"#..........DDDBDDD..........#",
+	"#..........DDDTDDD..........#",
+	"#.........L.SSSSS.L.........#",
+	"#............CKC............#",
+	"#............CCC............#",
+	"#......p.p.p.CCC.p.p.p......#",
+	"#............CCC............#",
+	"#......p.p.p.CCC.p.p.p......#",
+	"#............CCC............#",
+	"#......p.p.p.CCC.p.p.p......#",
+	"#............CCC............#",
+	"#.........f..CCC..f.........#",
+	"#....L.......CCC.......L....#",
+	"#............C@C............#",
+	"#############<<<#############",
 }
 
 // TavernInteriorRows and ChapelInteriorRows expose the ASCII interior maps for
@@ -82,7 +95,7 @@ func (e *Engine) LoadCurrentMap() {
 	for y := 0; y < h; y++ {
 		for x := 0; x < len(tiles[y]); x++ {
 			ch := tiles[y][x]
-			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && ch == 'C') {
+			if ch == '.' || ch == ',' || ch == '#' || ch == '~' || ch == '=' || ch == ':' || ch == '_' || ch == '"' || ch == ' ' || ((e.Zone == ZoneTavern || e.Zone == ZoneChapel) && (ch == 'C' || ch == 'S' || ch == 'D' || ch == 'T' || ch == 'B' || ch == 'p' || ch == 'L' || ch == 'f')) {
 				continue
 			}
 			grassNeighbors := 0
@@ -123,6 +136,18 @@ func isSolidTile(ch rune) bool {
 	default:
 		return false
 	}
+}
+
+// isSolidTileInZone applies zone-scoped marker solidity on top of the global
+// tile collision table. 'B' and 'T' are walkable town triggers (quest board /
+// tavern door), but inside the chapel they mark the bishop and pulpit on the
+// raised dais and are blocked. 'D' (dais), 'S' (steps) and 'p'/'L' keep their
+// shared collision behavior from isSolidTile / Move interactions.
+func isSolidTileInZone(ch rune, zone ZoneType) bool {
+	if isSolidTile(ch) {
+		return true
+	}
+	return zone == ZoneChapel && (ch == 'B' || ch == 'T')
 }
 
 // isBlockedByBuildingWall enforces a solid multi-tile footprint matching the rendered 2.5D
@@ -185,7 +210,7 @@ func (e *Engine) Move(dx, dy int) {
 		return
 	}
 	target := e.Map.Tiles[ny][nx]
-	if isSolidTile(target) || e.isBlockedByBuildingWall(nx, ny) {
+	if isSolidTileInZone(target, e.Zone) || e.isBlockedByBuildingWall(nx, ny) {
 		return
 	}
 
@@ -338,7 +363,7 @@ func (e *Engine) NearbyFacility() rune {
 				}
 			case ZoneChapel:
 				switch ch {
-				case 'K', '<':
+				case 'K', 'T', 'B', '<':
 					return ch
 				}
 			case ZoneWilds:
@@ -358,13 +383,21 @@ func (e *Engine) Interact() {
 	}
 	switch e.NearbyFacility() {
 	case 'T':
-		e.EnterTavern()
+		if e.Zone == ZoneChapel {
+			e.Screen = ScreenChapel
+		} else {
+			e.EnterTavern()
+		}
 	case 'A':
 		e.EnterChapel()
 	case 'M':
 		e.Screen = ScreenMarket
 	case 'B':
-		e.Screen = ScreenBoard
+		if e.Zone == ZoneChapel {
+			e.Screen = ScreenChapel
+		} else {
+			e.Screen = ScreenBoard
+		}
 	case 'N':
 		e.StartDialogue()
 	case '>':
