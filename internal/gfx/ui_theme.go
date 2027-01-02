@@ -63,10 +63,7 @@ func drawHeroMedallion(screen *ebiten.Image, sp *ebiten.Image, x, y, size int) {
 	inner := float64(size - 8)
 	sw, sh := float64(x1-x0), float64(y1-y0)
 	sc := fitPixelScale(sw, sh, inner, inner)
-	op := newPixelDrawOptions()
-	op.GeoM.Scale(sc, sc)
-	op.GeoM.Translate(float64(x+4)+(inner-sw*sc)/2, float64(y+4)+(inner-sh*sc)/2)
-	snapGeoMTranslation(&op.GeoM)
+	op := centeredPixelOptions(sw, sh, float64(x+4), float64(y+4), inner, inner, sc)
 	screen.DrawImage(sub, op)
 }
 

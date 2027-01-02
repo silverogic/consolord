@@ -72,6 +72,7 @@ func (g *shadowPreview) Update() error {
 			if i == 2 {
 				op.ColorScale.Scale(.55, .65, .85, 1)
 			}
+			snapGeoMTranslation(&op.GeoM)
 			panel.DrawImage(it.sp, op)
 		}
 		op := newPixelDrawOptions()

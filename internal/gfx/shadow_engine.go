@@ -338,6 +338,7 @@ func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX flo
 		op.GeoM.Translate(footX+dx, groundY+math.Max(1, p.ScaleY*4))
 		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
 		op.ColorScale.ScaleAlpha(float32(p.Alpha * 0.45))
+		snapGeoMTranslation(&op.GeoM)
 		dst.DrawImage(sp, op)
 	}
 
@@ -354,9 +355,11 @@ func DrawGroundShadow(dst, sp *ebiten.Image, footX, groundY, sx, sy, anchorX flo
 		op.GeoM.Translate(footX+p.OffsetX+t[0], groundY+p.OffsetY+t[1])
 		op.ColorScale.Scale(0.04, 0.03, 0.02, 1)
 		op.ColorScale.ScaleAlpha(float32(p.Alpha * t[2]))
+		snapGeoMTranslation(&op.GeoM)
 		dst.DrawImage(trimmed, op)
 	}
 }
+
 // noGroundShadow reports flat or light-emitting props that cast no projected shadow.
 func noGroundShadow(id string) bool {
 	switch id {
