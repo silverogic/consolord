@@ -278,6 +278,7 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
     let save_roundtrip: str = "".clone()
     let load_save_path: str = "".clone()
     let audio_test = false
+    let ui_proof_dir: str = "".clone()
     let i: u64 = 0
     while i < args.len() {
         let a = args[i]
@@ -349,8 +350,18 @@ pub fn main() needs { std.sys.Stdio, std.sys.Fs, std.sys.Env, std.sys.Clock } fa
             load_save_path = args[i + 1].clone()
         } else if a == "--audio-test" {
             audio_test = true
+        } else if a == "--ui-proof" && i + 1 < args.len() {
+            ui_proof_dir = args[i + 1].clone()
         }
         i += 1
+    }
+
+    if !ui_proof_dir.is_empty() {
+        let n_en = consolord.ui_proof.run("${ui_proof_dir}/en", "en")?
+        let n_ko = consolord.ui_proof.run("${ui_proof_dir}/ko", "ko")?
+        let msg = "native_ui_proof frames=${n_en + n_ko} dir=${ui_proof_dir}\n"
+        std.sys.Stdio.write_out(msg)?
+        return
     }
 
     if audio_test {
