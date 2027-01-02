@@ -1171,16 +1171,58 @@ pub fn blit_world_crop(mut f: consolord.render.Frame, bg: consolord.render.Frame
     if cw <= 0i64 || ch <= 0i64 { return }
     let bw_u = bw.to_u64()
     let fw_u = fw.to_u64()
+    let cw_u = cw.to_u64()
     for row in 0..ch {
         let src_row = ((sy0 + row).to_u64()) * bw_u
         let dst_row = ((dy0 + row).to_u64()) * fw_u
-        for col in 0..cw {
-            let si = (src_row + (sx0 + col).to_u64()) * 4u64
-            let di = (dst_row + (dx0 + col).to_u64()) * 4u64
+        let col: u64 = 0u64
+        let di_base = (dst_row + dx0.to_u64()) * 4u64
+        let si_base = (src_row + sx0.to_u64()) * 4u64
+        while col + 7u64 < cw_u {
+            let si = si_base + col * 4u64
+            let di = di_base + col * 4u64
             f.pixels[di] = bg.pixels[si]
             f.pixels[di + 1u64] = bg.pixels[si + 1u64]
             f.pixels[di + 2u64] = bg.pixels[si + 2u64]
             f.pixels[di + 3u64] = bg.pixels[si + 3u64]
+            f.pixels[di + 4u64] = bg.pixels[si + 4u64]
+            f.pixels[di + 5u64] = bg.pixels[si + 5u64]
+            f.pixels[di + 6u64] = bg.pixels[si + 6u64]
+            f.pixels[di + 7u64] = bg.pixels[si + 7u64]
+            f.pixels[di + 8u64] = bg.pixels[si + 8u64]
+            f.pixels[di + 9u64] = bg.pixels[si + 9u64]
+            f.pixels[di + 10u64] = bg.pixels[si + 10u64]
+            f.pixels[di + 11u64] = bg.pixels[si + 11u64]
+            f.pixels[di + 12u64] = bg.pixels[si + 12u64]
+            f.pixels[di + 13u64] = bg.pixels[si + 13u64]
+            f.pixels[di + 14u64] = bg.pixels[si + 14u64]
+            f.pixels[di + 15u64] = bg.pixels[si + 15u64]
+            f.pixels[di + 16u64] = bg.pixels[si + 16u64]
+            f.pixels[di + 17u64] = bg.pixels[si + 17u64]
+            f.pixels[di + 18u64] = bg.pixels[si + 18u64]
+            f.pixels[di + 19u64] = bg.pixels[si + 19u64]
+            f.pixels[di + 20u64] = bg.pixels[si + 20u64]
+            f.pixels[di + 21u64] = bg.pixels[si + 21u64]
+            f.pixels[di + 22u64] = bg.pixels[si + 22u64]
+            f.pixels[di + 23u64] = bg.pixels[si + 23u64]
+            f.pixels[di + 24u64] = bg.pixels[si + 24u64]
+            f.pixels[di + 25u64] = bg.pixels[si + 25u64]
+            f.pixels[di + 26u64] = bg.pixels[si + 26u64]
+            f.pixels[di + 27u64] = bg.pixels[si + 27u64]
+            f.pixels[di + 28u64] = bg.pixels[si + 28u64]
+            f.pixels[di + 29u64] = bg.pixels[si + 29u64]
+            f.pixels[di + 30u64] = bg.pixels[si + 30u64]
+            f.pixels[di + 31u64] = bg.pixels[si + 31u64]
+            col += 8u64
+        }
+        while col < cw_u {
+            let si = si_base + col * 4u64
+            let di = di_base + col * 4u64
+            f.pixels[di] = bg.pixels[si]
+            f.pixels[di + 1u64] = bg.pixels[si + 1u64]
+            f.pixels[di + 2u64] = bg.pixels[si + 2u64]
+            f.pixels[di + 3u64] = bg.pixels[si + 3u64]
+            col += 1u64
         }
     }
 }

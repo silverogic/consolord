@@ -31,6 +31,15 @@ pub struct AssetStore {
     // Cached baked interior shell (no furniture/actors) per zone.
     pub interior_key: str,
     pub interior_frame: consolord.render.Frame,
+    // Wave-4 scene item cache: parsed grid + emitted static/dynamic entities
+    // keyed by city/zone/time/map hash, reused across animation frames.
+    pub world_items_key: str,
+    pub world_grid: consolord.render_tiles.Grid,
+    pub world_static: Vec<consolord.render_sprites.DrawItem>,
+    pub world_dyn: Vec<consolord.render_sprites.DrawItem>,
+    // Cached viewport crop of the current static world/interior shell.
+    pub view_key: str,
+    pub view_frame: consolord.render.Frame,
 }
 
 pub fn AssetStore.new() -> AssetStore {
@@ -44,6 +53,12 @@ pub fn AssetStore.new() -> AssetStore {
         static_frame: consolord.render.Frame.new(0u32, 0u32),
         interior_key: "".clone(),
         interior_frame: consolord.render.Frame.new(0u32, 0u32),
+        world_items_key: "".clone(),
+        world_grid: consolord.render_tiles.Grid { w: 0u32, h: 0u32, tiles: Vec.new<u8>(), base: Vec.new<u8>(), spawn_x: 0u32, spawn_y: 0u32 },
+        world_static: Vec.new<consolord.render_sprites.DrawItem>(),
+        world_dyn: Vec.new<consolord.render_sprites.DrawItem>(),
+        view_key: "".clone(),
+        view_frame: consolord.render.Frame.new(0u32, 0u32),
     }
 }
 

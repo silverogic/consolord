@@ -1,4 +1,4 @@
-﻿// High-fidelity scene compositions: Alderbury town (day/night), tavern
+// High-fidelity scene compositions: Alderbury town (day/night), tavern
 // interior, chapel interior and wilds diagonal-wall slice. Each function
 // builds an RGBA Frame at HD pixel scale (32 px per tile) with the same
 // anchors, Y-sorting, tints and glows as the Go reference.
@@ -2519,7 +2519,34 @@ fn ensure_world_bg(
     key
 }
 
+/// Bounding-box overlap test used by the outdoor dynamic-over-static
+/// occlusion pass: a static item with a larger ground_y stands in front of
+/// an actor and redraws over it when their sprite boxes intersect.
+fn static_occludes_actor(
+    st: consolord.render_sprites.DrawItem,
+    act: consolord.render_sprites.DrawItem,
+) -> bool {
+    if st.ground_y <= act.ground_y { return false }
+    let shw = st.target_h * 0.82f64 + 20.0f64
+    let ahw = act.target_h * 0.58f64
+    let dx = st.foot_x.to_f64() - act.foot_x.to_f64()
+    if dx < 0.0f64 { if -dx > shw + ahw { return false } }
+    else if dx > shw + ahw { return false }
+    let st_top = st.ground_y.to_f64() - st.target_h * 1.25f64 - 8.0f64
+    let st_bot = st.ground_y.to_f64() + 6.0f64
+    let act_top = act.ground_y.to_f64() - act.target_h * 1.15f64
+    let act_bot = act.ground_y.to_f64() + 4.0f64
+    if st_bot < act_top { return false }
+    if st_top > act_bot { return false }
+    true
+}
+
 /// Full outdoor world render for city/zone/time with cached world background.
+/// Wave-4: dynamic actors (monsters, legacy/roster NPCs, UI-supplied actors) are
+/// drawn in foot-Y order and static buildings/props/trees in front of them are
+/// re-composited over each actor, restoring Y-sort occlusion while keeping the
+/// static world layer and viewport crop cached. Parsed grid + emitted entity
+/// lists are cached in the AssetStore per city/zone/time/map key.
 pub fn render_world_scene(
     mut store: consolord.render_assets.AssetStore,
     rows: Vec<str>,
@@ -2534,40 +2561,68 @@ pub fn render_world_scene(
     extra_items: Vec<consolord.render_sprites.DrawItem>,
     with_motes: bool,
 ) -> consolord.render.Frame {
-    let g = consolord.render_tiles.grid_from_rows(rows.clone(), zone)
-    let key = ensure_world_bg(mut store, g.clone(), city, zone, time_mode, rows)
-    let all_items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
-    consolord.render_sprites.emit_outdoor_items(mut all_items, g, city, zone)
-    if store.static_key != key {
-        let static_items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let rn = rows.len()
+    let rw = if rn > 0u64 { rows[0].len() } else { 0u64 }
+    let rh = rows_hash(rows.clone())
+    let key = "${city}|${zone}|${time_mode}|${rw}|${rn}|${rh}"
+    if store.world_items_key != key {
+        let g = consolord.render_tiles.grid_from_rows(rows.clone(), zone)
+        store.world_grid = g.clone()
+        let all_items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+        consolord.render_sprites.emit_outdoor_items(mut all_items, g, city, zone)
+        store.world_static.clear()
+        store.world_dyn.clear()
         for it in all_items {
-            if !it.is_character && !it.is_monster { static_items.push(it.clone()) }
+            if it.is_character || it.is_monster { store.world_dyn.push(it.clone()) }
+            else { store.world_static.push(it.clone()) }
         }
+        store.world_items_key = key.clone()
+    }
+    let g = store.world_grid.clone()
+    let bgkey = ensure_world_bg(mut store, g.clone(), city, zone, time_mode, rows)
+    if store.static_key != bgkey {
         let world = consolord.render.Frame {
             w: g.w * 32u32,
             h: g.h * 32u32,
             pixels: store.bg_frame.pixels.clone(),
         }
-        consolord.render_sprites.draw_items_static(mut world, mut store, static_items, time_mode, 0i64, 0i64)
-        store.static_key = key.clone()
+        consolord.render_sprites.draw_items_static(mut world, mut store, store.world_static.clone(), time_mode, 0i64, 0i64)
+        store.static_key = bgkey.clone()
         store.static_frame = world
     }
-    let f = consolord.render.Frame.new(view_w, view_h)
-    let bw = store.static_frame.w.to_i64()
-    let bh = store.static_frame.h.to_i64()
-    if cam_x < 0i64 || cam_y < 0i64 || cam_x + view_w.to_i64() > bw || cam_y + view_h.to_i64() > bh {
-        f.clear_rgb(0x18u8, 0x15u8, 0x12u8)
+    let view_key = "${bgkey}|${cam_x},${cam_y},${view_w}x${view_h}"
+    if store.view_key != view_key {
+        let vf = consolord.render.Frame.new(view_w, view_h)
+        let bw = store.static_frame.w.to_i64()
+        let bh = store.static_frame.h.to_i64()
+        if cam_x < 0i64 || cam_y < 0i64 || cam_x + view_w.to_i64() > bw || cam_y + view_h.to_i64() > bh {
+            vf.clear_rgb(0x18u8, 0x15u8, 0x12u8)
+        }
+        consolord.render_tiles.blit_world_crop(mut vf, store.static_frame, cam_x, cam_y)
+        store.view_key = view_key
+        store.view_frame = vf
     }
-    consolord.render_tiles.blit_world_crop(mut f, store.static_frame, cam_x, cam_y)
+    let f = consolord.render.Frame { w: view_w, h: view_h, pixels: store.view_frame.pixels.clone() }
     let dyn_items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
-    for it in all_items {
-        if it.is_character || it.is_monster { dyn_items.push(it.clone()) }
+    for i in 0..store.world_dyn.len() { dyn_items.push(store.world_dyn[i].clone()) }
+    for it in extra_items { dyn_items.push(it.clone()) }
+    let order = consolord.render_sprites.sorted_indices(dyn_items)
+    let static_n = store.world_static.len()
+    for oi in 0..order.len() {
+        let act = dyn_items[order[oi]].clone()
+        let one: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+        one.push(act.clone())
+        consolord.render_sprites.draw_items(mut f, mut store, one, time_mode, cam_x, cam_y, tick)
+        let front: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+        for si in 0..static_n {
+            let st = store.world_static[si]
+            if static_occludes_actor(st, act) { front.push(st.clone()) }
+        }
+        if front.len() > 0u64 {
+            consolord.render_sprites.draw_front_items(mut f, mut store, front, time_mode, cam_x, cam_y)
+        }
     }
-    for it in extra_items {
-        dyn_items.push(it.clone())
-    }
-    consolord.render_sprites.draw_items(mut f, mut store, dyn_items, time_mode, cam_x, cam_y, tick)
-    consolord.render_sprites.draw_dynamic_fx(mut f, mut store, all_items, time_mode, cam_x, cam_y, tick)
+    consolord.render_sprites.draw_dynamic_fx(mut f, mut store, store.world_static.clone(), time_mode, cam_x, cam_y, tick)
     if with_motes && (zone == consolord.render_tiles.ZONE_TOWN || zone == consolord.render_tiles.ZONE_WILDS) {
         consolord.render_sprites.draw_motes(mut f, tick, time_mode == consolord.render_sprites.TIME_NIGHT)
     }
@@ -2607,10 +2662,9 @@ pub fn render_interior_grid(
 ) -> consolord.render.Frame {
     let ww = g.w.to_i64() * 32i64
     let wh = g.h.to_i64() * 32i64
-    // Bake the shell + Y-sorted furniture/actors in map space, then place the
-    // map crop into the viewport (transparent/black padding outside the map,
-    // matching Go RenderHDInteriorRGBA + padded ref composite). The baked
-    // shell is cached per zone in the AssetStore.
+    // Bake the shell once per zone in map space; then specialists (interior
+    // props + actors) are Y-sorted directly in a cached viewport crop, so the
+    // map-sized base is never cloned/re-cropped on each animation frame.
     let shell_key = if zone == consolord.render_tiles.ZONE_TAVERN { "interior/tavern/${g.w}x${g.h}".clone() } else { "interior/chapel/${g.w}x${g.h}".clone() }
     if store.interior_key != shell_key {
         let shell = consolord.render.Frame.new(ww.to_u32(), wh.to_u32())
@@ -2624,19 +2678,20 @@ pub fn render_interior_grid(
         store.interior_key = shell_key.clone()
         store.interior_frame = shell
     }
-    let base = consolord.render.Frame {
-        w: ww.to_u32(),
-        h: wh.to_u32(),
-        pixels: store.interior_frame.pixels.clone(),
+    let view_key = "${shell_key}|${cam_x},${cam_y},${view_w}x${view_h}"
+    if store.view_key != view_key {
+        let vf = consolord.render.Frame.new(view_w, view_h)
+        consolord.render_tiles.blit_world_crop(mut vf, store.interior_frame, cam_x, cam_y)
+        store.view_key = view_key
+        store.view_frame = vf
     }
+    let f = consolord.render.Frame { w: view_w, h: view_h, pixels: store.view_frame.pixels.clone() }
     let items: Vec<consolord.render_sprites.DrawItem> = Vec.new()
     consolord.render_sprites.emit_interior_items(mut items, g.clone(), zone)
     for it in extra_items {
         items.push(it.clone())
     }
-    consolord.render_sprites.draw_items(mut base, mut store, items, time_mode, 0i64, 0i64, tick)
-    let f = consolord.render.Frame.new(view_w, view_h)
-    consolord.render_tiles.blit_world_crop(mut f, base, cam_x, cam_y)
+    consolord.render_sprites.draw_items(mut f, mut store, items, time_mode, cam_x, cam_y, tick)
     f
 }
 

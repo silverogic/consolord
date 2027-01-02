@@ -529,3 +529,106 @@ test "building metadata covers all cities and variants" {
 }
 
 
+
+fn diff_pixel_count(a: consolord.render.Frame, b: consolord.render.Frame) -> u64 {
+    let n: u64 = 0u64
+    let i: u64 = 0u64
+    let len = a.pixels.len()
+    if b.pixels.len() < len { len = b.pixels.len() }
+    while i + 3u64 < len {
+        if a.pixels[i] != b.pixels[i] || a.pixels[i + 1u64] != b.pixels[i + 1u64] || a.pixels[i + 2u64] != b.pixels[i + 2u64] {
+            n += 1u64
+        }
+        i += 4u64
+    }
+    n
+}
+
+fn wave4_town_rows() -> Vec<str> {
+    let rows: Vec<str> = Vec.new()
+    rows.push("........".clone())
+    rows.push("........".clone())
+    rows.push("...@....".clone())
+    rows.push("...T....".clone())
+    rows.push("........".clone())
+    rows.push("........".clone())
+    rows
+}
+
+test "wave4 outdoor Y-sort occlusion hides actors behind buildings/props" {
+    let store = consolord.render_assets.AssetStore.new()
+    let rows = wave4_town_rows()
+    let empty: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let base = consolord.render_scene.render_world_scene(
+        mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN,
+        256u32, 192u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, empty, false)
+    // Actor in the open.
+    let extra_open: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_actor(mut extra_open, "characters/player_knight_down".clone(), 6i64, 4i64, false, true, 0i64)
+    let open = consolord.render_scene.render_world_scene(
+        mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN,
+        256u32, 192u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, extra_open, false)
+    let open_diff = diff_pixel_count(base, open)
+    assert open_diff > 200u64
+    // Actor immediately north of the cottage (ground_y 94 < building 126) is
+    // occluded by the building re-composited in front.
+    let extra_behind: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_actor(mut extra_behind, "characters/player_knight_down".clone(), 3i64, 2i64, false, true, 0i64)
+    let behind = consolord.render_scene.render_world_scene(
+        mut store, rows, "alderbury", consolord.render_tiles.ZONE_TOWN,
+        256u32, 192u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, extra_behind, false)
+    let behind_diff = diff_pixel_count(base, behind)
+    assert behind_diff < open_diff * 7u64 / 10u64
+    // The actor torso centre is fully covered by the cottage facade.
+    let ci = (60u64 * 256u64 + 112u64) * 4u64
+    assert base.pixels[ci] == behind.pixels[ci]
+    assert base.pixels[ci + 1u64] == behind.pixels[ci + 1u64]
+    assert base.pixels[ci + 2u64] == behind.pixels[ci + 2u64]
+}
+
+fn wave4_small_bld_rows() -> Vec<str> {
+    let rows: Vec<str> = Vec.new()
+    rows.push("...".clone())
+    rows.push(".T.".clone())
+    rows.push("...".clone())
+    rows
+}
+
+test "wave4 dynamic fx tick animation and cached viewport reuse" {
+    let store = consolord.render_assets.AssetStore.new()
+    let rows = wave4_small_bld_rows()
+    let empty: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let f0 = consolord.render_scene.render_world_scene(
+        mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN,
+        96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 0i64, empty.clone(), true)
+    assert store.view_frame.w == 96u32 && store.view_frame.h == 96u32
+    let f1 = consolord.render_scene.render_world_scene(
+        mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN,
+        96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 17i64, empty.clone(), true)
+    assert f0.fnv_hash() != f1.fnv_hash()
+    let f2 = consolord.render_scene.render_world_scene(
+        mut store, rows.clone(), "alderbury", consolord.render_tiles.ZONE_TOWN,
+        96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NOON, 17i64, empty.clone(), true)
+    assert f2.fnv_hash() == f1.fnv_hash()
+    let night = consolord.render_scene.render_world_scene(
+        mut store, rows, "alderbury", consolord.render_tiles.ZONE_TOWN,
+        96u32, 96u32, 0i64, 0i64, consolord.render_sprites.TIME_NIGHT, 17i64, empty, true)
+    assert night.fnv_hash() != f1.fnv_hash()
+    assert avg_luma(f0) > avg_luma(night)
+}
+
+test "wave4 interior actors Y-sort with counter and pews" {
+    let store = consolord.render_assets.AssetStore.new()
+    let g = consolord.render_tiles.grid_from_rows(small_room_rows(true), consolord.render_tiles.ZONE_TAVERN)
+    let empty: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    let base = consolord.render_scene.render_interior_grid(
+        mut store, g.clone(), consolord.render_tiles.ZONE_TAVERN, 192u32, 160u32, -48i64, -32i64,
+        consolord.render_sprites.TIME_EVENING, 0i64, empty)
+    let extra: Vec<consolord.render_sprites.DrawItem> = Vec.new()
+    consolord.render_sprites.emit_actor(mut extra, "characters/player_knight_down".clone(), 1i64, 1i64, false, true, 0i64)
+    let with_actor = consolord.render_scene.render_interior_grid(
+        mut store, g, consolord.render_tiles.ZONE_TAVERN, 192u32, 160u32, -48i64, -32i64,
+        consolord.render_sprites.TIME_EVENING, 0i64, extra)
+    assert with_actor.fnv_hash() != base.fnv_hash()
+    assert with_actor.sample_distinct_colors(4u64) > 20u64
+}

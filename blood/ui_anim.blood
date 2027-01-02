@@ -312,3 +312,53 @@ pub fn DoorFx.clear_prev(mut d: DoorFx) {
 }
 
 pub fn DoorFx.active(d: DoorFx) -> bool { d.trans.active }
+
+// ---------------------------------------------------------------- scene-integrated actor sprites
+// Wave-4 integration: upload cached procedural avatar canvases into the
+// renderer AssetStore so scene renderers can Y-sort / occlude them against
+// static buildings/props/furniture using the shared DrawItem pipeline.
+
+pub fn avatar_store_key(key: str) -> str {
+    "anim/${key}"
+}
+
+/// Ensures the avatar canvas for `key` is rendered and stored as a sprite in
+/// the scene AssetStore; returns the store sprite key (empty on failure).
+pub fn ensure_avatar_sprite(
+    mut cache: Vec<AnimSprite>,
+    mut store: consolord.render_assets.AssetStore,
+    key: str,
+    spec: consolord.render_char.AvatarSpec,
+    pose: consolord.char_core.MotionPose,
+    mut ca: consolord.render_char.CharAssets,
+) -> str {
+    let idx = ensure_avatar(mut cache, key, spec, pose, mut ca)
+    if idx >= cache.len() { return "".clone() }
+    let skey = avatar_store_key(key)
+    if store.lookup(skey.clone()) is .None {
+        let c = cache[idx].canvas
+        if c.w <= 0 || c.h <= 0 { return "".clone() }
+        let sp = consolord.render.Sprite {
+            w: c.w.to_u32(),
+            h: c.h.to_u32(),
+            pixels: c.pixels.clone(),
+        }
+        let _ = store.put_generated(skey.clone(), sp)
+    }
+    skey
+}
+
+/// Builds a 72px-tall scene actor DrawItem backed by an uploaded avatar sprite.
+pub fn actor_item(
+    sprite_key: str,
+    foot_x: i64,
+    foot_y: i64,
+    night_fx: bool,
+    target_h: f64,
+) -> consolord.render_sprites.DrawItem {
+    let it = consolord.render_sprites.DrawItem.new(sprite_key, target_h, foot_x, foot_y)
+    it.anchor_x = 0.5f64
+    it.night_fx = night_fx
+    it.layer = 0i64
+    it
+}
