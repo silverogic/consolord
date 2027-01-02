@@ -152,7 +152,7 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 	}
 	wantChapel := map[rune]int{
 		'D': 12, 'B': 1, 'T': 1, 'S': 5, 'K': 1,
-		'p': 18, 'L': 4, 'f': 2, 'C': 31, '#': 137, '<': 3,
+		'p': 24, 'L': 4, 'f': 2, 'C': 31, '#': 137, '<': 3,
 	}
 	for ch, want := range wantChapel {
 		if got := countTile(ctm, ch); got != want {
@@ -213,7 +213,7 @@ func TestInteriorMarkerWalkabilityAndInteractionsUnchanged(t *testing.T) {
 		{14, 6, 0, -1, "pulpit T"},
 		{10, 4, 1, 0, "dais D"},
 		{14, 3, 0, 1, "bishop B"},
-		{6, 9, 1, 0, "pew p"},
+		{7, 9, 1, 0, "pew p"},
 		{9, 6, 1, 0, "candelabra L"},
 	} {
 		eng2.Map.PlayerX, eng2.Map.PlayerY = tc.fromX, tc.fromY

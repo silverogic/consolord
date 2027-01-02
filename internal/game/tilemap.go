@@ -27,8 +27,18 @@ var tavernInteriorRows = []string{
 // chapelInteriorRows is the 29x19 chapel: a stepped apse (rows 0..3), a
 // raised dais with a single pulpit and bishop marker (D/T/B, rows 4..5),
 // steps (S, row 6), a prayer approach tile (K, row 7), a crimson centre
-// runner (C, x=13..15), three rows of symmetrical pews (p) and a 3-wide
-// exit (<) centred on the x=14 axis.
+// runner (C, x=13..15), two symmetrical rows of 3-tile pew blocks (p, rows
+// 9 and 12) separated by 2-tile cross aisles and 2 blank walkable rows, and
+// a 3-wide exit (<) centred on the x=14 axis.
+//
+// Pew layout (rows 9 and 12, mirror-symmetric about x=14):
+//
+//	interior x=1..27:  side aisle 2 | pew 3 | aisle 2 | pew 3 | aisle 2 | CCC | ...
+//	                   blocks at x=3..5, 8..10 (left) and 18..20, 23..25 (right)
+//
+// Rows 0..8 (apse/dais/steps/K/front aisle), rows 13..18 (rear aisles,
+// fonts at 15, candelabras at 16, spawn at 17, exit at 18) keep the P1
+// anchors untouched.
 var chapelInteriorRows = []string{
 	"#############################",
 	"###########.......###########",
@@ -39,11 +49,11 @@ var chapelInteriorRows = []string{
 	"#.........L.SSSSS.L.........#",
 	"#............CKC............#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
+	"#..ppp..ppp..CCC..ppp..ppp..#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
 	"#............CCC............#",
-	"#......p.p.p.CCC.p.p.p......#",
+	"#..ppp..ppp..CCC..ppp..ppp..#",
+	"#............CCC............#",
 	"#............CCC............#",
 	"#.........f..CCC..f.........#",
 	"#....L.......CCC.......L....#",
