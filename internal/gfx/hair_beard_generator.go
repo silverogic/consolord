@@ -43,7 +43,7 @@ var AllFaceStyles = []string{"calm", "determined", "cheerful", "spectacles"}
 
 // headCenterForPose returns the exact 128x160 pixel center of the head for pose and spec.
 func headCenterForPose(pose MotionPose, spec CharacterSpec) image.Point {
-	b := solveBodyForSpec(pose.Action, float64(pose.Phase)/1000, spec)
+	b := solveBodyForPose(pose, spec)
 	scale := max(1, spec.CanvasWidth/64)
 	pt := b.project(b.head, pose.Facing)
 	return image.Pt(pt.X*scale, pt.Y*scale)

@@ -148,6 +148,11 @@ type Engine struct {
 	RegionBanner   string
 	QuitSignal     bool
 	TitleSignal    bool
+
+	seats         []Seat
+	seatByID      map[string]int
+	seatOccupant  map[string]string
+	sittingSeatID string
 }
 
 // CurrentNPC returns the active dialogue NPC definition, if any.

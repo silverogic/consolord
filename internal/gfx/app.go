@@ -127,6 +127,8 @@ type App struct {
 	cachedEntities []ui.WorldEntity
 	hdLoaded       map[string]bool
 	tavernImg      *ebiten.Image
+	sitSeat        game.Seat
+	hasSitSeat     bool
 }
 
 func NewApp(cat *data.Catalog, bundle *i18n.Bundle, assets *Assets) *App {
@@ -458,6 +460,10 @@ func (a *App) updateGame() error {
 		}
 	}
 
+	// Keep the player's motion in sync with seat state after commands / loads /
+	// zone changes (LoadCurrentMap clears sitting, so the character stands).
+	a.syncSitMotion()
+
 	// Global [F11] fullscreen toggle
 	if inpututil.IsKeyJustPressed(ebiten.KeyF11) {
 		ebiten.SetFullscreen(!ebiten.IsFullscreen())
@@ -476,7 +482,8 @@ func (a *App) updateGame() error {
 		a.updateInventory()
 		return nil
 	case game.ScreenExplore:
-		if a.engine.Player.ClassID == "base" && !ebiten.IsKeyPressed(ebiten.KeyControl) && !ebiten.IsKeyPressed(ebiten.KeyMeta) {
+		sitting := a.engine.IsSitting()
+		if !sitting && a.engine.Player.ClassID == "base" && !ebiten.IsKeyPressed(ebiten.KeyControl) && !ebiten.IsKeyPressed(ebiten.KeyMeta) {
 			for _, binding := range actionKeys {
 				if inpututil.IsKeyJustPressed(binding.key) {
 					a.queuedMotion = binding.action
@@ -507,8 +514,25 @@ func (a *App) updateGame() error {
 		prevGold := a.engine.Player.Gold
 		prevCarry := a.engine.UsedCarry()
 		moved := false
+		// Seated: E/Enter or any movement key stands up (consumes the frame, no walk).
+		standPressed := false
+		if sitting {
+			for _, k := range []ebiten.Key{ebiten.KeyE, ebiten.KeyEnter, ebiten.KeyKPEnter, ebiten.KeyW, ebiten.KeyArrowUp, ebiten.KeyS, ebiten.KeyArrowDown, ebiten.KeyA, ebiten.KeyArrowLeft, ebiten.KeyD, ebiten.KeyArrowRight} {
+				if inpututil.IsKeyJustPressed(k) {
+					standPressed = true
+					break
+				}
+			}
+			if standPressed {
+				if a.engine.StandUp() {
+					a.playerMotion.Trigger(MotionStand, 0, 0)
+					a.sound.PlaySFX("click")
+				}
+				return nil
+			}
+		}
 		// Instant zero-lag walk initiation & 4-directional facing via MotionController interface
-		if !a.playerMotion.IsMoving() {
+		if !sitting && !a.playerMotion.IsMoving() {
 			dxIn, dyIn := 0, 0
 			if ebiten.IsKeyPressed(ebiten.KeyW) || ebiten.IsKeyPressed(ebiten.KeyArrowUp) {
 				a.playerMotion.SetFacing(DirUp)
@@ -563,28 +587,38 @@ func (a *App) updateGame() error {
 				}
 			}
 		}
-		if inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter) {
+		if !sitting && (inpututil.IsKeyJustPressed(ebiten.KeyE) || inpututil.IsKeyJustPressed(ebiten.KeyEnter)) {
 			near := a.engine.NearbyFacility()
-			if near == 'T' && a.engine.Zone == game.ZoneTown {
-				dx, dy, ok := a.findNearestTile('T')
-				a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, DoorStyleTavern, a.engine.EnterTavern)
-				return nil
+			if near != 0 {
+				if near == 'T' && a.engine.Zone == game.ZoneTown {
+					dx, dy, ok := a.findNearestTile('T')
+					a.startDoorTransition(dx, dy, ok, color.RGBA{0xF5, 0xB8, 0x52, 0xFF}, DoorStyleTavern, a.engine.EnterTavern)
+					return nil
+				}
+				if near == 'A' && a.engine.Zone == game.ZoneTown {
+					dx, dy, ok := a.findNearestTile('A')
+					a.startDoorTransition(dx, dy, ok, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, DoorStyleChapel, a.engine.EnterChapel)
+					return nil
+				}
+				if near == '<' && (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) {
+					a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, DoorStyleArch, a.engine.ReturnToTown)
+					return nil
+				}
+				if near == 'N' {
+					a.npcMotion.Trigger(MotionTalk, 0, 0)
+				}
+				a.engine.Interact()
+				a.playerMotion.Trigger(MotionIdle, 0, 0)
+				a.sound.PlaySFX("click")
+			} else if seat, ok := a.engine.NearbySeat(facingDirName(a.playerMotion.Facing())); ok {
+				if a.engine.Sit(seat.ID) {
+					a.sitSeat = seat
+					a.hasSitSeat = true
+					a.playerMotion.SetFacing(facingDirFromName(seat.Facing))
+					a.playerMotion.Trigger(MotionSit, 0, 0)
+					a.sound.PlaySFX("click")
+				}
 			}
-			if near == 'A' && a.engine.Zone == game.ZoneTown {
-				dx, dy, ok := a.findNearestTile('A')
-				a.startDoorTransition(dx, dy, ok, color.RGBA{0x9C, 0xD8, 0xF5, 0xFF}, DoorStyleChapel, a.engine.EnterChapel)
-				return nil
-			}
-			if near == '<' && (a.engine.Zone == game.ZoneTavern || a.engine.Zone == game.ZoneChapel) {
-				a.startDoorTransition(0, 0, false, color.RGBA{0xE8, 0xDC, 0xC0, 0xFF}, DoorStyleArch, a.engine.ReturnToTown)
-				return nil
-			}
-			if near == 'N' {
-				a.npcMotion.Trigger(MotionTalk, 0, 0)
-			}
-			a.engine.Interact()
-			a.playerMotion.Trigger(MotionIdle, 0, 0)
-			a.sound.PlaySFX("click")
 		}
 		if inpututil.IsKeyJustPressed(ebiten.KeyH) {
 			if a.engine.Zone == game.ZoneWilds {
@@ -1144,12 +1178,22 @@ func footBaseline(p MotionPose) float64 {
 	}
 	return 0
 }
+
+// drawSortLess orders the explore draw list by (groundY, layer): world depth
+// first, then prop layer (-1 chair back, 0 actor, +1 chair front) at equal depth.
+func drawSortLess(groundYA float64, layerA int, groundYB float64, layerB int) bool {
+	if groundYA != groundYB {
+		return groundYA < groundYB
+	}
+	return layerA < layerB
+}
 func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	e := a.engine
 	lang := a.i18n.Lang()
 	city := e.CurrentCity()
 
-	const scale = 4.0 // one screen pixel per HD terrain pixel
+	const scale = 4.0                                      // one screen pixel per HD terrain pixel
+	const ratio = float64(HDTilePx) / float64(ui.TileSize) // 4.0
 	innerX, innerY := x+10, y+10
 	innerW, innerH := w-20, h-46
 
@@ -1240,7 +1284,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	op := newPixelDrawOptions()
 	if useHDTiles {
-		const ratio = float64(HDTilePx) / float64(ui.TileSize) // 4.0
 		op.GeoM.Translate(-camX*ratio, -camY*ratio)
 		op.GeoM.Scale(scale/ratio, scale/ratio)
 	} else {
@@ -1273,8 +1316,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		isBuilding   bool
 		nightFx      bool
 		interiorProp bool
+		layer        int
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
+
+	// Seated anchor: use the seat's FootX/FootY so the character sits exactly
+	// between the chair back (layer -1) and chair front (layer +1). The pose
+	// stays anchored during the short MotionStand transition.
+	seat, hasSeat := e.SittingSeat()
+	if !hasSeat && a.hasSitSeat && (pPose.Action == MotionSit || pPose.Action == MotionStand) {
+		seat, hasSeat = a.sitSeat, true
+	}
+	seatedAtSeat := hasSeat && (e.IsSitting() || pPose.Action == MotionSit || pPose.Action == MotionStand)
 
 	// Add player via unified CharacterRenderer + MotionController interface
 	if pr := a.playerRenderer(); pr != nil {
@@ -1287,14 +1340,20 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				p := float64(a.doorFX.MaxTime-a.doorFX.Timer) / half
 				pWorldFootY -= p * 6.0
 			}
+			pFootX := float64(innerX) + (pWorldFootX-camX)*scale
+			pGroundY := float64(innerY) + (pWorldFootY-camY)*scale + 2
+			if seatedAtSeat {
+				pFootX = float64(innerX) + seat.SitFootX - camX*ratio
+				pGroundY = float64(innerY) + seat.SitFootY - camY*ratio
+			}
 			drawList = append(drawList, drawEnt{
 				sp:      pSp,
 				targetH: 72,
 				scaleY:  pPose.ScaleY,
 				anchorX: 0.5,
 				flip:    pPose.FacingLeft,
-				footX:   float64(innerX) + (pWorldFootX-camX)*scale,
-				groundY: float64(innerY) + (pWorldFootY-camY)*scale + 2,
+				footX:   pFootX,
+				groundY: pGroundY,
 				bob:     pPose.Bob*scale - footBaseline(pPose) - 4,
 				nightFx: false,
 			})
@@ -1416,9 +1475,9 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
-	// HD interior furniture: Y-sorted against the player/entities by FootY.
+	// HD interior furniture: Y-sorted against the player/entities by FootY,
+	// with Layer (-1 chair back / 0 actor / +1 chair front) breaking ties.
 	if useHDTiles && interior && len(a.interiorProps) > 0 {
-		ratio := float64(HDTilePx) / float64(ui.TileSize)
 		for _, ip := range a.interiorProps {
 			sp := a.assets.Props[ip.ID]
 			if sp == nil {
@@ -1438,11 +1497,14 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				groundY:      float64(innerY) + ip.FootY - camY*ratio,
 				id:           ip.ID,
 				interiorProp: true,
+				layer:        ip.Layer,
 			})
 		}
 	}
 
-	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
+	sort.SliceStable(drawList, func(i, j int) bool {
+		return drawSortLess(drawList[i].groundY, drawList[i].layer, drawList[j].groundY, drawList[j].layer)
+	})
 
 	shadowLight := DayLight(e.Time)
 	doorOverlayDrawn := false
@@ -1638,37 +1700,40 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	near := e.NearbyFacility()
 	msg := city.Desc.Get(lang)
 	col := colMuted
-	if ex, ok := e.NearbyExit(); ok {
+	if e.IsSitting() {
+		msg, col = a.i18n.T("prompt.seated"), colGold
+	} else if ex, ok := e.NearbyExit(); ok {
 		msg = "⚑ " + ex.Label.Get(lang)
 		col = colGold
-	}
-	switch near {
-	case 'T':
+	} else if near == 'T' {
 		msg, col = a.i18n.T("prompt.near_tavern"), colGreen
-	case 'A':
+	} else if near == 'A' {
 		msg, col = a.i18n.T("prompt.near_chapel"), colGreen
-	case 'M':
+	} else if near == 'M' {
 		msg, col = a.i18n.T("prompt.near_market"), colGreen
-	case 'B':
+	} else if near == 'B' {
 		msg, col = a.i18n.T("prompt.near_board"), colGreen
-	case 'N':
+	} else if near == 'N' {
 		if npc, ok := e.Cat.NPCByCity[e.CityID]; ok {
 			msg, col = a.i18n.T("prompt.near_npc", npc.Name.Get(lang)), colGold
 		}
-	case 'K':
+	} else if near == 'K' {
 		if e.Zone == game.ZoneChapel {
 			msg, col = a.i18n.T("prompt.near_altar"), colGreen
 		} else {
 			msg, col = a.i18n.T("prompt.near_counter"), colGreen
 		}
-	case 'R':
+	} else if near == 'R' {
 		msg, col = a.i18n.T("prompt.near_bed"), colGreen
-	case '>':
+	} else if near == '>' {
 		msg, col = a.i18n.T("prompt.near_gate"), colGreen
-	case '<':
+	} else if near == '<' {
 		msg, col = a.i18n.T("prompt.near_exit"), colGreen
-	default:
-		if e.Zone == game.ZoneWilds {
+	} else {
+		// Priority: exit > facilities/NPC > nearby seat > zone walk hint.
+		if _, ok := e.NearbySeat(facingDirName(a.playerMotion.Facing())); ok {
+			msg, col = a.i18n.T("prompt.near_seat"), colGreen
+		} else if e.Zone == game.ZoneWilds {
 			msg = a.i18n.T("prompt.wilds_walk")
 		} else if e.Zone == game.ZoneTavern {
 			msg = a.i18n.T("prompt.tavern_walk")
@@ -1677,6 +1742,57 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 	a.drawTextClipped(screen, "> "+msg, x+16, y+h-28, w-32, 16, col)
+}
+
+func facingDirName(d FacingDir) string {
+	switch d {
+	case DirUp:
+		return "up"
+	case DirDown:
+		return "down"
+	case DirLeft:
+		return "left"
+	default:
+		return "right"
+	}
+}
+
+func facingDirFromName(s string) FacingDir {
+	switch s {
+	case "up":
+		return DirUp
+	case "down":
+		return DirDown
+	case "left":
+		return DirLeft
+	default:
+		return DirRight
+	}
+}
+
+// syncSitMotion reconciles the player's MotionController with the engine's
+// seating state after commands, loads, or zone transitions. LoadCurrentMap
+// clears sitting, so any lingering MotionSit resets to Idle (auto-stand).
+func (a *App) syncSitMotion() {
+	if a.engine == nil || a.playerMotion == nil {
+		return
+	}
+	hm, ok := a.playerMotion.(*HumanoidMotion)
+	if !ok {
+		return
+	}
+	if a.engine.IsSitting() {
+		if hm.State != MotionSit && hm.State != MotionStand {
+			hm.Trigger(MotionSit, 0, 0)
+		}
+		return
+	}
+	if hm.State == MotionSit {
+		hm.Trigger(MotionIdle, 0, 0)
+	}
+	if hm.State == MotionIdle || hm.State == MotionWalk || hm.State == MotionRun {
+		a.hasSitSeat = false
+	}
 }
 
 func (a *App) findNearestTile(sym rune) (int, int, bool) {

@@ -7,6 +7,7 @@ import (
 	"image/draw"
 	"math"
 	"sort"
+	"strings"
 
 	"github.com/silverogic/consolord/internal/game"
 )
@@ -73,6 +74,11 @@ type InteriorProp struct {
 	TargetH float64
 	AnchorX float64
 	Flip    bool
+	// Layer orders props sharing the same FootY baseline against the player
+	// (layer 0): -1 = behind the character (chair back), +1 = in front (chair
+	// front / seat). Default 0.
+	Layer  int
+	SeatID string // owning seat id for chair back/front pairs ("" otherwise)
 }
 
 type tileSpan struct {
@@ -161,7 +167,7 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 				case 'F':
 					props = append(props, InteriorProp{ID: "tavern_hearth", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 84, AnchorX: 0.5})
 				case 't':
-					props = append(props, InteriorProp{ID: "tavern_table", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 64, AnchorX: 0.5})
+					props = append(props, InteriorProp{ID: "tavern_table_plain", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 56, AnchorX: 0.5})
 				case 'O':
 					props = append(props, InteriorProp{ID: "barrel", TileX: x, TileY: y, FootX: cx, FootY: baseY, TargetH: 30, AnchorX: 0.5})
 				case 'f':
@@ -196,12 +202,36 @@ func InteriorProps(tm *game.TileMap, zone game.ZoneType) []InteriorProp {
 			}
 		}
 	}
+	// Chairs are single-source-of-truth game.Seat entries derived from 'h'
+	// markers; each chair emits a back layer (-1) and front layer (+1) that
+	// share the exact FootX/FootY so the seated player slots between them.
+	for _, seat := range game.SeatsForMap(tm, zone) {
+		if seat.Kind != game.SeatChair || seat.Prop == "" {
+			continue
+		}
+		base := InteriorProp{
+			TileX: seat.TileX, TileY: seat.TileY,
+			FootX: seat.FootX, FootY: seat.FootY,
+			TargetH: SitP0ChairTargetH, AnchorX: 0.5,
+			Flip: seat.Flip, SeatID: seat.ID,
+		}
+		back := base
+		back.ID = seat.Prop + "_" + seat.Variant + "_back"
+		back.Layer = -1
+		front := base
+		front.ID = seat.Prop + "_" + seat.Variant + "_front"
+		front.Layer = 1
+		props = append(props, back, front)
+	}
 	sort.SliceStable(props, func(i, j int) bool {
 		if props[i].FootY != props[j].FootY {
 			return props[i].FootY < props[j].FootY
 		}
 		if props[i].FootX != props[j].FootX {
 			return props[i].FootX < props[j].FootX
+		}
+		if props[i].Layer != props[j].Layer {
+			return props[i].Layer < props[j].Layer
 		}
 		return props[i].ID < props[j].ID
 	})
@@ -1007,7 +1037,7 @@ func interiorSceneLighting(tm *game.TileMap, zone game.ZoneType, props []Interio
 				)
 			case "tavern_bar":
 				glows = append(glows, interiorGlow{x: int(p.FootX), y: int(p.FootY - p.TargetH*0.56), col: warm, radius: 128, str: 0.34, minY: 8})
-			case "tavern_table":
+			case "tavern_table_plain", "tavern_table":
 				glows = append(glows, interiorGlow{x: int(p.FootX), y: int(p.FootY - p.TargetH*0.70), col: warm, radius: 62, str: 0.26, minY: 32})
 			}
 		}
@@ -1249,11 +1279,16 @@ func softEllipseLight(img *image.RGBA, cx, cy float64, rx, ry float64, col color
 }
 
 func interiorPropShadowFootprint(id string) (rx, ry, cyOff, strength float64) {
+	if strings.HasPrefix(id, "tavern_chair_") {
+		return 10, 4, -1, 0.36
+	}
 	switch id {
 	case "tavern_hearth":
 		return 34, 9, -2, 0.42
 	case "tavern_bar":
 		return 56, 10, -3, 0.44
+	case "tavern_table_plain":
+		return 32, 8, -2, 0.42
 	case "tavern_table":
 		return 44, 10, -2, 0.42
 	case "tavern_bed":
@@ -1277,6 +1312,10 @@ func interiorPropShadowFootprint(id string) (rx, ry, cyOff, strength float64) {
 
 func applyInteriorPropShadows(img *image.RGBA, props []InteriorProp) {
 	for _, p := range props {
+		// Chair back/front share one FootY; bake a single shadow from the front layer.
+		if p.Layer < 0 {
+			continue
+		}
 		rx, ry, cyOff, strength := interiorPropShadowFootprint(p.ID)
 		drawSoftEllipseShadow(img, p.FootX, p.FootY+cyOff, rx, ry, strength)
 	}

@@ -482,7 +482,7 @@ func (c portrait) drawGearTorso(neck, hip image.Point, side bool, dir FacingDir,
 // RenderGearLayerCPU renders a single procedural gear recipe onto a transparent 128x160
 // canvas aligned to pose and spec (used for build-time PNG baking via cmd/generate-assets).
 func RenderGearLayerCPU(recipe data.GearRecipe, pose MotionPose, spec CharacterSpec) *image.NRGBA {
-	b := solveBodyForSpec(pose.Action, float64(pose.Phase)/1000, spec)
+	b := solveBodyForPose(pose, spec)
 	dir := pose.Facing
 	side := dir == DirRight || dir == DirLeft
 	at := func(v joint) image.Point { return b.project(v, dir) }
@@ -499,9 +499,6 @@ func RenderGearLayerCPU(recipe data.GearRecipe, pose MotionPose, spec CharacterS
 			a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 			k = k.Add(kneeNudge(pose, i, side))
 			f = f.Add(stepNudge(pose, i, side))
-			if dir == DirUp && pose.Action == MotionSit {
-				f.Y++
-			}
 			c.drawGearBottom(a, k, f, spec.LimbRadiusDelta, recipe)
 		}
 	case SlotShoes:
@@ -509,9 +506,6 @@ func RenderGearLayerCPU(recipe data.GearRecipe, pose MotionPose, spec CharacterS
 			k, f := at(b.knee[i]), at(b.ankle[i])
 			k = k.Add(kneeNudge(pose, i, side))
 			f = f.Add(stepNudge(pose, i, side))
-			if dir == DirUp && pose.Action == MotionSit {
-				f.Y++
-			}
 			c.drawGearShoes(k, f, side, spec.LimbRadiusDelta, recipe)
 		}
 	case SlotGloves:
@@ -580,7 +574,7 @@ func RenderEquippedBodyCPU(avatar data.AvatarSpec, pose MotionPose, charSpec Cha
 		return baseFrameForSpec(pose, charSpec)
 	}
 
-	b := solveBodyForSpec(pose.Action, float64(pose.Phase)/1000, charSpec)
+	b := solveBodyForPose(pose, charSpec)
 	dir := pose.Facing
 	side := dir == DirRight || dir == DirLeft
 	at := func(v joint) image.Point { return b.project(v, dir) }
@@ -610,10 +604,6 @@ func RenderEquippedBodyCPU(avatar data.AvatarSpec, pose MotionPose, charSpec Cha
 		a, k, f := at(b.pelvis[i]), at(b.knee[i]), at(b.ankle[i])
 		k = k.Add(kneeNudge(pose, i, side))
 		f = f.Add(stepNudge(pose, i, side))
-		if dir == DirUp && pose.Action == MotionSit {
-			// Back view projects the seated forward foot offset upward; re-plant the soles.
-			f.Y++
-		}
 		legSeam := flesh[1]
 		c.drawRoundedLimb(a, k, max(2.2, 3.3+rDelta), max(2.1, 3.1+rDelta), flesh, legSeam)
 		c.drawRoundedLimb(k, f, max(2.1, 3.1+rDelta), max(2.0, 3.0+rDelta), flesh, legSeam)

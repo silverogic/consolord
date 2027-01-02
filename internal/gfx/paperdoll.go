@@ -79,11 +79,11 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 		blink = 1
 	}
 	quantPhase := (pose.Phase / 60) * 60
-	cacheKey := fmt.Sprintf("cpu|%s|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d",
+	cacheKey := fmt.Sprintf("cpu|%s|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%d",
 		spec.BodyType, int(drawDir), int(pose.Action), quantPhase, frame,
 		spec.FaceShape, spec.Eyes, spec.Brows, spec.Expression, spec.Skin,
 		spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairStyle, spec.HairColor,
-		spec.Beard, spec.BeardColor, spec.Eyewear, spec.Weapon, spec.Boots, blink)
+		spec.Beard, spec.BeardColor, spec.Eyewear, spec.Weapon, spec.Boots, blink, int(pose.Sit*100))
 	if cached, ok := p.cache[cacheKey]; ok {
 		return cached
 	}

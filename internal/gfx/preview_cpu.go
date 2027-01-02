@@ -90,6 +90,7 @@ func RenderAvatarCPU(spec data.AvatarSpec, pose MotionPose, scale int) (*image.N
 		case strings.HasPrefix(basePose.Frame, "sit"):
 			basePose.Action = MotionSit
 			basePose.Phase = 500
+			basePose.Sit = 1
 		case basePose.Frame == "attack":
 			basePose.Action = MotionAttack
 			basePose.Phase = 480
@@ -251,6 +252,17 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	headDX, headDY := int(math.Round(pose.Rig.Head.DX*2)), int(math.Round(pose.Rig.Head.DY*2))
 	weapDX, weapDY := int(math.Round(pose.Rig.Weapon.DX*2)), int(math.Round(pose.Rig.Weapon.DY*2))
 	cx := float64(cw) / 2.0
+	// Seated weapon handling (plan §3.4): long weapons (staff/bow/cane) are
+	// sheathed away; short blades/daggers follow the seated lap hand down.
+	if (pose.Action == MotionSit || pose.Action == MotionStand) && pose.Sit > 0.25 && isLongSeatedWeapon(spec.Weapon) {
+		weaponImg = nil
+	}
+	if pose.Action == MotionSit || pose.Action == MotionStand {
+		weapDY += int(math.Round(10.0 * pose.Sit))
+		if dir == DirRight || dir == DirLeft {
+			weapDX += int(math.Round(4.0 * pose.Sit))
+		}
+	}
 
 	// Hybrid Option B path: when YAML recipes exist for the 6 body-hugging slots
 	// (top/bottom/full_body/gloves/shoes/cape), render them directly on the body_pose
@@ -338,6 +350,14 @@ func composePaperDollCPU(spec data.AvatarSpec, pose MotionPose) *image.NRGBA {
 	}
 
 	return out
+}
+
+func isLongSeatedWeapon(id string) bool {
+	switch id {
+	case "mage_staff", "archer_bow", "walking_cane":
+		return true
+	}
+	return false
 }
 
 func flipNRGBAHorizontal(src *image.NRGBA) *image.NRGBA {
