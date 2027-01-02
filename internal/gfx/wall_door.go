@@ -17,6 +17,14 @@ const (
 	WallConnW = 1 << 3
 )
 
+// Diagonal wall-connection bitmask flags for smooth concave inner-corner miters.
+const (
+	WallDiagNE = 1 << 0
+	WallDiagSE = 1 << 1
+	WallDiagSW = 1 << 2
+	WallDiagNW = 1 << 3
+)
+
 // DoorStyle selects the architectural style of a high-resolution building or wall doorway.
 type DoorStyle string
 
@@ -29,11 +37,11 @@ const (
 const (
 	// Native pixel dimensions for high-res doorway overlays (matched to HD wall & building pixel density).
 	HDDoorW = 40
-	HDDoorH = 48
+	HDDoorH = 52
 
 	// Padding added around building sprites when baking contour-hugging contact shadows.
-	BuildingShadowPadX = 10
-	BuildingShadowPadB = 14
+	BuildingShadowPadX = 12
+	BuildingShadowPadB = 16
 )
 
 // Warm medieval limestone palette matched to wall.png, chapel.png, and watchtower.png
@@ -92,6 +100,26 @@ func WallConnMask(tm *game.TileMap, tx, ty int) int {
 		mask |= WallConnW
 	}
 	return mask
+}
+
+// WallDiagMask returns the 4-way diagonal wall connection bitmask for (tx, ty)
+// so concave inner corners miter seamlessly on 1-tile ramparts while staying
+// flush inside solid multi-tile wall masses.
+func WallDiagMask(tm *game.TileMap, tx, ty int) int {
+	diag := 0
+	if isWallOrGateTile(tm, tx+1, ty-1) {
+		diag |= WallDiagNE
+	}
+	if isWallOrGateTile(tm, tx+1, ty+1) {
+		diag |= WallDiagSE
+	}
+	if isWallOrGateTile(tm, tx-1, ty+1) {
+		diag |= WallDiagSW
+	}
+	if isWallOrGateTile(tm, tx-1, ty-1) {
+		diag |= WallDiagNW
+	}
+	return diag
 }
 
 // wallPix helpers for crisp RGBA drawing.
@@ -185,24 +213,38 @@ func drawStoneBlock(img *image.RGBA, x, y, w, h int, seed int, topLit, deep bool
 
 // RenderHDWallRGBA generates a crisp 32x32 medieval stone wall tile for the given
 // 4-way neighbor connection mask and deterministic variant (0..3).
-// All orientations share a unified 8px course grid (y=0,8,16,24) so horizontal walls,
-// vertical walls, corners, and T-junctions align seamlessly without course breaks.
+// Defaults to exposed inner corners (1-tile-thick rampart style).
 func RenderHDWallRGBA(mask int, variant int) *image.RGBA {
+	return RenderHDWallWithCornersRGBA(mask, 0, variant)
+}
+
+// RenderHDWallWithCornersRGBA generates a crisp 32x32 medieval stone wall tile
+// with unified 8px ashlar courses (y=0,8,16,24), continuous 4px vertical coping
+// rails along all exposed vertical edges, dressed outer corner capstones, and
+// 90-degree mitered inner-corner junctions wherever adjacent cardinal walls meet
+// around an open diagonal.
+func RenderHDWallWithCornersRGBA(mask int, diagMask int, variant int) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, HDTilePx, HDTilePx))
 	hasN := mask&WallConnN != 0
 	hasE := mask&WallConnE != 0
 	hasS := mask&WallConnS != 0
 	hasW := mask&WallConnW != 0
 
-	// Start with warm mortar base
+	diagNE := diagMask&WallDiagNE != 0
+	diagSE := diagMask&WallDiagSE != 0
+	diagSW := diagMask&WallDiagSW != 0
+	diagNW := diagMask&WallDiagNW != 0
+
+	// Start with warm mortar base (preserves unified horizontal mortar rows y=7,15,23,31)
 	fillRectRGBA(img, 0, 0, HDTilePx, HDTilePx, colWallMortar)
 
 	isVerticalOnly := (hasN || hasS) && !hasE && !hasW
-	isInteriorBlock := hasN && hasE && hasS && hasW
+	isPillar := mask == 0
+	isInteriorBlock := hasN && hasE && hasS && hasW && diagNE && diagSE && diagSW && diagNW
 
-	// 1. Fill unified 4-course masonry body (rows 0..7, 8..15, 16..23, 24..31)
-	// Every tile uses the exact same horizontal mortar rows (7, 15, 23, 31) so courses
-	// lock cleanly across horizontal-to-corner-to-vertical seams.
+	// 1. Fill unified 4-course ashlar masonry body (rows 0..7, 8..15, 16..23, 24..31).
+	// Every tile uses the exact same horizontal mortar rows (7, 15, 23, 31) so brick
+	// courses lock cleanly across horizontal-to-corner-to-vertical seams.
 	for course := 0; course < 4; course++ {
 		cy := course * 8
 		bh := 7
@@ -211,10 +253,9 @@ func RenderHDWallRGBA(mask int, variant int) *image.RGBA {
 			deep = false
 		}
 
-		// Course brick widths (staggered per course, aligned at tile borders x=0 and x=31)
-		var splits []int
-		if isVerticalOnly {
-			// Vertical rampart: outer coping rails at x=1..5 and x=26..30, center masonry 6..25
+		if isVerticalOnly || isPillar {
+			// Vertical stacked rampart/pillar: center ashlar column x=6..25 flanked by 4px coping rails
+			var splits []int
 			if course%2 == 0 {
 				splits = []int{6, 16, 26}
 			} else {
@@ -223,15 +264,10 @@ func RenderHDWallRGBA(mask int, variant int) *image.RGBA {
 			for i := 0; i < len(splits)-1; i++ {
 				bx := splits[i]
 				bw := splits[i+1] - bx - 1
-				drawStoneBlock(img, bx, cy, bw, bh, variant*101+course*17+i*7, course == 0 && !hasN, false)
+				drawStoneBlock(img, bx, cy, bw, bh, variant*101+course*17+i*7, course == 0 && !hasN, deep)
 			}
-			// Left sunlit parapet coping rail (continuous vertical stone pillar edge)
-			drawStoneBlock(img, 1, cy, 4, bh, variant*37+course*13, true, false)
-			fillRectRGBA(img, 1, cy, 1, bh, colWallCap)
-			// Right shaded parapet coping rail
-			drawStoneBlock(img, 27, cy, 4, bh, variant*43+course*19, false, true)
-			fillRectRGBA(img, 30, cy, 1, bh, colWallDeep)
 		} else {
+			var splits []int
 			if course%2 == 0 {
 				splits = []int{0, 11, 22, 32}
 			} else {
@@ -248,91 +284,169 @@ func RenderHDWallRGBA(mask int, variant int) *image.RGBA {
 		}
 	}
 
-	// 2. Top parapet coping / battlement crown when exposed to the north (!hasN)
-	if !hasN {
-		// Continuous dressed stone coping cap across y=1..6
-		fillRectRGBA(img, 0, 0, HDTilePx, 1, colWallInk)
-		fillRectRGBA(img, 0, 7, HDTilePx, 1, colWallInk)
-		fillRectRGBA(img, 0, 6, HDTilePx, 1, colWallShadow)
-
-		// Merlon / capstone stone blocks along the crown
-		caps := [][2]int{{0, 9}, {10, 21}, {22, 32}}
-		for i, seg := range caps {
-			x0, x1 := seg[0], seg[1]
-			drawStoneBlock(img, x0, 1, x1-x0, 5, variant*53+i*17, true, false)
-			fillRectRGBA(img, x0, 1, x1-x0, 1, colWallCap)
-			// Subtle carved crenel notch line on middle of horizontal run
-			if hasE && hasW && i == 1 {
-				fillRectRGBA(img, x0+4, 1, 3, 2, colWallShadow)
-				fillRectRGBA(img, x0+4, 1, 3, 1, colWallMortar)
-			}
-		}
-		// Subtle drop-shadow under coping lip onto course 1
-		fillRectRGBA(img, 0, 8, HDTilePx, 1, colWallShadow)
-	}
-
-	// 3. Exposed West edge (!hasW): continuous vertical coping rail + dressed corner quoins
+	// 2. Exposed West edge (!hasW): continuous 4px sunlit vertical coping rail (x=1..4)
+	// Unified across vertical walls, corners, and pillars so vertical runs stack seamlessly.
 	if !hasW {
-		if !isVerticalOnly {
-			for course := 0; course < 4; course++ {
-				cy := course * 8
-				if course == 0 && !hasN {
-					// Top-Left corner quoin capstone: locks top coping into left coping rail
-					drawStoneBlock(img, 1, 1, 6, 5, variant*71+1, true, false)
-					fillRectRGBA(img, 1, 1, 6, 1, colWallCap)
-					fillRectRGBA(img, 1, 1, 1, 5, colWallCap)
-					continue
-				}
-				// Alternating quoin width (5px / 7px) locks horizontal courses cleanly into vertical corner
-				qw := 5
-				if course%2 == 1 {
-					qw = 7
-				}
-				drawStoneBlock(img, 1, cy, qw, 7, variant*73+course*11, true, false)
-				fillRectRGBA(img, 1, cy, 1, 7, colWallHi)
-				setPx(img, 1+qw, cy+1, colWallMortar)
-				setPx(img, 1+qw, cy+3, colWallMortar)
-				setPx(img, 1+qw, cy+5, colWallMortar)
+		for course := 0; course < 4; course++ {
+			cy := course * 8
+			drawStoneBlock(img, 1, cy, 4, 7, variant*37+course*13, true, false)
+			fillRectRGBA(img, 1, cy, 1, 7, colWallCap)
+			fillRectRGBA(img, 4, cy, 1, 7, colWallShadow)
+			// Vertical mortar channel separating coping rail from wall masonry
+			fillRectRGBA(img, 5, cy, 1, 7, colWallMortar)
+			// Subtle quoin tie-in notch on horizontal-connecting corners so courses bond naturally
+			if hasE && course%2 == 1 {
+				setPx(img, 6, cy+1, colWallHi)
+				setPx(img, 6, cy+2, colWallLight)
+				setPx(img, 6, cy+5, colWallShadow)
 			}
 		}
 		fillRectRGBA(img, 0, 0, 1, HDTilePx, colWallInk)
 	}
 
-	// 4. Exposed East edge (!hasE): shaded vertical coping rail + dressed corner quoins
+	// 3. Exposed East edge (!hasE): continuous 4px shaded vertical coping rail (x=27..30)
 	if !hasE {
-		if !isVerticalOnly {
-			for course := 0; course < 4; course++ {
-				cy := course * 8
-				if course == 0 && !hasN {
-					// Top-Right corner quoin capstone
-					drawStoneBlock(img, HDTilePx-7, 1, 6, 5, variant*79+2, true, false)
-					fillRectRGBA(img, HDTilePx-7, 1, 6, 1, colWallCap)
-					fillRectRGBA(img, HDTilePx-2, 1, 1, 5, colWallShadow)
-					continue
-				}
-				qw := 5
-				if course%2 == 0 {
-					qw = 7
-				}
-				drawStoneBlock(img, HDTilePx-1-qw, cy, qw, 7, variant*83+course*13, false, true)
-				fillRectRGBA(img, HDTilePx-2, cy, 1, 7, colWallDeep)
-				setPx(img, HDTilePx-2-qw, cy+1, colWallMortar)
-				setPx(img, HDTilePx-2-qw, cy+3, colWallMortar)
-				setPx(img, HDTilePx-2-qw, cy+5, colWallMortar)
+		for course := 0; course < 4; course++ {
+			cy := course * 8
+			drawStoneBlock(img, 27, cy, 4, 7, variant*43+course*19, false, true)
+			fillRectRGBA(img, 27, cy, 1, 7, colWallMid)
+			fillRectRGBA(img, 30, cy, 1, 7, colWallDeep)
+			// Vertical mortar channel separating coping rail from wall masonry
+			fillRectRGBA(img, 26, cy, 1, 7, colWallMortar)
+			if hasW && course%2 == 0 {
+				setPx(img, 25, cy+1, colWallShadow)
+				setPx(img, 25, cy+5, colWallDeep)
 			}
 		}
 		fillRectRGBA(img, HDTilePx-1, 0, 1, HDTilePx, colWallInk)
 	}
 
-	// 5. Exposed South base edge (!hasS): heavy plinth base & crisp bottom outline
+	// 4. Top parapet coping / battlement crown when exposed to the north (!hasN)
+	if !hasN {
+		xMin := 0
+		xMax := HDTilePx
+		if !hasW {
+			xMin = 6
+		}
+		if !hasE {
+			xMax = 26
+		}
+		fillRectRGBA(img, 0, 0, HDTilePx, 1, colWallInk)
+		fillRectRGBA(img, xMin, 7, xMax-xMin, 1, colWallInk)
+		fillRectRGBA(img, xMin, 6, xMax-xMin, 1, colWallShadow)
+
+		// Merlon / capstone stone blocks along the crown
+		var caps [][2]int
+		if hasW && hasE {
+			caps = [][2]int{{0, 10}, {11, 21}, {22, 32}}
+		} else {
+			mid := (xMin + xMax) / 2
+			caps = [][2]int{{xMin, mid}, {mid + 1, xMax}}
+		}
+		for i, seg := range caps {
+			x0, x1 := seg[0], seg[1]
+			if x1 <= x0 {
+				continue
+			}
+			drawStoneBlock(img, x0, 1, x1-x0, 5, variant*53+i*17, true, false)
+			fillRectRGBA(img, x0, 1, x1-x0, 1, colWallCap)
+			// Subtle carved crenel notch on straight horizontal wall runs
+			if hasE && hasW && i == 1 && x1-x0 >= 8 {
+				fillRectRGBA(img, x0+3, 1, 4, 2, colWallShadow)
+				fillRectRGBA(img, x0+3, 1, 4, 1, colWallMortar)
+			}
+		}
+		// Subtle drop-shadow cast by parapet coping lip onto course 1
+		fillRectRGBA(img, xMin, 8, xMax-xMin, 1, colWallShadow)
+
+		// Dressed NW outer corner capstone: smoothly miters top parapet into left vertical coping rail
+		if !hasW {
+			drawStoneBlock(img, 1, 1, 4, 6, variant*71+1, true, false)
+			fillRectRGBA(img, 1, 1, 4, 1, colWallCap)
+			fillRectRGBA(img, 1, 1, 1, 6, colWallCap)
+			fillRectRGBA(img, 4, 2, 1, 5, colWallShadow)
+			setPx(img, 5, 1, colWallLight)
+			setPx(img, 5, 6, colWallShadow)
+			setPx(img, 5, 7, colWallInk)
+			fillRectRGBA(img, 1, 7, 4, 1, colWallMortar)
+		}
+		// Dressed NE outer corner capstone: smoothly miters top parapet into right vertical coping rail
+		if !hasE {
+			drawStoneBlock(img, 27, 1, 4, 6, variant*79+2, true, false)
+			fillRectRGBA(img, 27, 1, 4, 1, colWallCap)
+			fillRectRGBA(img, 30, 1, 1, 6, colWallDeep)
+			setPx(img, 26, 1, colWallLight)
+			setPx(img, 26, 6, colWallShadow)
+			setPx(img, 26, 7, colWallInk)
+			fillRectRGBA(img, 27, 7, 4, 1, colWallMortar)
+		}
+	}
+
+	// 5. Concave Inner-Corner Miters: seamlessly turn vertical coping rails and horizontal
+	// parapet/plinth lines around 90-degree L-corners, outer wall turns, and T-junctions.
+
+	// Inner NE (e.g. SW corner / inner L-corner): connects North tile's right coping rail
+	// (x=27..30, ink x=31) cleanly into East tile's top parapet coping (y=1..5, ink y=0 & y=7).
+	if hasN && hasE && !diagNE {
+		drawStoneBlock(img, 27, 1, 5, 5, variant*89+3, true, false)
+		fillRectRGBA(img, 27, 1, 5, 1, colWallCap)
+		fillRectRGBA(img, 27, 6, 5, 1, colWallShadow)
+		fillRectRGBA(img, 26, 0, 1, 7, colWallMortar)
+		fillRectRGBA(img, 26, 7, 6, 1, colWallInk)
+		fillRectRGBA(img, 27, 8, 5, 1, colWallShadow)
+		// Top row y=0: connect vertical right edge ink at (31,0) into East tile's y=0 ink,
+		// while x=27..30 stays rail continuation from North tile.
+		fillRectRGBA(img, 27, 0, 4, 1, colWallMid)
+		setPx(img, 30, 0, colWallDeep)
+		setPx(img, 31, 0, colWallInk)
+	}
+
+	// Inner NW (e.g. SE corner / right L-corner): connects North tile's left coping rail
+	// (x=1..4, ink x=0) cleanly into West tile's top parapet coping (y=1..5, ink y=0 & y=7).
+	if hasN && hasW && !diagNW {
+		drawStoneBlock(img, 0, 1, 5, 5, variant*91+4, true, false)
+		fillRectRGBA(img, 0, 1, 5, 1, colWallCap)
+		fillRectRGBA(img, 0, 6, 5, 1, colWallShadow)
+		fillRectRGBA(img, 5, 0, 1, 7, colWallMortar)
+		fillRectRGBA(img, 0, 7, 6, 1, colWallInk)
+		fillRectRGBA(img, 0, 8, 5, 1, colWallShadow)
+		fillRectRGBA(img, 1, 0, 4, 1, colWallLight)
+		setPx(img, 1, 0, colWallCap)
+		setPx(img, 0, 0, colWallInk)
+	}
+
+	// Inner SE (e.g. NW corner / North T-junction): connects South tile's right coping rail
+	// (x=27..30, ink x=31) cleanly into East tile's exposed south plinth (y=30..31).
+	if hasS && hasE && !diagSE {
+		drawStoneBlock(img, 27, 24, 5, 6, variant*93+5, false, true)
+		fillRectRGBA(img, 27, 24, 1, 6, colWallMid)
+		fillRectRGBA(img, 30, 24, 1, 7, colWallDeep)
+		fillRectRGBA(img, 26, 24, 1, 8, colWallMortar)
+		fillRectRGBA(img, 27, 30, 5, 1, colWallDeep)
+		fillRectRGBA(img, 27, 31, 4, 1, colWallMortar)
+		setPx(img, 31, 31, colWallInk)
+	}
+
+	// Inner SW (e.g. NE corner / North T-junction): connects South tile's left coping rail
+	// (x=1..4, ink x=0) cleanly into West tile's exposed south plinth (y=30..31).
+	if hasS && hasW && !diagSW {
+		drawStoneBlock(img, 0, 24, 5, 6, variant*95+6, true, false)
+		fillRectRGBA(img, 1, 24, 1, 7, colWallHi)
+		fillRectRGBA(img, 5, 24, 1, 8, colWallMortar)
+		fillRectRGBA(img, 0, 30, 5, 1, colWallDeep)
+		fillRectRGBA(img, 1, 31, 4, 1, colWallMortar)
+		setPx(img, 0, 31, colWallInk)
+	}
+
+	// 6. Exposed South base edge (!hasS): heavy plinth base & crisp bottom outline
 	if !hasS {
 		fillRectRGBA(img, 1, HDTilePx-2, HDTilePx-2, 1, colWallDeep)
 		fillRectRGBA(img, 0, HDTilePx-1, HDTilePx, 1, colWallInk)
 	}
 
-	// 6. Subtle weathered moss tufts (deterministic per variant, never noisy)
+	// 7. Subtle weathered moss tufts (deterministic per variant, never noisy)
 	if variant%2 == 1 && !isInteriorBlock {
-		mx := 8 + (variant*7)%14
+		mx := 9 + (variant*7)%12
 		my := 23
 		if !hasS {
 			my = 28
@@ -347,8 +461,9 @@ func RenderHDWallRGBA(mask int, variant int) *image.RGBA {
 }
 
 // RenderHDGateTileRGBA generates a crisp 32x32 HD medieval stone gatehouse archway
-// with dressed stone pillars, keystone voussoirs, dark recessed passage, and open
-// iron-banded oak gate leaves folded cleanly against the inner jambs.
+// matched to either a horizontal wall (north-south passage) or a vertical wall
+// (east-west passage), with aligned coping rails, dark recessed archway shadow,
+// and iron-banded open oak gate leaves folded cleanly against the inner jambs.
 func RenderHDGateTileRGBA(horizontal bool) *image.RGBA {
 	img := image.NewRGBA(image.Rect(0, 0, HDTilePx, HDTilePx))
 
@@ -361,10 +476,82 @@ func RenderHDGateTileRGBA(horizontal bool) *image.RGBA {
 		}
 	}
 
+	if !horizontal {
+		// --- Vertical-wall city gate (player walks East <-> West through y=8..23) ---
+		// Recessed archway shadow across the cobbled east-west passage
+		for y := 8; y < 24; y++ {
+			for x := 0; x < HDTilePx; x++ {
+				var alpha uint8
+				if x >= 5 && x <= 26 {
+					if y < 12 {
+						alpha = uint8(165 - (y-8)*22)
+					} else if y > 20 {
+						alpha = uint8(50 + (y-20)*18)
+					} else {
+						alpha = 52
+					}
+				} else {
+					if y < 10 {
+						alpha = 72
+					} else {
+						alpha = 20
+					}
+				}
+				setPx(img, x, y, color.RGBA{0x16, 0x11, 0x0E, alpha})
+			}
+		}
+
+		// Subtle iron portcullis channel groove in the center cobbles
+		fillRectRGBA(img, 15, 9, 2, 14, color.RGBA{0x23, 0x1B, 0x17, 0x70})
+
+		// North gatehouse pier (y=0..7) & South gatehouse pier (y=24..31),
+		// aligned pixel-for-pixel with vertical wall coping rails (x=1..4 & x=27..30).
+		for _, py := range []int{0, 24} {
+			fillRectRGBA(img, 0, py, HDTilePx, 8, colWallMortar)
+			drawStoneBlock(img, 6, py, 9, 7, 400+py, py == 0, py != 0)
+			drawStoneBlock(img, 16, py, 9, 7, 410+py, py == 0, py != 0)
+			// Sunlit left vertical coping rail
+			drawStoneBlock(img, 1, py, 4, 7, 420+py, true, false)
+			fillRectRGBA(img, 1, py, 1, 7, colWallCap)
+			fillRectRGBA(img, 4, py, 1, 7, colWallShadow)
+			// Shaded right vertical coping rail
+			drawStoneBlock(img, 27, py, 4, 7, 430+py, false, true)
+			fillRectRGBA(img, 27, py, 1, 7, colWallMid)
+			fillRectRGBA(img, 30, py, 1, 7, colWallDeep)
+			// Outer vertical inks matching adjoining vertical walls
+			fillRectRGBA(img, 0, py, 1, 8, colWallInk)
+			fillRectRGBA(img, HDTilePx-1, py, 1, 8, colWallInk)
+		}
+		// Crisp inner pier outlines framing the open east-west passage
+		fillRectRGBA(img, 0, 7, HDTilePx, 1, colWallInk)
+		fillRectRGBA(img, 0, 24, HDTilePx, 1, colWallInk)
+
+		// Golden heraldic gatehouse keystone crest on north pier
+		fillRectRGBA(img, 13, 2, 6, 4, colOakInk)
+		fillRectRGBA(img, 14, 3, 4, 2, colGold)
+		setPx(img, 15, 3, colCream)
+
+		// Open oak gate leaves folded cleanly against the North (y=8..10) & South (y=21..23) jambs
+		for _, gy := range []int{8, 21} {
+			fillRectRGBA(img, 6, gy, 20, 3, colOakMid)
+			fillRectRGBA(img, 6, gy, 20, 1, colOakLight)
+			fillRectRGBA(img, 6, gy+2, 20, 1, colOakDark)
+			// Forged iron hinge straps
+			fillRectRGBA(img, 9, gy, 2, 3, colIronDark)
+			setPx(img, 9, gy+1, colIronHi)
+			fillRectRGBA(img, 21, gy, 2, 3, colIronDark)
+			setPx(img, 21, gy+1, colIronHi)
+			// End caps
+			fillRectRGBA(img, 5, gy, 1, 3, colOakInk)
+			fillRectRGBA(img, 26, gy, 1, 3, colOakInk)
+		}
+		return img
+	}
+
+	// --- Horizontal-wall city gate (player walks North <-> South through x=7..24) ---
 	// Deep arched passage interior shadow
-	for y := 7; y < HDTilePx-2; y++ {
+	for y := 7; y < HDTilePx-1; y++ {
 		for x := 7; x < HDTilePx-7; x++ {
-			// Arch top curve
 			dx := float64(x) - 15.5
 			if y < 14 {
 				dy := float64(14 - y)
@@ -372,33 +559,36 @@ func RenderHDGateTileRGBA(horizontal bool) *image.RGBA {
 					continue
 				}
 			}
-			// Darker deep inside the arch, lighter near bottom threshold
 			alpha := uint8(195 - (y-7)*5)
 			if y > 24 {
-				alpha = 70
+				alpha = 65
 			}
 			setPx(img, x, y, color.RGBA{0x16, 0x11, 0x0E, alpha})
 		}
 	}
 
-	// Left & Right dressed stone archway pillars (matching 8px wall courses)
-	for course := 0; course < 4; course++ {
+	// Left & Right dressed stone archway pillars (matching 8px wall courses; open on outer
+	// x=0 and x=31 seams so horizontal walls connect seamlessly without a vertical ink cut)
+	for course := 1; course < 4; course++ {
 		cy := course * 8
-		drawStoneBlock(img, 1, cy, 5, 7, 200+course, true, false)
-		drawStoneBlock(img, HDTilePx-6, cy, 5, 7, 220+course, false, true)
+		drawStoneBlock(img, 0, cy, 6, 7, 200+course, true, course == 3)
+		drawStoneBlock(img, HDTilePx-6, cy, 6, 7, 220+course, false, course == 3)
 	}
-	fillRectRGBA(img, 0, 0, 1, HDTilePx, colWallInk)
-	fillRectRGBA(img, 6, 8, 1, HDTilePx-9, colWallInk)
-	fillRectRGBA(img, HDTilePx-7, 8, 1, HDTilePx-9, colWallInk)
-	fillRectRGBA(img, HDTilePx-1, 0, 1, HDTilePx, colWallInk)
+	fillRectRGBA(img, 0, HDTilePx-2, 6, 1, colWallDeep)
+	fillRectRGBA(img, HDTilePx-6, HDTilePx-2, 6, 1, colWallDeep)
+	fillRectRGBA(img, 0, HDTilePx-1, 7, 1, colWallInk)
+	fillRectRGBA(img, HDTilePx-7, HDTilePx-1, 7, 1, colWallInk)
+	fillRectRGBA(img, 6, 8, 1, HDTilePx-8, colWallInk)
+	fillRectRGBA(img, HDTilePx-7, 8, 1, HDTilePx-8, colWallInk)
 
-	// Top stone coping & arched voussoir lintel
+	// Top stone parapet coping & voussoir lintel flowing seamlessly into adjacent horizontal walls
 	fillRectRGBA(img, 0, 0, HDTilePx, 1, colWallInk)
-	drawStoneBlock(img, 1, 1, 9, 6, 301, true, false)
-	drawStoneBlock(img, 11, 1, 10, 6, 302, true, false)
-	drawStoneBlock(img, 22, 1, 9, 6, 303, true, false)
-	fillRectRGBA(img, 1, 1, HDTilePx-2, 1, colWallCap)
-	fillRectRGBA(img, 1, 7, HDTilePx-2, 1, colWallInk)
+	drawStoneBlock(img, 0, 1, 10, 5, 301, true, false)
+	drawStoneBlock(img, 11, 1, 10, 5, 302, true, false)
+	drawStoneBlock(img, 22, 1, 10, 5, 303, true, false)
+	fillRectRGBA(img, 0, 1, HDTilePx, 1, colWallCap)
+	fillRectRGBA(img, 0, 6, HDTilePx, 1, colWallShadow)
+	fillRectRGBA(img, 0, 7, HDTilePx, 1, colWallInk)
 
 	// Arch spandrel corner stones rounding the arch opening
 	for _, pt := range [][2]int{{7, 8}, {8, 8}, {7, 9}, {23, 8}, {24, 8}, {24, 9}} {
@@ -411,34 +601,27 @@ func RenderHDGateTileRGBA(horizontal bool) *image.RGBA {
 	setPx(img, 23, 9, colWallInk)
 	setPx(img, 24, 10, colWallInk)
 
-	// Open oak gate leaves folded back against inner jambs (clearly readable open wood doors)
+	// Open oak gate leaves folded back against inner jambs
 	for _, side := range []int{0, 1} {
 		lx := 7
 		if side == 1 {
 			lx = HDTilePx - 11
 		}
-		fillRectRGBA(img, lx, 11, 4, 17, colOakMid)
-		fillRectRGBA(img, lx+1, 11, 1, 17, colOakLight)
-		fillRectRGBA(img, lx+3, 11, 1, 17, colOakDark)
-		// Forged iron hinge straps on open leaves
+		fillRectRGBA(img, lx, 11, 4, 18, colOakMid)
+		fillRectRGBA(img, lx+1, 11, 1, 18, colOakLight)
+		fillRectRGBA(img, lx+3, 11, 1, 18, colOakDark)
 		fillRectRGBA(img, lx, 14, 4, 2, colIronDark)
 		setPx(img, lx+1, 14, colIronHi)
 		fillRectRGBA(img, lx, 23, 4, 2, colIronDark)
 		setPx(img, lx+1, 23, colIronHi)
-		// Edge outline
 		fillRectRGBA(img, lx, 11, 4, 1, colOakInk)
-		fillRectRGBA(img, lx, 28, 4, 1, colOakInk)
+		fillRectRGBA(img, lx, 29, 4, 1, colOakInk)
 	}
 
 	// Golden heraldic keystone emblem at top center
 	fillRectRGBA(img, 13, 2, 6, 4, colOakInk)
 	fillRectRGBA(img, 14, 3, 4, 2, colGold)
 	setPx(img, 15, 3, colCream)
-
-	if !horizontal {
-		// Subtle vertical-wall side coping hint
-		fillRectRGBA(img, 1, 1, 1, HDTilePx-2, colWallCap)
-	}
 
 	return img
 }
@@ -604,22 +787,36 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 	setPx(img, 13, inB+2, colWallMortar)
 	setPx(img, 27, inB+2, colWallMortar)
 
-	// 3. Dark Arched Interior Passage + Subtle Warm Interior Light Spill when opening
+	// 3. Dark Arched Interior Passage + Recessed Stone/Timber Soffit Depth + Interior Light Spill
 	for y := inT; y <= inB; y++ {
 		for x := inL; x <= inR; x++ {
 			if !inOpening(x, y) {
 				continue
 			}
-			// Deep dark interior void (darkest at top/corners, subtle warm floor glow near bottom when open)
+			// Recessed 2px inner jamb / arch soffit thickness visible inside the doorway when open
+			isInnerSoffit := !inOpening(x, y-1) || !inOpening(x, y-2) ||
+				(!isDouble && !inOpening(x+1, y)) ||
+				(x == inL || x == inR)
+			if isInnerSoffit && openProgress > 0.06 {
+				c := colWallDeep
+				if style == DoorStyleTavern {
+					c = colOakDark
+				}
+				if !inOpening(x, y-1) {
+					c = colOakInk
+				}
+				setPx(img, x, y, c)
+				continue
+			}
+
+			// Deep dark interior void (darkest at top/corners, warm floor glow near bottom when open)
 			t := float64(y-inT) / float64(inB-inT)
-			r, g, b := 0x16, 0x11, 0x0E
-			if openProgress > 0.05 && t > 0.35 {
-				// Soft warm light spill on lower interior floor, fading smoothly into the dark arch above
-				glowStrength := openProgress * ((t - 0.35) / 0.65)
-				// Center brighter than edges
+			r, g, b := 0x13, 0x0E, 0x0B
+			if openProgress > 0.05 && t > 0.30 {
+				glowStrength := openProgress * ((t - 0.30) / 0.70)
 				cx := float64(inL+inR) / 2.0
-				edgeFade := 1.0 - math.Min(1.0, math.Abs(float64(x)-cx)/float64(inR-inL)*1.6)
-				w := glowStrength * (0.28 + 0.36*edgeFade)
+				edgeFade := 1.0 - math.Min(1.0, math.Abs(float64(x)-cx)/float64(inR-inL)*1.55)
+				w := glowStrength * (0.24 + 0.42*edgeFade)
 				r = int(float64(r)*(1-w) + float64(glowCol.R)*w)
 				g = int(float64(g)*(1-w) + float64(glowCol.G)*w)
 				b = int(float64(b)*(1-w) + float64(glowCol.B)*w)
@@ -628,21 +825,32 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 		}
 	}
 
-	// 4. Perspective-Foreshortened Oak Door Leaf(s) with Planks, Forged Iron Hinges & 3D Edge Thickness
+	// Warm light spill cast onto the stone threshold sill when the door swings open
+	if openProgress > 0.12 {
+		cx := float64(inL+inR) / 2.0
+		halfW := float64(inR-inL) / 2.0
+		for x := inL + 1; x <= inR-1; x++ {
+			fade := 1.0 - math.Min(1.0, math.Abs(float64(x)-cx)/halfW)
+			a := uint8(math.Round(openProgress * fade * 92.0))
+			setPx(img, x, inB+1, color.RGBA{glowCol.R, glowCol.G, glowCol.B, a})
+			setPx(img, x, inB+2, color.RGBA{glowCol.R, glowCol.G, glowCol.B, a * 2 / 3})
+		}
+	}
+
+	// 4. Perspective-Foreshortened Oak Door Leaf(s) with Planks, Forged Spear-Tip Hinges & 3D Edge Thickness
 	drawLeaf := func(hingeLeft bool, leafSpan int, p float64) {
-		// Smooth ease-out swing angle (0 deg closed -> ~74 deg wide open)
-		eased := 1.0 - math.Pow(1.0-p, 2.2)
-		angle := eased * (math.Pi * 0.41)
+		// Smooth ease-out swing angle (0 deg closed -> ~72 deg wide open so open leaf remains clearly readable)
+		eased := 1.0 - math.Pow(1.0-p, 2.1)
+		angle := eased * (math.Pi * 0.39)
 		cosA := math.Cos(angle)
 		sinA := math.Sin(angle)
 
 		visW := int(math.Round(float64(leafSpan) * cosA))
-		if visW < 4 {
-			visW = 4
+		if visW < 5 {
+			visW = 5
 		}
-		edgeW := int(math.Round(3.0 * sinA)) // visible 3D thickness of the oak door edge as it swings!
+		edgeW := int(math.Round(3.0 * sinA)) // visible 3D thickness of solid oak door edge
 
-		// Number of vertical oak planks on this leaf
 		planks := 4
 		if isDouble {
 			planks = 2
@@ -660,13 +868,11 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 			}
 
 			isEdge := u >= visW
-			// Subtle 2.5D inward perspective foreshortening along swinging edge
 			frac := float64(min(u, visW)) / float64(max(1, visW))
-			perspShift := int(math.Round(sinA * frac * 3.5))
+			perspShift := int(math.Round(sinA * frac * 3.0))
 			yTop := inT + perspShift
-			yBot := inB - int(math.Round(sinA*frac*2.0))
+			yBot := inB - int(math.Round(sinA*frac*1.8))
 
-			// Normalized texture coordinate across the oak leaf [0..1]
 			texU := float64(u) / float64(max(1, visW))
 			plankPos := texU * float64(planks)
 			plankIdx := int(plankPos)
@@ -676,14 +882,13 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 				if !inOpening(sx, y) {
 					continue
 				}
-				// Top & bottom door rim
 				if y == yTop || y == yBot {
 					setPx(img, sx, y, colOakInk)
 					continue
 				}
 
 				if isEdge {
-					// 3D solid oak door edge (lit by interior/exterior light so open door reads clearly)
+					// 3D solid oak door edge catches warm light so the open leaf reads crisply
 					c := colOakHi
 					if u == visW+edgeW-1 {
 						c = colOakInk
@@ -694,18 +899,17 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 					continue
 				}
 
-				// Vertical oak plank shading + wood grain
+				// Vertical oak plank shading + wood grain matched to tavern.png / chapel.png
 				c := colOakMid
 				if plankLocal < 0.14 && plankIdx > 0 {
-					c = colOakDark // plank seam groove
+					c = colOakDark
 				} else if plankLocal < 0.34 {
-					c = colOakLight // lit bevel on left of plank
+					c = colOakLight
 				} else if plankLocal > 0.84 {
 					c = colOakShadow
 				}
-				// Slight darkening as the door swings inward into the shadowed passage
 				if eased > 0.15 {
-					shade := 1.0 - eased*0.26*frac
+					shade := 1.0 - eased*0.22*frac
 					c = color.RGBA{
 						uint8(float64(c.R) * shade),
 						uint8(float64(c.G) * shade),
@@ -713,40 +917,49 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 						0xFF,
 					}
 				}
-				// Subtle woodgrain streaks
 				if tileHash(plankIdx*17+int(texU*16), y)%11 == 0 {
 					c = colOakShadow
 				}
-
-				// Top shadow cast by arch/lintel onto door
 				if y < yTop+2 {
 					c = colOakDark
 				}
 
-				// Forged Iron Strap Hinges (2 horizontal straps from hinge edge extending ~62% across leaf)
+				// Forged Iron Strap Hinges with medieval spear-point tips & burnished steel rivets
 				hy1 := inT + 10 + perspShift/2
 				hy2 := inB - 9 - perspShift/3
-				onHingeY := (y >= hy1 && y <= hy1+2) || (y >= hy2 && y <= hy2+2)
-				if onHingeY && texU <= 0.64 {
-					if y == hy1 || y == hy2 {
-						c = colIronHi
-					} else if y == hy1+2 || y == hy2+2 {
+				for _, hy := range []int{hy1, hy2} {
+					dy := y - hy
+					// Main horizontal bar (texU <= 0.56), tapered spear tip (0.56..0.68)
+					if texU <= 0.56 && dy >= 0 && dy <= 2 {
+						if dy == 0 {
+							c = colIronHi
+						} else if dy == 2 {
+							c = colIronDark
+						} else {
+							c = colIronMid
+						}
+						if (math.Abs(texU-0.15) < 0.05 || math.Abs(texU-0.42) < 0.05) && dy == 1 {
+							c = colIronHi
+						}
+					} else if texU > 0.56 && texU <= 0.68 && dy == 1 {
 						c = colIronDark
-					} else {
-						c = colIronMid
-					}
-					// Iron rivets along strap
-					if (math.Abs(texU-0.16) < 0.06 || math.Abs(texU-0.46) < 0.06) && (y == hy1+1 || y == hy2+1) {
-						c = colBrass
+						if texU < 0.62 {
+							c = colIronMid
+						}
 					}
 				}
 
-				// Forged Iron Ring Handle & Escutcheon Plate near swinging edge
+				// Forged Wrought-Iron Ring Handle & Teardrop Escutcheon Plate
 				handleY := (inT+inB)/2 + 3
-				if math.Abs(texU-0.78) < 0.12 && y >= handleY-3 && y <= handleY+3 {
-					if y == handleY-3 || y == handleY+3 || math.Abs(texU-0.78) > 0.08 {
+				du := math.Abs(texU - 0.78)
+				dyH := y - handleY
+				if du < 0.13 && dyH >= -3 && dyH <= 3 {
+					// Ring pull hollow center at dyH == 1, du < 0.04
+					if dyH == 1 && du < 0.04 {
+						c = colOakDark
+					} else if dyH == -3 || dyH == 3 || du > 0.09 {
 						c = colIronDark
-					} else if y == handleY-1 || y == handleY {
+					} else if dyH == -2 || dyH == -1 {
 						c = colIronHi
 					} else {
 						c = colIronMid
@@ -757,16 +970,16 @@ func RenderHDDoorRGBA(style DoorStyle, openProgress float64, glowCol color.RGBA)
 			}
 		}
 
-		// Soft cast shadow from the open door leaf onto the threshold stone sill
+		// Soft cast shadow from the swinging door leaf onto the stone threshold sill
 		if eased > 0.12 {
-			shLen := int(math.Round(float64(visW) * 0.75))
+			shLen := int(math.Round(float64(visW) * 0.85))
 			for u := 0; u < shLen; u++ {
 				sx := inL + u
 				if !hingeLeft {
 					sx = inR - u
 				}
-				setPx(img, sx, inB+1, color.RGBA{0x14, 0x0E, 0x0B, 0x90})
-				setPx(img, sx, inB+2, color.RGBA{0x14, 0x0E, 0x0B, 0x55})
+				setPx(img, sx, inB+1, color.RGBA{0x14, 0x0E, 0x0B, 0xA8})
+				setPx(img, sx, inB+2, color.RGBA{0x14, 0x0E, 0x0B, 0x64})
 			}
 		}
 	}
@@ -834,9 +1047,38 @@ func BakeBuildingShadowRGBA(src image.Image) *image.RGBA {
 		return out
 	}
 
-	// Only columns within the lower 28% of the sprite height count as ground-touching walls/foundations
-	// (prevents hanging tavern signs or overhanging roof eaves from casting a floor line directly under them).
-	groundCutoff := maxY - max(18, h*28/100)
+	// Only columns within the lower 14% of the sprite height count as ground-touching
+	// walls/foundations (seats stone plinths, doorsteps, barrels, and anvil stumps while
+	// excluding hanging tavern signs, overhanging eaves, and crane hooks).
+	groundCutoff := maxY - max(12, h*14/100)
+
+	// Bridge tiny <=3px horizontal gaps between ground-touching columns (e.g., narrow gaps
+	// under market stall legs or stone steps) so the base contact line stays continuous.
+	grounded := make([]int, w)
+	for x := 0; x < w; x++ {
+		if contour[x] >= groundCutoff {
+			grounded[x] = contour[x]
+		} else {
+			grounded[x] = -1
+		}
+	}
+	for x := 1; x < w-1; x++ {
+		if grounded[x] >= 0 {
+			continue
+		}
+		lx, rx := -1, -1
+		for d := 1; d <= 3; d++ {
+			if lx < 0 && x-d >= 0 && grounded[x-d] >= 0 {
+				lx = x - d
+			}
+			if rx < 0 && x+d < w && grounded[x+d] >= 0 {
+				rx = x + d
+			}
+		}
+		if lx >= 0 && rx >= 0 && rx-lx <= 4 {
+			grounded[x] = (grounded[lx] + grounded[rx]) / 2
+		}
+	}
 
 	// Accumulate max shadow alpha per output pixel so overlapping columns blend smoothly without banding.
 	alphaMap := make([]uint8, outW*outH)
@@ -851,39 +1093,44 @@ func BakeBuildingShadowRGBA(src image.Image) *image.RGBA {
 	}
 
 	for x := 0; x < w; x++ {
-		by := contour[x]
-		if by < groundCutoff {
+		by := grounded[x]
+		if by < 0 {
 			continue
 		}
 		ox := x + BuildingShadowPadX
 
-		// 1. Broad soft ground shadow (shifts slightly down-right matching top-left sunlight)
-		for dy := -1; dy <= 8; dy++ {
-			for dx := -3; dx <= 6; dx++ {
-				// Elliptical falloff anchored right at the building's base contour
-				nx := (float64(dx) - 1.5) / 5.5
-				ny := (float64(dy) - 2.5) / 6.5
+		// 1. Broad soft ground shadow (shifts slightly down-right matching top-left medieval light)
+		for dy := -2; dy <= 11; dy++ {
+			for dx := -5; dx <= 8; dx++ {
+				nx := (float64(dx) - 1.5) / 7.0
+				ny := (float64(dy) - 3.0) / 8.5
 				d := math.Sqrt(nx*nx + ny*ny)
 				if d >= 1.0 {
 					continue
 				}
 				fall := (1.0 - d) * (1.0 - d)
-				a := uint8(math.Round(fall * 96.0))
+				a := uint8(math.Round(fall * 116.0))
 				plotMax(ox+dx, by+dy, a)
 			}
 		}
 
-		// 2. Tight ambient-occlusion crease hugging the exact bottom foundation pixels
-		for dy := 0; dy <= 3; dy++ {
-			a := uint8(152 - dy*34)
+		// 2. Tight ambient-occlusion skirt hugging the bottom foundation silhouette
+		for dy := 0; dy <= 5; dy++ {
+			a := uint8(168 - dy*26)
 			plotMax(ox, by+dy, a)
-			plotMax(ox+1, by+dy, uint8(int(a)*85/100))
-			plotMax(ox-1, by+dy, uint8(int(a)*75/100))
+			plotMax(ox+1, by+dy, uint8(int(a)*88/100))
+			plotMax(ox-1, by+dy, uint8(int(a)*82/100))
+			if dy >= 1 {
+				plotMax(ox+2, by+dy, uint8(int(a)*68/100))
+				plotMax(ox-2, by+dy, uint8(int(a)*62/100))
+			}
 		}
 
-		// 3. Crisp 1px grounded base contact line seating the stone/wood plinth into the earth
-		plotMax(ox, by, 210)
-		plotMax(ox, by+1, 185)
+		// 3. Crisp 2px grounded base contact line planting the stone/timber plinth firmly into earth
+		plotMax(ox, by, 228)
+		plotMax(ox, by+1, 198)
+		plotMax(ox-1, by+1, 165)
+		plotMax(ox+1, by+1, 175)
 	}
 
 	// Render warm dark-earth shadow pixels (never cold pure black)
@@ -899,25 +1146,30 @@ func BakeBuildingShadowRGBA(src image.Image) *image.RGBA {
 	return out
 }
 
+type doorCacheKey struct {
+	style DoorStyle
+	glow  color.RGBA
+}
+
 // WallDoorCache caches GPU ebiten.Image variants of HD autotiled walls, gates, and doors.
 type WallDoorCache struct {
-	walls  map[int]*ebiten.Image // key = (mask<<2) | variant
-	gateH  *ebiten.Image
-	gateV  *ebiten.Image
-	doors  map[string][8]*ebiten.Image // style -> 8 animation frames (0..7)
+	walls map[int]*ebiten.Image // key = (diagMask<<6) | (mask<<2) | variant
+	gateH *ebiten.Image
+	gateV *ebiten.Image
+	doors map[doorCacheKey][12]*ebiten.Image // (style, glow) -> 12 smooth animation frames
 }
 
 var defaultWallDoorCache = &WallDoorCache{
 	walls: make(map[int]*ebiten.Image),
-	doors: make(map[string][8]*ebiten.Image),
+	doors: make(map[doorCacheKey][12]*ebiten.Image),
 }
 
-func (c *WallDoorCache) wallTile(mask, variant int) *ebiten.Image {
-	k := (mask << 2) | (variant & 3)
+func (c *WallDoorCache) wallTile(mask, diagMask, variant int) *ebiten.Image {
+	k := ((diagMask & 0xF) << 6) | ((mask & 0xF) << 2) | (variant & 3)
 	if im := c.walls[k]; im != nil {
 		return im
 	}
-	im := ebiten.NewImageFromImage(RenderHDWallRGBA(mask, variant&3))
+	im := ebiten.NewImageFromImage(RenderHDWallWithCornersRGBA(mask, diagMask, variant&3))
 	c.walls[k] = im
 	return im
 }
@@ -936,7 +1188,7 @@ func (c *WallDoorCache) gateTile(horizontal bool) *ebiten.Image {
 }
 
 func (c *WallDoorCache) doorFrame(style DoorStyle, openProgress float64, glowCol color.RGBA) *ebiten.Image {
-	key := string(style)
+	key := doorCacheKey{style: style, glow: glowCol}
 	frames, ok := c.doors[key]
 	if !ok {
 		for i := 0; i < len(frames); i++ {

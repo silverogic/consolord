@@ -104,16 +104,16 @@ func main() {
 	grass := loadPNG("internal/gfx/assets/tiles/grass.png")
 	cobble := loadPNG("internal/gfx/assets/tiles/cobble.png")
 
-	// --- 1. Wall autotiler + gatehouses -------------------------------------
+	// --- 1. Wall autotiler + gatehouses (horizontal, vertical, corners, T-junction, pillar) ---
 	rows := []string{
 		"#######1########",
 		"#..............#",
-		"#..#...........#",
-		"#..#...........#",
+		"#..#.....#..##.#",
+		"#..#........##.#",
 		"#..#...........#",
 		"#..#...........>",
 		"#..#########...#",
-		"#..............#",
+		"#......#.......#",
 		"################",
 	}
 	th, tw := len(rows), len(rows[0])
@@ -130,7 +130,7 @@ func main() {
 			var tile *image.RGBA
 			switch {
 			case ch == '#':
-				tile = gfx.RenderHDWallRGBA(gfx.WallConnMask(tm, x, y), (x+y)%4)
+				tile = gfx.RenderHDWallWithCornersRGBA(gfx.WallConnMask(tm, x, y), gfx.WallDiagMask(tm, x, y), (x+y)%4)
 			case ch == '>':
 				tile = gfx.RenderHDGateTileRGBA(false)
 			case ch == '1':
@@ -141,9 +141,21 @@ func main() {
 				tile = grass
 			}
 			blit(wallScene, tile, x*32, y*32)
+			// Mirror RenderHDTilemapGPU wall ground contact shadow onto walkable ground
+			if ch != '#' && ch != '>' && ch != '1' {
+				if y > 0 && tm.BaseAt(x, y-1) == '#' {
+					draw.Draw(wallScene, image.Rect(x*32, y*32, (x+1)*32, y*32+2), image.NewUniform(color.RGBA{0x14, 0x0E, 0x0A, 0x6E}), image.Point{}, draw.Over)
+					draw.Draw(wallScene, image.Rect(x*32, y*32+2, (x+1)*32, y*32+5), image.NewUniform(color.RGBA{0x14, 0x0E, 0x0A, 0x3C}), image.Point{}, draw.Over)
+					draw.Draw(wallScene, image.Rect(x*32, y*32+5, (x+1)*32, y*32+8), image.NewUniform(color.RGBA{0x14, 0x0E, 0x0A, 0x1A}), image.Point{}, draw.Over)
+				}
+				if x > 0 && tm.BaseAt(x-1, y) == '#' {
+					draw.Draw(wallScene, image.Rect(x*32, y*32, x*32+2, (y+1)*32), image.NewUniform(color.RGBA{0x14, 0x0E, 0x0A, 0x48}), image.Point{}, draw.Over)
+					draw.Draw(wallScene, image.Rect(x*32+2, y*32, x*32+4, (y+1)*32), image.NewUniform(color.RGBA{0x14, 0x0E, 0x0A, 0x1E}), image.Point{}, draw.Over)
+				}
+			}
 		}
 	}
-	// Zoomed 2x crop of the NW interior corner + T junction for seam inspection.
+	// Zoomed 2x view for pixel-level seam inspection.
 	zoom := scaleNN(wallScene, tw*64, th*64)
 	savePNG(filepath.Join(outDir, "walls_gates.png"), wallScene)
 	savePNG(filepath.Join(outDir, "walls_gates_zoom.png"), zoom)
@@ -161,7 +173,7 @@ func main() {
 		gfx.DoorStyleChapel: {0x9C, 0xD8, 0xF5, 0xFF},
 		gfx.DoorStyleArch:   {0xE8, 0xDC, 0xC0, 0xFF},
 	}
-	wallTile := gfx.RenderHDWallRGBA(gfx.WallConnN|gfx.WallConnS, 0)
+	wallTile := gfx.RenderHDWallRGBA(gfx.WallConnE|gfx.WallConnW, 0)
 	for r, p := range progs {
 		for c, st := range styles {
 			d := gfx.RenderHDDoorRGBA(st, p, glows[st])
@@ -195,12 +207,16 @@ func main() {
 		}
 	}
 	cellW := maxW + 60
-	bld := image.NewRGBA(image.Rect(0, 0, cellW*len(ids)+40, 330))
-	draw.Draw(bld, bld.Bounds(), image.NewUniform(color.RGBA{0x3A, 0x52, 0x2A, 0xFF}), image.Point{}, draw.Src)
-	// cobble ground strip
-	for y := groundY - 26; y < groundY+90; y++ {
+	bld := image.NewRGBA(image.Rect(0, 0, cellW*len(ids)+40, 310))
+	gb := grass.Bounds()
+	cb := cobble.Bounds()
+	for y := 0; y < bld.Bounds().Dy(); y++ {
 		for x := 0; x < bld.Bounds().Dx(); x++ {
-			bld.Set(x, y, cobble.At(x%256, y%256))
+			if y >= groundY-28 {
+				bld.Set(x, y, cobble.At(x%cb.Dx(), y%cb.Dy()))
+			} else {
+				bld.Set(x, y, grass.At(x%gb.Dx(), y%gb.Dy()))
+			}
 		}
 	}
 	for i, id := range ids {
@@ -220,7 +236,6 @@ func main() {
 		shW := int(math.Ceil(float64(shadow.Bounds().Dx()) * sc))
 		shH := int(math.Ceil(float64(shadow.Bounds().Dy()) * sc))
 		shadowScaled := scaleNN(shadow, shW, shH)
-		// shadow image px (i,j) == sprite px (i-padX, j); sprite top-left at footX-sw*ax*sc
 		left := int(math.Round(footX - sw*anchorX*sc - float64(gfx.BuildingShadowPadX)*sc))
 		top := int(math.Round(float64(groundY) - sh*sc))
 		blit(bld, shadowScaled, left, top)
@@ -241,6 +256,95 @@ func main() {
 		}
 	}
 	savePNG(filepath.Join(outDir, "buildings_grounding.png"), bld)
+
+	// --- 4. Unified Wall + Door + Building Grounding Preview Sheet ----------
+	// Combines 2x wall/corner/gate sheet, 2x door swing sheet, 2x Tavern & Chapel
+	// closed-vs-open facade closeups, and all 7 grounded buildings in proof/wall_door_preview.png.
+	doors2x := scaleNN(doors, doors.Bounds().Dx()*2, doors.Bounds().Dy()*2)
+
+	// Build 2x Tavern & Chapel closed vs open facade comparison strip (fits beside doors2x)
+	makeDoorCloseup := func(idx int, openP float64) *image.RGBA {
+		id := ids[idx]
+		sp := sprites[idx]
+		sc := scales[idx]
+		sw, sh := float64(sp.Bounds().Dx()), float64(sp.Bounds().Dy())
+		anchorX := 0.5
+		style := gfx.DoorStyleArch
+		if meta, ok := gfx.BuildingMetaFor(id); ok {
+			anchorX = meta.DoorAnchorX
+			style = meta.DoorStyle
+		}
+		cw, ch := 160, 150
+		panel := image.NewRGBA(image.Rect(0, 0, cw, ch))
+		for y := 0; y < ch; y++ {
+			for x := 0; x < cw; x++ {
+				if y >= ch-38 {
+					panel.Set(x, y, cobble.At(x%cb.Dx(), y%cb.Dy()))
+				} else {
+					panel.Set(x, y, grass.At(x%gb.Dx(), y%gb.Dy()))
+				}
+			}
+		}
+		footX := float64(cw) / 2.0
+		gY := ch - 18
+		shadow := gfx.BakeBuildingShadowRGBA(sp)
+		shadowScaled := scaleNN(shadow, int(math.Ceil(float64(shadow.Bounds().Dx())*sc)), int(math.Ceil(float64(shadow.Bounds().Dy())*sc)))
+		blit(panel, shadowScaled, int(math.Round(footX-sw*anchorX*sc-float64(gfx.BuildingShadowPadX)*sc)), int(math.Round(float64(gY)-sh*sc)))
+		sprScaled := scaleNN(sp, int(math.Ceil(sw*sc)), int(math.Ceil(sh*sc)))
+		blit(panel, sprScaled, int(math.Round(footX-sw*anchorX*sc)), int(math.Round(float64(gY)-sh*sc)))
+		if openP >= 0 {
+			dImg := gfx.RenderHDDoorRGBA(style, openP, glows[style])
+			blit(panel, dImg, int(math.Round(footX-float64(dImg.Bounds().Dx())/2)), gY+1-dImg.Bounds().Dy())
+		}
+		return scaleNN(panel, cw*2, ch*2)
+	}
+	tavClosed := makeDoorCloseup(0, 0.0)
+	tavOpen := makeDoorCloseup(0, 0.92)
+	chpClosed := makeDoorCloseup(1, 0.0)
+	chpOpen := makeDoorCloseup(1, 0.92)
+
+	const pPad = 18
+	closeupW := tavClosed.Bounds().Dx()*2 + pPad
+	closeupH := tavClosed.Bounds().Dy()*2 + pPad
+	topH := max(max(zoom.Bounds().Dy(), doors2x.Bounds().Dy()), closeupH)
+	topW := zoom.Bounds().Dx() + pPad + doors2x.Bounds().Dx() + pPad + closeupW
+	previewW := max(topW+pPad*2, bld.Bounds().Dx()+pPad*2)
+	previewH := pPad + topH + pPad + bld.Bounds().Dy() + pPad
+	preview := image.NewRGBA(image.Rect(0, 0, previewW, previewH))
+	draw.Draw(preview, preview.Bounds(), image.NewUniform(color.RGBA{0x18, 0x14, 0x11, 0xFF}), image.Point{}, draw.Src)
+
+	blit(preview, zoom, pPad, pPad)
+	doorsX := pPad + zoom.Bounds().Dx() + pPad
+	blit(preview, doors2x, doorsX, pPad)
+	cuX := doorsX + doors2x.Bounds().Dx() + pPad
+	blit(preview, tavClosed, cuX, pPad)
+	blit(preview, tavOpen, cuX+tavClosed.Bounds().Dx()+pPad, pPad)
+	blit(preview, chpClosed, cuX, pPad+tavClosed.Bounds().Dy()+pPad)
+	blit(preview, chpOpen, cuX+chpClosed.Bounds().Dx()+pPad, pPad+tavClosed.Bounds().Dy()+pPad)
+
+	// Bottom row: all 7 grounded buildings (with Tavern & Chapel doors wide open)
+	bldOpen := image.NewRGBA(bld.Bounds())
+	draw.Draw(bldOpen, bldOpen.Bounds(), bld, bld.Bounds().Min, draw.Src)
+	for i, id := range ids {
+		if id != "tavern" && id != "chapel" {
+			continue
+		}
+		sp := sprites[i]
+		sc := scales[i]
+		sw := float64(sp.Bounds().Dx())
+		cx := float64(40 + i*cellW + cellW/2)
+		anchorX := 0.5
+		style := gfx.DoorStyleArch
+		if meta, ok := gfx.BuildingMetaFor(id); ok {
+			anchorX = meta.DoorAnchorX
+			style = meta.DoorStyle
+		}
+		footX := cx + (0.5-anchorX)*sw*sc
+		dOpen := gfx.RenderHDDoorRGBA(style, 0.92, glows[style])
+		blit(bldOpen, dOpen, int(math.Round(footX-float64(dOpen.Bounds().Dx())/2)), groundY+1-dOpen.Bounds().Dy())
+	}
+	blit(preview, bldOpen, pPad, pPad+topH+pPad)
+	savePNG(filepath.Join(outDir, "wall_door_preview.png"), preview)
 
 	// --- 4. HD building interiors -------------------------------------------
 	tavern := gfx.RenderHDInteriorRGBA(interiorMap(game.TavernInteriorRows()), game.ZoneTavern)

@@ -68,6 +68,39 @@ func TestWallConnMaskCountsGates(t *testing.T) {
 	if m := WallConnMask(tm, 0, 0); m != WallConnS|WallConnE {
 		t.Fatalf("corner mask = %d, want S|E", m)
 	}
+	if d := WallDiagMask(tm, 0, 0); d != 0 {
+		t.Fatalf("NW corner diag mask = %d, want 0 (open SE diagonal)", d)
+	}
+	if d := WallDiagMask(tm, 1, 1); d != WallDiagNW|WallDiagNE|WallDiagSW|WallDiagSE {
+		t.Fatalf("center diag mask = %04b, want all 4 corners", d)
+	}
+}
+
+func TestHDWallInnerCornerMiterAndVerticalGate(t *testing.T) {
+	// L-corner (hasN|hasE, open NE diagonal) must miter the top parapet ink across x=26..31 at y=7
+	// and connect vertical right ink at (31,0) so coping never breaks at corners.
+	lCorner := RenderHDWallWithCornersRGBA(WallConnN|WallConnE, 0, 0)
+	if got := lCorner.RGBAAt(31, 0); got != colWallInk {
+		t.Fatalf("L-corner inner NE pixel (31,0) = %v, want ink", got)
+	}
+	if got := lCorner.RGBAAt(26, 7); got != colWallInk {
+		t.Fatalf("L-corner inner lip (26,7) = %v, want ink", got)
+	}
+
+	// Horizontal and vertical gates must render distinct orientations matching wall passage direction.
+	gH := RenderHDGateTileRGBA(true)
+	gV := RenderHDGateTileRGBA(false)
+	diff := 0
+	for y := 0; y < HDTilePx; y++ {
+		for x := 0; x < HDTilePx; x++ {
+			if gH.RGBAAt(x, y) != gV.RGBAAt(x, y) {
+				diff++
+			}
+		}
+	}
+	if diff < 250 {
+		t.Fatalf("horizontal and vertical gates differ by only %d px", diff)
+	}
 }
 
 func TestHDDoorStylesAndProgress(t *testing.T) {
