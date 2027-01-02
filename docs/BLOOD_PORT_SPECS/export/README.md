@@ -11,6 +11,7 @@ hand-authored.
 | `ref/ref_night_alderbury.png` + `.json` | Same town/camera at 22:00 with night tints applied. |
 | `ref/ref_tavern_interior.png` + `.json` | Tavern hall: baked shell + ㄷ-counter + kegs/mugs + chairs + bartender NPC + player (1312×640, 96 px padding). |
 | `ref/ref_chapel_interior.png` + `.json` | Chapel: pew back/front layer pairs + pulpit/candelabra/font + bishop actor + player (1120×800). |
+| `audio/` — `*.wav` + `audio_manifest.json` + `audio_spec.md` | All 9 BGM tracks and 12 SFX rendered to 22050 Hz 16-bit stereo WAV by the Go synth (`internal/gfx/sound.go`), plus per-track duration/loop/volume/recipe metadata and a re-synthesis spec. |
 
 ## Manifest schema (`asset_manifest.json`)
 
@@ -86,6 +87,22 @@ player tile, active roster NPCs, and a draw-order summary. Known
 approximations are listed per scene (e.g. window glows/motes/door overlays are
 not drawn; the night pass multiplies RGB like `ColorScale` but does not
 reproduce per-pixel legacy lighting).
+
+## Regenerating the audio export
+
+```sh
+CONSOLORD_AUDIO_EXPORT_DIR=docs/BLOOD_PORT_SPECS/export/audio \
+  go test ./internal/gfx -run TestExportAudioReference -v
+```
+
+Writes `audio/<id>.wav` for every BGM track (9) and registered SFX (12) plus
+`audio/audio_manifest.json` (schema `consolord.blood_audio_manifest.v1`,
+including per-file `sha256`, `file_size_bytes`, duration, loop points,
+volume, and `total_size_bytes`; 21 WAVs, 7,959,212 bytes / 7.59 MiB).
+Deterministic: fixed RNG seeds and float64 mixing — re-running reproduces
+byte-identical WAVs. See `audio/audio_spec.md` for synthesis recipes, BGM
+track purpose/key/tempo/instrumentation, SFX semantic triggers, and the
+known `PlaySFX("heal")` unregistered-SFX gap.
 
 ## Regenerating the manifest
 
