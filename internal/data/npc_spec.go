@@ -46,6 +46,27 @@ type NpcSpec struct {
 	Portrait   NpcPortraitSpec `yaml:"portrait,omitempty" json:"portrait,omitempty"`
 }
 
+// HasService reports whether the NPC exposes the given interaction service kind
+// (tavern, market, chapel, quests, travel, shop, rumor, dialogue...).
+func (s NpcSpec) HasService(kind string) bool {
+	for _, svc := range s.Services {
+		if svc.Kind == kind {
+			return true
+		}
+	}
+	return false
+}
+
+// ServiceRef returns the optional ref for the first matching service kind.
+func (s NpcSpec) ServiceRef(kind string) string {
+	for _, svc := range s.Services {
+		if svc.Kind == kind {
+			return svc.Ref
+		}
+	}
+	return ""
+}
+
 // NpcAvatarOverride documents explicit overrides where "none"/"bald" is a meaningful value.
 type NpcAvatarOverride struct {
 	BodyType   *string `yaml:"body_type,omitempty" json:"body_type,omitempty"`
@@ -297,13 +318,13 @@ const ChapelBishopElevationPx = 12
 func ChapelBishopSpec() NpcSpec {
 	x, y := 14, 4
 	return NpcSpec{
-		ID:       "chapel_bishop",
-		Zone:     "chapel",
-		RoleKey:  "bishop",
-		Preset:   "bishop",
-		Seed:     515151,
-		Name:     LocalizedText{KO: "성당 주교", EN: "Chapel Bishop"},
-		Role:     LocalizedText{KO: "성당 강단의 주교", EN: "Bishop of the Chapel Pulpit"},
+		ID:      "chapel_bishop",
+		Zone:    "chapel",
+		RoleKey: "bishop",
+		Preset:  "bishop",
+		Seed:    515151,
+		Name:    LocalizedText{KO: "성당 주교", EN: "Chapel Bishop"},
+		Role:    LocalizedText{KO: "성당 강단의 주교", EN: "Bishop of the Chapel Pulpit"},
 		Placement: NpcPlacement{
 			Zone:        "chapel",
 			TileSymbol:  "B",
@@ -636,6 +657,7 @@ var (
 		"none": true, "": true,
 		"knight_sword": true, "archer_bow": true, "merchant_dagger": true, "mage_staff": true,
 		"wheat_sack": true, "forge_hammer": true, "spyglass": true, "tome": true,
+		"walking_cane": true,
 	}
 )
 

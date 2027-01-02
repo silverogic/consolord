@@ -3,6 +3,8 @@ package gfx
 import (
 	"fmt"
 	"image/color"
+	"math"
+	"strings"
 
 	"github.com/hajimehoshi/ebiten/v2"
 	"github.com/silverogic/consolord/internal/data"
@@ -19,11 +21,74 @@ const (
 // (CharacterSpec body pose + procedural hair/beard/face + gear recipes +
 // headgear/weapon PNG layers) and caches the resulting GPU sprites.
 type PaperDollComposer struct {
-	cache map[string]*ebiten.Image
+	cache *spriteLRU
 }
 
 func NewPaperDollComposer() *PaperDollComposer {
-	return &PaperDollComposer{cache: make(map[string]*ebiten.Image)}
+	return &PaperDollComposer{cache: newSpriteLRU(PaperDollCacheCap)}
+}
+
+func newPaperDollComposerWithCapacity(capacity int) *PaperDollComposer {
+	return &PaperDollComposer{cache: newSpriteLRU(capacity)}
+}
+
+func (p *PaperDollComposer) ensureCache() {
+	if p.cache == nil {
+		p.cache = newSpriteLRU(PaperDollCacheCap)
+	}
+}
+
+// paperDollCacheKey builds the canonical cache key for a rendered 128x160
+// sprite. It includes every AvatarSpec field that affects composePaperDollCPU
+// (including Headgear, which could previously collide with Head) plus the
+// quantized rig offsets (breathing head/weapon offsets, blink, bob) so NPC
+// idle animation cannot freeze behind a stale cache entry.
+func paperDollCacheKey(spec data.AvatarSpec, pose MotionPose) string {
+	frame := pose.Frame
+	if frame == "" {
+		frame = "idle"
+	}
+	drawDir := pose.Facing
+	if drawDir == DirLeft {
+		// Callers flip DirLeft horizontally at draw time.
+		drawDir = DirRight
+	}
+	blink := 0
+	if pose.Rig.Blink {
+		blink = 1
+	}
+	quantPhase := (pose.Phase / 60) * 60
+	q2 := func(v float64) int { return int(math.Round(v * 2)) }     // 2x sprite pixel offsets
+	q100 := func(v float64) int { return int(math.Round(v * 100)) } // angles / fractions
+	rig := fmt.Sprintf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d",
+		q2(pose.Rig.Head.DX), q2(pose.Rig.Head.DY),
+		q2(pose.Rig.Face.DX), q2(pose.Rig.Face.DY),
+		q2(pose.Rig.Torso.DX), q2(pose.Rig.Torso.DY),
+		q2(pose.Rig.LeftArm.DX), q2(pose.Rig.LeftArm.DY),
+		q2(pose.Rig.RightArm.DX), q2(pose.Rig.RightArm.DY),
+		q2(pose.Rig.LeftLeg.DX), q2(pose.Rig.LeftLeg.DY),
+		q2(pose.Rig.RightLeg.DX), q2(pose.Rig.RightLeg.DY),
+		q2(pose.Rig.Weapon.DX), q2(pose.Rig.Weapon.DY),
+		q2(pose.Rig.Back.DX), q2(pose.Rig.Back.DY),
+		q100(pose.Rig.Head.Angle), q100(pose.Rig.Weapon.Angle),
+		q100(pose.Rig.RootBob), q100(pose.Rig.ScaleY),
+		q100(pose.Rig.LeftArm.Angle), q100(pose.Rig.RightArm.Angle),
+		q100(pose.Rig.LeftLeg.Angle), q100(pose.Rig.RightLeg.Angle))
+
+	fields := []string{
+		"cpu", "v2",
+		spec.BodyType, spec.FaceShape, spec.Eyes, spec.Brows, spec.Expression,
+		spec.Beard, spec.BeardColor, spec.Eyewear, spec.HairStyle, spec.HairColor,
+		spec.Headgear, spec.Skin, spec.Back, spec.Outfit, spec.Face, spec.Head,
+		spec.Weapon, spec.Boots,
+		fmt.Sprintf("dir=%d", int(drawDir)),
+		fmt.Sprintf("action=%d", int(pose.Action)),
+		fmt.Sprintf("phase=%d", quantPhase),
+		"frame=" + frame,
+		fmt.Sprintf("blink=%d", blink),
+		"rig=" + rig,
+	}
+	return strings.Join(fields, "|")
 }
 
 // PaperDollRenderer binds an AvatarSpec (and optional class fallback ID) to PaperDollComposer
@@ -61,34 +126,17 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 	if fallbackClassID == "base" {
 		spec = data.AvatarSpec{BodyType: spec.BodyType}
 	}
-	if p.cache == nil {
-		p.cache = make(map[string]*ebiten.Image)
-	}
+	p.ensureCache()
 
-	frame := pose.Frame
-	if frame == "" {
-		frame = "idle"
-	}
 	drawDir := pose.Facing
 	if drawDir == DirLeft {
 		// Callers flip DirLeft horizontally at draw time.
 		drawDir = DirRight
 	}
-	blink := 0
-	if pose.Rig.Blink {
-		blink = 1
-	}
 	quantPhase := (pose.Phase / 60) * 60
-	cacheKey := fmt.Sprintf("cpu|%s|%d|%d|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d",
-		spec.BodyType, int(drawDir), int(pose.Action), quantPhase, frame,
-		spec.FaceShape, spec.Eyes, spec.Brows, spec.Expression, spec.Skin,
-		spec.Back, spec.Outfit, spec.Face, spec.Head, spec.HairStyle, spec.HairColor,
-		spec.Beard, spec.BeardColor, spec.Eyewear, spec.Weapon, spec.Boots, blink)
-	if cached, ok := p.cache[cacheKey]; ok {
+	cacheKey := paperDollCacheKey(spec, pose)
+	if cached, ok := p.cache.Get(cacheKey); ok {
 		return cached
-	}
-	if len(p.cache) > 512 {
-		clear(p.cache)
 	}
 
 	cpuPose := pose
@@ -101,7 +149,7 @@ func (p *PaperDollComposer) ComposePose(spec data.AvatarSpec, pose MotionPose, f
 		return nil
 	}
 	out := ebiten.NewImageFromImage(im)
-	p.cache[cacheKey] = out
+	p.cache.Put(cacheKey, out)
 	return out
 }
 
