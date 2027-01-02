@@ -1,0 +1,1364 @@
+{
+  "fixture": "catalog_rules_cases",
+  "version": 1,
+  "source": {
+    "repo": "consolord",
+    "commit": "1f946ec5d2d20d02d455dd7f6abe467335616ca2",
+    "generated_by": "docs/BLOOD_PORT_SPECS/golden/gen"
+  },
+  "notes": [
+    "weapon_fit/armor_fit are the class fit ratios from internal/data/classes.yaml via ClassDef.WeaponFitFor/ArmorFitFor (internal/data/loader.go).",
+    "weapon_atk_contrib = round(item.atk * weapon_fit); armor_def_contrib = round(item.def * armor_fit) — math.Round, half away from zero (internal/game/state.go PlayerATK/PlayerDEF).",
+    "player_atk/player_def are computed with ONLY the case weapon+armor equipped (head/back/boots/accessory/bag cleared); they include the class base stat term (STR, or INT for mage, (AGI+STR)/2 for archer) and VIT/2.",
+    "skill.* fields are captured by actually calling Engine.CombatSkill() against monster rock_golem with the given seed; enemy_hp_after/damage_dealt are exact. block_reason is 'magic_weapon_required' | 'insufficient_stamina' | 'none'.",
+    "effect_mult = SkillEffectMultiplierForFits(weapon_fit, armor_fit) = (0.5+0.5*clamp01(wfit)) * (0.75+0.25*clamp01(afit)) (internal/game/weapon_class.go).",
+    "misfit_logged mirrors the effectMult \u003c 1-1e-9 check that logs msg.misfit_skill (internal/game/combat.go)."
+  ],
+  "cases": [
+    {
+      "case_id": "fit_base_w_bare",
+      "class_id": "base",
+      "weapon_id": "",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 6,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_base_w_iron_sword",
+      "class_id": "base",
+      "weapon_id": "iron_sword",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.9,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 5,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 11,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_base_w_apprentice_staff",
+      "class_id": "base",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 4,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_base_w_oak_bow",
+      "class_id": "base",
+      "weapon_id": "oak_bow",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.8,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 4,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_base_a_bare",
+      "class_id": "base",
+      "weapon_id": "",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 6,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_base_a_chainmail",
+      "class_id": "base",
+      "weapon_id": "",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.8,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 6,
+        "armor_def_contrib": 5,
+        "player_atk": 6,
+        "player_def": 8
+      }
+    },
+    {
+      "case_id": "fit_base_a_cloth_robe",
+      "class_id": "base",
+      "weapon_id": "",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.8,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 6,
+        "player_def": 5
+      }
+    },
+    {
+      "case_id": "fit_knight_w_iron_sword",
+      "class_id": "knight",
+      "weapon_id": "iron_sword",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 6,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 15,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_knight_w_iron_dagger",
+      "class_id": "knight",
+      "weapon_id": "iron_dagger",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 1,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_knight_w_oak_bow",
+      "class_id": "knight",
+      "weapon_id": "oak_bow",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.4,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_knight_w_apprentice_staff",
+      "class_id": "knight",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.3,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_knight_a_chainmail",
+      "class_id": "knight",
+      "weapon_id": "",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 6,
+        "armor_def_contrib": 6,
+        "player_atk": 9,
+        "player_def": 10
+      }
+    },
+    {
+      "case_id": "fit_knight_a_cloth_robe",
+      "class_id": "knight",
+      "weapon_id": "",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.5,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 2,
+        "armor_def_contrib": 1,
+        "player_atk": 9,
+        "player_def": 5
+      }
+    },
+    {
+      "case_id": "fit_knight_a_leather_vest",
+      "class_id": "knight",
+      "weapon_id": "",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.65,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 3,
+        "armor_def_contrib": 2,
+        "player_atk": 9,
+        "player_def": 6
+      }
+    },
+    {
+      "case_id": "fit_merchant_w_iron_dagger",
+      "class_id": "merchant",
+      "weapon_id": "iron_dagger",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 3,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 8,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_merchant_w_iron_sword",
+      "class_id": "merchant",
+      "weapon_id": "iron_sword",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.8,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 5,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_merchant_w_oak_bow",
+      "class_id": "merchant",
+      "weapon_id": "oak_bow",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 4,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 9,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_merchant_w_apprentice_staff",
+      "class_id": "merchant",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.4,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 7,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_merchant_a_leather_vest",
+      "class_id": "merchant",
+      "weapon_id": "",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 3,
+        "armor_def_contrib": 3,
+        "player_atk": 5,
+        "player_def": 6
+      }
+    },
+    {
+      "case_id": "fit_merchant_a_chainmail",
+      "class_id": "merchant",
+      "weapon_id": "",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.55,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 6,
+        "armor_def_contrib": 3,
+        "player_atk": 5,
+        "player_def": 6
+      }
+    },
+    {
+      "case_id": "fit_merchant_a_cloth_robe",
+      "class_id": "merchant",
+      "weapon_id": "",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.85,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 5,
+        "player_def": 5
+      }
+    },
+    {
+      "case_id": "fit_archer_w_oak_bow",
+      "class_id": "archer",
+      "weapon_id": "oak_bow",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 5,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 13,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_archer_w_iron_dagger",
+      "class_id": "archer",
+      "weapon_id": "iron_dagger",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.8,
+        "armor_fit": 1,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_archer_w_iron_sword",
+      "class_id": "archer",
+      "weapon_id": "iron_sword",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.6,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 4,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 12,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_archer_w_apprentice_staff",
+      "class_id": "archer",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.4,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3
+      }
+    },
+    {
+      "case_id": "fit_archer_a_leather_vest",
+      "class_id": "archer",
+      "weapon_id": "",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 3,
+        "armor_def_contrib": 3,
+        "player_atk": 8,
+        "player_def": 6
+      }
+    },
+    {
+      "case_id": "fit_archer_a_chainmail",
+      "class_id": "archer",
+      "weapon_id": "",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.55,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 6,
+        "armor_def_contrib": 3,
+        "player_atk": 8,
+        "player_def": 6
+      }
+    },
+    {
+      "case_id": "fit_archer_a_cloth_robe",
+      "class_id": "archer",
+      "weapon_id": "",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.85,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 8,
+        "player_def": 5
+      }
+    },
+    {
+      "case_id": "fit_mage_w_apprentice_staff",
+      "class_id": "mage",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 5,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 16,
+        "player_def": 2
+      }
+    },
+    {
+      "case_id": "fit_mage_w_arcane_staff",
+      "class_id": "mage",
+      "weapon_id": "arcane_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 13,
+        "weapon_atk_contrib": 13,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 24,
+        "player_def": 2
+      }
+    },
+    {
+      "case_id": "fit_mage_w_iron_sword",
+      "class_id": "mage",
+      "weapon_id": "iron_sword",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.5,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 3,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 14,
+        "player_def": 2
+      }
+    },
+    {
+      "case_id": "fit_mage_w_oak_bow",
+      "class_id": "mage",
+      "weapon_id": "oak_bow",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.5,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 3,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 14,
+        "player_def": 2
+      }
+    },
+    {
+      "case_id": "fit_mage_a_cloth_robe",
+      "class_id": "mage",
+      "weapon_id": "",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_mage_a_chainmail",
+      "class_id": "mage",
+      "weapon_id": "",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.35,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 6,
+        "armor_def_contrib": 2,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "fit_mage_a_leather_vest",
+      "class_id": "mage",
+      "weapon_id": "",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.6,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 3,
+        "armor_def_contrib": 2,
+        "player_atk": 11,
+        "player_def": 4
+      }
+    },
+    {
+      "case_id": "skill_base_start",
+      "class_id": "base",
+      "weapon_id": "",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 0,
+        "weapon_atk_contrib": 0,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 6,
+        "player_def": 3,
+        "skill": {
+          "id": "basic_strike",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 10,
+          "multiplier": 1.2,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 1,
+          "def_boost": 0,
+          "raw_damage": 7,
+          "damage_dealt": 2,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 83,
+          "temp_def_buff": 0,
+          "stamina_before": 100,
+          "stamina_after": 90,
+          "player_hp_after": 87,
+          "screen_after": "combat",
+          "fx_kind": "slash",
+          "misfit_logged": false
+        }
+      }
+    },
+    {
+      "case_id": "skill_knight_start",
+      "class_id": "knight",
+      "weapon_id": "iron_sword",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 6,
+        "armor_def": 6,
+        "armor_def_contrib": 6,
+        "player_atk": 15,
+        "player_def": 10,
+        "skill": {
+          "id": "shield_bash",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 18,
+          "multiplier": 1.7,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 1,
+          "def_boost": 5,
+          "raw_damage": 26,
+          "damage_dealt": 18,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 67,
+          "temp_def_buff": 5,
+          "stamina_before": 90,
+          "stamina_after": 72,
+          "player_hp_after": 119,
+          "screen_after": "combat",
+          "fx_kind": "sword",
+          "misfit_logged": false
+        }
+      }
+    },
+    {
+      "case_id": "skill_knight_misfit",
+      "class_id": "knight",
+      "weapon_id": "iron_dagger",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 0.5,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 2,
+        "armor_def": 2,
+        "armor_def_contrib": 1,
+        "player_atk": 11,
+        "player_def": 5,
+        "skill": {
+          "id": "shield_bash",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 18,
+          "multiplier": 1.7,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 0.74375,
+          "def_boost": 4,
+          "raw_damage": 14,
+          "damage_dealt": 6,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 79,
+          "temp_def_buff": 4,
+          "stamina_before": 90,
+          "stamina_after": 72,
+          "player_hp_after": 113,
+          "screen_after": "combat",
+          "fx_kind": "dagger",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_merchant_start",
+      "class_id": "merchant",
+      "weapon_id": "iron_dagger",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 3,
+        "armor_def": 3,
+        "armor_def_contrib": 3,
+        "player_atk": 8,
+        "player_def": 6,
+        "skill": {
+          "id": "coin_toss",
+          "magic": false,
+          "ignore_def": true,
+          "stamina_cost": 15,
+          "multiplier": 1.5,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 1,
+          "def_boost": 0,
+          "raw_damage": 12,
+          "damage_dealt": 12,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 73,
+          "temp_def_buff": 0,
+          "stamina_before": 100,
+          "stamina_after": 85,
+          "player_hp_after": 85,
+          "screen_after": "combat",
+          "fx_kind": "dagger",
+          "misfit_logged": false
+        }
+      }
+    },
+    {
+      "case_id": "skill_merchant_misfit",
+      "class_id": "merchant",
+      "weapon_id": "oak_bow",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 778,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 0.55,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 4,
+        "armor_def": 6,
+        "armor_def_contrib": 3,
+        "player_atk": 9,
+        "player_def": 6,
+        "skill": {
+          "id": "coin_toss",
+          "magic": false,
+          "ignore_def": true,
+          "stamina_cost": 15,
+          "multiplier": 1.5,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 0.754375,
+          "def_boost": 0,
+          "raw_damage": 10,
+          "damage_dealt": 10,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 75,
+          "temp_def_buff": 0,
+          "stamina_before": 100,
+          "stamina_after": 85,
+          "player_hp_after": 84,
+          "screen_after": "combat",
+          "fx_kind": "arrow",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_archer_start",
+      "class_id": "archer",
+      "weapon_id": "oak_bow",
+      "armor_id": "leather_vest",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 5,
+        "armor_def": 3,
+        "armor_def_contrib": 3,
+        "player_atk": 13,
+        "player_def": 6,
+        "skill": {
+          "id": "aimed_shot",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 18,
+          "multiplier": 1.9,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 1,
+          "def_boost": 0,
+          "raw_damage": 25,
+          "damage_dealt": 17,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 68,
+          "temp_def_buff": 0,
+          "stamina_before": 105,
+          "stamina_after": 87,
+          "player_hp_after": 85,
+          "screen_after": "combat",
+          "fx_kind": "arrow",
+          "misfit_logged": false
+        }
+      }
+    },
+    {
+      "case_id": "skill_archer_misfit",
+      "class_id": "archer",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 779,
+      "expected": {
+        "weapon_fit": 0.4,
+        "armor_fit": 0.85,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 2,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 10,
+        "player_def": 5,
+        "skill": {
+          "id": "aimed_shot",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 18,
+          "multiplier": 1.9,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 0.67375,
+          "def_boost": 0,
+          "raw_damage": 13,
+          "damage_dealt": 5,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 80,
+          "temp_def_buff": 0,
+          "stamina_before": 105,
+          "stamina_after": 87,
+          "player_hp_after": 83,
+          "screen_after": "combat",
+          "fx_kind": "fireball",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_mage_start",
+      "class_id": "mage",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 5,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 16,
+        "player_def": 4,
+        "skill": {
+          "id": "fireball",
+          "magic": true,
+          "ignore_def": true,
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 1,
+          "def_boost": 0,
+          "raw_damage": 34,
+          "damage_dealt": 34,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 51,
+          "temp_def_buff": 0,
+          "stamina_before": 125,
+          "stamina_after": 103,
+          "player_hp_after": 73,
+          "screen_after": "combat",
+          "fx_kind": "fireball",
+          "misfit_logged": false
+        }
+      }
+    },
+    {
+      "case_id": "skill_mage_arcane_heavy",
+      "class_id": "mage",
+      "weapon_id": "arcane_staff",
+      "armor_id": "chainmail",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 780,
+      "expected": {
+        "weapon_fit": 1,
+        "armor_fit": 0.35,
+        "weapon_atk": 13,
+        "weapon_atk_contrib": 13,
+        "armor_def": 6,
+        "armor_def_contrib": 2,
+        "player_atk": 24,
+        "player_def": 4,
+        "skill": {
+          "id": "fireball",
+          "magic": true,
+          "ignore_def": true,
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 0.8375,
+          "def_boost": 0,
+          "raw_damage": 42,
+          "damage_dealt": 42,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 43,
+          "temp_def_buff": 0,
+          "stamina_before": 125,
+          "stamina_after": 103,
+          "player_hp_after": 73,
+          "screen_after": "combat",
+          "fx_kind": "fireball",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_mage_sword_blocked",
+      "class_id": "mage",
+      "weapon_id": "iron_sword",
+      "armor_id": "cloth_robe",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 777,
+      "expected": {
+        "weapon_fit": 0.5,
+        "armor_fit": 1,
+        "weapon_atk": 6,
+        "weapon_atk_contrib": 3,
+        "armor_def": 2,
+        "armor_def_contrib": 2,
+        "player_atk": 14,
+        "player_def": 4,
+        "skill": {
+          "id": "fireball",
+          "magic": true,
+          "ignore_def": true,
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "allowed": false,
+          "block_reason": "magic_weapon_required",
+          "effect_mult": 0.75,
+          "def_boost": 0,
+          "raw_damage": 22,
+          "damage_dealt": 0,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 85,
+          "temp_def_buff": 0,
+          "stamina_before": 125,
+          "stamina_after": 125,
+          "player_hp_after": 85,
+          "screen_after": "combat",
+          "fx_kind": "sword",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_mage_dagger_blocked",
+      "class_id": "mage",
+      "weapon_id": "iron_dagger",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 781,
+      "expected": {
+        "weapon_fit": 0.6,
+        "armor_fit": 1,
+        "weapon_atk": 3,
+        "weapon_atk_contrib": 2,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 13,
+        "player_def": 2,
+        "skill": {
+          "id": "fireball",
+          "magic": true,
+          "ignore_def": true,
+          "stamina_cost": 22,
+          "multiplier": 2.1,
+          "allowed": false,
+          "block_reason": "magic_weapon_required",
+          "effect_mult": 0.8,
+          "def_boost": 0,
+          "raw_damage": 22,
+          "damage_dealt": 0,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 85,
+          "temp_def_buff": 0,
+          "stamina_before": 125,
+          "stamina_after": 125,
+          "player_hp_after": 85,
+          "screen_after": "combat",
+          "fx_kind": "dagger",
+          "misfit_logged": true
+        }
+      }
+    },
+    {
+      "case_id": "skill_base_staff_misfit",
+      "class_id": "base",
+      "weapon_id": "apprentice_staff",
+      "armor_id": "",
+      "monster": {
+        "id": "rock_golem",
+        "atk": 16,
+        "def": 8,
+        "hp": 85
+      },
+      "seed": 782,
+      "expected": {
+        "weapon_fit": 0.7,
+        "armor_fit": 1,
+        "weapon_atk": 5,
+        "weapon_atk_contrib": 4,
+        "armor_def": 0,
+        "armor_def_contrib": 0,
+        "player_atk": 10,
+        "player_def": 3,
+        "skill": {
+          "id": "basic_strike",
+          "magic": false,
+          "ignore_def": false,
+          "stamina_cost": 10,
+          "multiplier": 1.2,
+          "allowed": true,
+          "block_reason": "none",
+          "effect_mult": 0.85,
+          "def_boost": 0,
+          "raw_damage": 10,
+          "damage_dealt": 2,
+          "enemy_hp_before": 85,
+          "enemy_hp_after": 83,
+          "temp_def_buff": 0,
+          "stamina_before": 100,
+          "stamina_after": 90,
+          "player_hp_after": 88,
+          "screen_after": "combat",
+          "fx_kind": "fireball",
+          "misfit_logged": true
+        }
+      }
+    }
+  ]
+}
