@@ -118,6 +118,7 @@ type App struct {
 	terrainMap     *game.TileMap
 	interiorImg    *ebiten.Image
 	interiorMap    *game.TileMap
+	interiorProps  []InteriorProp
 	bldShadows     map[*ebiten.Image]*ebiten.Image
 	worldW         int
 	worldH         int
@@ -990,7 +991,8 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Cache the entire zone HD 32x32 tilemap offscreen on GPU independent of player position
 	animFrame := a.animFrame
-	if e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel {
+	interior := e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel
+	if interior {
 		animFrame = 0 // interiors are fully baked; no water/prop animation
 	}
 	cacheKey := worldCacheKey{
@@ -1009,7 +1011,6 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 			if a.worldImg == nil || a.worldImg.Bounds().Dx() != hdW || a.worldImg.Bounds().Dy() != hdH {
 				a.worldImg = ebiten.NewImage(hdW, hdH)
 			}
-			interior := e.Zone == game.ZoneTavern || e.Zone == game.ZoneChapel
 			if a.terrainMap != e.Map {
 				a.terrainMap = e.Map
 				if !interior {
@@ -1020,14 +1021,18 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				}
 			}
 			if interior {
-				// Interiors are fully baked once per map (floor/walls/rugs/glows)
+				// Bake floor/walls/rugs/lighting once per map; furniture sprites are
+				// emitted as Y-sorted drawList entries below so the player passes
+				// correctly in front of/behind tables, pews, the bar and altar.
 				if a.interiorMap != e.Map {
 					a.interiorMap = e.Map
 					a.interiorImg = ebiten.NewImageFromImage(RenderHDInteriorRGBA(e.Map, e.Zone))
+					a.interiorProps = InteriorProps(e.Map, e.Zone)
 				}
 				a.worldImg.Clear()
 				a.worldImg.DrawImage(a.interiorImg, &ebiten.DrawImageOptions{Filter: ebiten.FilterNearest})
 			} else {
+				a.interiorProps = nil
 				RenderHDTilemapGPU(a.worldImg, e, a.assets.Tiles, a.animFrame, a.terrain)
 			}
 		} else {
@@ -1086,21 +1091,22 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 	}
 
 	type drawEnt struct {
-		sp         *ebiten.Image
-		targetH    float64
-		scaleY     float64
-		anchorX    float64 // horizontal sprite anchor fraction (0.5 = center, 0.325 = tavern doorway)
-		flip       bool
-		footX      float64
-		groundY    float64
-		bob        float64
-		monster    bool
-		tree       bool
-		id         string
-		glow       bool
-		lantern    bool
-		isBuilding bool
-		nightFx    bool
+		sp           *ebiten.Image
+		targetH      float64
+		scaleY       float64
+		anchorX      float64 // horizontal sprite anchor fraction (0.5 = center, 0.325 = tavern doorway)
+		flip         bool
+		footX        float64
+		groundY      float64
+		bob          float64
+		monster      bool
+		tree         bool
+		id           string
+		glow         bool
+		lantern      bool
+		isBuilding   bool
+		nightFx      bool
+		interiorProp bool
 	}
 	drawList := make([]drawEnt, 0, len(a.cachedEntities)+1)
 
@@ -1134,6 +1140,11 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 
 	// Add monsters, NPCs, HD buildings, and HD props for true 2.5D Y-Depth sorting (strict uniform aspect ratio sx == sy)
 	for _, ent := range a.cachedEntities {
+		if useHDTiles && interior {
+			// HD interiors use InteriorProps below instead of the legacy
+			// mapview prop entities, so furniture is never drawn twice.
+			break
+		}
 		switch ent.Kind {
 		case "player":
 			continue
@@ -1242,6 +1253,32 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 		}
 	}
 
+	// HD interior furniture: Y-sorted against the player/entities by FootY.
+	if useHDTiles && interior && len(a.interiorProps) > 0 {
+		ratio := float64(HDTilePx) / float64(ui.TileSize)
+		for _, ip := range a.interiorProps {
+			sp := a.assets.Props[ip.ID]
+			if sp == nil {
+				continue
+			}
+			ax := ip.AnchorX
+			if ax <= 0 {
+				ax = 0.5
+			}
+			drawList = append(drawList, drawEnt{
+				sp:           sp,
+				targetH:      ip.TargetH,
+				scaleY:       1.0,
+				anchorX:      ax,
+				flip:         ip.Flip,
+				footX:        float64(innerX) + ip.FootX - camX*ratio,
+				groundY:      float64(innerY) + ip.FootY - camY*ratio,
+				id:           ip.ID,
+				interiorProp: true,
+			})
+		}
+	}
+
 	sort.SliceStable(drawList, func(i, j int) bool { return drawList[i].groundY < drawList[j].groundY })
 
 	shadowLight := DayLight(e.Time)
@@ -1292,7 +1329,7 @@ func (a *App) drawExplore(screen *ebiten.Image, x, y, w, h int) {
 				proj.Alpha *= 0.5
 				DrawCastShadow(vp, d.sp, math.Round(d.footX), math.Round(d.groundY-d.bob), sx, sy, ax, d.flip, proj)
 			}
-		} else if !noGroundShadow(d.id) {
+		} else if !d.interiorProp && !noGroundShadow(d.id) {
 			lift := 0.0
 			if !d.monster && d.bob+4 > 0 {
 				lift = d.bob + 4

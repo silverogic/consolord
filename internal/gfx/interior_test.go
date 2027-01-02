@@ -1,6 +1,7 @@
 package gfx
 
 import (
+	"image"
 	"image/color"
 	"testing"
 
@@ -89,5 +90,202 @@ func TestRenderHDInteriorDeterministic(t *testing.T) {
 	blank := RenderHDInteriorRGBA(interiorTestMap(rows), game.ZoneWilds)
 	if blank.Bounds().Empty() {
 		t.Fatal("expected non-empty fallback interior image")
+	}
+}
+
+func countProps(props []InteriorProp, id string) int {
+	n := 0
+	for _, p := range props {
+		if p.ID == id {
+			n++
+		}
+	}
+	return n
+}
+
+func findProp(props []InteriorProp, id string) (InteriorProp, bool) {
+	for _, p := range props {
+		if p.ID == id {
+			return p, true
+		}
+	}
+	return InteriorProp{}, false
+}
+
+func TestInteriorPropsTavernLayout(t *testing.T) {
+	tm := interiorTestMap(game.TavernInteriorRows())
+	props := InteriorProps(tm, game.ZoneTavern)
+
+	want := map[string]int{
+		"tavern_hearth": 1, // F
+		"tavern_bar":    1, // 5-tile K run -> one centered counter
+		"tavern_bed":    1, // 2-tile R run -> one bed
+		"tavern_table":  3, // t
+		"barrel":        2, // O
+		"planter":       2, // f
+	}
+	for id, n := range want {
+		if got := countProps(props, id); got != n {
+			t.Fatalf("tavern prop %s count = %d, want %d", id, got, n)
+		}
+	}
+	for i := 1; i < len(props); i++ {
+		if props[i].FootY < props[i-1].FootY {
+			t.Fatalf("props not sorted by FootY: %v then %v", props[i-1], props[i])
+		}
+	}
+	hearth, _ := findProp(props, "tavern_hearth")
+	if hearth.FootX != 3*HDTilePx+16 || hearth.FootY != 1*HDTilePx+30 || hearth.TargetH != 84 {
+		t.Fatalf("unexpected hearth spec: %+v", hearth)
+	}
+	bar, _ := findProp(props, "tavern_bar")
+	if bar.FootX != 336 || bar.FootY != 1*HDTilePx+30 {
+		t.Fatalf("expected bar centered across 5-tile K run at x=336, got %+v", bar)
+	}
+	bed, _ := findProp(props, "tavern_bed")
+	if bed.TileX != 18 || bed.TileY != 2 || bed.FootY != 2*HDTilePx+30 {
+		t.Fatalf("expected bed anchored at bottom of 2-tile R run, got %+v", bed)
+	}
+	// Y-sort invariant around the centre table t(10,5): a player north of the
+	// table draws behind it, a player south draws in front of it.
+	tableAt10, found := (InteriorProp{}), false
+	for _, p := range props {
+		if p.ID == "tavern_table" && p.TileX == 10 && p.TileY == 5 {
+			tableAt10, found = p, true
+		}
+	}
+	if !found {
+		t.Fatal("expected tavern_table at tile (10,5)")
+	}
+	if tableAt10.FootY != 5*HDTilePx+30 {
+		t.Fatalf("unexpected table baseline: %v", tableAt10.FootY)
+	}
+	playerBehindY := float64(4*HDTilePx + 30)
+	playerFrontY := float64(6*HDTilePx + 30)
+	if !(playerBehindY < tableAt10.FootY && tableAt10.FootY < playerFrontY) {
+		t.Fatalf("centre table Y-sort invariants broken: behind=%v table=%v front=%v", playerBehindY, tableAt10.FootY, playerFrontY)
+	}
+}
+
+func TestInteriorPropsChapelLayout(t *testing.T) {
+	tm := interiorTestMap(game.ChapelInteriorRows())
+	props := InteriorProps(tm, game.ZoneChapel)
+	want := map[string]int{
+		"chapel_altar":      1,
+		"chapel_pew":        8,
+		"chapel_candelabra": 4,
+		"chapel_font":       2,
+	}
+	for id, n := range want {
+		if got := countProps(props, id); got != n {
+			t.Fatalf("chapel prop %s count = %d, want %d", id, got, n)
+		}
+	}
+	for i := 1; i < len(props); i++ {
+		if props[i].FootY < props[i-1].FootY {
+			t.Fatalf("chapel props not sorted by FootY: %v then %v", props[i-1], props[i])
+		}
+	}
+	altar, _ := findProp(props, "chapel_altar")
+	if altar.FootX != 368 || altar.TileY != 1 || altar.FootY != 1*HDTilePx+30 {
+		t.Fatalf("expected altar centered on 3-tile K run, got %+v", altar)
+	}
+	// Pew at (5,4) has baseline row4 bottom; player behind at row3, in front at row5.
+	var pew InteriorProp
+	found := false
+	for _, p := range props {
+		if p.ID == "chapel_pew" && p.TileX == 5 && p.TileY == 4 {
+			pew, found = p, true
+		}
+	}
+	if !found {
+		t.Fatal("expected chapel pew at tile (5,4)")
+	}
+	if !(float64(3*HDTilePx+30) < pew.FootY && pew.FootY < float64(5*HDTilePx+30)) {
+		t.Fatalf("pew Y-sort invariants broken: %+v", pew)
+	}
+}
+
+func countDiffPixels(a, b *image.RGBA, x0, y0, x1, y1 int) int {
+	rect := image.Rect(x0, y0, x1, y1).Intersect(a.Bounds()).Intersect(b.Bounds())
+	n := 0
+	for y := rect.Min.Y; y < rect.Max.Y; y++ {
+		for x := rect.Min.X; x < rect.Max.X; x++ {
+			if a.RGBAAt(x, y) != b.RGBAAt(x, y) {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+func TestInteriorFurniturePresentAtMarkers(t *testing.T) {
+	tavernMap := interiorTestMap(game.TavernInteriorRows())
+	tavernBg := RenderHDInteriorRGBA(tavernMap, game.ZoneTavern)
+	tavern := RenderHDInteriorFurnishedRGBA(tavernMap, game.ZoneTavern)
+	tavernRegions := []struct {
+		name       string
+		rect       image.Rectangle
+		minChanged int
+	}{
+		{"fireplace F", image.Rect(70, 0, 154, 64), 250},
+		{"bar K", image.Rect(224, 0, 448, 64), 600},
+		{"table t (3,5)", image.Rect(60, 120, 164, 192), 300},
+		{"bed R", image.Rect(556, 16, 628, 96), 300},
+		{"barrel O", image.Rect(92, 90, 132, 128), 80},
+		{"planter f", image.Rect(80, 230, 144, 288), 80},
+	}
+	for _, r := range tavernRegions {
+		if n := countDiffPixels(tavernBg, tavern, r.rect.Min.X, r.rect.Min.Y, r.rect.Max.X, r.rect.Max.Y); n < r.minChanged {
+			t.Fatalf("tavern %s: expected furniture pixels, only %d changed (min %d)", r.name, n, r.minChanged)
+		}
+	}
+
+	chapelMap := interiorTestMap(game.ChapelInteriorRows())
+	chapelBg := RenderHDInteriorRGBA(chapelMap, game.ZoneChapel)
+	chapel := RenderHDInteriorFurnishedRGBA(chapelMap, game.ZoneChapel)
+	chapelRegions := []struct {
+		name       string
+		rect       image.Rectangle
+		minChanged int
+	}{
+		{"altar K", image.Rect(310, 0, 426, 64), 400},
+		{"pew p (3,4)", image.Rect(64, 100, 160, 160), 300},
+		{"candelabra L (5,1)", image.Rect(156, 0, 196, 64), 120},
+		{"font f (3,3)", image.Rect(88, 72, 136, 122), 120},
+	}
+	for _, r := range chapelRegions {
+		if n := countDiffPixels(chapelBg, chapel, r.rect.Min.X, r.rect.Min.Y, r.rect.Max.X, r.rect.Max.Y); n < r.minChanged {
+			t.Fatalf("chapel %s: expected furniture pixels, only %d changed (min %d)", r.name, n, r.minChanged)
+		}
+	}
+	// Furnished proof path must also be deterministic.
+	again := RenderHDInteriorFurnishedRGBA(chapelMap, game.ZoneChapel)
+	for i := range chapel.Pix {
+		if chapel.Pix[i] != again.Pix[i] {
+			t.Fatal("furnished interior render is not deterministic")
+		}
+	}
+}
+
+func TestInteriorNoTransparentHoles(t *testing.T) {
+	for _, tc := range []struct {
+		zone game.ZoneType
+		rows []string
+	}{
+		{game.ZoneTavern, game.TavernInteriorRows()},
+		{game.ZoneChapel, game.ChapelInteriorRows()},
+	} {
+		tm := interiorTestMap(tc.rows)
+		for _, img := range []*image.RGBA{RenderHDInteriorRGBA(tm, tc.zone), RenderHDInteriorFurnishedRGBA(tm, tc.zone)} {
+			b := img.Bounds()
+			for y := b.Min.Y; y < b.Max.Y; y++ {
+				for x := b.Min.X; x < b.Max.X; x++ {
+					if a := img.RGBAAt(x, y).A; a != 255 {
+						t.Fatalf("%s interior has alpha %d at (%d,%d)", tc.zone, a, x, y)
+					}
+				}
+			}
+		}
 	}
 }
