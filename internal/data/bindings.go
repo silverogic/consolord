@@ -72,13 +72,22 @@ func LoadGearBindings() (*GearBindings, error) {
 	return bindingsBook, bindingsErr
 }
 
-// LookupOutfitBinding returns the binding for an outfit ID.
+// LookupOutfitBinding returns the binding for an outfit ID. Resolved variant
+// recipe IDs (e.g. guard_uniform_winchester, tavern_overalls_worn) inherit the
+// companion bindings of their canonical base recipe.
 func (b *GearBindings) LookupOutfitBinding(id string) (GearBinding, bool) {
 	if b == nil || id == "" {
 		return GearBinding{}, false
 	}
-	v, ok := b.ByID[id]
-	return v, ok
+	if v, ok := b.ByID[id]; ok {
+		return v, true
+	}
+	if book, err := LoadGearRecipes(); err == nil && book != nil {
+		if r, ok := book.ByID[id]; ok && r.BaseID != "" && r.BaseID != id {
+			return b.LookupOutfitBinding(r.BaseID)
+		}
+	}
+	return GearBinding{}, false
 }
 
 // NormalizeBackID maps a legacy back/cape avatar_part or PNG ID to its recipe ID.

@@ -28,6 +28,20 @@ recipes:
     trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, rivets: true }
     emblem: lion
     back_detail: tabard
+    variants:
+      - id: gold
+        tokens: { primary_token: gold, trim_token: gold }
+        tags: [tier, gold]
+      - id: iron
+        tokens: { primary_token: iron, trim_token: iron }
+        tags: [tier, iron]
+      - id: worn
+        wear: frayed
+        wear_amount: 0.55
+        tags: [wear, field]
+      - id: heraldic
+        emblem: star
+        tags: [emblem]
     tags: [knight, armor, class]
   - id: knight_plate_bottom
     slot: bottom
@@ -227,6 +241,13 @@ recipes:
     wear: { kind: stained, amount: 0.25 }
     trims: { buttons: true, buckle: true, lacing: true, straps: true }
     back_detail: lacing
+    variants:
+      - id: traveler
+        tokens: { primary_token: leather_commoner, trim_token: leather_dark }
+        tags: [bag, traveler]
+      - id: merchant
+        tokens: { primary_token: leather_smith, trim_token: brass }
+        tags: [bag, merchant]
     tags: [pack, merchant, class]
 
   # --- Mage (Full-Body Robe Slot + Gloves + Boots + Blue Cloak) ---
@@ -424,6 +445,16 @@ recipes:
     wear: { kind: stained, amount: 0.32 }
     trims: { collar: true, cuffs: true, hem: true, belt: true, buckle: true, buttons: true, lacing: true, bib: true, straps: true, pockets: true }
     back_detail: lacing
+    variants:
+      - id: worn
+        wear: frayed
+        wear_amount: 0.5
+        tokens: { primary_token: cloth_miller }
+        tags: [wear, worn]
+      - id: festivity
+        emblem: sheaf
+        tokens: { accent_token: cloth_ivory }
+        tags: [emblem, event]
     tags: [tavern, npc]
   - id: tavern_overalls_bottom
     slot: bottom
@@ -523,10 +554,14 @@ recipes:
     variants:
       - id: alderbury
         tokens: { accent_token: city_alderbury, trim_token: brass }
+        tags: [region, city, alderbury]
       - id: eisenberg
         tokens: { accent_token: city_eisenberg, trim_token: iron }
+        tags: [region, city, eisenberg]
       - id: bruges
         tokens: { accent_token: city_bruges, trim_token: brass }
+        tags: [region, city, bruges]
       - id: winchester
         tokens: { accent_token: city_winchester, trim_token: gold }
+        tags: [region, city, winchester]
     tags: [guard, npc]

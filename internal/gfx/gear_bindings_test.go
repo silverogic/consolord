@@ -166,8 +166,8 @@ func TestEquippedCapeNotDropped(t *testing.T) {
 		wantVis bool
 	}{
 		{"knight_cape", "crimson_cloak", true},
-		{"traveler_pack", "pack", true},
-		{"merchant_pack", "pack", true},
+		{"traveler_pack", "pack_traveler", true},
+		{"merchant_pack", "pack_merchant", true},
 		{"crimson_cloak", "crimson_cloak", true},
 	} {
 		if got := bindings.NormalizeBackID(tc.backID); got != tc.wantID {
@@ -200,7 +200,7 @@ func TestEquippedCapeNotDropped(t *testing.T) {
 			}
 			// Packs intentionally sit behind the torso in front view; capes/back items must
 			// still produce a visible layer in every direction (front/side/back).
-			if tc.wantVis && !(cape.ID == "pack" && dir == DirDown) && string(withBack.Pix) == string(withoutBack.Pix) {
+			if tc.wantVis && !(strings.HasPrefix(cape.ID, "pack") && dir == DirDown) && string(withBack.Pix) == string(withoutBack.Pix) {
 				t.Errorf("outfit+%s cape dropped in dir %v (identical to no-back render)", tc.backID, dir)
 			}
 		}

@@ -127,6 +127,65 @@ func buildGearCases() []PreviewCase {
 		})
 	}
 
+	// Explicit variant coverage (tier/region/wear/emblem) — appears in main sheet.
+	if book, err := data.LoadGearRecipes(); err == nil && book != nil {
+		for _, r := range book.ExpandedRecipes {
+			if r.VariantID == "" {
+				continue
+			}
+			var av data.AvatarSpec
+			switch gfx.EquipmentSlot(r.Slot) {
+			case gfx.SlotTop, gfx.SlotFullBody:
+				av = gearAvatar(r.ID, "balanced")
+			case gfx.SlotCape:
+				av = gearAvatar("archer_tunic", "balanced")
+				av.Back = r.ID
+			default:
+				continue
+			}
+			cases = append(cases, PreviewCase{
+				ID:       "gear_variant_" + r.ID + "_down",
+				Label:    strings.ToUpper("GEAR VARIANT " + r.ID),
+				Category: "item",
+				Spec:     av,
+				Pose:     idleDown,
+			})
+		}
+	}
+
+	// BALD (no hair/headgear/beard) verification cases in dir4 and body sheets
+	// so every gear proof sheet carries a bald reference character.
+	baldBase := gearAvatar("knight_plate", "balanced")
+	baldBase.HairStyle = "bald"
+	baldBase.Head = "bald"
+	baldBase.Headgear = "none"
+	baldBase.Beard = "none"
+	baldBase.BeardColor = ""
+	for _, dir := range []gfx.FacingDir{gfx.DirDown, gfx.DirRight, gfx.DirUp, gfx.DirLeft} {
+		cases = append(cases, PreviewCase{
+			ID:       "gear_bald_knight_plate_" + dirName(dir),
+			Label:    strings.ToUpper("GEAR BALD KNIGHT PLATE " + dirName(dir)),
+			Category: "dir4",
+			Spec:     baldBase,
+			Pose:     gfx.MotionPose{Frame: "idle", ScaleY: 1, Facing: dir, FacingLeft: dir == gfx.DirLeft},
+		})
+	}
+	for _, body := range []string{"balanced", "compact", "broad", "tall"} {
+		av := gearAvatar("knight_plate", body)
+		av.HairStyle = "bald"
+		av.Head = "bald"
+		av.Headgear = "none"
+		av.Beard = "none"
+		av.BeardColor = ""
+		cases = append(cases, PreviewCase{
+			ID:       "gear_body_" + body + "_bald_knight_plate",
+			Label:    strings.ToUpper("GEAR " + body + " BALD KNIGHT PLATE"),
+			Category: "body",
+			Spec:     av,
+			Pose:     idleDown,
+		})
+	}
+
 	// Motion coverage with gear (walk stride + attack).
 	cases = append(cases,
 		PreviewCase{
