@@ -21,9 +21,11 @@ const (
 // side-facing chairs (HD px, before direction mirroring).
 const SeatSideSitInsetPx = 2.5
 
-// Seat is a derived, immutable description of one sittable chair marker ('h').
-// Seats are rebuilt from the active TileMap by SeatsForMap so no coordinates
-// are hardcoded: direction comes from the adjacent table ('t') or counter ('K').
+// Seat is a derived, immutable description of one sittable marker: tavern
+// chairs ('h') and chapel pew slots ('p'). Seats are rebuilt from the active
+// TileMap by SeatsForMap so no coordinates are hardcoded: chair direction
+// comes from the adjacent table ('t') or counter ('K'), while pews always
+// face "up" toward the altar.
 type Seat struct {
 	ID       string // "<zone>:<tileX>,<tileY>" e.g. "tavern:4,3"
 	Zone     ZoneType
@@ -38,15 +40,20 @@ type Seat struct {
 	Prop     string // base prop id: "tavern_chair"
 	Variant  string // "down" | "up" | "side"
 	Flip     bool   // side variant mirrored for left-facing
-	// Multi-seat slots (pews/benches) are reserved for P2; zero on chairs.
+	// Multi-seat pew slots: index within the contiguous 'p' run and seat foot
+	// offset from the shared bench prop anchor (zero on chairs).
 	SlotIndex int
 	AnchorDX  float64
 	AnchorDY  float64
 }
 
-// SeatsForMap scans tm for 'h' chair markers and derives each seat's facing
-// from an orthogonally adjacent table ('t') or counter ('K') tile. The chair
-// faces the adjacent anchor; if none is present it defaults to facing down.
+// SeatsForMap scans tm for chair markers ('h') and chapel pew tiles ('p').
+// Chair facing is derived from an orthogonally adjacent table ('t') or
+// counter ('K') tile (default down). Each contiguous horizontal run of 'p'
+// tiles is one multi-slot chapel pew rendered once as a 3-tile bench: every
+// 'p' tile becomes a SeatPew slot facing "up" toward the altar (camera sees
+// the seated occupant's back), with SlotIndex/AnchorDX relative to the bench
+// block centre so the shared prop stays aligned.
 func SeatsForMap(tm *TileMap, zone ZoneType) []Seat {
 	if tm == nil {
 		return nil
@@ -55,6 +62,36 @@ func SeatsForMap(tm *TileMap, zone ZoneType) []Seat {
 	for y := 0; y < tm.Height && y < len(tm.Tiles); y++ {
 		row := tm.Tiles[y]
 		for x := 0; x < len(row); x++ {
+			if zone == ZoneChapel && row[x] == 'p' {
+				x0 := x
+				for x0 > 0 && row[x0-1] == 'p' {
+					x0--
+				}
+				x1 := x
+				for x1+1 < len(row) && row[x1+1] == 'p' {
+					x1++
+				}
+				blockFootX := float64((x0+x1+1)*32) / 2
+				fx := float64(x*32 + 16)
+				fy := float64(y*32 + 30)
+				seats = append(seats, Seat{
+					ID:        fmt.Sprintf("%s:%d,%d", zone, x, y),
+					Zone:      zone,
+					TileX:     x,
+					TileY:     y,
+					FootX:     fx,
+					FootY:     fy,
+					SitFootX:  fx,
+					SitFootY:  fy,
+					Facing:    "up",
+					Kind:      SeatPew,
+					Prop:      "chapel_pew",
+					Variant:   "up",
+					SlotIndex: x - x0,
+					AnchorDX:  fx - blockFootX,
+				})
+				continue
+			}
 			if row[x] != 'h' {
 				continue
 			}

@@ -316,11 +316,13 @@ func TestInteriorPropsChapelLayout(t *testing.T) {
 	tm := interiorTestMap(game.ChapelInteriorRows())
 	props := InteriorProps(tm, game.ZoneChapel)
 	want := map[string]int{
-		"chapel_altar":      0, // replaced by the baked dais design
-		"chapel_pulpit":     1, // T at (14,5)
-		"chapel_pew":        18,
-		"chapel_candelabra": 4,
-		"chapel_font":       2,
+		"chapel_altar":        0, // replaced by the baked dais design
+		"chapel_pulpit":       1, // T at (14,5)
+		"chapel_pew":          0, // legacy flat bench unused by the layered up pews
+		"chapel_pew_up_back":  8, // 8 three-tile pew blocks x back layer
+		"chapel_pew_up_front": 8, // 8 three-tile pew blocks x front layer
+		"chapel_candelabra":   4,
+		"chapel_font":         2,
 	}
 	for id, n := range want {
 		if got := countProps(props, id); got != n {
@@ -340,28 +342,57 @@ func TestInteriorPropsChapelLayout(t *testing.T) {
 		t.Fatalf("unexpected pulpit spec: %+v", pulpit)
 	}
 	// Y-sort invariants: bishop position behind (146, P1) < pulpit (190) <
-	// player on steps (222) < player on K approach (254) < pew row 9 (318).
+	// player on steps (222) < player on K approach (254) < pew row 9 (318) <
+	// pew row 12 (414).
 	if !(146 < pulpit.FootY && pulpit.FootY < float64(6*HDTilePx+30)) {
 		t.Fatalf("pulpit Y-sort invariants broken: %+v", pulpit)
 	}
-	// Pew at (7,9) has baseline row 9 bottom; player behind at row 8, in front at row 10.
-	var pew InteriorProp
-	found = false
+	// Inner-left pew block (tiles x=8..10) is centred on tile (9,9) with
+	// baseline row 9 bottom; player behind at row 8, in front at row 10.
+	var pewBack, pewFront InteriorProp
+	foundBack, foundFront := false, false
 	for _, p := range props {
-		if p.ID == "chapel_pew" && p.TileX == 7 && p.TileY == 9 {
-			pew, found = p, true
+		if p.TileX == 9 && p.TileY == 9 {
+			switch p.ID {
+			case "chapel_pew_up_back":
+				pewBack, foundBack = p, true
+			case "chapel_pew_up_front":
+				pewFront, foundFront = p, true
+			}
 		}
 	}
-	if !found {
-		t.Fatal("expected chapel pew at tile (7,9)")
+	if !foundBack || !foundFront {
+		t.Fatal("expected layered chapel pew pair at block (9,9)")
 	}
-	if !(float64(8*HDTilePx+30) < pew.FootY && pew.FootY < float64(10*HDTilePx+30)) {
-		t.Fatalf("pew Y-sort invariants broken: %+v", pew)
+	if pewBack.Layer != -1 || pewFront.Layer != 1 {
+		t.Fatalf("chapel pew layers = %d/%d, want -1/+1", pewBack.Layer, pewFront.Layer)
+	}
+	if pewBack.FootX != 304 || pewBack.FootY != float64(9*HDTilePx+30) || pewBack.TargetH != 56 {
+		t.Fatalf("unexpected pew back spec: %+v", pewBack)
+	}
+	if pewBack.FootX != pewFront.FootX || pewBack.FootY != pewFront.FootY || pewBack.TargetH != pewFront.TargetH {
+		t.Fatalf("pew back/front do not share anchor: back=%+v front=%+v", pewBack, pewFront)
+	}
+	if !(float64(8*HDTilePx+30) < pewBack.FootY && pewBack.FootY < float64(10*HDTilePx+30)) {
+		t.Fatalf("pew Y-sort invariants broken: %+v", pewBack)
+	}
+	// Second pew row sits two blank walkable rows lower (row 12 -> 414).
+	var row12Found bool
+	for _, p := range props {
+		if p.ID == "chapel_pew_up_front" && p.TileY == 12 && p.TileX == 9 {
+			if p.FootY != float64(12*HDTilePx+30) {
+				t.Fatalf("row 12 pew baseline = %v, want %v", p.FootY, float64(12*HDTilePx+30))
+			}
+			row12Found = true
+		}
+	}
+	if !row12Found {
+		t.Fatal("expected row 12 layered pew at block (9,12)")
 	}
 	// Symmetric pairs: left/right pews mirror around x=14 (FootX sums to 928).
 	centres := map[int]int{}
 	for _, p := range props {
-		if p.ID == "chapel_pew" || p.ID == "chapel_candelabra" || p.ID == "chapel_font" {
+		if p.ID == "chapel_pew_up_back" || p.ID == "chapel_pew_up_front" || p.ID == "chapel_candelabra" || p.ID == "chapel_font" {
 			centres[int(p.FootX)]++
 		}
 	}
@@ -416,7 +447,7 @@ func TestInteriorFurniturePresentAtMarkers(t *testing.T) {
 		minChanged int
 	}{
 		{"pulpit T (14,5)", image.Rect(430, 100, 500, 194), 400},
-		{"pew p (7,9)", image.Rect(190, 255, 292, 322), 300},
+		{"pew block (8..10,9)", image.Rect(252, 250, 356, 326), 300},
 		{"candelabra L (10,6)", image.Rect(315, 145, 360, 226), 120},
 		{"font f (10,15)", image.Rect(312, 438, 362, 508), 120},
 	}
