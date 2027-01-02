@@ -1,0 +1,20 @@
+{
+  "scene": "ref_night_alderbury",
+  "generated_by": "go run ./cmd/proofgen -refscenes docs/BLOOD_PORT_SPECS/export/ref",
+  "canvas_wh": [
+    1920,
+    896
+  ],
+  "camera": "tile_rect x0=0 y0=0 w=60 h=28 zoom=1 (same view as ref_alderbury_town_1x.png)",
+  "engine_fixture": "city=alderbury zone=town day_minutes=1320 time=night seed=42 class=knight",
+  "player": "tile 30,15",
+  "npcs": [
+    "farmer_alderbury@18,11",
+    "merchant_alderbury@20,11"
+  ],
+  "draw_order": "baked terrain x night ColorScale(0.42,0.53,0.78) -\u003e entities Y-sorted -\u003e shadows (DayLight night) -\u003e sprites; nightFx entities + all buildings + trees x (0.48,0.59,0.81); trees also x day tint (0.85,0.91,0.84)",
+  "notes": [
+    "night tint approximates drawExplore ColorScale passes; lit windows/forge/sign glows and motes are NOT drawn",
+    "NPC night tint applies to all roster NPCs (nightFx=true in app.go)"
+  ]
+}

@@ -350,6 +350,8 @@ type proofTownLayer struct {
 	kind           string
 	id             string
 	buildingShadow bool
+	tree           bool
+	nightFx        bool
 }
 
 func diskPNGIDs(dir string) []string {
@@ -368,6 +370,16 @@ func diskPNGIDs(dir string) []string {
 }
 
 func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.RGBA, error) {
+	return renderTownPanelEx(e, x0, y0, wTiles, hTiles, zoom, false)
+}
+
+// renderTownPanelEx is renderTownPanel plus an optional night pass mirroring
+// drawExplore's time-of-day grading: the terrain/baked ground is multiplied
+// by the night ColorScale and nightFx entities (NPCs, monsters, most props,
+// all buildings, trees) get the (0.48,0.59,0.81) sprite tint. Trees also get
+// their constant day tint (0.85,0.91,0.84). Window glows, motes and the door
+// overlay are not reproduced — see the ref scene sidecars.
+func renderTownPanelEx(e *game.Engine, x0, y0, wTiles, hTiles, zoom int, night bool) (*image.RGBA, error) {
 	tm := e.Map
 	if tm == nil {
 		return nil, fmt.Errorf("engine map not loaded")
@@ -377,6 +389,9 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 	}
 	art := newProofArtCache()
 	ground := bakeTownGround(tm, art)
+	if night {
+		ground = tintMultiplyRGBA(ground, 0.42, 0.53, 0.78)
+	}
 	panel := cropScaleNN(ground, x0*32, y0*32, wTiles*32, hTiles*32, zoom)
 
 	hdLoaded := map[string]bool{}
@@ -421,7 +436,7 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 			if img == nil {
 				continue
 			}
-			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "npc", id: ent.ID})
+			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: 72, anchorX: 0.5, kind: "npc", id: ent.ID, nightFx: true})
 		case "building":
 			id := ent.ID
 			variant := gfx.BuildingVariantForTile(id, e.CityID, ent.TileX, ent.TileY)
@@ -436,10 +451,11 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 			if meta, ok := gfx.BuildingMetaForVariant(id, e.CityID, variant); ok {
 				ax = meta.DoorAnchorX
 			}
-			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: proofBuildingHeight(id), anchorX: ax, kind: "building", id: id, buildingShadow: true})
+			layers = append(layers, proofTownLayer{img: img, footX: footX, footY: footY, targetH: proofBuildingHeight(id), anchorX: ax, kind: "building", id: id, buildingShadow: true, nightFx: true})
 		case "prop":
 			id := ent.ID
-			if id == "tree" {
+			tree := id == "tree"
+			if tree {
 				options := []string{"oak", "fir", "lime", "spruce", "oak", "fir"}
 				if e.Zone == game.ZoneTown {
 					options = []string{"oak", "apple", "blossom", "oak", "willow", "oak"}
@@ -450,7 +466,9 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 				id = "arch"
 			}
 			id = proofRegionalProp(id, e, ent.TileX, ent.TileY)
-			layers = append(layers, proofTownLayer{img: art.prop(id), footX: footX, footY: footY, targetH: proofPropHeight(id), anchorX: 0.5, kind: "prop", id: id})
+			// Mirrors app.go:1515 nightFx rule (resolved prop id).
+			nightFx := id != "campfire" && !strings.HasPrefix(id, "tavern_") && !strings.HasPrefix(id, "chapel_")
+			layers = append(layers, proofTownLayer{img: art.prop(id), footX: footX, footY: footY, targetH: proofPropHeight(id), anchorX: 0.5, kind: "prop", id: id, tree: tree, nightFx: nightFx})
 		}
 	}
 	sort.SliceStable(layers, func(i, j int) bool { return layers[i].footY < layers[j].footY })
@@ -495,6 +513,15 @@ func renderTownPanel(e *game.Engine, x0, y0, wTiles, hTiles, zoom int) (*image.R
 			continue
 		}
 		spr := scaleNN(L.img, dstW, dstH)
+		// Mirror drawExplore's ColorScale passes (app.go:1680-1698): trees get a
+		// constant day tint; at night every building, every tree and every
+		// nightFx entity gets the blue night multiply.
+		if L.tree {
+			spr = tintMultiplyRGBA(spr, 0.85, 0.91, 0.84)
+		}
+		if night && (L.nightFx || L.kind == "building" || L.tree) {
+			spr = tintMultiplyRGBA(spr, 0.48, 0.59, 0.81)
+		}
 		left := int(math.Round(footXz - float64(dstW)*L.anchorX))
 		top := int(math.Round(footYz - float64(dstH)))
 		blit(panel, spr, left, top)
@@ -570,6 +597,23 @@ func rasterContactShadow(dst, sp *image.RGBA, footX, footY, scaleZ, anchorX floa
 			}
 		}
 	}
+}
+
+// tintMultiplyRGBA multiplies RGB channels by (r,g,b) in place-equivalent
+// fashion, mirroring ebiten's ColorScale multiply (alpha preserved).
+func tintMultiplyRGBA(src *image.RGBA, r, g, b float64) *image.RGBA {
+	out := image.NewRGBA(src.Bounds())
+	sb := src.Bounds()
+	for y := sb.Min.Y; y < sb.Max.Y; y++ {
+		for x := sb.Min.X; x < sb.Max.X; x++ {
+			c := src.RGBAAt(x, y)
+			c.R = uint8(min(255, math.Round(float64(c.R)*r)))
+			c.G = uint8(min(255, math.Round(float64(c.G)*g)))
+			c.B = uint8(min(255, math.Round(float64(c.B)*b)))
+			out.SetRGBA(x-sb.Min.X, y-sb.Min.Y, c)
+		}
+	}
+	return out
 }
 
 // rasterCastShadow mirrors DrawGroundShadow's projected flipped silhouette

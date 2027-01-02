@@ -1,0 +1,21 @@
+{
+  "scene": "ref_alderbury_town_1x",
+  "generated_by": "go run ./cmd/proofgen -refscenes docs/BLOOD_PORT_SPECS/export/ref",
+  "canvas_wh": [
+    1920,
+    896
+  ],
+  "camera": "tile_rect x0=0 y0=0 w=60 h=28 zoom=1 (1 canvas px = 1 HD px; in-game explore viewport adds x4 zoom)",
+  "engine_fixture": "city=alderbury zone=town day_minutes=720 time=noon seed=42 class=knight",
+  "player": "tile 30,15",
+  "npcs": [
+    "farmer_alderbury@20,14",
+    "merchant_alderbury@24,11"
+  ],
+  "draw_order": "baked terrain ground -\u003e wheat/bridge HD tile overlays -\u003e entities Y-sorted by footY (layer -1/0/+1) -\u003e contact+cast shadows (DayLight noon) -\u003e sprites -\u003e (no night tint)",
+  "notes": [
+    "rendered by cmd/proofgen -refscenes via renderTownPanelEx (proof compositor mirroring drawExplore)",
+    "roster NPCs come from ui.RenderFullMapRGBAWithHD entity list at their schedule positions",
+    "window glows, chimney smoke, motes and door overlays are not drawn in this proof path"
+  ]
+}

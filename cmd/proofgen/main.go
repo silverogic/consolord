@@ -97,6 +97,7 @@ func main() {
 	mapvariety := flag.Bool("mapvariety", false, "render full-map variety proof sheets (current maps) into the output dir and exit")
 	npcp2 := flag.Bool("npcp2", false, "render NPC P2 multi-NPC town/interior/schedule/facility proofs into outDir and exit")
 	tavernbar := flag.Bool("tavernbar", false, "render the tavern-bar rework proofs (before/after, U counter, kegs/mugs, bald day/night, dialogue) into outDir and exit")
+	refscenes := flag.Bool("refscenes", false, "render the Blood-port reference scenes (town day/night, tavern, chapel) + sidecars into outDir and exit")
 	flag.Parse()
 	outDir := "proof"
 	args := flag.Args()
@@ -162,6 +163,12 @@ func main() {
 	}
 	if *tavernbar {
 		if err := renderTavernBarProofs(outDir); err != nil {
+			panic(err)
+		}
+		return
+	}
+	if *refscenes {
+		if err := renderRefScenes(outDir); err != nil {
 			panic(err)
 		}
 		return
