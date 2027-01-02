@@ -50,7 +50,7 @@ func main() {
 	var cfg RunConfig
 	qaFlag := qaReportFlag{value: "both"}
 
-	flag.StringVar(&cfg.OutDir, "out", "proof/viewport-preview", "output directory for 3-stage viewport preview PNGs and QA reports")
+	flag.StringVar(&cfg.OutDir, "out", "proof/viewport-preview", "output directory for 5-stage viewport preview PNGs and QA reports")
 	flag.Var(&qaFlag, "qa-report", "QA report mode or path: both (default), json, md, none/false, or explicit .json/.md path")
 	flag.StringVar(&cfg.Preset, "preset", "standard", "combination preset: standard or full")
 	flag.BoolVar(&cfg.FailOnAnomaly, "fail-on-anomaly", false, "exit non-zero if any combination has QA status=fail")
@@ -158,7 +158,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 
 	// Evaluate QA first so sheet badges & foot baselines are accurate
 	pngPaths := []string{
-		filepath.Join(cfg.OutDir, "viewport_3stage_comparison.png"),
+		filepath.Join(cfg.OutDir, "viewport_5stage_comparison.png"),
 		filepath.Join(cfg.OutDir, "viewport_4dir_sheet.png"),
 		filepath.Join(cfg.OutDir, "viewport_body_matrix.png"),
 		filepath.Join(cfg.OutDir, "viewport_hair_beard_sheet.png"),
@@ -170,7 +170,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 		rendered[i].QA = report.Combinations[i]
 	}
 
-	// Sheet 1: Main 3-Stage Viewport Comparison (class + edge + motion showcase)
+	// Sheet 1: Main 5-Stage Viewport Comparison (class + edge + motion showcase)
 	var mainItems []renderedCombo
 	var dir4Items []renderedCombo
 	var bodyItems []renderedCombo
@@ -200,7 +200,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 		hairItems = rendered
 	}
 
-	sheet1 := buildThreeStageComparisonSheet("CONSOLORD 3-STAGE VIEWPORT COMPARISON", mainItems, report.Summary.ReferenceFootY160)
+	sheet1 := buildFiveStageComparisonSheet("CONSOLORD 5-STAGE VIEWPORT COMPARISON", mainItems, report.Summary.ReferenceFootY160)
 	if err := savePNG(pngPaths[0], sheet1); err != nil {
 		return nil, fmt.Errorf("save %s: %w", pngPaths[0], err)
 	}
@@ -208,7 +208,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	sheet2 := buildCompactGridSheet(
 		"4-DIRECTION VIEWPORT SHEET (240PX CARD/INV)",
 		"FRONT (DOWN) / RIGHT / BACK (UP) / MIRRORED LEFT - NEAREST-NEIGHBOR",
-		4, 1, dir4Items, report.Summary.ReferenceFootY160,
+		4, 2, dir4Items, report.Summary.ReferenceFootY160,
 	)
 	if err := savePNG(pngPaths[1], sheet2); err != nil {
 		return nil, fmt.Errorf("save %s: %w", pngPaths[1], err)
@@ -217,7 +217,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	sheet3 := buildCompactGridSheet(
 		"4-BODY-TYPE SILHOUETTE MATRIX (240PX CARD/INV)",
 		"BALANCED / COMPACT / BROAD / TALL - BARE & EQUIPPED COMPARISON",
-		4, 1, bodyItems, report.Summary.ReferenceFootY160,
+		4, 2, bodyItems, report.Summary.ReferenceFootY160,
 	)
 	if err := savePNG(pngPaths[2], sheet3); err != nil {
 		return nil, fmt.Errorf("save %s: %w", pngPaths[2], err)
@@ -226,7 +226,7 @@ func RunPreviewProof(cfg RunConfig) (*RunResult, error) {
 	sheet4 := buildCompactGridSheet(
 		"HAIR, BEARD, HAT & 4-DIR MATRIX (240PX CARD/INV)",
 		"SHORT_SPIKY / LONG_WAVY / CURLY_MESSY / SLICKED_BACK / BEARDS / SPEC / HAT CLIP",
-		4, 1, hairItems, report.Summary.ReferenceFootY160,
+		4, 2, hairItems, report.Summary.ReferenceFootY160,
 	)
 	if err := savePNG(pngPaths[3], sheet4); err != nil {
 		return nil, fmt.Errorf("save %s: %w", pngPaths[3], err)

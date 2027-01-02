@@ -45,17 +45,17 @@ func scaleNearest(src *image.NRGBA, dstW, dstH int) *image.NRGBA {
 	return dst
 }
 
-// renderedCombo holds a combination's rendered images across canonical and 3 viewport stages.
+// renderedCombo holds a combination's rendered images across canonical and 5 viewport stages.
 type renderedCombo struct {
 	Case      PreviewCase
 	Canonical *image.NRGBA
-	Stages    []*image.NRGBA // matches InGameViewports order: 72px, 240px, 400px
+	Stages    []*image.NRGBA // matches InGameViewports order: 72px, 160px, 240px, 320px, 400px
 	QA        ComboQAResult
 }
 
-// buildThreeStageComparisonSheet generates a side-by-side 72px / 240px / 400px comparison sheet
+// buildFiveStageComparisonSheet generates a side-by-side 72px / 160px / 240px / 320px / 400px comparison sheet
 // with checkerboard frames, grid borders, foot-baseline guides, and pixel-crisp labels.
-func buildThreeStageComparisonSheet(title string, items []renderedCombo, refFoot160 float64) *image.NRGBA {
+func buildFiveStageComparisonSheet(title string, items []renderedCombo, refFoot160 float64) *image.NRGBA {
 	const (
 		headerH   = 68
 		colHdrH   = 34
@@ -65,12 +65,13 @@ func buildThreeStageComparisonSheet(title string, items []renderedCombo, refFoot
 		cellLabel = 18
 	)
 
-	colWidths := []int{
-		max(InGameViewports[0].Width+36, 128),
-		max(InGameViewports[1].Width+36, 228),
-		max(InGameViewports[2].Width+36, 356),
+	colWidths := make([]int, len(InGameViewports))
+	maxHeight := 0
+	for i, vp := range InGameViewports {
+		colWidths[i] = max(vp.Width+36, 128)
+		maxHeight = max(maxHeight, vp.Height)
 	}
-	rowH := InGameViewports[2].Height + cellLabel + rowPadY*2
+	rowH := maxHeight + cellLabel + rowPadY*2
 
 	totalW := pad*2 + metaW
 	for _, cw := range colWidths {
@@ -85,7 +86,7 @@ func buildThreeStageComparisonSheet(title string, items []renderedCombo, refFoot
 	fillRect(canvas, image.Rect(0, 0, totalW, headerH), colHeaderBg)
 	drawHLine(canvas, 0, totalW-1, headerH-1, colGridBorder)
 	drawText(canvas, title, pad, 14, 2, colAccentGold)
-	sub := fmt.Sprintf("NEAREST-NEIGHBOR 3-STAGE VIEWPORT PROOF  |  72PX EXPLORE / 240PX CARD-INV / 400PX CREATION  |  N=%d", len(items))
+	sub := fmt.Sprintf("NEAREST-NEIGHBOR 5-STAGE VIEWPORT PROOF  |  72PX / 160PX / 240PX / 320PX / 400PX  |  N=%d", len(items))
 	drawText(canvas, sub, pad, 42, 1, colTextMuted)
 
 	// Column headers
@@ -122,7 +123,7 @@ func buildThreeStageComparisonSheet(title string, items []renderedCombo, refFoot
 			drawText(canvas, fmt.Sprintf("OUTF: %s", item.Case.Spec.Outfit), mx, my+80, 1, colTextMuted)
 		}
 		if item.Case.Spec.Headgear != "" && item.Case.Spec.Headgear != "none" {
-			drawText(canvas, fmt.Sprintf("HEAD: %s", item.Case.Spec.Headgear), mx, my+94, 1, colTextMuted)
+			drawText(canvas, fmt.Sprintf("HEAD: %s", item.Case.Spec.Headgear), mx, my+94, 2, colTextMuted)
 		}
 
 		// QA status badge
@@ -145,9 +146,9 @@ func buildThreeStageComparisonSheet(title string, items []renderedCombo, refFoot
 		}
 		drawText(canvas, fmt.Sprintf("MARG T%d B%d L%d R%d",
 			item.QA.Canonical.Margins.Top, item.QA.Canonical.Margins.Bottom,
-			item.QA.Canonical.Margins.Left, item.QA.Canonical.Margins.Right), mx, my+194, 1, colTextMuted)
+			item.QA.Canonical.Margins.Left, item.QA.Canonical.Margins.Right), mx, my+194, 2, colTextMuted)
 
-		// 3 Viewport cells aligned on a shared bottom ground line
+		// 5 Viewport cells aligned on a shared bottom ground line
 		groundY := ry + rowH - rowPadY - cellLabel
 		cx = pad + metaW + pad
 		for sIdx, vp := range InGameViewports {
@@ -277,7 +278,7 @@ func drawCheckerboard(dst *image.NRGBA, r image.Rectangle, tile int, a, b color.
 	r = r.Intersect(dst.Bounds())
 	for y := r.Min.Y; y < r.Max.Y; y++ {
 		for x := r.Min.X; x < r.Max.X; x++ {
-			if (((x - r.Min.X) / tile) + ((y - r.Min.Y) / tile))%2 == 0 {
+			if (((x-r.Min.X)/tile)+((y-r.Min.Y)/tile))%2 == 0 {
 				dst.SetNRGBA(x, y, a)
 			} else {
 				dst.SetNRGBA(x, y, b)

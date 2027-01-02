@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// ViewportStage defines one of the 3 in-game display sizes.
+// ViewportStage defines one of the 5 in-game display sizes.
 type ViewportStage struct {
 	Name        string `json:"name"`
 	Label       string `json:"label"`
@@ -23,7 +23,9 @@ type ViewportStage struct {
 
 var InGameViewports = []ViewportStage{
 	{Name: "explore_72", Label: "72px EXPLORE", Width: 58, Height: 72, SourceScale: 2},
+	{Name: "canonical_160", Label: "160px BASE", Width: 128, Height: 160, SourceScale: 2},
 	{Name: "card_inv_240", Label: "240px CARD/INV", Width: 192, Height: 240, SourceScale: 5},
+	{Name: "detail_320", Label: "320px DETAIL", Width: 256, Height: 320, SourceScale: 5},
 	{Name: "creation_400", Label: "400px CREATION", Width: 320, Height: 400, SourceScale: 5},
 }
 
@@ -80,19 +82,19 @@ type QAAnomaly struct {
 }
 
 type ComboQAResult struct {
-	ID             string         `json:"id"`
-	Label          string         `json:"label"`
-	Category       string         `json:"category"`
-	BodyType       string         `json:"body_type"`
-	Direction      string         `json:"direction"`
-	Frame          string         `json:"frame"`
-	Outfit         string         `json:"outfit"`
-	Headgear       string         `json:"headgear"`
-	Weapon         string         `json:"weapon"`
-	Status         string         `json:"status"` // "pass" | "warn" | "fail"
-	Canonical      StageMetrics   `json:"canonical_128x160"`
-	Stages         []StageMetrics `json:"stages"`
-	Anomalies      []QAAnomaly    `json:"anomalies,omitempty"`
+	ID        string         `json:"id"`
+	Label     string         `json:"label"`
+	Category  string         `json:"category"`
+	BodyType  string         `json:"body_type"`
+	Direction string         `json:"direction"`
+	Frame     string         `json:"frame"`
+	Outfit    string         `json:"outfit"`
+	Headgear  string         `json:"headgear"`
+	Weapon    string         `json:"weapon"`
+	Status    string         `json:"status"` // "pass" | "warn" | "fail"
+	Canonical StageMetrics   `json:"canonical_128x160"`
+	Stages    []StageMetrics `json:"stages"`
+	Anomalies []QAAnomaly    `json:"anomalies,omitempty"`
 }
 
 type QASummary struct {
@@ -230,16 +232,20 @@ func evaluateQAReport(preset, outDir string, pngs []string, results []ComboQARes
 			}
 		}
 
-		// Check canonical and all 3 viewport stages
+		// Check canonical and all 5 viewport stages
 		checkStageMetrics(r, &r.Canonical, true)
 		for j := range r.Stages {
+			// The native viewport is identical to the canonical render.
+			if r.Stages[j].Stage == "canonical_160" && r.Stages[j].ResolutionOK && r.Stages[j].BBox == r.Canonical.BBox {
+				continue
+			}
 			checkStageMetrics(r, &r.Stages[j], false)
 		}
 
 		// Cross-viewport scale consistency check (72px vs 400px normalized foot & height ratio)
-		if len(r.Stages) >= 3 && r.Stages[0].OpaquePixels > 0 && r.Stages[2].OpaquePixels > 0 {
-			footDiff := math.Abs(r.Stages[0].FootYNormalized - r.Stages[2].FootYNormalized)
-			heightDiff := math.Abs(r.Stages[0].HeightRatio - r.Stages[2].HeightRatio)
+		if len(r.Stages) >= 3 && r.Stages[0].OpaquePixels > 0 && r.Stages[len(r.Stages)-1].OpaquePixels > 0 {
+			footDiff := math.Abs(r.Stages[0].FootYNormalized - r.Stages[len(r.Stages)-1].FootYNormalized)
+			heightDiff := math.Abs(r.Stages[0].HeightRatio - r.Stages[len(r.Stages)-1].HeightRatio)
 			if footDiff > 0.04 || heightDiff > 0.05 {
 				r.Anomalies = append(r.Anomalies, QAAnomaly{
 					Code:     "viewport_scale_inconsistency",
@@ -308,8 +314,7 @@ func checkStageMetrics(r *ComboQAResult, m *StageMetrics, isCanonical bool) {
 		return
 	}
 
-	// Only report silhouette, clipping, center, and foot checks on canonical (and 72px foot drift)
-	// to avoid duplicate noise across every stage while still catching stage-specific clipping.
+	// Check edge contact independently at each resolution.
 	if m.TouchesEdge.Top || m.TouchesEdge.Bottom || m.TouchesEdge.Left || m.TouchesEdge.Right {
 		var edges []string
 		if m.TouchesEdge.Top {
@@ -378,6 +383,11 @@ func checkStageMetrics(r *ComboQAResult, m *StageMetrics, isCanonical bool) {
 				Message:  fmt.Sprintf("horizontal center drifts %.1fpx (>18%% of %dpx width)", m.CenterDriftPx, m.ActualW),
 			})
 		}
+	} else if m.ExpectedH > 160 && r.Frame == "idle" {
+		limit := round2(4 * float64(m.ExpectedH-1) / 159)
+		if math.Abs(m.FootDriftPx) > limit {
+			r.Anomalies = append(r.Anomalies, QAAnomaly{Code: "foot_alignment_drift", Severity: "fail", Stage: m.Stage, Message: fmt.Sprintf("idle foot Y=%d drifts %.2fpx from baseline (max %.2fpx)", m.FootY, m.FootDriftPx, limit)})
+		}
 	} else if m.Stage == "explore_72" && r.Frame == "idle" {
 		if math.Abs(m.FootDriftPx) > 2.0 {
 			r.Anomalies = append(r.Anomalies, QAAnomaly{
@@ -407,7 +417,7 @@ func writeQAReportMarkdown(path string, report QAReport) error {
 		return err
 	}
 	var sb strings.Builder
-	sb.WriteString("# Consolord 3-Stage Viewport Preview & Automated QA Report\n\n")
+	sb.WriteString("# Consolord 5-Stage Viewport Preview & Automated QA Report\n\n")
 	sb.WriteString(fmt.Sprintf("- **Generated At**: `%s`\n", report.GeneratedAt))
 	sb.WriteString(fmt.Sprintf("- **Preset**: `%s`\n", report.Preset))
 	sb.WriteString(fmt.Sprintf("- **Output Dir**: `%s`\n", report.OutputDir))
